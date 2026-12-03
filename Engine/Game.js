@@ -12,6 +12,10 @@ import SaveManager from "./Core/SaveManager.js";
 import AssetManager from "./Core/AssetManager.js";
 import AudioManager from "./Core/AudioManager.js";
 import CutsceneManager from "./Core/CutsceneManager.js";
+/** AIMOD
+ * prompt: wire RenderManager into Game.js
+ */
+import RenderManager from "./Core/RenderManager.js";
 
 export default class Game {
     constructor(params) {
@@ -34,6 +38,11 @@ export default class Game {
 
             savePrefix: "game_",
 
+            /** AIMOD
+             * prompt: add inputMode setting ('kbm' | 'controller')
+             */
+            inputMode: "kbm",
+
             debug: false
         }
 
@@ -48,7 +57,10 @@ export default class Game {
         this.settings.container.appendChild(this.renderer.domElement);
 
         this.Scene = new SceneManager();
-        this.Input = new InputManager(this.renderer.domElement);
+        /** AIMOD
+         * prompt: pass inputMode setting to InputManager
+         */
+        this.Input = new InputManager(this.renderer.domElement, this.settings.inputMode);
         this.Physics = new Physics();
         this.Event = new EventManager();
         this.Debug = new DebugManager(this.settings.debug);
@@ -57,6 +69,10 @@ export default class Game {
         this.Assets = new AssetManager(); // AIMOD: register AssetManager
         this.Audio = new AudioManager();
         this.Cutscene = new CutsceneManager(this);
+        /** AIMOD
+         * prompt: wire RenderManager into Game.js
+         */
+        this.Render = new RenderManager(this.renderer, this.settings);
         this.camera = null;
         
         this.clock = 0;
@@ -172,6 +188,12 @@ export default class Game {
             this.UIManager.updateCursorInteraction(this.Input);
 
             // USER
+            /** AIMOD
+             * prompt: poll gamepads and dispatch action events at the start of each fixed tick
+             */
+            this.Input.pollGamepads();
+            this.Input.dispatchActionEvents();
+
             for (let bind of this.stepped) {
                 bind(this.settings.tickRate, this.clock);
             }
@@ -200,7 +222,10 @@ export default class Game {
         this.UIManager.updateCursor(this.Input);
 
         // USER
-        this.renderer.render(this.Scene.currentScene.root, this.camera.root)
+        /** AIMOD
+         * prompt: render via RenderManager
+         */
+        this.Render.render(this.Scene.currentScene.root, this.camera.root, delta);
 
         this.animationFrameId = requestAnimationFrame((timestamp) => this.tick(timestamp));
 
@@ -295,6 +320,10 @@ export default class Game {
         this.settings.height = height;
 
         this.renderer.setSize(this.settings.width, this.settings.height);
+        /** AIMOD
+         * prompt: resize RenderManager composer and resolution uniforms
+         */
+        this.Render.setSize(this.settings.width, this.settings.height);
         this.camera?.onResize(width, height);
     }
 }

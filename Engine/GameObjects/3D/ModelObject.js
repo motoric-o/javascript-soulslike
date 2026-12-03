@@ -100,6 +100,49 @@ export default class ModelObject extends PhysicalObject {
         return this;
     }
 
+    /** AIGEN
+     * prompt: add an attachToBone helper so weapons/shields can be held in a character's hand and follow its animations
+     */
+    // Find a bone (or any node) by name. Mixamo names work with or without the ":" (three.js strips it on load).
+    getBone(name) {
+        return this.root.getObjectByName(name) ?? this.root.getObjectByName(name.replace(/[:\[\]./]/g, ""));
+    }
+
+    // Parent `object` (e.g. game.Assets.instantiate("/models/sword.glb")) to a bone, offset in the bone's local space.
+    // position: [x, y, z] metres, rotation: [x, y, z] radians (Euler XYZ), scale: number or [x, y, z].
+    attachToBone(boneName, object, { position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 } = {}) {
+        const bone = this.getBone(boneName);
+        if (!bone) {
+            const bones = [];
+            this.root.traverse((child) => child.isBone && bones.push(child.name));
+            console.error(`ERROR: Bone "${boneName}" not found. Available: ${bones.join(", ")}`);
+            return null;
+        }
+
+        object.position.set(...position);
+        object.rotation.set(...rotation);
+        if (Array.isArray(scale)) {
+            object.scale.set(...scale);
+        } else {
+            object.scale.setScalar(scale);
+        }
+        object.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+            }
+        });
+
+        bone.add(object);
+        return object;
+    }
+
+    // Remove an attached object from its bone (e.g. to swap weapons). Returns the object so it can be re-attached.
+    detachFromBone(object) {
+        object.removeFromParent();
+        return object;
+    }
+
     stopAnimations() {
         this.mixer?.stopAllAction();
         this.currentAction = null;
