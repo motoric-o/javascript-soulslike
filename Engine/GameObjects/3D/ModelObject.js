@@ -1,6 +1,14 @@
 // USER
-import { AnimationMixer, LoopOnce, LoopRepeat } from "three";
+import {
+    AdditiveAnimationBlendMode,
+    AnimationMixer,
+    LoopOnce,
+    LoopRepeat,
+    NormalAnimationBlendMode,
+    PropertyBinding,
+} from "three";
 import PhysicalObject from "./PhysicalObject.js";
+import { filterClipByBones } from "../../Util/AnimationBuilder.js";
 
 export default class ModelObject extends PhysicalObject {
     constructor(root) {
@@ -20,38 +28,139 @@ export default class ModelObject extends PhysicalObject {
          * prompt: add an animation loader to ModelObject (AnimationMixer, play with crossfade, play-once with finished callback)
          */
         this.mixer = null;
+        this._mixerBound = false;
         this.actions = new Map();
+        this.overlays = new Map();
         this.currentAction = null;
         this.currentAnimation = null;
         this.onceCallback = null;
     }
 
-    // Create the mixer and one action per clip. Pass the clips from game.Assets.getAnimations(url).
-    setAnimations(clips) {
+    /** AIMOD
+     * prompt: add _ensureMixer, addAnimation, addAnimations, createMaskedAnimation, and multi-layer overlay methods to ModelObject
+     */
+    _ensureMixer() {
         if (this.static) {
             console.error("ERROR: Animations are not supported for static objects!");
-            return this;
+            return false;
         }
 
-        this.mixer = new AnimationMixer(this.root);
-        this.actions.clear();
+        if (!this.mixer) {
+            this.mixer = new AnimationMixer(this.root);
 
+            // Fires when a LoopOnce action ends (base playOnce or LoopOnce overlay)
+            this.mixer.addEventListener("finished", (event) => {
+                if (event.action === this.currentAction && this.onceCallback) {
+                    const callback = this.onceCallback;
+                    this.onceCallback = null;
+                    callback(this);
+                    return;
+                }
+
+                for (const [layer, entry] of this.overlays.entries()) {
+                    if (event.action === entry.action) {
+                        const callback = entry.onFinished;
+                        entry.onFinished = null;
+                        if (callback) callback(this, layer);
+                        break;
+                    }
+                }
+            });
+        }
+
+        if (!this._mixerBound) {
+            this._mixerBound = true;
+            this.bindToStepped((self, dt) => self.mixer.update(dt));
+        }
+
+        return true;
+    }
+
+    // Create the mixer and one action per clip. Pass the clips from game.Assets.getAnimations(url).
+    setAnimations(clips) {
+        if (!this._ensureMixer()) return this;
+
+        this.actions.clear();
+        this.overlays.clear();
+        return this.addAnimations(clips);
+    }
+
+    addAnimation(clip) {
+        if (!this._ensureMixer()) return this;
+        this.actions.set(clip.name, this.mixer.clipAction(clip));
+        return this;
+    }
+
+    addAnimations(clips) {
+        if (!this._ensureMixer()) return this;
         for (const clip of clips) {
             this.actions.set(clip.name, this.mixer.clipAction(clip));
         }
-
-        // Fires when a LoopOnce action ends (used by playOnce)
-        this.mixer.addEventListener("finished", (event) => {
-            if (event.action === this.currentAction && this.onceCallback) {
-                const callback = this.onceCallback;
-                this.onceCallback = null;
-                callback(this);
-            }
-        });
-
-        this.bindToStepped((self, dt) => self.mixer.update(dt));
-
         return this;
+    }
+
+    createMaskedAnimation(sourceName, newName, boneNames, options = {}) {
+        const sourceAction = this.actions.get(sourceName);
+        if (!sourceAction) {
+            console.error(
+                `ERROR: Source animation "${sourceName}" not found. Available: ${this.getAnimationNames().join(", ")}`
+            );
+            return this;
+        }
+        const maskedClip = filterClipByBones(sourceAction.getClip(), boneNames, newName, {
+            ...options,
+            root: options.root ?? this.root,
+        });
+        return this.addAnimation(maskedClip);
+    }
+
+    playOverlay(layer, name, { fadeTime = 0.15, loop = true, weight = 1, additive = false, onFinished = null } = {}) {
+        const next = this.actions.get(name);
+        if (!next) {
+            console.error(`ERROR: Overlay animation "${name}" not found. Available: ${this.getAnimationNames().join(", ")}`);
+            return this;
+        }
+
+        next.blendMode = additive ? AdditiveAnimationBlendMode : NormalAnimationBlendMode;
+        next.reset();
+        next.setLoop(loop ? LoopRepeat : LoopOnce, loop ? Infinity : 1);
+        next.clampWhenFinished = !loop;
+        next.setEffectiveWeight(weight);
+        next.play();
+
+        const prev = this.overlays.get(layer);
+        if (prev && prev.action !== next) {
+            prev.action.crossFadeTo(next, fadeTime, false);
+        } else if (fadeTime > 0) {
+            next.fadeIn(fadeTime);
+        }
+
+        this.overlays.set(layer, { name, action: next, onFinished });
+        return this;
+    }
+
+    stopOverlay(layer, fadeTime = 0.15) {
+        const entry = this.overlays.get(layer);
+        if (!entry) return this;
+
+        if (fadeTime > 0) {
+            entry.action.fadeOut(fadeTime);
+        } else {
+            entry.action.stop();
+        }
+        this.overlays.delete(layer);
+        return this;
+    }
+
+    stopAllOverlays(fadeTime = 0.15) {
+        for (const layer of [...this.overlays.keys()]) {
+            this.stopOverlay(layer, fadeTime);
+        }
+        return this;
+    }
+
+    hasOverlay(layer) {
+        return this.overlays.has(layer);
     }
 
     hasAnimation(name) {
@@ -103,15 +212,26 @@ export default class ModelObject extends PhysicalObject {
     /** AIGEN
      * prompt: add an attachToBone helper so weapons/shields can be held in a character's hand and follow its animations
      */
-    // Find a bone (or any node) by name. Mixamo names work with or without the ":" (three.js strips it on load).
+    // Find a bone (or any node) by its authoring name; matches GLTFLoader's sanitized names.
     getBone(name) {
-        return this.root.getObjectByName(name) ?? this.root.getObjectByName(name.replace(/[:\[\]./]/g, ""));
+        return this.root.getObjectByName(name) ?? this.root.getObjectByName(PropertyBinding.sanitizeNodeName(name));
+    }
+
+    // Return the first matching bone name from a list of candidates, or null.
+    findBone(candidates) {
+        const list = Array.isArray(candidates) ? candidates : [candidates];
+        for (const name of list) {
+            const bone = this.getBone(name);
+            if (bone) return bone.name;
+        }
+        return null;
     }
 
     // Parent `object` (e.g. game.Assets.instantiate("/models/sword.glb")) to a bone, offset in the bone's local space.
     // position: [x, y, z] metres, rotation: [x, y, z] radians (Euler XYZ), scale: number or [x, y, z].
     attachToBone(boneName, object, { position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 } = {}) {
-        const bone = this.getBone(boneName);
+        const resolvedName = Array.isArray(boneName) ? this.findBone(boneName) : boneName;
+        const bone = resolvedName ? this.getBone(resolvedName) : null;
         if (!bone) {
             const bones = [];
             this.root.traverse((child) => child.isBone && bones.push(child.name));
@@ -145,6 +265,7 @@ export default class ModelObject extends PhysicalObject {
 
     stopAnimations() {
         this.mixer?.stopAllAction();
+        this.overlays.clear();
         this.currentAction = null;
         this.currentAnimation = null;
         this.onceCallback = null;

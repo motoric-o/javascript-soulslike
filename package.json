@@ -1,14 +1,14 @@
 {
-  "name": "javascript-game-engine",
+  "name": "javascript-soulslike",
   "version": "1.0.0",
   "description": "A 3D game engine based on ThreeJS and WebGL as the 3D renderer.",
-  "homepage": "https://github.com/motoric-o/javascript-game-engine#readme",
+  "homepage": "https://github.com/motoric-o/javascript-soulslike#readme",
   "bugs": {
-    "url": "https://github.com/motoric-o/javascript-game-engine/issues"
+    "url": "https://github.com/motoric-o/javascript-soulslike/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/motoric-o/javascript-game-engine.git"
+    "url": "git+https://github.com/motoric-o/javascript-soulslike.git"
   },
   "license": "ISC",
   "author": "Rico Dharmawan",

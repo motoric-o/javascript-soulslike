@@ -1,9 +1,10 @@
-// Build a game-ready character from Mixamo FBX files with Blender (headless).
+// Build a game-ready character from FBX files with Blender (headless).
 //
-//   npm run build:character -- Knight              -> public/models/Knight/Knight.glb (+ Knight.blend)
+//   npm run build:character -- TestKnight            -> public/models/TestKnight/TestKnight.glb (+ .blend)
+//   npm run build:character -- Knight --legacy       -> use legacy build_character.py
 //   npm run build:character -- path/to/folder
 //
-// Options for the folder go in its character.json (see tools/blender/build_character.py).
+// Options for the folder go in its character.json (see tools/blender/build_character_rig.py).
 // Blender is found via the BLENDER env var, then `blender` on PATH, then the Microsoft Store install.
 const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
@@ -11,7 +12,10 @@ const os = require("os");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const SCRIPT = path.join(__dirname, "blender", "build_character.py");
+const args = process.argv.slice(2);
+const useLegacy = args.includes("--legacy");
+const targetArg = args.find((a) => !a.startsWith("-"));
+const SCRIPT = path.join(__dirname, "blender", useLegacy ? "build_character.py" : "build_character_rig.py");
 const TIMEOUT_MS = 5 * 60 * 1000;
 
 function fail(msg) {
@@ -44,9 +48,8 @@ function findBlender() {
     fail("Blender not found. Install it or set the BLENDER env var to blender(.exe).");
 }
 
-const arg = process.argv[2];
-if (!arg) fail("usage: npm run build:character -- <FolderInPublicModels | path>");
-const charDir = fs.existsSync(arg) ? path.resolve(arg) : path.join(ROOT, "public", "models", arg);
+if (!targetArg) fail("usage: npm run build:character -- <FolderInPublicModels | path> [--legacy]");
+const charDir = fs.existsSync(targetArg) ? path.resolve(targetArg) : path.join(ROOT, "public", "models", targetArg);
 if (!fs.existsSync(charDir)) fail(`folder not found: ${charDir}`);
 
 const blender = findBlender();
