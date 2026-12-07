@@ -459,7 +459,14 @@ def build():
 
     # 2. Take only the armature action from every clip FBX
     clips = {}
-    for clip, fname in cfg["clips"].items():
+    trim_ends = {}
+    for clip, entry in cfg["clips"].items():
+        if isinstance(entry, dict):
+            fname = entry["file"]
+            if entry.get("trimEnd"):
+                trim_ends[clip] = int(entry["trimEnd"])
+        else:
+            fname = entry
         if fname == cfg["base"] and base_action is not None and base_action not in clips.values():
             act = base_action
         else:
@@ -575,7 +582,10 @@ def build():
         arm.animation_data.action = None
         track = arm.animation_data.nla_tracks.new()
         track.name = name
-        track.strips.new(name, int(act.frame_range[0]), act)
+        strip = track.strips.new(name, int(act.frame_range[0]), act)
+        if name in trim_ends:
+            strip.frame_end = max(strip.frame_start + 1, strip.frame_end - trim_ends[name])
+            log(f"trimmed {name} strip end by {trim_ends[name]} -> ({strip.frame_start}, {strip.frame_end})")
     reset_pose(arm)
     scene.frame_set(1)
 
