@@ -87,6 +87,7 @@ export default class Game {
         this.staticObjects = [];
         
         this.stepped = [];
+        this.renderCallbacks = [];
 
         if (this.settings.audioShortcuts) {
             this.Audio.bindShortcuts(typeof this.settings.audioShortcuts === "object" ? this.settings.audioShortcuts : {});
@@ -220,6 +221,13 @@ export default class Game {
          * prompt: sync cursor UIElement with InputManager every render frame
          */
         this.UIManager.updateCursor(this.Input);
+
+        /** AIGEN
+         * prompt: run per-render-frame callbacks (e.g. camera smoothing) at display refresh rate
+         */
+        for (let bind of this.renderCallbacks) {
+            bind(delta, this.clock);
+        }
 
         // USER
         /** AIMOD

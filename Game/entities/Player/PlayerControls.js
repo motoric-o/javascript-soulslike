@@ -19,8 +19,10 @@ export default class PlayerControls {
 
         this.verticalVelocity = 0;
         this.rollTimer = 0;
+        this.rollStateTimer = 0;
         this.rollElapsed = 0;
         this.rollDir = Vector3(0, 0, 1);
+        this.rollTrail = Vector3(0, 0, 0);
         this.facingYaw = 0;
         this.sprintPivotTimer = 0;
         this.knockback = Vector3(0, 0, 0);
@@ -133,6 +135,7 @@ export default class PlayerControls {
         this.player.setState(STATES.ROLL);
         this.player.setActState(ACT_STATES.IDLE);
         this.rollTimer = this.config.roll.moveDuration;
+        this.rollStateTimer = this.config.roll.stateDuration;
         this.rollElapsed = 0;
 
         if (moveDir.lengthSq() > 0) {
@@ -225,8 +228,29 @@ export default class PlayerControls {
             if (this.rollTimer > 0) {
                 this.rollTimer -= dt;
                 velocity.copy(this.rollDir).multiplyScalar(this.config.roll.speed);
+            } else if (this.rollStateTimer > 0) {
+                const fadeWindow = Math.max(0.05, (this.config.roll.stateDuration ?? 0.55) - this.config.roll.moveDuration);
+                const t = Math.max(0, Math.min(1, this.rollStateTimer / fadeWindow));
+                velocity.copy(this.rollDir).multiplyScalar(this.config.roll.speed * (0.2 + 0.35 * t));
+            }
+            if (this.rollStateTimer > 0) {
+                this.rollStateTimer -= dt;
+                if (this.rollStateTimer <= 0) {
+                    this.rollTrail.copy(this.rollDir).multiplyScalar(this.config.roll.speed * 0.25);
+                    this.player.invulnerable = false;
+                    this.player.setState(STATES.IDLE);
+                }
             }
             return velocity;
+        }
+
+        if (this.rollTrail.lengthSq() > 0.001) {
+            this.rollTrail.multiplyScalar(Math.exp(-10.0 * dt));
+            if (moveDir.lengthSq() === 0) {
+                velocity.copy(this.rollTrail);
+            }
+        } else {
+            this.rollTrail.set(0, 0, 0);
         }
 
         if (this.player.canMove() && moveDir.lengthSq() > 0) {
@@ -329,15 +353,18 @@ export default class PlayerControls {
         const blocking = this.player.actState === ACT_STATES.BLOCK;
         const healing = this.player.actState === ACT_STATES.HEALING;
         const useLower = (blocking || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        const fromRecovery = m.currentAnimation === "Roll" || m.currentAnimation === "SprintPivot";
+        const moveFade = fromRecovery ? 0.25 : 0.12;
+        const idleFade = fromRecovery ? 0.25 : 0.15;
 
         if (this.player.state === STATES.SPRINT) {
-            m.play("Sprint", 0.12);
+            m.play("Sprint", moveFade);
         } else if (this.player.state === STATES.JOG) {
-            m.play(useLower && m.hasAnimation("Jog_Lower") ? "Jog_Lower" : (m.hasAnimation("Jog") ? "Jog" : "Walk"), 0.12);
+            m.play(useLower && m.hasAnimation("Jog_Lower") ? "Jog_Lower" : (m.hasAnimation("Jog") ? "Jog" : "Walk"), moveFade);
         } else if (this.player.state === STATES.WALK) {
-            m.play(useLower ? "Walk_Lower" : (m.hasAnimation("Walk") ? "Walk" : "Jog"), 0.12);
+            m.play(useLower ? "Walk_Lower" : (m.hasAnimation("Walk") ? "Walk" : "Jog"), moveFade);
         } else {
-            m.play(useLower ? "Idle_Lower" : "Idle", 0.15);
+            m.play(useLower ? "Idle_Lower" : "Idle", idleFade);
         }
 
         if (blocking && m.hasAnimation("Block_Upper")) {

@@ -1,11 +1,12 @@
 {
     "gameplay": {
         "fov": 70,
-        "distance": 5.5,
-        "heightOffset": 1.4,
+        "distance": 4.2,
+        "heightOffset": 1.15,
         "sensitivity": 0.004,
-        "minPitch": -1.35,
-        "maxPitch": 1.35
+        "minPitch": 0.08,
+        "maxPitch": 1.35,
+        "followSmoothing": 5
     },
     "cutscene": {
         "fov": 60,

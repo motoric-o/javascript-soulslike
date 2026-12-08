@@ -14,6 +14,7 @@ export default class CameraController {
         this.yaw = 0;
         this.pitch = 0.35;
         this.zoom = config.gameplay.distance;
+        this.smoothedPivot = null;
     }
 
     setTarget(target) {
@@ -66,21 +67,28 @@ export default class CameraController {
             this.pitch = clamp(this.pitch + delta.y * cfg.sensitivity, cfg.minPitch, cfg.maxPitch);
         }
 
+        const followAlpha = 1 - Math.exp(-(cfg.followSmoothing) * dt);
+        if (!this.smoothedPivot) {
+            this.smoothedPivot = pivot.clone();
+        } else {
+            this.smoothedPivot.lerp(pivot, followAlpha);
+        }
+
         const offsetX = this.zoom * Math.cos(this.pitch) * Math.sin(this.yaw);
         const offsetY = this.zoom * Math.sin(this.pitch);
         const offsetZ = this.zoom * Math.cos(this.pitch) * Math.cos(this.yaw);
 
-        const pos = pivot.clone().add(Vector3(offsetX, offsetY, offsetZ));
-        const rayDir = pos.clone().sub(pivot).normalize();
-        const hit = game.Physics?.raycast(pivot, rayDir, this.zoom, this.target);
+        const pos = this.smoothedPivot.clone().add(Vector3(offsetX, offsetY, offsetZ));
+        const rayDir = pos.clone().sub(this.smoothedPivot).normalize();
+        const hit = game.Physics?.raycast(this.smoothedPivot, rayDir, this.zoom, this.target);
         if (hit) {
-            pos.copy(pivot).addScaledVector(rayDir, Math.max(0.4, hit.distance - 0.2));
+            pos.copy(this.smoothedPivot).addScaledVector(rayDir, Math.max(0.4, hit.distance - 0.2));
         }
         pos.y = Math.max(pos.y, targetPos.y + 0.15);
 
         const lookTarget = (this.lockTarget && !this.lockTarget.destroyed)
-            ? pivot.clone().lerp(this.lockTarget.getPosition().clone().add(Vector3(0, cfg.heightOffset, 0)), 0.35)
-            : pivot;
+            ? this.smoothedPivot.clone().lerp(this.lockTarget.getPosition().clone().add(Vector3(0, cfg.heightOffset, 0)), 0.35)
+            : this.smoothedPivot;
 
         this.camera.root.position.copy(pos);
         this.camera.lookAt(lookTarget);
