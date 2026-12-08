@@ -87,6 +87,7 @@ export default class Game {
         this.staticObjects = [];
         
         this.stepped = [];
+        this.renderCallbacks = [];
 
         if (this.settings.audioShortcuts) {
             this.Audio.bindShortcuts(typeof this.settings.audioShortcuts === "object" ? this.settings.audioShortcuts : {});
@@ -136,12 +137,33 @@ export default class Game {
             return;
         }
 
-        let delta = Math.min((timestamp - this.previous) / 1000, this.settings.maxDt);
+        let delta = Math.max(0, Math.min((timestamp - this.previous) / 1000, this.settings.maxDt));
         this.previous = timestamp;
 
         this.accumulated += delta;
 
         while (this.accumulated >= this.settings.tickRate) {
+            /** AIGEN
+             * prompt: restore un-interpolated physics transform and snapshot previous transform before fixed tick
+             */
+            for (let object of this.dynamicObjects) {
+                if (object.root?.isObject3D && object.rigidBody) {
+                    if (object._currPos) {
+                        object.root.position.copy(object._currPos);
+                        object.root.quaternion.copy(object._currQuat);
+                    }
+                    if (!object._prevPos) {
+                        object._prevPos = object.root.position.clone();
+                        object._currPos = object.root.position.clone();
+                        object._prevQuat = object.root.quaternion.clone();
+                        object._currQuat = object.root.quaternion.clone();
+                    } else {
+                        object._prevPos.copy(object.root.position);
+                        object._prevQuat.copy(object.root.quaternion);
+                    }
+                }
+            }
+
             // Check if object is destroyed and update objects
             for (let i = this.dynamicObjects.length - 1; i >= 0; i--) {
                 const object = this.dynamicObjects[i];
@@ -207,6 +229,16 @@ export default class Game {
                 this.stepObjectTree(object, this.settings.tickRate);
             }
 
+            /** AIGEN
+             * prompt: snapshot current physics transform after fixed tick for render interpolation
+             */
+            for (let object of this.dynamicObjects) {
+                if (object.root?.isObject3D && object.rigidBody && object._currPos) {
+                    object._currPos.copy(object.root.position);
+                    object._currQuat.copy(object.root.quaternion);
+                }
+            }
+
             // USER
             this.Input.update();
 
@@ -220,6 +252,26 @@ export default class Game {
          * prompt: sync cursor UIElement with InputManager every render frame
          */
         this.UIManager.updateCursor(this.Input);
+
+        /** AIGEN
+         * prompt: interpolate dynamic physics transforms by fixed-step alpha and update AnimationMixers at full display refresh rate
+         */
+        const alpha = Math.max(0, Math.min(1, this.accumulated / this.settings.tickRate));
+        for (let object of this.dynamicObjects) {
+            if (object.root?.isObject3D && object.rigidBody && object._prevPos && object._currPos) {
+                object.root.position.lerpVectors(object._prevPos, object._currPos, alpha);
+                object.root.quaternion.slerpQuaternions(object._prevQuat, object._currQuat, alpha);
+            }
+            this.updateVisualTree(object, delta);
+        }
+
+        /** AIGEN
+         * prompt: run per-render-frame callbacks (e.g. camera smoothing) at display refresh rate
+         */
+        for (let bind of this.renderCallbacks) {
+            bind(delta, this.clock);
+        }
+        this.Input.endFrame();
 
         // USER
         /** AIMOD
@@ -248,6 +300,25 @@ export default class Game {
         if (obj.children?.length > 0) {
             for (let child of obj.children) {
                 this.stepObjectTree(child, dt);
+            }
+        }
+    }
+
+    /** AIGEN
+     * prompt: update purely visual components (AnimationMixer) once per render frame for smooth high-refresh-rate playback
+     */
+    updateVisualTree(obj, delta) {
+        if (!obj || obj.destroyed || !obj.enabled) {
+            return;
+        }
+
+        if (obj.mixer) {
+            obj.mixer.update(delta);
+        }
+
+        if (obj.children?.length > 0) {
+            for (let child of obj.children) {
+                this.updateVisualTree(child, delta);
             }
         }
     }

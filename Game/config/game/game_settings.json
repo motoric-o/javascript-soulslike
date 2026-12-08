@@ -1,0 +1,18 @@
+{
+  "input": {
+    "mode": "kbm",
+    "gamepadDeadzone": 0.15
+  },
+  "audio": {
+    "master": 1.0,
+    "bgm": 0.8,
+    "sfx": 1.0,
+    "voice": 1.0,
+    "muted": false
+  },
+  "graphics": {
+    "bloom": true,
+    "vignette": true,
+    "debug": false
+  }
+}
