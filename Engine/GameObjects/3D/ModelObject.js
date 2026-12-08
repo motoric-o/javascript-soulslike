@@ -68,10 +68,8 @@ export default class ModelObject extends PhysicalObject {
             });
         }
 
-        if (!this._mixerBound) {
-            this._mixerBound = true;
-            this.bindToStepped((self, dt) => self.mixer.update(dt));
-        }
+        // AIMOD: mixer.update(delta) is driven per render frame in Engine/Game.js so skeletal animations run at full monitor refresh rate (e.g. 240Hz) instead of 60Hz fixed step
+        this._mixerBound = true;
 
         return true;
     }

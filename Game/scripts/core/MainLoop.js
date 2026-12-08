@@ -35,6 +35,9 @@ export async function startMainLoop(sceneName = "greybox") {
         }
 
         player.controls.update(dt);
+    });
+
+    game.renderCallbacks.push((dt) => {
         cameraController.update(dt);
     });
 

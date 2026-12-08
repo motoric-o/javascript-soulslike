@@ -310,33 +310,45 @@ export default class PlayerControls {
     }
 
     /** AIGEN
-     * prompt: apply Rapier CharacterController movement with gravity, knockback decay, and EXCLUDE_SENSORS (8)
+     * prompt: apply Rapier CharacterController movement with 2-pass horizontal/vertical split (prevents Rapier GJK/EPA flat-floor freeze), gravity, knockback decay, and EXCLUDE_SENSORS (8)
      */
     applyPhysics(dt, velocity) {
         const model = this.player.model;
         const cc = this.player.cc;
-
-        if (cc.grounded && this.verticalVelocity < 0) {
-            this.verticalVelocity = -0.5;
-        }
-        this.verticalVelocity += this.config.movement.gravity * dt;
 
         const totalX = velocity.x + this.knockback.x;
         const totalZ = velocity.z + this.knockback.z;
         const decay = Math.exp(-(this.config.movement.knockbackDecay ?? 10.0) * dt);
         this.knockback.multiplyScalar(decay);
 
-        const desired = {
-            x: totalX * dt,
-            y: this.verticalVelocity * dt,
-            z: totalZ * dt,
-        };
-
+        // 1. Horizontal pass with y = 0 avoids Rapier's capsule-on-cuboid GJK/EPA zero-TOI freeze
         // 8 = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
-        cc.controller.computeColliderMovement(model.collider, desired, 8);
-        const delta = cc.controller.computedMovement();
+        cc.controller.computeColliderMovement(model.collider, {
+            x: totalX * dt,
+            y: 0,
+            z: totalZ * dt,
+        }, 8);
+        const hMove = cc.controller.computedMovement();
+        let dy = hMove.y;
+
+        // 2. Vertical pass only when airborne or moving upward (snapToGround handles flat/slope grounding)
+        if (cc.grounded && this.verticalVelocity <= 0) {
+            this.verticalVelocity = 0;
+        } else {
+            this.verticalVelocity += this.config.movement.gravity * dt;
+            cc.controller.computeColliderMovement(model.collider, {
+                x: 0,
+                y: this.verticalVelocity * dt,
+                z: 0,
+            }, 8);
+            dy += cc.controller.computedMovement().y;
+            if (cc.grounded && this.verticalVelocity < 0) {
+                this.verticalVelocity = 0;
+            }
+        }
+
         const pos = model.getPosition();
-        model.setPosition(pos.x + delta.x, pos.y + delta.y, pos.z + delta.z);
+        model.setPosition(pos.x + hMove.x, pos.y + dy, pos.z + hMove.z);
     }
 
     /** AIGEN

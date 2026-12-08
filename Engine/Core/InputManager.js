@@ -208,16 +208,22 @@ export default class InputManager {
     }
 
     /** AIMOD
-     * prompt: clear transient gamepad pressed/released buffers on tick end
+     * prompt: clear transient gamepad pressed/released buffers on tick end; move mouseDelta/wheelDelta clearing to endFrame() for render-rate camera look
      */
     update() {
-        this.mouseDelta.set(0, 0);
         this.keysPressed.length = 0;
         this.keysReleased.length = 0;
         this.mouseButtonsPressed.length = 0;
         this.mouseButtonReleased.length = 0;
         this.buttonsPressed.clear();
         this.buttonsReleased.clear();
+    }
+
+    /** AIGEN
+     * prompt: clear render-rate mouseDelta and wheelDelta once per requestAnimationFrame
+     */
+    endFrame() {
+        this.mouseDelta.set(0, 0);
         this.wheelDelta = 0;
     }
 
