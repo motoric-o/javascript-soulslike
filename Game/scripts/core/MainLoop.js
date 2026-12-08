@@ -1,0 +1,52 @@
+/** AIGEN
+ * prompt: create MainLoop.js to orchestrate scene creation, player spawning, camera controller, and per-frame updates
+ */
+import playerConfig from "../../config/player/config.json";
+import Player from "../../entities/Player/Player.js";
+import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
+import { Vector3 } from "../../../Engine/Util/Math.js";
+import CameraController from "../camera/CameraController.js";
+import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
+import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
+
+export let player = null;
+export let cameraController = null;
+export let activeScene = null;
+
+export async function startMainLoop(sceneName = "greybox") {
+    showLoadingScreen("Loading...");
+    await loadAssets([playerConfig.model.url]);
+
+    const scene = createGreyboxScene();
+    activeScene = scene;
+    game.Scene.addScene(scene);
+
+    player = await Player.spawn(scene, Vector3(0, 0.2, 0));
+    cameraController = new CameraController(scene.camera, player.model);
+    player.setCameraController(cameraController);
+
+    scene.bindToUpdate((dt) => {
+        if (game.Input.isKeyPressed("h")) {
+            game.Debug.toggle();
+        }
+        if (game.Input.isKeyPressed("l")) {
+            game.Input.setCursorLocked(!game.Input.cursorLocked);
+            game.UIManager.setCursorVisible(!game.UIManager.cursorVisible);
+        }
+
+        player.controls.update(dt);
+        cameraController.update(dt);
+    });
+
+    setInputContext(INPUT_CONTEXTS.GAMEPLAY);
+    game.Scene.enterScene(scene.name, game);
+    hideLoadingScreen();
+
+    // Lock cursor on canvas click during gameplay so mouse-look works without holding any button
+    game.renderer.domElement.addEventListener("click", () => {
+        if (game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY) && !game.Input.cursorLocked) {
+            game.Input.setCursorLocked(true);
+            game.UIManager.setCursorVisible(false);
+        }
+    });
+}

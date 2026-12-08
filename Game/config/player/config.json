@@ -1,0 +1,37 @@
+{
+  "model": { "url": "/models/Orin/Orin.glb", "height": 1.8, "colliderRadius": 0.4 },
+  "movement": {
+    "walkSpeed": 2.8,
+    "jogSpeed": 5.5,
+    "sprintSpeed": 9.0,
+    "blockSpeedMultiplier": 0.55,
+    "healSpeedMultiplier": 0.45,
+    "turnSpeed": 12.0,
+    "walkStickThreshold": 0.5,
+    "sprintHoldThreshold": 0.5,
+    "knockbackDecay": 10.0,
+    "gravity": -22.0
+  },
+  "stamina": {
+    "regenRate": 25,
+    "sprintDrainPerSec": 18,
+    "rollCost": 22,
+    "rollRegenDelay": 0.8,
+    "lightAttackCost": 18,
+    "attackRegenDelay": 0.5,
+    "heavyAttackCost": 32,
+    "strongAttackRegenDelay": 0.8,
+    "parryCost": 15,
+    "parryRegenDelay": 0.5
+  },
+  "roll": {
+    "speed": 7.0,
+    "moveDuration": 0.35,
+    "iFrameStart": 0.05,
+    "iFrameEnd": 0.32
+  },
+  "heal": {
+    "amount": 40,
+    "duration": 0.9
+  }
+}

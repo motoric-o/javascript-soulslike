@@ -1,0 +1,14 @@
+{
+  "name": "Orin",
+  "base": "Orin-Rig.fbx",
+  "clips": {
+    "Idle": "../../animations/Idle.fbx",
+    "Jog": "../../animations/Jog.fbx",
+    "Sprint": { "file": "../../animations/Sprint.fbx", "trimEnd": 1 },
+    "Roll": "../../animations/Roll.fbx",
+    "Walk": "../../animations/Walk.fbx"
+  },
+  "height": 1.8,
+  "idle": null,
+  "alpha": "opaque"
+}

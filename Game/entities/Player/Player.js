@@ -1,0 +1,254 @@
+// USER
+import Character, { STATES, ACT_STATES, NON_SR_STATES } from "../Character.js";
+import PlayerControls from "./PlayerControls.js";
+/** AIMOD
+ * prompt: fix default_config.json import path, remove unused Velocity child, and add fallback pose clips + camera setter
+ */
+import * as THREE from "three";
+import default_config from "../../config/character/default_config.json";
+import playerConfig from "../../config/player/config.json";
+import ModelObject from "../../../Engine/GameObjects/3D/ModelObject.js";
+import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
+import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.js";
+import { Vector3 } from "../../../Engine/Util/Math.js";
+import { game } from "../../scripts/Game.js";
+
+// USER
+export const PLAYER_STATES = Object.freeze({
+    ...STATES,
+    HEALING: "healing",
+    BONFIRE_REST: "bonfire_rest",
+});
+
+export default class Player extends Character {
+    /** AIMOD
+     * prompt: accept optional cameraController, remove Velocity child, and register fallback pose clips when model is attached
+     */
+    constructor(name, stats = default_config, model = null, cc = null, cameraController = null) {
+        super(name, stats, model, cc);
+
+        this.controls = new PlayerControls(this, cameraController);
+        if (this.model) {
+            this.registerFallbackAnimations();
+        }
+    }
+
+    /** AIGEN
+     * prompt: wire cameraController to PlayerControls and register temporary hardcoded pose clips for combat/block/heal
+     */
+    setCameraController(cameraController) {
+        this.controls.setCameraController(cameraController);
+        return this;
+    }
+
+    attachModel(model, cc = null) {
+        super.attachModel(model, cc);
+        if (this.model) {
+            this.registerFallbackAnimations();
+        }
+        return this;
+    }
+
+    registerFallbackAnimations() {
+        const m = this.model;
+        if (!m || !m.root) return;
+
+        // Masked lower-body locomotion for upper-body overlays (Block / Heal)
+        if (m.hasAnimation("Jog") && !m.hasAnimation("Jog_Lower")) {
+            m.createMaskedAnimation("Jog", "Jog_Lower", R15_MASKS.UPPER_BODY, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+        if (m.hasAnimation("Walk") && !m.hasAnimation("Walk_Lower")) {
+            m.createMaskedAnimation("Walk", "Walk_Lower", R15_MASKS.UPPER_BODY, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+        if (m.hasAnimation("Idle") && !m.hasAnimation("Idle_Lower")) {
+            m.createMaskedAnimation("Idle", "Idle_Lower", R15_MASKS.UPPER_BODY, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+
+        const fallbacks = [];
+        if (!m.hasAnimation("Block_Upper")) {
+            fallbacks.push(makePoseClip("Block_Upper", {
+                UpperTorso: [{ time: 0, rot: [0, -15, 0] }],
+                LeftUpperArm: [{ time: 0, rot: [-65, 35, 0] }],
+                LeftLowerArm: [{ time: 0, rot: [-45, 0, 0] }],
+                RightUpperArm: [{ time: 0, rot: [-20, -10, 15] }],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Heal_Upper")) {
+            fallbacks.push(makePoseClip("Heal_Upper", {
+                RightUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.25, rot: [-95, 20, -15] },
+                    { time: 0.65, rot: [-105, 25, -15] },
+                    { time: 0.9, rot: [0, 0, 0] },
+                ],
+                RightLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.25, rot: [-60, 0, 0] },
+                    { time: 0.65, rot: [-65, 0, 0] },
+                    { time: 0.9, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("SwordSeq1")) {
+            fallbacks.push(makePoseClip("SwordSeq1", {
+                UpperTorso: [
+                    { time: 0, rot: [0, 20, 0] },
+                    { time: 0.18, rot: [10, -35, 0] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [-40, -25, 20] },
+                    { time: 0.18, rot: [-85, 35, -15] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("HeavyAttack")) {
+            fallbacks.push(makePoseClip("HeavyAttack", {
+                UpperTorso: [
+                    { time: 0, rot: [-10, 30, 0] },
+                    { time: 0.35, rot: [22, -40, 0] },
+                    { time: 0.7, rot: [0, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [-120, -15, 10] },
+                    { time: 0.35, rot: [-35, 35, -20] },
+                    { time: 0.7, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Parry")) {
+            fallbacks.push(makePoseClip("Parry", {
+                UpperTorso: [
+                    { time: 0, rot: [0, -10, 0] },
+                    { time: 0.15, rot: [0, 30, 0] },
+                    { time: 0.38, rot: [0, 0, 0] },
+                ],
+                LeftUpperArm: [
+                    { time: 0, rot: [-55, 25, 0] },
+                    { time: 0.15, rot: [-75, -35, -20] },
+                    { time: 0.38, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("SprintPivot")) {
+            fallbacks.push(makePoseClip("SprintPivot", {
+                LowerTorso: [
+                    { time: 0, pos: [0, 0, 0], rot: [-10, 0, 0] },
+                    { time: 0.08, pos: [0, -0.09, 0], rot: [-20, 0, 0] },
+                    { time: 0.14, pos: [0, -0.14, 0], rot: [-24, 0, 0] },
+                    { time: 0.3, pos: [0, -0.14, 0], rot: [-24, 0, 0] },
+                ],
+                UpperTorso: [
+                    { time: 0, rot: [-12, 0, 0] },
+                    { time: 0.08, rot: [-25, 0, 0] },
+                    { time: 0.14, rot: [-32, 0, 0] },
+                    { time: 0.3, rot: [-32, 0, 0] },
+                ],
+                RightUpperLeg: [
+                    { time: 0, rot: [-25, 0, 0] },
+                    { time: 0.1, rot: [-55, 0, 0] },
+                    { time: 0.22, rot: [-75, 0, 0] },
+                    { time: 0.3, rot: [-75, 0, 0] },
+                ],
+                RightLowerLeg: [
+                    { time: 0, rot: [25, 0, 0] },
+                    { time: 0.1, rot: [55, 0, 0] },
+                    { time: 0.22, rot: [75, 0, 0] },
+                    { time: 0.3, rot: [75, 0, 0] },
+                ],
+                LeftUpperLeg: [
+                    { time: 0, rot: [15, 0, 0] },
+                    { time: 0.1, rot: [30, 0, 0] },
+                    { time: 0.22, rot: [42, 0, 0] },
+                    { time: 0.3, rot: [42, 0, 0] },
+                ],
+                LeftLowerLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.1, rot: [5, 0, 0] },
+                    { time: 0.22, rot: [5, 0, 0] },
+                    { time: 0.3, rot: [5, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+
+        if (fallbacks.length > 0) {
+            m.addAnimations(fallbacks);
+        }
+    }
+
+    // USER
+    canRoll() {
+        return [STATES.IDLE, STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.state) && [ACT_STATES.IDLE, ACT_STATES.BLOCK].includes(this.actState);
+    }
+
+    updateStamina(dt, regenRate = 25) {
+        if (NON_SR_STATES.includes(this.state) || NON_SR_STATES.includes(this.actState)) {
+            return;
+        }
+
+        if (this.staminaRegenDelay > 0) {
+            this.staminaRegenDelay -= dt;
+            return;
+        }
+
+        const rate = (this.actState == ACT_STATES.BLOCK) ? regenRate / 2 : regenRate;
+        this.stamina = Math.min(this.stats.maxStamina, this.stamina + rate * dt);
+
+        if (this.stamina/this.stats.maxStamina >= 0.8) {
+            this.staminaExhausted = false;
+        }
+    }
+
+    /** AIGEN
+     * prompt: add static Player.spawn helper to instantiate Orin, scale to height, attach capsule + CharacterController, and add to scene
+     */
+    static async spawn(scene, spawnPos = Vector3(0, 0.2, 0), config = playerConfig) {
+        const { url, height = 1.8, colliderRadius = 0.4 } = config.model;
+        const root = await game.Assets.instantiate(url);
+
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        root.traverse((child) => {
+            if (child.isSkinnedMesh) {
+                child.geometry.computeBoundingBox();
+                box.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld));
+            }
+        });
+        if (box.isEmpty()) box.setFromObject(root);
+        const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
+        root.scale.setScalar(height / rawHeight);
+
+        const model = new ModelObject(root);
+        model.setColliderShape("capsule", {
+            halfHeight: Math.max(height / 2 - colliderRadius, 0.05),
+            radius: colliderRadius,
+            offset: { x: 0, y: height / 2, z: 0 },
+        });
+        model.setAnimations(await game.Assets.getAnimations(url));
+
+        const cc = new CharacterController("PlayerCC")
+            .setOffset(0.02)
+            .setMaxSlopeClimbAngle((45 * Math.PI) / 180)
+            .setMinSlopeSlideAngle((30 * Math.PI) / 180)
+            .setAutoStep(0.4, 0.25, true)
+            .setSnapToGround(0.35)
+            .setApplyImpulsesToDynamicBodies(true);
+
+        model.addChild(cc);
+        model.setPosition(spawnPos.x, spawnPos.y, spawnPos.z);
+        scene.addObject(model);
+        model.play("Idle");
+
+        return new Player("Orin", default_config, model, cc);
+    }
+}

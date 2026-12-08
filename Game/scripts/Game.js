@@ -1,0 +1,137 @@
+// USER
+import defaultKeybinds from "../config/game/game_keybinds.json";
+/** AIGEN
+ * prompt: import default game_settings.json for Game holder
+ */
+import defaultSettings from "../config/game/game_settings.json";
+import gameConfig from "../config/game/config.json";
+import EngineGame from "../../Engine/Game.js";
+import { startMainLoop } from "./core/MainLoop.js";
+import { startMainMenu } from "./core/MainMenu.js";
+
+// USER
+export let game = null;
+
+/** AIGEN
+ * prompt: hold active merged game settings and keybinds
+ */
+export let settings = structuredClone(defaultSettings);
+export let keybinds = structuredClone(defaultKeybinds);
+
+/** AIGEN
+ * prompt: add INPUT_CONTEXTS enum and input context stack helpers to block/switch inputs cleanly
+ */
+export const INPUT_CONTEXTS = Object.freeze({
+    GAMEPLAY: "gameplay",
+    MENU: "menu",
+    BONFIRE: "bonfire",
+    CUTSCENE: "cutscene",
+    DEAD: "dead",
+});
+
+/** AIMOD
+ * prompt: load saved game_settings and game_keybinds and apply them when setting the Game instance
+ */
+export function setGame(instance) {
+    game = instance;
+    const saved = game.Saves?.loadSettings(null);
+    applySettings(saved?.settings ?? defaultSettings);
+    bindKeybinds(saved?.keybinds ?? defaultKeybinds);
+    return game;
+}
+
+/** AIGEN
+ * prompt: apply game_settings.json values to InputManager, AudioManager, and DebugManager
+ */
+export function applySettings(nextSettings = defaultSettings) {
+    settings = {
+        input: { ...defaultSettings.input, ...nextSettings?.input },
+        audio: { ...defaultSettings.audio, ...nextSettings?.audio },
+        graphics: { ...defaultSettings.graphics, ...nextSettings?.graphics },
+    };
+    if (!game) return settings;
+
+    game.Input.setInputMode(settings.input.mode);
+    game.Input.setGamepadDeadzone(settings.input.gamepadDeadzone);
+
+    game.Audio.setMasterVolume(settings.audio.master);
+    game.Audio.setChannelVolume("bgm", settings.audio.bgm);
+    game.Audio.setChannelVolume("sfx", settings.audio.sfx);
+    game.Audio.setChannelVolume("voice", settings.audio.voice);
+    game.Audio.setMuted(settings.audio.muted);
+
+    if (game.Debug && typeof game.Debug.setEnabled === "function") {
+        game.Debug.setEnabled(Boolean(settings.graphics.debug));
+    }
+
+    return settings;
+}
+
+/** AIMOD
+ * prompt: bind keybinds using the exact InputManager.bindAction({ keys, mouseButtons, buttons }) schema
+ */
+export function bindKeybinds(nextKeybinds = defaultKeybinds) {
+    keybinds = { ...defaultKeybinds, ...nextKeybinds };
+    if (!game) return keybinds;
+
+    for (const [action, binding] of Object.entries(keybinds)) {
+        game.Input.bindAction(action, {
+            keys: binding?.keys ?? [],
+            mouseButtons: binding?.mouseButtons ?? [],
+            buttons: binding?.buttons ?? [],
+        });
+    }
+    return keybinds;
+}
+
+/** AIGEN
+ * prompt: persist current settings and keybinds through SaveManager
+ */
+export function saveGameSettings() {
+    if (!game?.Saves) return false;
+    return game.Saves.saveSettings({ settings, keybinds });
+}
+
+export function pushInputContext(context) {
+    if (!game?.Input) return;
+    game.Input.pushContext(context);
+}
+
+export function popInputContext() {
+    if (!game?.Input) return;
+    game.Input.popContext();
+}
+
+export function setInputContext(context) {
+    if (!game?.Input) return;
+    game.Input.setContext(context);
+}
+
+export function getInputContext() {
+    return game?.Input?.getActiveContext() ?? INPUT_CONTEXTS.GAMEPLAY;
+}
+
+/** AIGEN
+ * prompt: boot EngineGame, load settings/keybinds, and dispatch to MainLoop or MainMenu based on game/config.json
+ */
+export async function startGame() {
+    const instance = new EngineGame({
+        clearColor: Number(gameConfig.clearColor ?? 0x16162a),
+        savePrefix: gameConfig.savePrefix ?? "soulslike_",
+        inputMode: settings.input.mode,
+        debug: Boolean(settings.graphics.debug),
+    });
+
+    setGame(instance);
+    await game.init();
+
+    const defaultScene = gameConfig.defaultScene ?? "greybox";
+    if (gameConfig.startInMenu) {
+        await startMainMenu(() => startMainLoop(defaultScene));
+    } else {
+        await startMainLoop(defaultScene);
+    }
+
+    game.start();
+    return game;
+}

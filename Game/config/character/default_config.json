@@ -1,0 +1,10 @@
+{
+    "maxHealth": 100,
+    "maxStamina": 100,
+    "levels": {
+        "vigor": 10,
+        "vitality": 10,
+        "strength": 10,
+        "dexterity": 10
+    }
+}

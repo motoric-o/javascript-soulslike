@@ -1,0 +1,88 @@
+// USER
+import { game } from "../Game.js";
+import cameraConfig from "../../config/camera/config.json";
+import { clamp, Vector3 } from "../../../Engine/Util/Math.js";
+
+export default class CameraController {
+    // USER
+    constructor(camera, target = null, config = cameraConfig) {
+        this.camera = camera;
+        this.target = target;
+        this.lockTarget = null;
+        this.config = config;
+
+        this.yaw = 0;
+        this.pitch = 0.35;
+        this.zoom = config.gameplay.distance;
+    }
+
+    setTarget(target) {
+        this.target = target;
+        
+        return this;
+    }
+
+    setLockTarget(target) {
+        this.lockTarget = target;
+    }
+
+    /** AIGEN
+     * prompt: add getYaw, getForward, getRight helpers and lockTarget camera framing
+     */
+    getYaw() {
+        return this.yaw;
+    }
+
+    getForward() {
+        return Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    }
+
+    getRight() {
+        return Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    }
+
+    /** AIMOD
+     * prompt: add lockTarget camera framing and fix cutscene guard + pivot mutation in update()
+     */
+    update(dt) {
+        if (game.Cutscene.isPlaying || !this.target) {
+            return;
+        }
+
+        const cfg = this.config.gameplay;
+        const input = game.Input;
+        const targetPos = this.target.getPosition();
+        const pivot = targetPos.clone().add(Vector3(0, cfg.heightOffset, 0));
+
+        if (this.lockTarget && !this.lockTarget.destroyed) {
+            const lockPos = this.lockTarget.getPosition();
+            const targetYaw = Math.atan2(targetPos.x - lockPos.x, targetPos.z - lockPos.z);
+            const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
+            this.yaw += diff * Math.min(1, dt * 10);
+            this.pitch = clamp(this.pitch, cfg.minPitch, cfg.maxPitch);
+        } else if (input.cursorLocked) {
+            const delta = input.getMouseDelta();
+            this.yaw -= delta.x * cfg.sensitivity;
+            this.pitch = clamp(this.pitch + delta.y * cfg.sensitivity, cfg.minPitch, cfg.maxPitch);
+        }
+
+        const offsetX = this.zoom * Math.cos(this.pitch) * Math.sin(this.yaw);
+        const offsetY = this.zoom * Math.sin(this.pitch);
+        const offsetZ = this.zoom * Math.cos(this.pitch) * Math.cos(this.yaw);
+
+        const pos = pivot.clone().add(Vector3(offsetX, offsetY, offsetZ));
+        const rayDir = pos.clone().sub(pivot).normalize();
+        const hit = game.Physics?.raycast(pivot, rayDir, this.zoom, this.target);
+        if (hit) {
+            pos.copy(pivot).addScaledVector(rayDir, Math.max(0.4, hit.distance - 0.2));
+        }
+        pos.y = Math.max(pos.y, targetPos.y + 0.15);
+
+        const lookTarget = (this.lockTarget && !this.lockTarget.destroyed)
+            ? pivot.clone().lerp(this.lockTarget.getPosition().clone().add(Vector3(0, cfg.heightOffset, 0)), 0.35)
+            : pivot;
+
+        this.camera.root.position.copy(pos);
+        this.camera.lookAt(lookTarget);
+    }
+}
