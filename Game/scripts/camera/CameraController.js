@@ -15,6 +15,14 @@ export default class CameraController {
         this.pitch = 0.35;
         this.zoom = config.gameplay.distance;
         this.smoothedPivot = null;
+        this.resetTargetYaw = null;
+        this.prevTargetPos = null;
+
+        game.Input?.onActionPressed("lockOn", () => {
+            if (!this.lockTarget || this.lockTarget.destroyed) {
+                this.resetBehindTarget();
+            }
+        });
     }
 
     setTarget(target) {
@@ -42,6 +50,15 @@ export default class CameraController {
         return Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     }
 
+    /** AIGEN
+     * prompt: smoothly reset camera behind target's facing direction
+     */
+    resetBehindTarget() {
+        if (!this.target) return;
+        const forward = Vector3(0, 0, 1).applyQuaternion(this.target.root.quaternion);
+        this.resetTargetYaw = Math.atan2(-forward.x, -forward.z);
+    }
+
     /** AIMOD
      * prompt: add lockTarget camera framing and fix cutscene guard + pivot mutation in update()
      */
@@ -61,16 +78,52 @@ export default class CameraController {
             const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
             this.yaw += diff * Math.min(1, dt * 10);
             this.pitch = clamp(this.pitch, cfg.minPitch, cfg.maxPitch);
-        } else if (input.getInputMode() === "controller") {
-            const stick = input.getRightStick();
-            const stickSpeed = cfg.controllerSensitivity ?? 2.6;
-            this.yaw -= stick.x * stickSpeed * dt;
-            this.pitch = clamp(this.pitch + stick.y * stickSpeed * dt, cfg.minPitch, cfg.maxPitch);
-        } else if (input.cursorLocked) {
-            const delta = input.getMouseDelta();
-            this.yaw -= delta.x * cfg.sensitivity;
-            this.pitch = clamp(this.pitch + delta.y * cfg.sensitivity, cfg.minPitch, cfg.maxPitch);
+        } else {
+            if (this.resetTargetYaw !== null) {
+                const diff = Math.atan2(Math.sin(this.resetTargetYaw - this.yaw), Math.cos(this.resetTargetYaw - this.yaw));
+                const alpha = 1 - Math.exp(-12 * dt);
+                this.yaw += diff * alpha;
+                this.pitch += (0.35 - this.pitch) * alpha;
+                if (Math.abs(diff) < 0.01 && Math.abs(0.35 - this.pitch) < 0.01) {
+                    this.yaw = this.resetTargetYaw;
+                    this.pitch = 0.35;
+                    this.resetTargetYaw = null;
+                }
+            }
+
+            let manualTurn = false;
+            if (input.getInputMode() === "controller") {
+                const stick = input.getRightStick();
+                if (stick.x !== 0 || stick.y !== 0) {
+                    manualTurn = true;
+                    const stickSpeed = cfg.controllerSensitivity ?? 2.6;
+                    this.yaw -= stick.x * stickSpeed * dt;
+                    this.pitch = clamp(this.pitch + stick.y * stickSpeed * dt, cfg.minPitch, cfg.maxPitch);
+                }
+            } else if (input.cursorLocked) {
+                const delta = input.getMouseDelta();
+                if (delta.x !== 0 || delta.y !== 0) {
+                    manualTurn = true;
+                    this.yaw -= delta.x * cfg.sensitivity;
+                    this.pitch = clamp(this.pitch + delta.y * cfg.sensitivity, cfg.minPitch, cfg.maxPitch);
+                }
+            }
+
+            if (!manualTurn && this.resetTargetYaw === null && this.prevTargetPos) {
+                const dx = targetPos.x - this.prevTargetPos.x;
+                const dz = targetPos.z - this.prevTargetPos.z;
+                const moveLenSq = dx * dx + dz * dz;
+                if (moveLenSq > 1e-6) {
+                    const invLen = 1 / Math.sqrt(moveLenSq);
+                    const mx = dx * invLen;
+                    const mz = dz * invLen;
+                    const right = this.getRight();
+                    const strafeAmount = mx * right.x + mz * right.z;
+                    this.yaw -= strafeAmount * (cfg.followBehindSpeed ?? 0.65) * dt;
+                }
+            }
         }
+        this.prevTargetPos = targetPos.clone();
 
         const followAlpha = 1 - Math.exp(-(cfg.followSmoothing) * dt);
         if (!this.smoothedPivot) {

@@ -9,6 +9,7 @@
     "turnSpeed": 12.0,
     "walkStickThreshold": 0.5,
     "sprintHoldThreshold": 0.5,
+    "sprintPivotDuration": 0.25,
     "knockbackDecay": 10.0,
     "gravity": -22.0
   },
@@ -28,6 +29,9 @@
     "speed": 7.0,
     "moveDuration": 0.6,
     "stateDuration": 0.8,
+    "trailMultiplier": 0.25,
+    "trailDecay": 10.0,
+    "recoveryFade": 0.25,
     "iFrameStart": 0.05,
     "iFrameEnd": 0.32
   },
