@@ -3,6 +3,7 @@
  */
 import playerConfig from "../../config/player/config.json";
 import Player from "../../entities/Player/Player.js";
+import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
@@ -10,6 +11,7 @@ import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 
 export let player = null;
+export let playerHUD = null;
 export let cameraController = null;
 export let activeScene = null;
 
@@ -22,14 +24,15 @@ export async function startMainLoop(sceneName = "greybox") {
     game.Scene.addScene(scene);
 
     player = await Player.spawn(scene, Vector3(0, 0.2, 0));
+    playerHUD = new PlayerHUD(player);
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
 
     scene.bindToUpdate((dt) => {
-        if (game.Input.isKeyPressed("h")) {
+        if (game.Input.isKeyPressed("]", "any")) {
             game.Debug.toggle();
         }
-        if (game.Input.isKeyPressed("l")) {
+        if (game.Input.isKeyPressed("l", "any")) {
             game.Input.setCursorLocked(!game.Input.cursorLocked);
             game.UIManager.setCursorVisible(!game.UIManager.cursorVisible);
         }
@@ -39,6 +42,7 @@ export async function startMainLoop(sceneName = "greybox") {
 
     game.renderCallbacks.push((dt) => {
         cameraController.update(dt);
+        playerHUD?.update(dt);
     });
 
     setInputContext(INPUT_CONTEXTS.GAMEPLAY);

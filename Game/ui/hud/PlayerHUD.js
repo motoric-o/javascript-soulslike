@@ -1,0 +1,214 @@
+/** AIGEN
+ * prompt: create Dark Souls 1-inspired PlayerHUD (Released Souls crest, Health/Stamina bars with delayed trails, and Bottom-Left 3-slot quick preview)
+ */
+import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
+import { game } from "../../scripts/Game.js";
+import "../styles/ui.css";
+
+export default class PlayerHUD {
+    constructor(player) {
+        this.player = player;
+
+        this.hpPct = 100;
+        this.hpTrailPct = 100;
+        this.staminaPct = 100;
+        this.staminaTrailPct = 100;
+
+        this._lastHpWidth = "";
+        this._lastHpTrailWidth = "";
+        this._lastStaminaWidth = "";
+        this._lastStaminaTrailWidth = "";
+        this._lastExhausted = false;
+        this._lastSouls = -1;
+        this._pulseTimer = 0;
+
+        this.rootEl = new UIElement("player-hud", {
+            tag: "div",
+            interactive: false,
+            visible: true,
+        });
+        this.rootEl.addClass("ds-root").addClass("ds-hud");
+
+        this.rootEl.setHTML(`
+            <div class="ds-hud-top-left">
+                <div class="ds-souls-crest" data-ref="soulsCrest">
+                    <span class="ds-souls-count" data-ref="soulsCount">0</span>
+                    <span class="ds-souls-label">Souls</span>
+                </div>
+                <div class="ds-bars">
+                    <div class="ds-bar-track" data-ref="hpTrack">
+                        <div class="ds-bar-trail" data-ref="hpTrail" style="width: 100%"></div>
+                        <div class="ds-bar-fill ds-hp-fill" data-ref="hpFill" style="width: 100%"></div>
+                    </div>
+                    <div class="ds-bar-track ds-stamina-track" data-ref="staminaTrack">
+                        <div class="ds-bar-trail" data-ref="staminaTrail" style="width: 100%"></div>
+                        <div class="ds-bar-fill ds-stamina-fill" data-ref="staminaFill" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ds-hud-bottom-left">
+                <div class="ds-diamond-grid">
+                    <div class="ds-diamond-spacer"></div>
+                    <div class="ds-diamond-slot">
+                        <div class="ds-diamond-inner">
+                            <span class="ds-slot-tag">R-Hand</span>
+                            <span class="ds-slot-code" data-ref="rhCode">---</span>
+                            <span class="ds-slot-sub" data-ref="rhName">Empty</span>
+                        </div>
+                    </div>
+                    <div class="ds-diamond-slot">
+                        <div class="ds-diamond-inner">
+                            <span class="ds-slot-tag">L-Hand</span>
+                            <span class="ds-slot-code" data-ref="lhCode">---</span>
+                            <span class="ds-slot-sub" data-ref="lhName">Empty</span>
+                        </div>
+                    </div>
+                    <div class="ds-diamond-slot">
+                        <div class="ds-diamond-inner">
+                            <span class="ds-slot-code" data-ref="flaskCode">FLK</span>
+                            <span class="ds-slot-sub" data-ref="flaskName">Flask</span>
+                            <span class="ds-slot-count" data-ref="flaskCount">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `);
+
+        const el = this.rootEl.getElement();
+        this.refs = {
+            soulsCrest: el.querySelector('[data-ref="soulsCrest"]'),
+            soulsCount: el.querySelector('[data-ref="soulsCount"]'),
+            hpTrack: el.querySelector('[data-ref="hpTrack"]'),
+            hpTrail: el.querySelector('[data-ref="hpTrail"]'),
+            hpFill: el.querySelector('[data-ref="hpFill"]'),
+            staminaTrack: el.querySelector('[data-ref="staminaTrack"]'),
+            staminaTrail: el.querySelector('[data-ref="staminaTrail"]'),
+            staminaFill: el.querySelector('[data-ref="staminaFill"]'),
+            lhCode: el.querySelector('[data-ref="lhCode"]'),
+            lhName: el.querySelector('[data-ref="lhName"]'),
+            rhCode: el.querySelector('[data-ref="rhCode"]'),
+            rhName: el.querySelector('[data-ref="rhName"]'),
+            flaskCode: el.querySelector('[data-ref="flaskCode"]'),
+            flaskName: el.querySelector('[data-ref="flaskName"]'),
+            flaskCount: el.querySelector('[data-ref="flaskCount"]'),
+        };
+
+        game.UIManager?.addElement(this.rootEl);
+
+        this._onGearOrInvChanged = () => this.refreshQuickSlots();
+        this._onSoulsChanged = () => {
+            this._pulseTimer = 0.7;
+            this.refs.soulsCrest.classList.add("ds-souls-pulse");
+        };
+
+        game.Event?.on("player:equipmentChanged", this._onGearOrInvChanged);
+        game.Event?.on("player:inventoryChanged", this._onGearOrInvChanged);
+        game.Event?.on("player:soulsChanged", this._onSoulsChanged);
+
+        this.refreshQuickSlots();
+        this.update(0);
+    }
+
+    refreshQuickSlots() {
+        if (!this.player) return;
+        const lh = this.player.getEquippedItem("leftHand");
+        const rh = this.player.getEquippedItem("rightHand");
+        const flaskId = this.player.equipment?.consumable ?? "crimson_flask";
+        const flask = this.player.getItemData(flaskId);
+        const flaskEntry = this.player.getInventoryEntry(flaskId);
+
+        this.refs.lhCode.textContent = lh?.shortLabel ?? "---";
+        this.refs.lhName.textContent = lh?.name ?? "Empty";
+
+        this.refs.rhCode.textContent = rh?.shortLabel ?? "---";
+        this.refs.rhName.textContent = rh?.name ?? "Empty";
+
+        this.refs.flaskCode.textContent = flask?.shortLabel ?? "---";
+        this.refs.flaskName.textContent = flask?.name ?? "Empty";
+        this.refs.flaskCount.textContent = String(flaskEntry?.qty ?? 0);
+    }
+
+    update(dt) {
+        if (!this.player) return;
+
+        const maxHp = Math.max(1, this.player.stats?.maxHealth ?? 100);
+        const maxStam = Math.max(1, this.player.stats?.maxStamina ?? 100);
+
+        // Scale bar widths gently with maxHealth / maxStamina (100 -> 260px, 200 -> 420px)
+        const hpWidthPx = Math.min(480, Math.round(180 + maxHp * 0.9));
+        const stamWidthPx = Math.min(440, Math.round(140 + maxStam * 0.9));
+        this.refs.hpTrack.style.width = `${hpWidthPx}px`;
+        this.refs.staminaTrack.style.width = `${stamWidthPx}px`;
+
+        this.hpPct = Math.max(0, Math.min(100, (this.player.health / maxHp) * 100));
+        this.staminaPct = Math.max(0, Math.min(100, (this.player.stamina / maxStam) * 100));
+
+        if (this.hpTrailPct < this.hpPct) {
+            this.hpTrailPct = this.hpPct;
+        } else {
+            this.hpTrailPct += (this.hpPct - this.hpTrailPct) * Math.min(1, dt * 4.5);
+        }
+
+        if (this.staminaTrailPct < this.staminaPct) {
+            this.staminaTrailPct = this.staminaPct;
+        } else {
+            this.staminaTrailPct += (this.staminaPct - this.staminaTrailPct) * Math.min(1, dt * 6.5);
+        }
+
+        const hpW = `${this.hpPct.toFixed(2)}%`;
+        const hpTW = `${this.hpTrailPct.toFixed(2)}%`;
+        const stW = `${this.staminaPct.toFixed(2)}%`;
+        const stTW = `${this.staminaTrailPct.toFixed(2)}%`;
+
+        if (hpW !== this._lastHpWidth) {
+            this.refs.hpFill.style.width = hpW;
+            this._lastHpWidth = hpW;
+        }
+        if (hpTW !== this._lastHpTrailWidth) {
+            this.refs.hpTrail.style.width = hpTW;
+            this._lastHpTrailWidth = hpTW;
+        }
+        if (stW !== this._lastStaminaWidth) {
+            this.refs.staminaFill.style.width = stW;
+            this._lastStaminaWidth = stW;
+        }
+        if (stTW !== this._lastStaminaTrailWidth) {
+            this.refs.staminaTrail.style.width = stTW;
+            this._lastStaminaTrailWidth = stTW;
+        }
+
+        const exhausted = Boolean(this.player.staminaExhausted);
+        if (exhausted !== this._lastExhausted) {
+            this.refs.staminaFill.classList.toggle("ds-exhausted", exhausted);
+            this._lastExhausted = exhausted;
+        }
+
+        const souls = this.player.releasedSouls ?? 0;
+        if (souls !== this._lastSouls) {
+            this.refs.soulsCount.textContent = String(souls);
+            this._lastSouls = souls;
+        }
+
+        if (this._pulseTimer > 0) {
+            this._pulseTimer -= dt;
+            if (this._pulseTimer <= 0) {
+                this.refs.soulsCrest.classList.remove("ds-souls-pulse");
+            }
+        }
+    }
+
+    show() {
+        this.rootEl.show();
+    }
+
+    hide() {
+        this.rootEl.hide();
+    }
+
+    destroy() {
+        game?.Event?.off("player:equipmentChanged", this._onGearOrInvChanged);
+        game?.Event?.off("player:inventoryChanged", this._onGearOrInvChanged);
+        game?.Event?.off("player:soulsChanged", this._onSoulsChanged);
+        game?.UIManager?.removeElement(this.rootEl);
+    }
+}

@@ -1,0 +1,218 @@
+/* AIGEN: Demon's Souls / Dark Souls white-black-gray HUD & System Menu stylesheet */
+.ds-root {
+    font-family: Georgia, "Times New Roman", serif;
+    color: #f0f0f0;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* --- HUD: Top-Left Cluster --- */
+.ds-hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.ds-hud-top-left {
+    position: absolute;
+    top: 24px;
+    left: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ds-souls-crest {
+    width: 54px;
+    height: 54px;
+    background: radial-gradient(circle at 50% 40%, #1c1c1e 0%, #09090b 88%);
+    border: 2px solid #8a8a8e;
+    box-shadow:
+        inset 0 0 0 1px #27272a,
+        0 0 12px rgba(0, 0, 0, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ds-souls-crest::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    pointer-events: none;
+}
+
+.ds-souls-crest.ds-souls-pulse {
+    border-color: #ffffff;
+    box-shadow:
+        inset 0 0 10px rgba(255, 255, 255, 0.3),
+        0 0 18px rgba(255, 255, 255, 0.45);
+}
+
+.ds-souls-count {
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 0 1px 3px #000;
+}
+
+.ds-souls-label {
+    font-size: 8px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #a1a1aa;
+    margin-top: 3px;
+}
+
+.ds-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ds-bar-track {
+    position: relative;
+    height: 13px;
+    background: linear-gradient(180deg, #09090b 0%, #161618 100%);
+    border: 1px solid #71717a;
+    box-shadow:
+        inset 0 1px 3px rgba(0, 0, 0, 0.9),
+        0 2px 6px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+}
+
+.ds-bar-track.ds-stamina-track {
+    height: 11px;
+}
+
+.ds-bar-trail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: linear-gradient(180deg, #d4d4d8 0%, #71717a 100%);
+    transition: none;
+}
+
+.ds-bar-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+}
+
+.ds-hp-fill {
+    background: linear-gradient(180deg, #b82b2b 0%, #781717 65%, #591010 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 180, 180, 0.28);
+}
+
+.ds-stamina-fill {
+    background: linear-gradient(180deg, #3c8f4c 0%, #245e30 65%, #184221 100%);
+    box-shadow: inset 0 1px 0 rgba(170, 255, 185, 0.25);
+    transition: filter 0.15s ease;
+}
+
+.ds-stamina-fill.ds-exhausted {
+    background: linear-gradient(180deg, #71717a 0%, #3f3f46 70%, #27272a 100%);
+    filter: brightness(0.85);
+}
+
+/* --- HUD: Bottom-Left Demon's Souls Diamond 3-Slot Cluster --- */
+.ds-hud-bottom-left {
+    position: absolute;
+    bottom: 42px;
+    left: 52px;
+    width: 118px;
+    height: 118px;
+}
+
+.ds-diamond-grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 56px 56px;
+    grid-template-rows: 56px 56px;
+    gap: 5px;
+    transform: rotate(45deg);
+}
+
+.ds-diamond-spacer {
+    visibility: hidden;
+}
+
+.ds-diamond-slot {
+    width: 56px;
+    height: 56px;
+    background: radial-gradient(circle at 50% 45%, rgba(24, 24, 28, 0.94) 0%, rgba(7, 7, 9, 0.96) 100%);
+    border: 1.5px solid #9ca3af;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        0 4px 12px rgba(0, 0, 0, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-sizing: border-box;
+}
+
+.ds-diamond-inner {
+    transform: rotate(-45deg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    width: 52px;
+}
+
+.ds-slot-tag {
+    font-size: 7px;
+    letter-spacing: 0.1em;
+    color: #9ca3af;
+    text-transform: uppercase;
+    line-height: 1;
+}
+
+.ds-slot-code {
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+    text-shadow: 0 1px 3px #000;
+    margin: 2px 0 1px;
+}
+
+.ds-slot-sub {
+    font-size: 8px;
+    color: #d4d4d8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 48px;
+}
+
+.ds-slot-count {
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0 1px 3px #000;
+    line-height: 1;
+    margin-top: 1px;
+}
+
+/* --- Shared Menu Focus & Panel Styles (Phases 2 & 3) --- */
+.ds-panel {
+    background: rgba(10, 10, 12, 0.92);
+    border: 2px solid #71717a;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        0 8px 28px rgba(0, 0, 0, 0.9);
+}
+
+.ds-focus {
+    border-color: #ffffff !important;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+}

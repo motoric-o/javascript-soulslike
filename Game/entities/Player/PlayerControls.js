@@ -195,8 +195,11 @@ export default class PlayerControls {
     }
 
     tryHeal() {
+        const flaskId = this.player.equipment?.consumable ?? "crimson_flask";
+        if (!this.player.useInventoryItem(flaskId)) {
+            return false;
+        }
         this.player.setActState(ACT_STATES.HEALING);
-        this.player.health = Math.min(this.player.stats.maxHealth, this.player.health + (this.config.heal?.amount ?? 40));
         this.player.model.playOverlay("upper", "Heal_Upper", {
             fadeTime: 0.12,
             loop: false,
