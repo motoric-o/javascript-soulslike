@@ -412,11 +412,22 @@ export default class InputManager {
     }
 
     pollGamepads() {
-        if (this.inputMode !== "controller" || this.gamepadIndex === null) {
+        if (this.inputMode !== "controller") {
             return;
         }
 
         const pads = navigator.getGamepads?.();
+        if (this.gamepadIndex === null && pads) {
+            const active = Array.from(pads).find(Boolean);
+            if (active) {
+                this.gamepadIndex = active.index;
+            }
+        }
+
+        if (this.gamepadIndex === null) {
+            return;
+        }
+
         const pad = pads?.[this.gamepadIndex];
         if (!pad) {
             return;

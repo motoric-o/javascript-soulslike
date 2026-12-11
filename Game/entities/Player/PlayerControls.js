@@ -120,7 +120,7 @@ export default class PlayerControls {
             if (!isMoving) {
                 this.player.setState(STATES.IDLE);
             } else {
-                const wantsWalk = (settings.input.mode === "kbm")
+                const wantsWalk = (game.Input.getInputMode() === "kbm")
                     ? input.isActionDown("walk", ctx)
                     : mag < (this.config.movement.walkStickThreshold ?? 0.5);
                 this.player.setState(wantsWalk ? STATES.WALK : STATES.JOG);
@@ -403,7 +403,7 @@ export default class PlayerControls {
         const right = this.cameraController.getRight();
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
 
-        if (settings.input.mode === "kbm") {
+        if (game.Input.getInputMode() === "kbm") {
             if (input.isActionDown("moveForward", ctx))  moveDir.add(forward);
             if (input.isActionDown("moveBackward", ctx)) moveDir.sub(forward);
             if (input.isActionDown("moveRight", ctx))    moveDir.add(right);

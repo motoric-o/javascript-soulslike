@@ -37,6 +37,11 @@ export function setGame(instance) {
     const saved = game.Saves?.loadSettings(null);
     applySettings(saved?.settings ?? defaultSettings);
     bindKeybinds(saved?.keybinds ?? defaultKeybinds);
+    // AIGEN: auto-switch to controller mode if a gamepad is connected (including Steam Input)
+    if (navigator.getGamepads?.().some(Boolean)) {
+        game.Input.setInputMode("controller");
+    }
+    game.Input.bindGamepadConnected(() => game.Input.setInputMode("controller"));
     return game;
 }
 

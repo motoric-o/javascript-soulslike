@@ -61,6 +61,11 @@ export default class CameraController {
             const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
             this.yaw += diff * Math.min(1, dt * 10);
             this.pitch = clamp(this.pitch, cfg.minPitch, cfg.maxPitch);
+        } else if (input.getInputMode() === "controller") {
+            const stick = input.getRightStick();
+            const stickSpeed = cfg.controllerSensitivity ?? 2.6;
+            this.yaw -= stick.x * stickSpeed * dt;
+            this.pitch = clamp(this.pitch + stick.y * stickSpeed * dt, cfg.minPitch, cfg.maxPitch);
         } else if (input.cursorLocked) {
             const delta = input.getMouseDelta();
             this.yaw -= delta.x * cfg.sensitivity;

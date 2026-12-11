@@ -197,6 +197,7 @@ export default class ModelObject extends PhysicalObject {
         next.play();
 
         if (this.currentAction && this.currentAction !== next) {
+            this.currentAction.enabled = true;
             this.currentAction.crossFadeTo(next, fadeTime, false);
         }
 
