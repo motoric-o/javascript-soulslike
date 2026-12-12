@@ -9,7 +9,7 @@
   "lightAttack":  { "keys": [],                "mouseButtons": [0], "buttons": ["RB"] },
   "heavyAttack":  { "keys": ["f"],             "mouseButtons": [],  "buttons": ["RT"] },
   "block":        { "keys": [],                "mouseButtons": [2], "buttons": ["LB"] },
-  "parry":        { "keys": [],                "mouseButtons": [],  "buttons": ["LT"] },
+  "parry":        { "keys": ["c"],             "mouseButtons": [],  "buttons": ["LT"] },
   "heal":         { "keys": ["r"],             "mouseButtons": [],  "buttons": ["X"] },
   "interact":     { "keys": ["e"],             "mouseButtons": [],  "buttons": ["A"] },
   "lockOn":       { "keys": [],                "mouseButtons": [1], "buttons": ["RS"] },

@@ -54,6 +54,10 @@ export async function startMainLoop(sceneName = "greybox") {
         }
 
         systemMenu.update(dt);
+        if (game.hitstopTimer > 0) {
+            game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
+            return;
+        }
         player.controls.update(dt);
         hollowKnight.update(dt, player);
 
@@ -81,10 +85,11 @@ export async function startMainLoop(sceneName = "greybox") {
         player.controls.updateHeadLookAt(dt);
         HurtboxRegistry.updateDebug(dt);
         if (game.Debug.enabled) {
-            game.Debug.setStatus(
-                `I-FRAMES: ${player.invulnerable ? "ACTIVE" : "off"} | State: ${player.state}`,
-                Boolean(player.invulnerable)
-            );
+            const parryActive = Boolean(player.controls?.combat?.isParryActive?.());
+            const status = parryActive
+                ? `PARRY: ACTIVE | State: ${player.state}`
+                : `I-FRAMES: ${player.invulnerable ? "ACTIVE" : "off"} | State: ${player.state}`;
+            game.Debug.setStatus(status, Boolean(player.invulnerable || parryActive));
         }
         cameraController.update(dt);
         playerHUD?.update(dt);

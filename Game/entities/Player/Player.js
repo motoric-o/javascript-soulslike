@@ -242,12 +242,77 @@ export default class Player extends Character {
         return [STATES.IDLE, STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.state) && [ACT_STATES.IDLE, ACT_STATES.BLOCK].includes(this.actState);
     }
 
-    /** AIGEN: player takeDamage with procedural hurt recoil, knockback, and poise/posture stagger & stunned */
+    /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise/posture */
     takeDamage(amount, attacker = null, hitInfo = {}) {
         if (this.invulnerable || this.state === STATES.DEAD) {
             return 0;
         }
 
+        // Frontal arc check (~150 deg front hemisphere) for parry & shield block
+        let isFrontal = true;
+        if (attacker?.model && this.model) {
+            const yaw = this.controls?.facingYaw ?? this.model.root?.rotation?.y ?? 0;
+            const fwdX = Math.sin(yaw);
+            const fwdZ = Math.cos(yaw);
+            const pPos = this.model.getPosition();
+            const aPos = attacker.model.getPosition();
+            const dx = aPos.x - pPos.x;
+            const dz = aPos.z - pPos.z;
+            const len = Math.hypot(dx, dz);
+            if (len > 0.001) {
+                isFrontal = (fwdX * (dx / len) + fwdZ * (dz / len)) >= 0.25;
+            }
+        }
+
+        // 1. Active Shield Parry
+        if (isFrontal && this.controls?.combat?.isParryActive?.()) {
+            attacker?.onParried?.(this);
+            this.hurtAnimator?.triggerHit({
+                region: "leftArm",
+                hitDirection: hitInfo.hitDirection ?? null,
+                severity: 0.75,
+            });
+            game.hitstopTimer = 0.08;
+            return 0;
+        }
+
+        // 2. Shield Block & Guard Break
+        if (isFrontal && this.actState === ACT_STATES.BLOCK) {
+            const shield = this.inventory?.getEquipped?.("leftHand");
+            const defense = shield?.getDefense?.() ?? 20;
+            const stability = shield?.stability ?? 20;
+            const blockRatio = Math.max(0.35, Math.min(0.92, defense / 60));
+            const chipDamage = Math.round(amount * (1 - blockRatio));
+            const stamCost = Math.max(6, amount * (1 - stability / 100));
+
+            this.consumeStamina(stamCost, 0.9);
+            this.health = Math.max(0, this.health - chipDamage);
+
+            this.hurtAnimator?.triggerHit({
+                region: "leftArm",
+                hitDirection: hitInfo.hitDirection ?? null,
+                severity: 0.65,
+            });
+            if (hitInfo.hitDirection && this.controls) {
+                this.controls.applyKnockback(hitInfo.hitDirection.clone().multiplyScalar(2.4 * (hitInfo.severity ?? 1.0)));
+            }
+
+            if (this.health <= 0) {
+                this.setState(STATES.DEAD);
+                this.setActState(ACT_STATES.IDLE);
+                this.controls?.combat?.cancelAttack();
+                if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+                return chipDamage;
+            }
+
+            // Guard break if stamina hit 0
+            if (this.stamina <= 0 || this.staminaExhausted) {
+                this.controls?.triggerStunned(1.2);
+            }
+            return chipDamage;
+        }
+
+        // 3. Direct Unblocked Hit
         this.health = Math.max(0, this.health - amount);
 
         this.hurtAnimator?.triggerHit({
