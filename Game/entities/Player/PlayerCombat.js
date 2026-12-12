@@ -281,20 +281,24 @@ export default class PlayerCombat {
         const comboWindowStart = step.comboWindowStart ?? 0.68;
         const comboWindowEnd = step.comboWindowEnd ?? 1.45;
         if (this.comboBuffered && this.stateTimer >= comboWindowStart) {
+            const wantHeavy = this.bufferedHeavy;
+            this.comboBuffered = false;
+            this.bufferedHeavy = false;
+
             const weapon = this.getRightWeapon();
-            if (this.bufferedHeavy && weapon?.heavyAttack) {
-                this.startStep(weapon.heavyAttack, true);
-                return vel;
-            }
-            if (weapon && Array.isArray(weapon.combo) && weapon.combo.length > 0) {
-                if (this.stateTimer <= comboWindowEnd) {
-                    this.comboIndex = (this.comboIndex + 1) % weapon.combo.length;
-                } else {
-                    this.comboIndex = 0;
+            if (wantHeavy && weapon?.heavyAttack) {
+                if (this.startStep(weapon.heavyAttack, true)) {
+                    return vel;
                 }
-                const nextStep = weapon.getComboStep(this.comboIndex);
-                this.startStep(nextStep, false);
-                return vel;
+            } else if (weapon && Array.isArray(weapon.combo) && weapon.combo.length > 0) {
+                const nextIndex = this.stateTimer <= comboWindowEnd
+                    ? (this.comboIndex + 1) % weapon.combo.length
+                    : 0;
+                const nextStep = weapon.getComboStep(nextIndex);
+                if (this.startStep(nextStep, false)) {
+                    this.comboIndex = nextIndex;
+                    return vel;
+                }
             }
         }
 
