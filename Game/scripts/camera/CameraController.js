@@ -142,7 +142,7 @@ export default class CameraController {
 
         const pos = this.smoothedPivot.clone().add(Vector3(offsetX, offsetY, offsetZ));
         const rayDir = pos.clone().sub(this.smoothedPivot).normalize();
-        const hit = game.Physics?.raycast(this.smoothedPivot, rayDir, this.zoom, this.target);
+        const hit = game.Physics?.raycast(this.smoothedPivot, rayDir, this.zoom, this.target, ["enemy"]);
         if (hit) {
             pos.copy(this.smoothedPivot).addScaledVector(rayDir, Math.max(0.4, hit.distance - 0.2));
         }

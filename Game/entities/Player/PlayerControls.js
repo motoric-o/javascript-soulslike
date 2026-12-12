@@ -44,6 +44,10 @@ export default class PlayerControls {
         this._prevInputContext = null;
         this.attackComboIndex = 0;
         this.attackComboResetTimer = 0;
+        this._lockSwitchCooldown = 0;
+        this._lockSwitchStickNeutral = true;
+        this._lockSwitchMouseX = 0;
+        this._lockSwitchMouseY = 0;
 
         /** AIMOD: weapon-driven combat controller */
         this.combat = new PlayerCombat(this.player, this);
@@ -57,7 +61,7 @@ export default class PlayerControls {
         return this;
     }
 
-    /** AIGEN: toggle lock-on to active TargetDummy in range & in sight (falls back to camera reset) */
+    /** AIGEN: toggle lock-on to best in-sight target in range (falls back to camera reset) */
     toggleLockOn() {
         if (!this.cameraController) return;
         if (this.cameraController.lockTarget) {
@@ -65,17 +69,44 @@ export default class PlayerControls {
             return;
         }
         const activeScene = game.Scene?.currentScene;
-        const dummy = activeScene?.targetDummy;
+        const targets = activeScene?.lockableTargets ?? (activeScene?.targetDummy ? [activeScene.targetDummy] : []);
         const model = this.player.model;
-        if (dummy && !dummy.destroyed && !dummy.isDead && model) {
-            const dummyPos = dummy.getPosition();
-            const playerPos = model.getPosition();
-            const dx = dummyPos.x - playerPos.x;
-            const dz = dummyPos.z - playerPos.z;
-            if (dx * dx + dz * dz <= 16 * 16 && this._isTargetInSight(dummy, dummyPos, playerPos)) {
-                this.cameraController.setLockTarget(dummy);
-                return;
+        if (!model || targets.length === 0) {
+            this.cameraController.resetBehindTarget();
+            return;
+        }
+
+        const playerPos = model.getPosition();
+        const threeCam = this.cameraController?.camera?.root;
+        let bestTarget = null;
+        let bestScore = Infinity;
+
+        for (const t of targets) {
+            if (!t || t.destroyed || t.isDead) continue;
+            const pos = t.getPosition();
+            const dx = pos.x - playerPos.x;
+            const dz = pos.z - playerPos.z;
+            const distSq = dx * dx + dz * dz;
+            if (distSq > 16 * 16) continue;
+            if (!this._isTargetInSight(t, pos, playerPos)) continue;
+
+            let score = distSq;
+            if (threeCam?.isCamera) {
+                const aim = pos.clone().add(new THREE.Vector3(0, t.lockHeightOffset ?? 1.15, 0)).project(threeCam);
+                score = (aim.x * aim.x + aim.y * aim.y) * 10 + Math.sqrt(distSq) * 0.15;
             }
+            if (score < bestScore) {
+                bestScore = score;
+                bestTarget = t;
+            }
+        }
+
+        if (bestTarget) {
+            this.cameraController.setLockTarget(bestTarget);
+            this._lockSwitchCooldown = 0.25;
+            this._lockSwitchMouseX = 0;
+            this._lockSwitchMouseY = 0;
+            return;
         }
         this.cameraController.resetBehindTarget();
     }
@@ -120,6 +151,81 @@ export default class PlayerControls {
         if (dx * dx + dz * dz > 18 * 18) {
             this.cameraController.setLockTarget(null);
             return;
+        }
+
+        if (this._lockSwitchCooldown > 0) {
+            this._lockSwitchCooldown = Math.max(0, this._lockSwitchCooldown - dt);
+        }
+
+        const input = game.Input;
+        if (!input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) return;
+
+        if (input.getInputMode() === "controller") {
+            const stick = input.getRightStick();
+            const mag = Math.hypot(stick.x, stick.y);
+            if (mag < 0.35) {
+                this._lockSwitchStickNeutral = true;
+            } else if (this._lockSwitchStickNeutral && this._lockSwitchCooldown <= 0 && mag >= 0.65) {
+                // NDC +X is right, +Y is up (stick.y is +down)
+                this._switchLockTarget(stick.x / mag, -stick.y / mag);
+                this._lockSwitchStickNeutral = false;
+                this._lockSwitchCooldown = 0.28;
+            }
+        } else if (input.cursorLocked) {
+            const delta = input.getMouseDelta();
+            const decay = Math.exp(-12 * dt);
+            this._lockSwitchMouseX = this._lockSwitchMouseX * decay + delta.x;
+            this._lockSwitchMouseY = this._lockSwitchMouseY * decay + delta.y;
+
+            const mag = Math.hypot(this._lockSwitchMouseX, this._lockSwitchMouseY);
+            if (this._lockSwitchCooldown <= 0 && mag >= 55) {
+                this._switchLockTarget(this._lockSwitchMouseX / mag, -this._lockSwitchMouseY / mag);
+                this._lockSwitchMouseX = 0;
+                this._lockSwitchMouseY = 0;
+                this._lockSwitchCooldown = 0.28;
+            }
+        }
+    }
+
+    _switchLockTarget(ndcDirX, ndcDirY) {
+        const activeScene = game.Scene?.currentScene;
+        const targets = activeScene?.lockableTargets ?? [];
+        const current = this.cameraController?.lockTarget;
+        const threeCam = this.cameraController?.camera?.root;
+        const model = this.player.model;
+        if (!current || !threeCam?.isCamera || !model || targets.length < 2) return;
+
+        const playerPos = model.getPosition();
+        const curAim = current.getPosition().clone().add(new THREE.Vector3(0, current.lockHeightOffset ?? 1.15, 0)).project(threeCam);
+
+        let best = null;
+        let bestScore = Infinity;
+
+        for (const t of targets) {
+            if (!t || t === current || t.destroyed || t.isDead) continue;
+            const pos = t.getPosition();
+            const dx = pos.x - playerPos.x;
+            const dz = pos.z - playerPos.z;
+            if (dx * dx + dz * dz > 18 * 18) continue;
+            if (!this._isTargetInSight(t, pos, playerPos)) continue;
+
+            const candAim = pos.clone().add(new THREE.Vector3(0, t.lockHeightOffset ?? 1.15, 0)).project(threeCam);
+            const ox = candAim.x - curAim.x;
+            const oy = candAim.y - curAim.y;
+
+            const along = ox * ndcDirX + oy * ndcDirY;
+            if (along <= 0.03) continue;
+
+            const perp = Math.abs(ox * (-ndcDirY) + oy * ndcDirX);
+            const score = along + perp * 2.2;
+            if (score < bestScore) {
+                bestScore = score;
+                best = t;
+            }
+        }
+
+        if (best) {
+            this.cameraController.setLockTarget(best);
         }
     }
 

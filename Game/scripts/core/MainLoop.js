@@ -28,7 +28,10 @@ export async function startMainLoop(sceneName = "greybox") {
     game.Scene.addScene(scene);
 
     player = await Player.spawn(scene, Vector3(0, 0.2, 0));
-    const targetDummy = await createTargetDummy(scene, Vector3(0, 0.2, -4.5));
+    const targetDummies = [
+        await createTargetDummy(scene, Vector3(-2.4, 0.2, -4.5)),
+        await createTargetDummy(scene, Vector3(2.8, 0.2, -5.5)),
+    ];
     playerHUD = new PlayerHUD(player);
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
@@ -49,7 +52,9 @@ export async function startMainLoop(sceneName = "greybox") {
 
     game.renderCallbacks.push((dt) => {
         player.hurtAnimator?.update(dt);
-        targetDummy?.hurtAnimator?.update(dt);
+        for (const d of targetDummies) {
+            d.hurtAnimator?.update(dt);
+        }
         player.controls.updateHeadLookAt(dt);
         HurtboxRegistry.updateDebug(dt);
         cameraController.update(dt);

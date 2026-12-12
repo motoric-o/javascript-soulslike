@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt: create Dark Souls 1-inspired PlayerHUD (Released Souls crest, Health/Stamina bars with delayed trails, and Bottom-Left 3-slot quick preview)
  */
+import * as THREE from "three";
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game } from "../../scripts/Game.js";
 import "../styles/ui.css";
@@ -21,6 +22,8 @@ export default class PlayerHUD {
         this._lastExhausted = false;
         this._lastSouls = -1;
         this._pulseTimer = 0;
+        this._lockPos = new THREE.Vector3();
+        this._lockVisible = false;
 
         this.rootEl = new UIElement("player-hud", {
             tag: "div",
@@ -33,7 +36,6 @@ export default class PlayerHUD {
             <div class="ds-hud-top-left">
                 <div class="ds-souls-crest" data-ref="soulsCrest">
                     <span class="ds-souls-count" data-ref="soulsCount">0</span>
-                    <span class="ds-souls-label">Souls</span>
                 </div>
                 <div class="ds-bars">
                     <div class="ds-bar-track" data-ref="hpTrack">
@@ -72,6 +74,9 @@ export default class PlayerHUD {
                     </div>
                 </div>
             </div>
+            <div class="ds-lock-reticle" data-ref="lockReticle" style="display: none;">
+                <div class="ds-lock-dot"></div>
+            </div>
         `);
 
         const el = this.rootEl.getElement();
@@ -88,6 +93,7 @@ export default class PlayerHUD {
             lhName: el.querySelector('[data-ref="lhName"]'),
             rhCode: el.querySelector('[data-ref="rhCode"]'),
             rhName: el.querySelector('[data-ref="rhName"]'),
+            lockReticle: el.querySelector('[data-ref="lockReticle"]'),
             flaskCode: el.querySelector('[data-ref="flaskCode"]'),
             flaskName: el.querySelector('[data-ref="flaskName"]'),
             flaskCount: el.querySelector('[data-ref="flaskCount"]'),
@@ -195,6 +201,51 @@ export default class PlayerHUD {
                 this.refs.soulsCrest.classList.remove("ds-souls-pulse");
             }
         }
+
+        this._updateLockOnReticle();
+    }
+
+    _updateLockOnReticle() {
+        const reticle = this.refs.lockReticle;
+        if (!reticle) return;
+
+        const camCtrl = this.player?.controls?.cameraController;
+        const target = camCtrl?.lockTarget;
+        const threeCam = camCtrl?.camera?.root;
+
+        if (!target || target.destroyed || target.isDead || !threeCam?.isCamera) {
+            if (this._lockVisible) {
+                reticle.style.display = "none";
+                this._lockVisible = false;
+            }
+            return;
+        }
+
+        const torsoBone = target.getBone?.("UpperTorso");
+        if (torsoBone) {
+            torsoBone.getWorldPosition(this._lockPos);
+            this._lockPos.y += 0.25;
+        } else {
+            this._lockPos.copy(target.getPosition());
+            this._lockPos.y += target.lockHeightOffset ?? 1.15;
+        }
+
+        this._lockPos.project(threeCam);
+        if (this._lockPos.z < -1 || this._lockPos.z > 1) {
+            if (this._lockVisible) {
+                reticle.style.display = "none";
+                this._lockVisible = false;
+            }
+            return;
+        }
+
+        const x = (this._lockPos.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-this._lockPos.y * 0.5 + 0.5) * window.innerHeight;
+        if (!this._lockVisible) {
+            reticle.style.display = "flex";
+            this._lockVisible = true;
+        }
+        reticle.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
 
     show() {

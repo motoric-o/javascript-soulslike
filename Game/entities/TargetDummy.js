@@ -46,6 +46,8 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
 
     const dummy = new ModelObject(root);
     dummy.bodyType = "kinematicPosition";
+    dummy.tags.push("enemy");
+    dummy.collisionBlacklistTags.push("camera");
     dummy.setColliderShape("capsule", {
         halfHeight: Math.max(height / 2 - colliderRadius, 0.1),
         radius: colliderRadius,
@@ -105,6 +107,12 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
         }
     });
 
-    scene.targetDummy = dummy;
+    if (!Array.isArray(scene.lockableTargets)) {
+        scene.lockableTargets = [];
+    }
+    scene.lockableTargets.push(dummy);
+    if (!scene.targetDummy) {
+        scene.targetDummy = dummy;
+    }
     return dummy;
 }
