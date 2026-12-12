@@ -61,6 +61,9 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
     dummy.maxHp = 220;
     dummy.hp = 220;
     dummy.isDead = false;
+    dummy.lastDamagedTime = -Infinity;
+    dummy.recentDamage = 0;
+    dummy.recentDamageTimer = 0;
     dummy.lockHeightOffset = height * 0.62;
     dummy._respawnTimer = 0;
     dummy._spawnPos = new THREE.Vector3(position.x, 0, position.z);
@@ -72,6 +75,9 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
     dummy.takeDamage = (amount, attacker, hitInfo = {}) => {
         if (dummy.isDead) return;
         dummy.hp = Math.max(0, dummy.hp - amount);
+        dummy.lastDamagedTime = performance.now() * 0.001;
+        dummy.recentDamage += amount;
+        dummy.recentDamageTimer = 1.6;
 
         dummy.hurtAnimator.triggerHit({
             region: hitInfo.region ?? "upperTorso",
@@ -95,11 +101,19 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
     };
 
     scene.bindToUpdate((dt) => {
+        if (dummy.recentDamageTimer > 0) {
+            dummy.recentDamageTimer -= dt;
+            if (dummy.recentDamageTimer <= 0) {
+                dummy.recentDamage = 0;
+            }
+        }
         if (dummy.isDead) {
             dummy._respawnTimer -= dt;
             if (dummy._respawnTimer <= 0) {
                 dummy.isDead = false;
                 dummy.hp = dummy.maxHp;
+                dummy.recentDamage = 0;
+                dummy.recentDamageTimer = 0;
                 dummy.hurtboxRig.enabled = true;
                 root.visible = true;
                 dummy.setPosition(dummy._spawnPos.x, dummy._spawnPos.y, dummy._spawnPos.z);

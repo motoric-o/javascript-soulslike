@@ -517,3 +517,80 @@
     background: #ffffff;
     box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.9), 0 0 2px 1px rgba(0, 0, 0, 0.95);
 }
+
+/* AIGEN: World-space Enemy HP & Posture Bar */
+.ds-enemy-hp-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 38;
+}
+
+.ds-enemy-hp-wrap {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.ds-enemy-dmg-text {
+    align-self: flex-end;
+    min-height: 13px;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 12px;
+    font-weight: bold;
+    color: #f4f4f5;
+    text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.95);
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+
+.ds-enemy-hp-track {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    background: rgba(8, 8, 10, 0.88);
+    border: 1px solid #71717a;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+}
+
+.ds-enemy-hp-trail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #d4d4d8;
+    opacity: 0.78;
+}
+
+.ds-enemy-hp-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 100%);
+}
+
+.ds-enemy-posture-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(8, 8, 10, 0.85);
+    border: 1px solid rgba(113, 113, 122, 0.75);
+    overflow: hidden;
+}
+
+.ds-enemy-posture-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #a1a1aa;
+    transition: background-color 0.12s ease;
+}
+
+.ds-enemy-posture-fill.ds-stunned {
+    background: #ffffff;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+}

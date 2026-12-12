@@ -13,7 +13,7 @@ export default {
     tint: { multiply: 0.48, hueShift: 0.02, saturationShift: -0.15, lightnessShift: -0.06 },
 
     stats: {
-        maxHealth: 220,
+        maxHealth: 450,
         maxStamina: 90,
         maxPoise: 32,
         maxPosture: 95,
