@@ -1,0 +1,162 @@
+/** AIGEN
+ * prompt: create EquipmentPanel with slot view, inline item picker, and stat delta preview
+ */
+import MenuNavigator from "./MenuNavigator.js";
+
+const SLOTS = [
+    { key: "rightHand", label: "Right Hand" },
+    { key: "leftHand", label: "Left Hand" },
+    { key: "consumable", label: "Quick Item" },
+];
+
+export default class EquipmentPanel {
+    constructor(player, onBack) {
+        this.player = player;
+        this.onBack = onBack;
+        this.root = document.createElement("div");
+        this.activeSlot = null;
+        this.navigator = new MenuNavigator({ onBack: () => this.handleBack() });
+    }
+
+    handleBack() {
+        if (this.activeSlot) {
+            this.activeSlot = null;
+            this.render();
+        } else {
+            this.onBack();
+        }
+    }
+
+    render() {
+        if (this.activeSlot) {
+            this.renderPicker();
+        } else {
+            this.renderSlots();
+        }
+    }
+
+    renderSlots() {
+        const combat = this.player.getCombatStats();
+        this.root.innerHTML = `
+            <h2 class="ds-panel-title">Equipment</h2>
+            <div class="ds-equip-layout">
+                <div class="ds-equip-slots" data-ref="slots"></div>
+                <div class="ds-inv-detail">
+                    <div class="ds-stat-row"><span class="ds-stat-label">R-Hand Attack</span><span class="ds-stat-val">${combat.attackPower}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">L-Hand Guard</span><span class="ds-stat-val">${combat.guardDefense}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Stability</span><span class="ds-stat-val">${combat.stability}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Weight</span><span class="ds-stat-val">${combat.equipWeight}</span></div>
+                </div>
+            </div>
+        `;
+
+        const container = this.root.querySelector('[data-ref="slots"]');
+        const items = SLOTS.map((slot) => {
+            const eq = this.player.getEquippedItem(slot.key);
+            const row = document.createElement("div");
+            row.className = "ds-equip-slot ui";
+            row.innerHTML = `
+                <span class="ds-stat-label">${slot.label}</span>
+                <span class="ds-stat-val">${eq ? eq.name : "Empty"}</span>
+            `;
+            container.appendChild(row);
+            return {
+                el: row,
+                onConfirm: () => {
+                    this.activeSlot = slot.key;
+                    this.render();
+                },
+            };
+        });
+
+        this.navigator.setItems(items);
+    }
+
+    renderPicker() {
+        const slotMeta = SLOTS.find((s) => s.key === this.activeSlot);
+        const current = this.player.getEquippedItem(this.activeSlot);
+        const candidates = this.player.inventory
+            .map((entry) => ({ entry, item: this.player.getItemData(entry.id) }))
+            .filter(({ item }) => item && item.slot === this.activeSlot);
+
+        this.root.innerHTML = `
+            <h2 class="ds-panel-title">Equipment — ${slotMeta?.label ?? ""}</h2>
+            <div class="ds-equip-layout">
+                <div class="ds-picker-list" data-ref="list"></div>
+                <div class="ds-inv-detail" data-ref="preview"></div>
+            </div>
+        `;
+
+        const listEl = this.root.querySelector('[data-ref="list"]');
+        const previewEl = this.root.querySelector('[data-ref="preview"]');
+
+        const updatePreview = (item) => {
+            const curAtk = current?.attack ?? 0;
+            const nextAtk = item?.attack ?? 0;
+            const curDef = current?.defense ?? 0;
+            const nextDef = item?.defense ?? 0;
+            const curWt = current?.weight ?? 0;
+            const nextWt = item?.weight ?? 0;
+
+            const fmtDelta = (cur, nxt, lowerBetter = false) => {
+                if (cur === nxt) return `${nxt}`;
+                const better = lowerBetter ? nxt < cur : nxt > cur;
+                const cls = better ? "ds-stat-up" : "ds-stat-down";
+                return `${cur} &rarr; <span class="${cls}">${nxt}</span>`;
+            };
+
+            previewEl.innerHTML = `
+                <div style="font-size:16px;font-weight:bold;color:#fff;">${item ? item.name : "Unequip"}</div>
+                <div class="ds-stat-row"><span class="ds-stat-label">Attack</span><span class="ds-stat-val">${fmtDelta(curAtk, nextAtk)}</span></div>
+                <div class="ds-stat-row"><span class="ds-stat-label">Defense</span><span class="ds-stat-val">${fmtDelta(curDef, nextDef)}</span></div>
+                <div class="ds-stat-row"><span class="ds-stat-label">Weight</span><span class="ds-stat-val">${fmtDelta(curWt, nextWt, true)}</span></div>
+                <p style="font-size:13px;color:#a1a1aa;margin:6px 0 0;">${item ? item.description : "Leave this slot empty."}</p>
+            `;
+        };
+
+        const items = candidates.map(({ entry, item }) => {
+            const isEquipped = this.player.equipment[this.activeSlot] === item.id;
+            const row = document.createElement("div");
+            row.className = "ds-inv-row ui";
+            row.innerHTML = `
+                <span>${item.name}${isEquipped ? " [E]" : ""}</span>
+                <span class="ds-stat-label">x${entry.qty}</span>
+            `;
+            listEl.appendChild(row);
+            return {
+                el: row,
+                onFocus: () => updatePreview(item),
+                onConfirm: () => {
+                    this.player.equipItem(this.activeSlot, item.id);
+                    this.activeSlot = null;
+                    this.render();
+                },
+            };
+        });
+
+        const unequipRow = document.createElement("div");
+        unequipRow.className = "ds-inv-row ui";
+        unequipRow.innerHTML = `<span class="ds-stat-label">Unequip</span><span></span>`;
+        listEl.appendChild(unequipRow);
+        items.push({
+            el: unequipRow,
+            onFocus: () => updatePreview(null),
+            onConfirm: () => {
+                this.player.unequipSlot(this.activeSlot);
+                this.activeSlot = null;
+                this.render();
+            },
+        });
+
+        this.navigator.setItems(items);
+        updatePreview(candidates[0]?.item ?? null);
+    }
+
+    update() {
+        this.navigator.update();
+    }
+
+    destroy() {
+        this.navigator.destroy();
+    }
+}

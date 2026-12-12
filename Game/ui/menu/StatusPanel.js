@@ -1,0 +1,51 @@
+/** AIGEN
+ * prompt: create StatusPanel showing Orin's character sheet (Souls Released, HP, Stamina, Attributes, Combat Stats)
+ */
+import MenuNavigator from "./MenuNavigator.js";
+
+export default class StatusPanel {
+    constructor(player, onBack) {
+        this.player = player;
+        this.onBack = onBack;
+        this.root = document.createElement("div");
+        this.navigator = new MenuNavigator({ onBack });
+    }
+
+    render() {
+        const p = this.player;
+        const lv = p.stats?.levels ?? {};
+        const totalLevel = (lv.vigor ?? 10) + (lv.vitality ?? 10) + (lv.strength ?? 10) + (lv.dexterity ?? 10) - 39;
+        const combat = p.getCombatStats();
+
+        this.root.innerHTML = `
+            <h2 class="ds-panel-title">Status</h2>
+            <div class="ds-status-grid">
+                <div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Name</span><span class="ds-stat-val">${p.name}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Level</span><span class="ds-stat-val">${totalLevel}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Souls Released</span><span class="ds-stat-val">${p.releasedSouls ?? 0}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">HP</span><span class="ds-stat-val">${Math.ceil(p.health)} / ${p.stats.maxHealth}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Stamina</span><span class="ds-stat-val">${Math.ceil(p.stamina)} / ${p.stats.maxStamina}</span></div>
+                </div>
+                <div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Vigor</span><span class="ds-stat-val">${lv.vigor ?? 10}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Vitality</span><span class="ds-stat-val">${lv.vitality ?? 10}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Strength</span><span class="ds-stat-val">${lv.strength ?? 10}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Dexterity</span><span class="ds-stat-val">${lv.dexterity ?? 10}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">R-Hand Attack</span><span class="ds-stat-val">${combat.attackPower}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">L-Hand Guard</span><span class="ds-stat-val">${combat.guardDefense}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Weight</span><span class="ds-stat-val">${combat.equipWeight}</span></div>
+                </div>
+            </div>
+        `;
+        this.navigator.setItems([]);
+    }
+
+    update() {
+        this.navigator.update();
+    }
+
+    destroy() {
+        this.navigator.destroy();
+    }
+}

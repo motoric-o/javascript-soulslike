@@ -9,7 +9,7 @@
   "lightAttack":  { "keys": [],                "mouseButtons": [0], "buttons": ["RB"] },
   "heavyAttack":  { "keys": ["f"],             "mouseButtons": [],  "buttons": ["RT"] },
   "block":        { "keys": [],                "mouseButtons": [2], "buttons": ["LB"] },
-  "parry":        { "keys": ["q"],             "mouseButtons": [],  "buttons": ["LT"] },
+  "parry":        { "keys": [],                "mouseButtons": [],  "buttons": ["LT"] },
   "heal":         { "keys": ["r"],             "mouseButtons": [],  "buttons": ["X"] },
   "interact":     { "keys": ["e"],             "mouseButtons": [],  "buttons": ["A"] },
   "lockOn":       { "keys": [],                "mouseButtons": [1], "buttons": ["RS"] },
@@ -19,7 +19,5 @@
   "uiLeft":       { "keys": ["arrowleft"],     "mouseButtons": [],  "buttons": ["DPadLeft"] },
   "uiRight":      { "keys": ["arrowright"],    "mouseButtons": [],  "buttons": ["DPadRight"] },
   "uiConfirm":    { "keys": ["e", "enter"],    "mouseButtons": [],  "buttons": ["A"] },
-  "uiBack":       { "keys": ["q", "backspace"],"mouseButtons": [],  "buttons": ["B"] },
-  "uiTabPrev":    { "keys": ["["],             "mouseButtons": [],  "buttons": ["LB"] },
-  "uiTabNext":    { "keys": ["tab"],           "mouseButtons": [],  "buttons": ["RB"] }
+  "uiBack":       { "keys": ["q", "backspace"],"mouseButtons": [],  "buttons": ["B"] }
 }

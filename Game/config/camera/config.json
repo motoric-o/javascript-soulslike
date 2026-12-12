@@ -5,7 +5,7 @@
         "heightOffset": 1.15,
         "sensitivity": 0.004,
         "controllerSensitivity": 2.6,
-        "minPitch": 0.08,
+        "minPitch": -1.35,
         "maxPitch": 1.35,
         "followSmoothing": 7,
         "followBehindSpeed": 0.65,
