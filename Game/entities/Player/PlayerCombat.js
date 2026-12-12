@@ -1,17 +1,20 @@
 /** AIGEN
  * Weapon-driven combat controller:
  * - 1 -> 2 -> 3 -> 1 combo sequence with input buffering
- * - Early stateDuration exit to skip long recovery tails in animation clips
+ * - Sword-attached swept blade hitbox (RightHand bone -> bladeBase/bladeTip)
+ * - Queries HurtboxRegistry with multi-substep interpolation to prevent tunneling
  * - Forward lunge step + smooth attackTrail exponential decay
- * - Active-frame overlapBox hitbox + red wireframe debug box
  * - Parry window support from leftHand shield
  */
 import * as THREE from "three";
+import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import { game } from "../../scripts/Game.js";
 
-const DEFAULT_HITBOX = {
-    halfExtents: [0.55, 0.45, 0.9],
-    offset: [0, 1.0, 1.05],
+const DEFAULT_BLADE_HITBOX = {
+    bone: "RightHand",
+    bladeBase: [0, 0.08, 0.05],
+    bladeTip: [0, 0.08, 0.95],
+    radius: 0.11,
 };
 
 export default class PlayerCombat {
@@ -30,6 +33,18 @@ export default class PlayerCombat {
         this.hitTargets = new Set();
         this._attackToken = 0;
 
+        // Swept blade state
+        this._hasPrevBlade = false;
+        this._prevBase = new THREE.Vector3();
+        this._prevTip = new THREE.Vector3();
+        this._currBase = new THREE.Vector3();
+        this._currTip = new THREE.Vector3();
+        this._swingDir = new THREE.Vector3();
+        this._tmpMid = new THREE.Vector3();
+        this._tmpDir = new THREE.Vector3();
+        this._tmpQuat = new THREE.Quaternion();
+        this._yAxis = new THREE.Vector3(0, 1, 0);
+
         // Smooth lunge trail velocity
         this.attackTrail = { x: 0, z: 0 };
         this.trailDecay = 12;
@@ -39,13 +54,8 @@ export default class PlayerCombat {
         this.parryTimer = 0;
         this.parryData = null;
 
-        // Debug wireframe hitbox
+        // Debug wireframe blade hitbox
         this._debugBoxMesh = null;
-        this._tmpCenter = new THREE.Vector3();
-        this._tmpOffset = new THREE.Vector3();
-        this._tmpQuat = new THREE.Quaternion();
-        this._tmpHalfExtents = new THREE.Vector3();
-        this._upAxis = new THREE.Vector3(0, 1, 0);
     }
 
     getRightWeapon() {
@@ -130,6 +140,7 @@ export default class PlayerCombat {
         this.comboBuffered = false;
         this.bufferedHeavy = false;
         this.hitTargets.clear();
+        this._hasPrevBlade = false;
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
 
@@ -160,6 +171,7 @@ export default class PlayerCombat {
         this.comboBuffered = false;
         this.bufferedHeavy = false;
         this.hitTargets.clear();
+        this._hasPrevBlade = false;
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
         this._setDebugBoxVisible(false);
@@ -173,6 +185,7 @@ export default class PlayerCombat {
         this.comboBuffered = false;
         this.bufferedHeavy = false;
         this.hitTargets.clear();
+        this._hasPrevBlade = false;
         this._setDebugBoxVisible(false);
     }
 
@@ -258,8 +271,9 @@ export default class PlayerCombat {
             this.stateTimer <= (step.activeEnd ?? 0.36);
 
         if (isActive) {
-            this._checkHitbox(step);
+            this._checkBladeHitbox(step);
         } else {
+            this._hasPrevBlade = false;
             this._setDebugBoxVisible(false);
         }
 
@@ -300,45 +314,76 @@ export default class PlayerCombat {
         return vel;
     }
 
-    _checkHitbox(step) {
+    _checkBladeHitbox(step) {
         const model = this.player.model;
-        if (!model || !game?.Physics) return;
+        if (!model?.root) return;
 
         const weapon = this.getRightWeapon();
-        const hb = weapon?.hitbox ?? DEFAULT_HITBOX;
-        const halfExtents = hb.halfExtents ?? DEFAULT_HITBOX.halfExtents;
-        const offset = hb.offset ?? DEFAULT_HITBOX.offset;
+        const hb = weapon?.hitbox ?? DEFAULT_BLADE_HITBOX;
+        const boneName = hb.bone ?? "RightHand";
+        const bone = model.getBone?.(boneName) ?? model.root.getObjectByName(boneName);
+        if (!bone) return;
 
-        const yaw = this.controls.facingYaw ?? model.root?.rotation?.y ?? 0;
-        this._tmpQuat.setFromAxisAngle(this._upAxis, yaw);
-        this._tmpOffset.set(offset[0], offset[1], offset[2]).applyQuaternion(this._tmpQuat);
-        this._tmpCenter.copy(model.getPosition()).add(this._tmpOffset);
-        this._tmpHalfExtents.set(halfExtents[0], halfExtents[1], halfExtents[2]);
+        model.root.updateMatrixWorld(true);
 
-        this._updateDebugBox(this._tmpCenter, this._tmpHalfExtents, this._tmpQuat);
+        const baseArr = hb.bladeBase ?? DEFAULT_BLADE_HITBOX.bladeBase;
+        const tipArr = hb.bladeTip ?? DEFAULT_BLADE_HITBOX.bladeTip;
+        const radius = hb.radius ?? DEFAULT_BLADE_HITBOX.radius;
 
-        const hits = game.Physics.overlapBox(
-            this._tmpCenter,
-            this._tmpHalfExtents,
-            this._tmpQuat,
-            model
+        this._currBase.set(baseArr[0], baseArr[1], baseArr[2]).applyMatrix4(bone.matrixWorld);
+        this._currTip.set(tipArr[0], tipArr[1], tipArr[2]).applyMatrix4(bone.matrixWorld);
+
+        if (!this._hasPrevBlade) {
+            this._prevBase.copy(this._currBase);
+            this._prevTip.copy(this._currTip);
+            this._hasPrevBlade = true;
+        }
+
+        this._swingDir.subVectors(this._currTip, this._prevTip);
+        if (this._swingDir.lengthSq() < 1e-6) {
+            const yaw = this.controls.facingYaw ?? model.root.rotation.y ?? 0;
+            this._swingDir.set(Math.sin(yaw), 0, Math.cos(yaw));
+        } else {
+            this._swingDir.normalize();
+        }
+
+        this._updateDebugBladeBox(this._currBase, this._currTip, radius);
+
+        const hits = HurtboxRegistry.querySweptBlade(
+            this._prevBase,
+            this._prevTip,
+            this._currBase,
+            this._currTip,
+            radius,
+            this.player,
+            4
         );
 
-        if (!Array.isArray(hits)) return;
-
         const baseDmg = weapon ? weapon.getAttack() : 20;
-        const damage = Math.round(baseDmg * (step.damageMultiplier ?? 1.0));
-
-        for (const hitObj of hits) {
-            if (!hitObj || this.hitTargets.has(hitObj)) continue;
-            if (typeof hitObj.takeDamage === "function") {
-                this.hitTargets.add(hitObj);
-                hitObj.takeDamage(damage, this.player);
+        for (const hit of hits) {
+            const owner = hit.owner;
+            if (!owner || this.hitTargets.has(owner)) continue;
+            if (typeof owner.takeDamage === "function") {
+                this.hitTargets.add(owner);
+                const damage = Math.round(baseDmg * (step.damageMultiplier ?? 1.0) * (hit.damageMultiplier ?? 1.0));
+                hit.rig?.flashPart(hit.part, 0.25);
+                owner.takeDamage(damage, this.player, {
+                    part: hit.part,
+                    region: hit.region,
+                    boneName: hit.boneName,
+                    damageMultiplier: hit.damageMultiplier,
+                    hitPoint: hit.hitPoint,
+                    hitDirection: this._swingDir.clone(),
+                    severity: this.isHeavy ? 1.45 : 1.0,
+                });
             }
         }
+
+        this._prevBase.copy(this._currBase);
+        this._prevTip.copy(this._currTip);
     }
 
-    _updateDebugBox(center, halfExtents, quat) {
+    _updateDebugBladeBox(base, tip, radius) {
         const debugEnabled = Boolean(game?.Debug?.enabled);
         if (!debugEnabled) {
             this._setDebugBoxVisible(false);
@@ -346,13 +391,13 @@ export default class PlayerCombat {
         }
 
         if (!this._debugBoxMesh) {
-            const geom = new THREE.BoxGeometry(1, 1, 1);
+            const geom = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
             const mat = new THREE.MeshBasicMaterial({
                 color: 0xff2222,
                 wireframe: true,
                 depthTest: false,
                 transparent: true,
-                opacity: 0.85,
+                opacity: 0.9,
             });
             this._debugBoxMesh = new THREE.Mesh(geom, mat);
             this._debugBoxMesh.renderOrder = 999;
@@ -363,10 +408,16 @@ export default class PlayerCombat {
             sceneRoot.add(this._debugBoxMesh);
         }
 
+        this._tmpDir.subVectors(tip, base);
+        const len = Math.max(0.05, this._tmpDir.length());
+        this._tmpMid.copy(base).addScaledVector(this._tmpDir, 0.5);
+        this._tmpDir.normalize();
+        this._tmpQuat.setFromUnitVectors(this._yAxis, this._tmpDir);
+
         this._debugBoxMesh.visible = true;
-        this._debugBoxMesh.position.copy(center);
-        this._debugBoxMesh.quaternion.copy(quat);
-        this._debugBoxMesh.scale.set(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2);
+        this._debugBoxMesh.position.copy(this._tmpMid);
+        this._debugBoxMesh.quaternion.copy(this._tmpQuat);
+        this._debugBoxMesh.scale.set(radius, len, radius);
     }
 
     _setDebugBoxVisible(visible) {

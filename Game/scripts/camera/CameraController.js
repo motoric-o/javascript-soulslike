@@ -148,8 +148,9 @@ export default class CameraController {
         }
         pos.y = Math.max(pos.y, targetPos.y + 0.15);
 
+        const lockAimOffset = this.lockTarget?.lockHeightOffset ?? cfg.heightOffset;
         const desiredLookTarget = (this.lockTarget && !this.lockTarget.destroyed)
-            ? this.smoothedPivot.clone().lerp(this.lockTarget.getPosition().clone().add(Vector3(0, cfg.heightOffset, 0)), 0.35)
+            ? this.smoothedPivot.clone().lerp(this.lockTarget.getPosition().clone().add(Vector3(0, lockAimOffset, 0)), 0.35)
             : this.smoothedPivot;
 
         if (!this.smoothedLookTarget) {

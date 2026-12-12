@@ -7,6 +7,8 @@ import PlayerControls from "./PlayerControls.js";
 import * as THREE from "three";
 import default_config from "../../config/character/default_config.json";
 import playerConfig from "../../config/player/config.json";
+import { HurtboxRig, HurtboxRegistry } from "../../combat/HurtboxRig.js";
+import ProceduralHurtAnimator from "../../combat/ProceduralHurtAnimator.js";
 import Inventory from "../../items/Inventory.js";
 import ModelObject from "../../../Engine/GameObjects/3D/ModelObject.js";
 import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
@@ -47,7 +49,7 @@ export default class Player extends Character {
         this.inventory.equip("consumable", "eucalyptus_flask");
 
         if (this.model) {
-            this.registerFallbackAnimations();
+            this._initModelSystems();
         }
     }
 
@@ -75,9 +77,27 @@ export default class Player extends Character {
     attachModel(model, cc = null) {
         super.attachModel(model, cc);
         if (this.model) {
-            this.registerFallbackAnimations();
+            this._initModelSystems();
         }
         return this;
+    }
+
+    _initModelSystems() {
+        this.registerFallbackAnimations();
+        if (!this.hurtboxRig) {
+            this.hurtboxRig = new HurtboxRig(this, this.model);
+            HurtboxRegistry.register(this.hurtboxRig);
+        }
+        if (!this.hurtAnimator) {
+            this.hurtAnimator = new ProceduralHurtAnimator(this.model);
+        }
+
+        // Attach equipped weapon/shield meshes now that bones exist on the model
+        for (const item of Object.values(this.inventory?.equipment ?? {})) {
+            if (item && !item._attachedObject && typeof item.onEquip === "function") {
+                item.onEquip(this);
+            }
+        }
     }
 
     registerFallbackAnimations() {

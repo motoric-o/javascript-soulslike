@@ -81,9 +81,10 @@ export default class PlayerControls {
     }
 
     _isTargetInSight(target, targetPos, playerPos) {
+        const aimPos = targetPos.clone().add(new THREE.Vector3(0, target.lockHeightOffset ?? 1.15, 0));
         const threeCam = this.cameraController?.camera?.root;
         if (threeCam?.isCamera) {
-            const ndc = targetPos.clone().project(threeCam);
+            const ndc = aimPos.clone().project(threeCam);
             if (ndc.z < -1 || ndc.z > 1 || Math.abs(ndc.x) > 0.98 || Math.abs(ndc.y) > 0.98) {
                 return false;
             }
@@ -91,7 +92,7 @@ export default class PlayerControls {
 
         if (game.Physics) {
             const origin = playerPos.clone().add(new THREE.Vector3(0, 1.3, 0));
-            const toTarget = targetPos.clone().sub(origin);
+            const toTarget = aimPos.clone().sub(origin);
             const dist = toTarget.length();
             if (dist > 0.1) {
                 const dir = toTarget.divideScalar(dist);

@@ -3,6 +3,8 @@
  */
 import playerConfig from "../../config/player/config.json";
 import Player from "../../entities/Player/Player.js";
+import { createTargetDummy } from "../../entities/TargetDummy.js";
+import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
@@ -26,6 +28,7 @@ export async function startMainLoop(sceneName = "greybox") {
     game.Scene.addScene(scene);
 
     player = await Player.spawn(scene, Vector3(0, 0.2, 0));
+    const targetDummy = await createTargetDummy(scene, Vector3(0, 0.2, -4.5));
     playerHUD = new PlayerHUD(player);
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
@@ -45,7 +48,10 @@ export async function startMainLoop(sceneName = "greybox") {
     });
 
     game.renderCallbacks.push((dt) => {
+        player.hurtAnimator?.update(dt);
+        targetDummy?.hurtAnimator?.update(dt);
         player.controls.updateHeadLookAt(dt);
+        HurtboxRegistry.updateDebug(dt);
         cameraController.update(dt);
         playerHUD?.update(dt);
     });
