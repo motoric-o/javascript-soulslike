@@ -33,7 +33,7 @@
     "trailDecay": 10.0,
     "recoveryFade": 0.25,
     "iFrameStart": 0.05,
-    "iFrameEnd": 0.32
+    "iFrameEnd": 0.55
   },
   "heal": {
     "amount": 40,

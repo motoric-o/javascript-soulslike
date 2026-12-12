@@ -189,7 +189,10 @@ export class HurtboxRig {
                 p.length * _scale.y,
                 p.radius * _scale.z
             );
-            p.debugMesh.material.color.setHex(p.flashTimer > 0 ? 0xff9900 : 0x22ff88);
+            const color = p.flashTimer > 0
+                ? 0xff9900
+                : (this.owner?.invulnerable ? 0x38bdf8 : 0x22ff88);
+            p.debugMesh.material.color.setHex(color);
         }
     }
 

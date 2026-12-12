@@ -174,6 +174,9 @@ export default class PlayerCombat {
         this._hasPrevBlade = false;
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
+        if (this.player.state !== "roll") {
+            this.player.invulnerable = false;
+        }
         this._setDebugBoxVisible(false);
     }
 
@@ -186,6 +189,9 @@ export default class PlayerCombat {
         this.bufferedHeavy = false;
         this.hitTargets.clear();
         this._hasPrevBlade = false;
+        if (this.player.state !== "roll") {
+            this.player.invulnerable = false;
+        }
         this._setDebugBoxVisible(false);
     }
 
@@ -265,10 +271,19 @@ export default class PlayerCombat {
         vel.x = this.attackTrail.x;
         vel.z = this.attackTrail.z;
 
-        // Active hitbox window
+        // Active hitbox window & attack i-frames (starts with hitbox, ends ~80ms before comboWindowStart)
+        const activeStart = step.activeStart ?? 0.16;
+        const activeEnd = step.activeEnd ?? 0.36;
+        const comboWindowStart = step.comboWindowStart ?? 0.68;
+        const attackIFrameStart = step.iFrameStart ?? activeStart;
+        const attackIFrameEnd = step.iFrameEnd ?? Math.max(activeEnd, comboWindowStart - 0.08);
+        this.player.invulnerable =
+            this.stateTimer >= attackIFrameStart &&
+            this.stateTimer <= attackIFrameEnd;
+
         const isActive =
-            this.stateTimer >= (step.activeStart ?? 0.16) &&
-            this.stateTimer <= (step.activeEnd ?? 0.36);
+            this.stateTimer >= activeStart &&
+            this.stateTimer <= activeEnd;
 
         if (isActive) {
             this._checkBladeHitbox(step);
@@ -278,7 +293,6 @@ export default class PlayerCombat {
         }
 
         // Combo chain window
-        const comboWindowStart = step.comboWindowStart ?? 0.68;
         const comboWindowEnd = step.comboWindowEnd ?? 1.45;
         if (this.comboBuffered && this.stateTimer >= comboWindowStart) {
             const wantHeavy = this.bufferedHeavy;
@@ -364,18 +378,21 @@ export default class PlayerCombat {
         );
 
         const baseDmg = weapon ? weapon.getAttack() : 20;
+        const basePoiseDmg = weapon ? weapon.getPoiseDamage() : 12;
         for (const hit of hits) {
             const owner = hit.owner;
             if (!owner || this.hitTargets.has(owner)) continue;
             if (typeof owner.takeDamage === "function") {
                 this.hitTargets.add(owner);
                 const damage = Math.round(baseDmg * (step.damageMultiplier ?? 1.0) * (hit.damageMultiplier ?? 1.0));
+                const poiseDamage = Math.round(basePoiseDmg * (step.poiseDamageMultiplier ?? 1.0));
                 hit.rig?.flashPart(hit.part, 0.25);
                 owner.takeDamage(damage, this.player, {
                     part: hit.part,
                     region: hit.region,
                     boneName: hit.boneName,
                     damageMultiplier: hit.damageMultiplier,
+                    poiseDamage,
                     hitPoint: hit.hitPoint,
                     hitDirection: this._swingDir.clone(),
                     severity: this.isHeavy ? 1.45 : 1.0,

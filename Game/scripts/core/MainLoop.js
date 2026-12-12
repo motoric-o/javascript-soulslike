@@ -3,6 +3,9 @@
  */
 import playerConfig from "../../config/player/config.json";
 import Player from "../../entities/Player/Player.js";
+import { STATES } from "../../entities/Character.js";
+import Enemy from "../../entities/Enemy.js";
+import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
@@ -28,14 +31,15 @@ export async function startMainLoop(sceneName = "greybox") {
     game.Scene.addScene(scene);
 
     player = await Player.spawn(scene, Vector3(0, 0.2, 0));
-    const targetDummies = [
-        await createTargetDummy(scene, Vector3(-2.4, 0.2, -4.5)),
-        await createTargetDummy(scene, Vector3(2.8, 0.2, -5.5)),
-    ];
+    const targetDummy = await createTargetDummy(scene, Vector3(-2.8, 0.2, -4.5));
+    const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -5.5), hollowKnightConfig);
     playerHUD = new PlayerHUD(player);
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
     systemMenu = new SystemMenu(player, cameraController);
+
+    const spawnPoint = Vector3(0, 0.2, 0);
+    let playerRespawnTimer = 0;
 
     scene.bindToUpdate((dt) => {
         if (game.Input.isKeyPressed("]", "any")) {
@@ -48,15 +52,37 @@ export async function startMainLoop(sceneName = "greybox") {
 
         systemMenu.update(dt);
         player.controls.update(dt);
+        hollowKnight.update(dt, player);
+
+        // Temporary Phase 1-3 auto-respawn when player dies (upgraded to YOU DIED + Bonfire in Phase 4)
+        if (player.state === STATES.DEAD) {
+            if (playerRespawnTimer <= 0) {
+                playerRespawnTimer = 3.0;
+            } else {
+                playerRespawnTimer -= dt;
+                if (playerRespawnTimer <= 0) {
+                    player.respawn(spawnPoint);
+                    hollowKnight.resetToSpawn();
+                }
+            }
+        } else {
+            playerRespawnTimer = 0;
+        }
     });
 
     game.renderCallbacks.push((dt) => {
         player.hurtAnimator?.update(dt);
-        for (const d of targetDummies) {
-            d.hurtAnimator?.update(dt);
-        }
+        targetDummy?.hurtAnimator?.update(dt);
+        hollowKnight?.hurtAnimator?.update(dt);
+        hollowKnight?.ai?.updateHeadLookAt(dt, player);
         player.controls.updateHeadLookAt(dt);
         HurtboxRegistry.updateDebug(dt);
+        if (game.Debug.enabled) {
+            game.Debug.setStatus(
+                `I-FRAMES: ${player.invulnerable ? "ACTIVE" : "off"} | State: ${player.state}`,
+                Boolean(player.invulnerable)
+            );
+        }
         cameraController.update(dt);
         playerHUD?.update(dt);
     });

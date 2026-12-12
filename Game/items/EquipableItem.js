@@ -12,6 +12,7 @@ export default class EquipableItem extends Item {
         this.slot = data.slot ?? "rightHand";
         this.baseAttack = data.baseAttack ?? data.attack ?? 0;
         this.baseDefense = data.baseDefense ?? data.defense ?? 0;
+        this.basePoiseDamage = data.basePoiseDamage ?? 0;
         this.stability = data.stability ?? 0;
 
         this.level = data.level ?? 0;
@@ -49,6 +50,10 @@ export default class EquipableItem extends Item {
 
     getDefense() {
         return this.baseDefense > 0 ? this.baseDefense + this.level * this.upgradeStep : 0;
+    }
+
+    getPoiseDamage() {
+        return this.basePoiseDamage > 0 ? this.basePoiseDamage + this.level * (this.upgradeStep * 0.5) : 0;
     }
 
     canUpgrade() {

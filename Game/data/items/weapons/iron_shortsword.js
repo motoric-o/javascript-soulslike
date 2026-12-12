@@ -8,6 +8,7 @@ export default () => new EquipableItem({
     slot: "rightHand",
     baseAttack: 42,
     baseDefense: 8,
+    basePoiseDamage: 18,
     stability: 18,
     maxLevel: 5,
     upgradeStep: 0.15,
@@ -39,6 +40,7 @@ export default () => new EquipableItem({
             cancelWindowStart: 0.85,
             staminaCost: 14,
             damageMultiplier: 1.0,
+            poiseDamageMultiplier: 1.0,
             fadeIn: 0.12,
         },
         {
@@ -56,6 +58,7 @@ export default () => new EquipableItem({
             cancelWindowStart: 0.70,
             staminaCost: 14,
             damageMultiplier: 1.1,
+            poiseDamageMultiplier: 1.1,
             fadeIn: 0.12,
         },
     ],
@@ -74,6 +77,7 @@ export default () => new EquipableItem({
         cancelWindowStart: 1.02,
         staminaCost: 26,
         damageMultiplier: 1.55,
+        poiseDamageMultiplier: 1.8,
         fadeIn: 0.14,
     },
 });

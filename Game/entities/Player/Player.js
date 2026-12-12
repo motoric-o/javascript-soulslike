@@ -242,6 +242,62 @@ export default class Player extends Character {
         return [STATES.IDLE, STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.state) && [ACT_STATES.IDLE, ACT_STATES.BLOCK].includes(this.actState);
     }
 
+    /** AIGEN: player takeDamage with procedural hurt recoil, knockback, and poise/posture stagger & stunned */
+    takeDamage(amount, attacker = null, hitInfo = {}) {
+        if (this.invulnerable || this.state === STATES.DEAD) {
+            return 0;
+        }
+
+        this.health = Math.max(0, this.health - amount);
+
+        this.hurtAnimator?.triggerHit({
+            region: hitInfo.region ?? "upperTorso",
+            hitDirection: hitInfo.hitDirection ?? null,
+            severity: hitInfo.severity ?? 1.0,
+        });
+
+        if (hitInfo.hitDirection && this.controls) {
+            this.controls.applyKnockback(hitInfo.hitDirection.clone().multiplyScalar(3.4 * (hitInfo.severity ?? 1.0)));
+        }
+
+        if (this.health <= 0) {
+            this.setState(STATES.DEAD);
+            this.setActState(ACT_STATES.IDLE);
+            this.controls?.combat?.cancelAttack();
+            if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+            return amount;
+        }
+
+        // Hyper-armor poise only resists stagger while attacking; otherwise any direct hit staggers
+        const hasHyperArmor = this.state === STATES.ATTACK;
+        const outcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
+        if (outcome === "stunned") {
+            this.controls?.triggerStunned(1.5);
+        } else if (outcome === "stagger" || !hasHyperArmor) {
+            this.controls?.triggerStagger(0.45);
+        }
+
+        return amount;
+    }
+
+    /** AIGEN: respawn player at spawn/checkpoint with full vitals */
+    respawn(spawnPos = Vector3(0, 0.2, 0)) {
+        this.health = this.stats.maxHealth;
+        this.stamina = this.stats.maxStamina;
+        this.staminaExhausted = false;
+        this.staminaRegenDelay = 0;
+        this.poise = this.stats.maxPoise ?? 30;
+        this.posture = this.stats.maxPosture ?? 100;
+        this.invulnerable = false;
+        this.state = STATES.IDLE;
+        this.actState = ACT_STATES.IDLE;
+        this.controls?.combat?.cancelAttack();
+        this.controls?.cameraController?.setLockTarget?.(null);
+        if (this.hurtboxRig) this.hurtboxRig.enabled = true;
+        this.model?.setPosition(spawnPos.x, spawnPos.y, spawnPos.z);
+        this.model?.play("Idle", 0.1);
+    }
+
     updateStamina(dt, regenRate = 25) {
         if (NON_SR_STATES.includes(this.state) || NON_SR_STATES.includes(this.actState)) {
             return;

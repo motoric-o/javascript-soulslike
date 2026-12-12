@@ -1,0 +1,238 @@
+/** AIGEN
+ * Reusable Enemy extending Character:
+ * - Reuses Character health, stamina, poise, posture, and states (STAGGER vs STUNNED)
+ * - Uses CharacterController movement + HurtboxRig + ProceduralHurtAnimator + EnemyAI
+ * - Attaches placeholder sword mesh to RightHand matching weapon config
+ */
+import * as THREE from "three";
+import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
+import CharacterController from "../../Engine/GameObjects/Physics/CharacterController.js";
+import { HurtboxRig, HurtboxRegistry } from "../combat/HurtboxRig.js";
+import ProceduralHurtAnimator from "../combat/ProceduralHurtAnimator.js";
+import { game } from "../scripts/Game.js";
+import Character, { STATES } from "./Character.js";
+import EnemyAI from "./EnemyAI.js";
+
+export default class Enemy extends Character {
+    constructor(config, model, cc, spawnPos) {
+        super(config.name, config.stats, model, cc);
+        this.config = config;
+        this.spawnPos = spawnPos.clone();
+        this.isDead = false;
+        this.respawnTimer = 0;
+        this.lastDamagedTime = -Infinity;
+        this.recentDamage = 0;
+        this.recentDamageTimer = 0;
+
+        this.hurtboxRig = new HurtboxRig(this, this.model);
+        HurtboxRegistry.register(this.hurtboxRig);
+        this.hurtAnimator = new ProceduralHurtAnimator(this.model);
+        this.ai = new EnemyAI(this, config);
+
+        this._attachPlaceholderWeapon();
+    }
+
+    _attachPlaceholderWeapon() {
+        const wb = this.config.weapon;
+        if (!wb || !this.model) return;
+
+        const base = new THREE.Vector3(...wb.bladeBase);
+        const tip = new THREE.Vector3(...wb.bladeTip);
+        const dir = tip.clone().sub(base);
+        const len = Math.max(0.2, dir.length());
+        const mid = base.clone().addScaledVector(dir, 0.5);
+
+        const group = new THREE.Group();
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0x7b8089, metalness: 0.7, roughness: 0.35 });
+        const hiltMat = new THREE.MeshStandardMaterial({ color: 0x26211c, metalness: 0.3, roughness: 0.7 });
+
+        const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().normalize());
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.08, len), bladeMat);
+        blade.position.copy(mid);
+        blade.quaternion.copy(quat);
+
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.04), hiltMat);
+        guard.position.copy(base);
+        guard.quaternion.copy(quat);
+
+        group.add(blade, guard);
+        this.model.attachToBone(wb.bone ?? "RightHand", group);
+    }
+
+    takeDamage(amount, attacker, hitInfo = {}) {
+        if (this.state === STATES.DEAD || this.isDead) return 0;
+
+        const counterMult = this.state === STATES.STUNNED ? 1.35 : 1.0;
+        const finalDmg = Math.round(amount * counterMult);
+        this.health = Math.max(0, this.health - finalDmg);
+        this.lastDamagedTime = performance.now() * 0.001;
+        this.recentDamage += finalDmg;
+        this.recentDamageTimer = 1.6;
+
+        this.hurtAnimator.triggerHit({
+            region: hitInfo.region ?? "upperTorso",
+            hitDirection: hitInfo.hitDirection ?? null,
+            severity: hitInfo.severity ?? 1.0,
+        });
+
+        if (hitInfo.hitDirection) {
+            this.ai.knockback.addScaledVector(hitInfo.hitDirection, 3.2 * (hitInfo.severity ?? 1.0));
+        }
+
+        if (this.health <= 0) {
+            this.die(attacker);
+            return finalDmg;
+        }
+
+        const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
+        if (poiseOutcome === "stunned") {
+            this.ai.triggerStunned(2.3);
+        } else if (poiseOutcome === "stagger") {
+            this.ai.triggerStagger(0.45);
+        }
+
+        return finalDmg;
+    }
+
+    onParried() {
+        if (this.state === STATES.DEAD || this.isDead) return;
+        this.posture = 0;
+        this.ai.triggerStunned(2.4);
+    }
+
+    die(attacker) {
+        this.isDead = true;
+        this.setState(STATES.DEAD);
+        this.hurtboxRig.enabled = false;
+        this.ai._cancelAttack();
+        if (this.model?.root) {
+            this.model.root.visible = false;
+        }
+        this.respawnTimer = this.config.respawnDelay ?? 5.0;
+
+        if (attacker && typeof attacker.releaseSoul === "function") {
+            attacker.releaseSoul(this.config.soulsReward ?? 1);
+        }
+    }
+
+    resetToSpawn() {
+        this.isDead = false;
+        this.state = STATES.IDLE;
+        this.health = this.stats.maxHealth;
+        this.stamina = this.stats.maxStamina;
+        this.staminaExhausted = false;
+        this.poise = this.stats.maxPoise ?? 32;
+        this.posture = this.stats.maxPosture ?? 95;
+        this.poiseRegenDelay = 0;
+        this.postureRegenDelay = 0;
+        this.recentDamage = 0;
+        this.recentDamageTimer = 0;
+        this.respawnTimer = 0;
+
+        this.hurtboxRig.enabled = true;
+        if (this.model?.root) {
+            this.model.root.visible = true;
+        }
+        this.model?.setPosition(this.spawnPos.x, this.spawnPos.y, this.spawnPos.z);
+        this.ai.reset();
+    }
+
+    update(dt, player) {
+        if (this.recentDamageTimer > 0) {
+            this.recentDamageTimer -= dt;
+            if (this.recentDamageTimer <= 0) {
+                this.recentDamage = 0;
+            }
+        }
+
+        if (this.isDead) {
+            if (this.respawnTimer > 0) {
+                this.respawnTimer -= dt;
+                if (this.respawnTimer <= 0) {
+                    this.resetToSpawn();
+                }
+            }
+            return;
+        }
+
+        this.updatePostureAndPoise(dt);
+        this.ai.update(dt, player);
+    }
+
+    static async spawn(scene, spawnPos, config) {
+        const url = config.modelUrl;
+        const height = config.height ?? 2.2;
+        const colliderRadius = config.colliderRadius ?? 0.48;
+
+        const root = await game.Assets.instantiate(url);
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        root.traverse((child) => {
+            if (child.isSkinnedMesh) {
+                child.geometry.computeBoundingBox();
+                box.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld));
+            }
+        });
+        if (box.isEmpty()) box.setFromObject(root);
+        const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
+        root.scale.setScalar(height / rawHeight);
+
+        const tint = config.tint ?? { multiply: 0.55, hueShift: 0.02, saturationShift: -0.1, lightnessShift: -0.05 };
+        root.traverse((child) => {
+            if (child.isMesh && child.material) {
+                const mats = Array.isArray(child.material) ? child.material : [child.material];
+                const cloned = mats.map((m) => {
+                    const c = m.clone();
+                    if (c.color) {
+                        c.color.multiplyScalar(tint.multiply).offsetHSL(tint.hueShift, tint.saturationShift, tint.lightnessShift);
+                    }
+                    return c;
+                });
+                child.material = Array.isArray(child.material) ? cloned : cloned[0];
+                child.castShadow = true;
+                child.receiveShadow = true;
+            }
+        });
+
+        const model = new ModelObject(root);
+        model.tags.push("enemy");
+        model.collisionBlacklistTags.push("camera");
+        model.setColliderShape("capsule", {
+            halfHeight: Math.max(height / 2 - colliderRadius, 0.1),
+            radius: colliderRadius,
+            offset: { x: 0, y: height / 2, z: 0 },
+        });
+        model.setAnimations(await game.Assets.getAnimations(url));
+
+        const cc = new CharacterController(`${config.id}_CC`)
+            .setOffset(0.02)
+            .setMaxSlopeClimbAngle((45 * Math.PI) / 180)
+            .setMinSlopeSlideAngle((30 * Math.PI) / 180)
+            .setAutoStep(0.4, 0.25, true)
+            .setSnapToGround(0.35)
+            .setApplyImpulsesToDynamicBodies(false);
+
+        model.addChild(cc);
+        model.setPosition(spawnPos.x, spawnPos.y, spawnPos.z);
+        scene.addObject(model);
+        model.play("Idle");
+
+        const enemy = new Enemy(config, model, cc, spawnPos);
+        model.lockHeightOffset = height * 0.62;
+        model.getBone = model.getBone.bind(model);
+
+        if (!Array.isArray(scene.enemies)) scene.enemies = [];
+        scene.enemies.push(enemy);
+        if (!Array.isArray(scene.lockableTargets)) scene.lockableTargets = [];
+        // Register the ModelObject (for CameraController / HUD) with a proxy to Enemy state
+        model.takeDamage = (amt, atk, info) => enemy.takeDamage(amt, atk, info);
+        model.ownerEnemy = enemy;
+        Object.defineProperty(model, "isDead", {
+            get: () => enemy.isDead,
+            configurable: true,
+        });
+        scene.lockableTargets.push(model);
+
+        return enemy;
+    }
+}

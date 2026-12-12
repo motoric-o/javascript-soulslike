@@ -1,6 +1,11 @@
 {
     "maxHealth": 100,
     "maxStamina": 100,
+    "maxPoise": 30,
+    "maxPosture": 100,
+    "postureRegenRate": 8,
+    "postureRegenDelay": 3.5,
+    "poiseRegenDelay": 2.5,
     "levels": {
         "vigor": 10,
         "vitality": 10,

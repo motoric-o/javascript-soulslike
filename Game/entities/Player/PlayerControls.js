@@ -36,6 +36,7 @@ export default class PlayerControls {
         this._hasHeadQuatHistory = false;
         this._upAxis = new THREE.Vector3(0, 1, 0);
         this.sprintPivotTimer = 0;
+        this.staggerTimer = 0;
         this.knockback = Vector3(0, 0, 0);
 
         this.sprintButtonDownTime = 0;
@@ -249,6 +250,29 @@ export default class PlayerControls {
         return this;
     }
 
+    /** AIGEN: short flinch stagger (poise break) & long stunned (posture break) */
+    triggerStagger(duration = 0.45) {
+        if (this.player.state === STATES.DEAD || this.player.state === STATES.STUNNED) return;
+        this.combat.cancelAttack();
+        this.player.invulnerable = false;
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.setState(STATES.STAGGER);
+        this.staggerTimer = Math.max(this.staggerTimer, duration);
+        this.player.model?.stopAllOverlays(0.06);
+        this.player.model?.play("Idle", 0.1);
+    }
+
+    triggerStunned(duration = 1.5) {
+        if (this.player.state === STATES.DEAD) return;
+        this.combat.cancelAttack();
+        this.player.invulnerable = false;
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.setState(STATES.STUNNED);
+        this.staggerTimer = Math.max(this.staggerTimer, duration);
+        this.player.model?.stopAllOverlays(0.06);
+        this.player.model?.play("Idle", 0.15);
+    }
+
     /** AIMOD
      * prompt: orchestrate modular update pipeline (getMoveDirection -> updateStates -> move -> applyPhysics -> updateStamina -> syncAnimation)
      */
@@ -282,6 +306,17 @@ export default class PlayerControls {
         }
         this.updateLockOn(dt);
 
+        if (this.player.state === STATES.STAGGER || this.player.state === STATES.STUNNED) {
+            this.staggerTimer -= dt;
+            if (this.staggerTimer <= 0) {
+                this.staggerTimer = 0;
+                if (this.player.state === STATES.STUNNED) {
+                    this.player.posture = this.player.stats.maxPosture ?? 100;
+                }
+                this.player.setState(STATES.IDLE);
+            }
+        }
+
         const moveDir = this.getMoveDirection();
         this.updateStates(dt, moveDir, justEnteredGameplay);
 
@@ -304,6 +339,7 @@ export default class PlayerControls {
         this.applyPhysics(dt, velocity);
 
         this.player.updateStamina(dt, this.config.stamina.regenRate);
+        this.player.updatePostureAndPoise(dt);
         this.syncAnimation();
     }
 
@@ -617,7 +653,7 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.DEAD].includes(this.player.state)) {
+        if (this.sprintPivotTimer > 0 || [STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD].includes(this.player.state)) {
             return;
         }
 
