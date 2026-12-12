@@ -6,7 +6,9 @@
     "Jog": "../../animations/Jog.fbx",
     "Sprint": { "file": "../../animations/Sprint.fbx", "trimEnd": 1 },
     "Roll": "../../animations/Roll.fbx",
-    "Walk": "../../animations/Walk.fbx"
+    "Walk": "../../animations/Walk.fbx",
+    "SwordSeq1": "../../animations/attack_shortsword/AttackSeq1.fbx",
+    "SwordSeq2": "../../animations/attack_shortsword/AttackSeq2.fbx"
   },
   "height": 1.8,
   "idle": null,

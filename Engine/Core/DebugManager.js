@@ -30,6 +30,25 @@ export default class DebugManager {
         });
         document.body.appendChild(this.overlayDiv);
 
+        /** AIGEN: per-frame live debug status line (e.g. I-Frames indicator) */
+        this.statusDiv = document.createElement("div");
+        Object.assign(this.statusDiv.style, {
+            position: "fixed",
+            top: "58px",
+            left: "10px",
+            padding: "4px 10px",
+            background: "rgba(0, 0, 0, 0.7)",
+            color: "#9ca3af",
+            fontFamily: "monospace",
+            fontSize: "12px",
+            fontWeight: "bold",
+            borderRadius: "4px",
+            pointerEvents: "none",
+            zIndex: "9999",
+            display: "none",
+        });
+        document.body.appendChild(this.statusDiv);
+
         // USER
         this.colliderLines = new THREE.LineSegments(
             new THREE.BufferGeometry(),
@@ -45,11 +64,23 @@ export default class DebugManager {
     setEnabled(value) {
         this.enabled = value;
         this.overlayDiv.style.display = value ? "block" : "none";
+        if (this.statusDiv) {
+            this.statusDiv.style.display = value && this.statusDiv.textContent ? "block" : "none";
+        }
         this.colliderLines.visible = value;
 
         for (let help of this.helpers) {
             help.visible = value;
         }
+    }
+
+    /** AIGEN: update live per-frame debug status text & highlight */
+    setStatus(text, active = false) {
+        if (!this.statusDiv) return;
+        this.statusDiv.textContent = text;
+        this.statusDiv.style.color = active ? "#38bdf8" : "#9ca3af";
+        this.statusDiv.style.border = active ? "1px solid #38bdf8" : "1px solid transparent";
+        this.statusDiv.style.display = this.enabled && text ? "block" : "none";
     }
 
     toggle() {

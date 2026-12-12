@@ -1,0 +1,736 @@
+/* AIGEN: Demon's Souls / Dark Souls white-black-gray HUD & System Menu stylesheet */
+.ds-root {
+    font-family: Georgia, "Times New Roman", serif;
+    color: #f0f0f0;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* --- HUD: Top-Left Cluster --- */
+.ds-hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.ds-hud-top-left {
+    position: absolute;
+    top: 24px;
+    left: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ds-souls-crest {
+    width: 54px;
+    height: 54px;
+    background: radial-gradient(circle at 50% 40%, #1c1c1e 0%, #09090b 88%);
+    border: 2px solid #8a8a8e;
+    box-shadow:
+        inset 0 0 0 1px #27272a,
+        0 0 12px rgba(0, 0, 0, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ds-souls-crest::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    pointer-events: none;
+}
+
+.ds-souls-crest.ds-souls-pulse {
+    border-color: #ffffff;
+    box-shadow:
+        inset 0 0 10px rgba(255, 255, 255, 0.3),
+        0 0 18px rgba(255, 255, 255, 0.45);
+}
+
+.ds-souls-count {
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 0 1px 3px #000;
+}
+
+.ds-souls-label {
+    font-size: 8px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #a1a1aa;
+    margin-top: 3px;
+}
+
+.ds-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ds-bar-track {
+    position: relative;
+    height: 13px;
+    background: linear-gradient(180deg, #09090b 0%, #161618 100%);
+    border: 1px solid #71717a;
+    box-shadow:
+        inset 0 1px 3px rgba(0, 0, 0, 0.9),
+        0 2px 6px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+}
+
+.ds-bar-track.ds-stamina-track {
+    height: 11px;
+}
+
+.ds-bar-trail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: linear-gradient(180deg, #d4d4d8 0%, #71717a 100%);
+    transition: none;
+}
+
+.ds-bar-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+}
+
+.ds-hp-fill {
+    background: linear-gradient(180deg, #b82b2b 0%, #781717 65%, #591010 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 180, 180, 0.28);
+}
+
+.ds-stamina-fill {
+    background: linear-gradient(180deg, #3c8f4c 0%, #245e30 65%, #184221 100%);
+    box-shadow: inset 0 1px 0 rgba(170, 255, 185, 0.25);
+    transition: filter 0.15s ease;
+}
+
+.ds-stamina-fill.ds-exhausted {
+    background: linear-gradient(180deg, #71717a 0%, #3f3f46 70%, #27272a 100%);
+    filter: brightness(0.85);
+}
+
+/* --- HUD: Bottom-Left Demon's Souls Diamond 3-Slot Cluster --- */
+.ds-hud-bottom-left {
+    position: absolute;
+    bottom: 64px;
+    left: 76px;
+    width: 188px;
+    height: 188px;
+}
+
+.ds-diamond-grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 90px 90px;
+    grid-template-rows: 90px 90px;
+    gap: 8px;
+    transform: rotate(45deg);
+}
+
+.ds-diamond-spacer {
+    visibility: hidden;
+}
+
+.ds-diamond-slot {
+    width: 90px;
+    height: 90px;
+    background: radial-gradient(circle at 50% 45%, rgba(24, 24, 28, 0.94) 0%, rgba(7, 7, 9, 0.96) 100%);
+    border: 1.5px solid #9ca3af;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        0 4px 12px rgba(0, 0, 0, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-sizing: border-box;
+}
+
+.ds-diamond-inner {
+    transform: rotate(-45deg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    width: 80px;
+}
+
+.ds-slot-tag {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: #9ca3af;
+    text-transform: uppercase;
+    line-height: 1;
+}
+
+.ds-slot-code {
+    font-size: 17px;
+    font-weight: bold;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+    text-shadow: 0 1px 3px #000;
+    margin: 3px 0 2px;
+}
+
+.ds-slot-sub {
+    font-size: 11px;
+    color: #d4d4d8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 74px;
+}
+
+.ds-slot-count {
+    font-size: 16px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0 1px 3px #000;
+    line-height: 1;
+    margin-top: 1px;
+}
+
+/* --- Shared Menu Focus & Panel Styles (Phases 2 & 3) --- */
+.ds-panel {
+    background: rgba(10, 10, 12, 0.92);
+    border: 2px solid #71717a;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        0 8px 28px rgba(0, 0, 0, 0.9);
+}
+
+.ds-focus {
+    border-color: #ffffff !important;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+}
+
+/* --- System Menu (2-step DS1 Top Bar + Panels + Legend) --- */
+.ds-menu-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+}
+
+@keyframes dsFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.ds-menu-strip {
+    position: absolute;
+    top: 108px;
+    left: 28px;
+    width: 196px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    pointer-events: auto;
+    animation: dsFadeIn 0.14s ease-out;
+}
+
+.ds-tab-btn {
+    padding: 10px 14px;
+    background: rgba(18, 18, 22, 0.9);
+    border: 1.5px solid #52525b;
+    color: #d4d4d8;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.ds-tab-btn.ds-active {
+    border-color: #ffffff;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.ds-menu-body {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 8, 10, 0.78);
+    overflow-y: auto;
+    padding: 48px 72px 80px;
+    box-sizing: border-box;
+    pointer-events: auto;
+    animation: dsFadeIn 0.14s ease-out;
+}
+
+.ds-menu-body > div {
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+.ds-panel-title {
+    font-size: 18px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #ffffff;
+    border-bottom: 1px solid #52525b;
+    padding-bottom: 8px;
+    margin: 0 0 16px 0;
+}
+
+.ds-status-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+}
+
+.ds-stat-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 14px;
+}
+
+.ds-stat-label {
+    color: #a1a1aa;
+}
+
+.ds-stat-val {
+    color: #ffffff;
+    font-weight: bold;
+}
+
+.ds-settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ds-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: rgba(18, 18, 22, 0.85);
+    border: 1.5px solid #3f3f46;
+    color: #e4e4e7;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.ds-settings-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ds-arrow-btn {
+    padding: 2px 8px;
+    background: rgba(39, 39, 42, 0.9);
+    border: 1px solid #71717a;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.ds-toast {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #d4d4d8;
+    text-align: right;
+    min-height: 18px;
+}
+
+.ds-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    pointer-events: auto;
+}
+
+.ds-modal {
+    width: 340px;
+    padding: 20px 24px;
+    text-align: center;
+}
+
+.ds-modal-actions {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.ds-btn {
+    padding: 8px 20px;
+    background: rgba(24, 24, 28, 0.95);
+    border: 1.5px solid #71717a;
+    color: #ffffff;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.ds-legend {
+    position: fixed;
+    bottom: 22px;
+    right: 28px;
+    padding: 6px 16px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: #d4d4d8;
+    pointer-events: none;
+    z-index: 55;
+}
+
+/* --- Phase 3: Equipment & Inventory Panels --- */
+.ds-equip-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+}
+
+.ds-equip-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ds-equip-slot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    background: rgba(18, 18, 22, 0.85);
+    border: 1.5px solid #3f3f46;
+    cursor: pointer;
+}
+
+.ds-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ds-inv-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.ds-inv-tab {
+    padding: 6px 12px;
+    background: rgba(18, 18, 22, 0.85);
+    border: 1.5px solid #3f3f46;
+    color: #a1a1aa;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.ds-inv-tab.ds-active {
+    border-color: #ffffff;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.ds-inv-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 24px;
+}
+
+.ds-inv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 55vh;
+    overflow-y: auto;
+}
+
+.ds-inv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 12px;
+    background: rgba(18, 18, 22, 0.85);
+    border: 1.5px solid #3f3f46;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.ds-inv-detail {
+    padding: 16px;
+    background: rgba(14, 14, 18, 0.85);
+    border: 1px solid #3f3f46;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ds-stat-up { color: #6ee7b7; }
+.ds-stat-down { color: #fca5a5; }
+
+
+/* AIGEN: Souls-like lock-on target indicator */
+.ds-lock-reticle {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.85), inset 0 0 4px rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 40;
+    will-change: transform;
+}
+
+.ds-lock-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.9), 0 0 2px 1px rgba(0, 0, 0, 0.95);
+}
+
+/* AIGEN: World-space Enemy HP & Posture Bar */
+.ds-enemy-hp-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 38;
+}
+
+.ds-enemy-hp-wrap {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.ds-enemy-dmg-text {
+    align-self: flex-end;
+    min-height: 13px;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 12px;
+    font-weight: bold;
+    color: #f4f4f5;
+    text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.95);
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+
+.ds-enemy-hp-track {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    background: rgba(8, 8, 10, 0.88);
+    border: 1px solid #71717a;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+}
+
+.ds-enemy-hp-trail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #d4d4d8;
+    opacity: 0.78;
+}
+
+.ds-enemy-hp-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 100%);
+}
+
+.ds-enemy-posture-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(8, 8, 10, 0.85);
+    border: 1px solid rgba(113, 113, 122, 0.75);
+    overflow: hidden;
+}
+
+.ds-enemy-posture-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #a1a1aa;
+    transition: background-color 0.12s ease;
+}
+
+.ds-enemy-posture-fill.ds-stunned {
+    background: #ffffff;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+}
+
+/* AIGEN: Souls-like Screen Banner ("YOU DIED" / "BONFIRE RESTED") & Interaction Prompt */
+.ds-screen-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+}
+
+.ds-fade-curtain {
+    position: fixed;
+    inset: 0;
+    background: #000000;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+    pointer-events: none;
+}
+
+.ds-fade-curtain.ds-visible {
+    opacity: 1;
+}
+
+.ds-banner {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 26px 0;
+    background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.86) 24%,
+        rgba(0, 0, 0, 0.86) 76%,
+        rgba(0, 0, 0, 0) 100%
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.55s ease;
+}
+
+.ds-banner.ds-visible {
+    opacity: 1;
+}
+
+.ds-banner-text {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 46px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+    padding-left: 0.28em;
+}
+
+.ds-banner-death .ds-banner-text {
+    color: #a82424;
+}
+
+.ds-banner-bonfire .ds-banner-text {
+    color: #e4e4e7;
+}
+
+.ds-interact-prompt {
+    position: fixed;
+    left: 50%;
+    bottom: 18%;
+    transform: translateX(-50%);
+    padding: 8px 20px;
+    background: rgba(10, 10, 12, 0.9);
+    border: 1px solid #71717a;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.85);
+    color: #f4f4f5;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+.ds-interact-prompt.ds-visible {
+    opacity: 1;
+}
+
+/* --- Memory Echo Rest Menu --- */
+.ds-rest-menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 8%;
+    pointer-events: auto;
+}
+
+.ds-rest-menu-panel {
+    min-width: 260px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ds-rest-menu-title {
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #d4d4d8;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+    padding-bottom: 8px;
+}
+
+.ds-rest-menu-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ds-rest-option {
+    appearance: none;
+    background: rgba(18, 18, 22, 0.85);
+    border: 1px solid #52525b;
+    color: #e4e4e7;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    text-align: left;
+    padding: 9px 14px;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.ds-rest-menu-status {
+    min-height: 16px;
+    font-size: 12px;
+    color: #a1a1aa;
+    letter-spacing: 0.04em;
+}

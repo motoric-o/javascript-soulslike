@@ -9,18 +9,22 @@ let loadingEl = null;
 export function showLoadingScreen(text = "Loading...") {
     if (!game?.UIManager) return;
     if (!loadingEl) {
-        loadingEl = new UIElement("div", {
-            position: "fixed",
-            inset: "0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: "rgba(10, 10, 18, 0.92)",
-            color: "#e2e8f0",
-            fontFamily: "sans-serif",
-            fontSize: "20px",
-            letterSpacing: "0.08em",
-            zIndex: "999",
+        loadingEl = new UIElement("loading-screen", {
+            tag: "div",
+            interactive: false,
+            style: {
+                position: "fixed",
+                inset: "0",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: "rgba(10, 10, 18, 0.92)",
+                color: "#e2e8f0",
+                fontFamily: "Georgia, serif",
+                fontSize: "20px",
+                letterSpacing: "0.08em",
+                zIndex: "999",
+            },
         });
         game.UIManager.addElement(loadingEl);
     }

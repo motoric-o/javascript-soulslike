@@ -1,0 +1,132 @@
+/** AIGEN
+ * Scaled-up Orin rig TargetDummy (2.7m) for hurtbox, blade hitbox & procedural hurt animation testing:
+ * - Single Rapier capsule collider strictly for movement/world collision & lock-on LOS
+ * - 11 bone-attached body-part cylinder hurtboxes via HurtboxRig
+ * - ProceduralHurtAnimator for directional per-limb recoil
+ */
+import * as THREE from "three";
+import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
+import playerConfig from "../config/player/config.json";
+import { HurtboxRig, HurtboxRegistry } from "../combat/HurtboxRig.js";
+import ProceduralHurtAnimator from "../combat/ProceduralHurtAnimator.js";
+import { game } from "../scripts/Game.js";
+
+export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0.2, -4.5), options = {}) {
+    const url = options.url ?? playerConfig.model.url;
+    const height = options.height ?? 2.7;
+    const colliderRadius = options.colliderRadius ?? 0.58;
+
+    const root = await game.Assets.instantiate(url);
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    root.traverse((child) => {
+        if (child.isSkinnedMesh) {
+            child.geometry.computeBoundingBox();
+            box.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld));
+        }
+    });
+    if (box.isEmpty()) box.setFromObject(root);
+    const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
+    root.scale.setScalar(height / rawHeight);
+
+    // Clone materials for subtle weathered tint distinct from Player Orin
+    root.traverse((child) => {
+        if (child.isMesh && child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            const cloned = mats.map((m) => {
+                const c = m.clone();
+                if (c.color) c.color.multiplyScalar(0.75).offsetHSL(0.06, 0.15, -0.04);
+                return c;
+            });
+            child.material = Array.isArray(child.material) ? cloned : cloned[0];
+            child.castShadow = true;
+            child.receiveShadow = true;
+        }
+    });
+
+    const dummy = new ModelObject(root);
+    dummy.bodyType = "kinematicPosition";
+    dummy.tags.push("enemy");
+    dummy.collisionBlacklistTags.push("camera");
+    dummy.setColliderShape("capsule", {
+        halfHeight: Math.max(height / 2 - colliderRadius, 0.1),
+        radius: colliderRadius,
+        offset: { x: 0, y: height / 2, z: 0 },
+    });
+    dummy.setAnimations(await game.Assets.getAnimations(url));
+    dummy.setPosition(position.x, 0, position.z);
+    scene.addObject(dummy);
+    dummy.play("Idle");
+
+    dummy.maxHp = 220;
+    dummy.hp = 220;
+    dummy.isDead = false;
+    dummy.lastDamagedTime = -Infinity;
+    dummy.recentDamage = 0;
+    dummy.recentDamageTimer = 0;
+    dummy.lockHeightOffset = height * 0.62;
+    dummy._respawnTimer = 0;
+    dummy._spawnPos = new THREE.Vector3(position.x, 0, position.z);
+
+    dummy.hurtboxRig = new HurtboxRig(dummy, dummy);
+    HurtboxRegistry.register(dummy.hurtboxRig);
+    dummy.hurtAnimator = new ProceduralHurtAnimator(dummy);
+
+    dummy.takeDamage = (amount, attacker, hitInfo = {}) => {
+        if (dummy.isDead) return;
+        dummy.hp = Math.max(0, dummy.hp - amount);
+        dummy.lastDamagedTime = performance.now() * 0.001;
+        dummy.recentDamage += amount;
+        dummy.recentDamageTimer = 1.6;
+
+        dummy.hurtAnimator.triggerHit({
+            region: hitInfo.region ?? "upperTorso",
+            hitDirection: hitInfo.hitDirection ?? null,
+            severity: hitInfo.severity ?? 1.0,
+        });
+
+        console.log(
+            `[TargetDummy] Hit ${hitInfo.part ?? "body"} (x${hitInfo.damageMultiplier ?? 1}) for ${amount} dmg (HP: ${dummy.hp}/${dummy.maxHp})`
+        );
+
+        if (dummy.hp <= 0) {
+            dummy.isDead = true;
+            dummy._respawnTimer = 2.5;
+            dummy.hurtboxRig.enabled = false;
+            root.visible = false;
+            if (attacker && typeof attacker.releaseSoul === "function") {
+                attacker.releaseSoul(1);
+            }
+        }
+    };
+
+    scene.bindToUpdate((dt) => {
+        if (dummy.recentDamageTimer > 0) {
+            dummy.recentDamageTimer -= dt;
+            if (dummy.recentDamageTimer <= 0) {
+                dummy.recentDamage = 0;
+            }
+        }
+        if (dummy.isDead) {
+            dummy._respawnTimer -= dt;
+            if (dummy._respawnTimer <= 0) {
+                dummy.isDead = false;
+                dummy.hp = dummy.maxHp;
+                dummy.recentDamage = 0;
+                dummy.recentDamageTimer = 0;
+                dummy.hurtboxRig.enabled = true;
+                root.visible = true;
+                dummy.setPosition(dummy._spawnPos.x, dummy._spawnPos.y, dummy._spawnPos.z);
+            }
+        }
+    });
+
+    if (!Array.isArray(scene.lockableTargets)) {
+        scene.lockableTargets = [];
+    }
+    scene.lockableTargets.push(dummy);
+    if (!scene.targetDummy) {
+        scene.targetDummy = dummy;
+    }
+    return dummy;
+}

@@ -494,7 +494,7 @@ export default class Physics {
         return { normal, penetration, point };
     }
 
-    raycast(origin, direction, maxDistance = 100, excludeObj = null) {
+    raycast(origin, direction, maxDistance = 100, excludeObj = null, excludeTags = null) {
         if (!this.isReady) {
             return null;
         }
@@ -506,7 +506,14 @@ export default class Physics {
         );
 
         const excludeCollider = excludeObj?.collider ?? undefined;
-        const hit = this.world.castRayAndGetNormal(ray, maxDistance, true, undefined, undefined, excludeCollider);
+        const predicate = Array.isArray(excludeTags) && excludeTags.length > 0
+            ? (collider) => {
+                const obj = this.colliderMap.get(collider.handle);
+                if (!obj) return true;
+                return !excludeTags.some((tag) => obj.tags?.includes(tag));
+            }
+            : undefined;
+        const hit = this.world.castRayAndGetNormal(ray, maxDistance, true, undefined, undefined, excludeCollider, undefined, predicate);
 
         if (!hit) {
             return null;
