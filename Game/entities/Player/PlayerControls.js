@@ -57,7 +57,7 @@ export default class PlayerControls {
         return this;
     }
 
-    /** AIGEN: toggle lock-on to active TargetDummy in range (falls back to camera reset) */
+    /** AIGEN: toggle lock-on to active TargetDummy in range & in sight (falls back to camera reset) */
     toggleLockOn() {
         if (!this.cameraController) return;
         if (this.cameraController.lockTarget) {
@@ -72,12 +72,37 @@ export default class PlayerControls {
             const playerPos = model.getPosition();
             const dx = dummyPos.x - playerPos.x;
             const dz = dummyPos.z - playerPos.z;
-            if (dx * dx + dz * dz <= 16 * 16) {
+            if (dx * dx + dz * dz <= 16 * 16 && this._isTargetInSight(dummy, dummyPos, playerPos)) {
                 this.cameraController.setLockTarget(dummy);
                 return;
             }
         }
         this.cameraController.resetBehindTarget();
+    }
+
+    _isTargetInSight(target, targetPos, playerPos) {
+        const threeCam = this.cameraController?.camera?.root;
+        if (threeCam?.isCamera) {
+            const ndc = targetPos.clone().project(threeCam);
+            if (ndc.z < -1 || ndc.z > 1 || Math.abs(ndc.x) > 0.98 || Math.abs(ndc.y) > 0.98) {
+                return false;
+            }
+        }
+
+        if (game.Physics) {
+            const origin = playerPos.clone().add(new THREE.Vector3(0, 1.3, 0));
+            const toTarget = targetPos.clone().sub(origin);
+            const dist = toTarget.length();
+            if (dist > 0.1) {
+                const dir = toTarget.divideScalar(dist);
+                const hit = game.Physics.raycast(origin, dir, dist, this.player.model);
+                if (hit && hit.object !== target && hit.distance < dist - 0.5) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     updateLockOn(dt) {

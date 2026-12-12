@@ -10,7 +10,9 @@
         "followSmoothing": 7,
         "followBehindSpeed": 0.65,
         "resetSpeed": 12,
-        "resetPitch": 0.35
+        "resetPitch": 0.35,
+        "lockPitch": 0.34,
+        "lockHeightOffset": 1.45
     },
     "cutscene": {
         "fov": 60,

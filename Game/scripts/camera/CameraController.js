@@ -14,6 +14,7 @@ export default class CameraController {
         this.yaw = 0;
         this.pitch = 0.35;
         this.zoom = config.gameplay.distance;
+        this.baseSensitivity = config.gameplay.sensitivity ?? 0.004;
         this.smoothedPivot = null;
         this.smoothedLookTarget = null;
         this.resetTargetYaw = null;
@@ -68,15 +69,18 @@ export default class CameraController {
         const cfg = this.config.gameplay;
         const input = game.Input;
         const targetPos = this.target.getPosition();
-        const pivot = targetPos.clone().add(Vector3(0, cfg.heightOffset, 0));
+        const isLocked = Boolean(this.lockTarget && !this.lockTarget.destroyed);
+        const heightOffset = isLocked ? (cfg.lockHeightOffset ?? cfg.heightOffset) : cfg.heightOffset;
+        const pivot = targetPos.clone().add(Vector3(0, heightOffset, 0));
 
-        if (this.lockTarget && !this.lockTarget.destroyed) {
+        if (isLocked) {
             const lockPos = this.lockTarget.getPosition();
             const targetYaw = Math.atan2(targetPos.x - lockPos.x, targetPos.z - lockPos.z);
             const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
-            const lockYawAlpha = 1 - Math.exp(-7 * dt);
-            this.yaw += diff * lockYawAlpha;
-            this.pitch = clamp(this.pitch, cfg.minPitch, cfg.maxPitch);
+            const lockAlpha = 1 - Math.exp(-7 * dt);
+            this.yaw += diff * lockAlpha;
+            const desiredLockPitch = clamp(cfg.lockPitch ?? 0.34, cfg.minPitch, cfg.maxPitch);
+            this.pitch += (desiredLockPitch - this.pitch) * lockAlpha;
         } else {
             if (this.resetTargetYaw !== null) {
                 const diff = Math.atan2(Math.sin(this.resetTargetYaw - this.yaw), Math.cos(this.resetTargetYaw - this.yaw));
@@ -95,7 +99,8 @@ export default class CameraController {
                 const stick = input.getRightStick();
                 if (stick.x !== 0 || stick.y !== 0) {
                     manualTurn = true;
-                    const stickSpeed = cfg.controllerSensitivity ?? 2.6;
+                    const sensScale = (cfg.sensitivity ?? this.baseSensitivity) / this.baseSensitivity;
+                    const stickSpeed = (cfg.controllerSensitivity ?? 2.6) * sensScale;
                     this.yaw -= stick.x * stickSpeed * dt;
                     this.pitch = clamp(this.pitch + stick.y * stickSpeed * dt, cfg.minPitch, cfg.maxPitch);
                 }

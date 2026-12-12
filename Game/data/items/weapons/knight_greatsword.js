@@ -1,5 +1,5 @@
 /** AIGEN */
-import EquipableItem from "../../items/EquipableItem.js";
+import EquipableItem from "../../../items/EquipableItem.js";
 
 export default () => new EquipableItem({
     id: "knight_greatsword",

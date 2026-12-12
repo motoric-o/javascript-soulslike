@@ -1,5 +1,5 @@
 /** AIGEN */
-import Item from "../../items/Item.js";
+import Item from "../../../items/Item.js";
 
 export default () => new Item({
     id: "ashen_emblem",

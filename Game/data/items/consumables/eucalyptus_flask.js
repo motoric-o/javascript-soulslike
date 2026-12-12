@@ -1,5 +1,5 @@
 /** AIGEN */
-import ConsumableItem from "../../items/ConsumableItem.js";
+import ConsumableItem from "../../../items/ConsumableItem.js";
 
 export default () => new ConsumableItem({
     id: "eucalyptus_flask",
