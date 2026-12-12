@@ -15,14 +15,9 @@ export default class CameraController {
         this.pitch = 0.35;
         this.zoom = config.gameplay.distance;
         this.smoothedPivot = null;
+        this.smoothedLookTarget = null;
         this.resetTargetYaw = null;
         this.prevTargetPos = null;
-
-        game.Input?.onActionPressed("lockOn", () => {
-            if (!this.lockTarget || this.lockTarget.destroyed) {
-                this.resetBehindTarget();
-            }
-        });
     }
 
     setTarget(target) {
@@ -33,6 +28,9 @@ export default class CameraController {
 
     setLockTarget(target) {
         this.lockTarget = target;
+        if (target) {
+            this.resetTargetYaw = null;
+        }
     }
 
     /** AIGEN
@@ -76,7 +74,8 @@ export default class CameraController {
             const lockPos = this.lockTarget.getPosition();
             const targetYaw = Math.atan2(targetPos.x - lockPos.x, targetPos.z - lockPos.z);
             const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
-            this.yaw += diff * Math.min(1, dt * 10);
+            const lockYawAlpha = 1 - Math.exp(-7 * dt);
+            this.yaw += diff * lockYawAlpha;
             this.pitch = clamp(this.pitch, cfg.minPitch, cfg.maxPitch);
         } else {
             if (this.resetTargetYaw !== null) {
@@ -144,11 +143,18 @@ export default class CameraController {
         }
         pos.y = Math.max(pos.y, targetPos.y + 0.15);
 
-        const lookTarget = (this.lockTarget && !this.lockTarget.destroyed)
+        const desiredLookTarget = (this.lockTarget && !this.lockTarget.destroyed)
             ? this.smoothedPivot.clone().lerp(this.lockTarget.getPosition().clone().add(Vector3(0, cfg.heightOffset, 0)), 0.35)
             : this.smoothedPivot;
 
+        if (!this.smoothedLookTarget) {
+            this.smoothedLookTarget = desiredLookTarget.clone();
+        } else {
+            const lookAlpha = 1 - Math.exp(-9 * dt);
+            this.smoothedLookTarget.lerp(desiredLookTarget, lookAlpha);
+        }
+
         this.camera.root.position.copy(pos);
-        this.camera.lookAt(lookTarget);
+        this.camera.lookAt(this.smoothedLookTarget);
     }
 }

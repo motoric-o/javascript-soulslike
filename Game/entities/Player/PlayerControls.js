@@ -1,6 +1,8 @@
 // USER
 import playerConfig from "../../config/player/config.json";
+import * as THREE from "three";
 import { STATES, ACT_STATES } from "../Character.js";
+import PlayerCombat from "./PlayerCombat.js";
 import { Vector3 } from "../../../Engine/Util/Math.js";
 /** AIMOD
  * prompt: switch Game.js to named imports (game, settings, INPUT_CONTEXTS)
@@ -24,11 +26,27 @@ export default class PlayerControls {
         this.rollDir = Vector3(0, 0, 1);
         this.rollTrail = Vector3(0, 0, 0);
         this.facingYaw = 0;
+        this.leanPitch = 0;
+        this.leanRoll = 0;
+        this.headYawOffset = 0;
+        this._headBone = null;
+        this._headQuat = new THREE.Quaternion();
+        this._lastBaseHeadQuat = new THREE.Quaternion();
+        this._lastOutputHeadQuat = new THREE.Quaternion();
+        this._hasHeadQuatHistory = false;
+        this._upAxis = new THREE.Vector3(0, 1, 0);
         this.sprintPivotTimer = 0;
         this.knockback = Vector3(0, 0, 0);
 
         this.sprintButtonDownTime = 0;
         this.wasSprinting = false;
+        this.rollPressedInGameplay = false;
+        this._prevInputContext = null;
+        this.attackComboIndex = 0;
+        this.attackComboResetTimer = 0;
+
+        /** AIMOD: weapon-driven combat controller */
+        this.combat = new PlayerCombat(this.player, this);
     }
 
     /** AIGEN
@@ -37,6 +55,61 @@ export default class PlayerControls {
     setCameraController(cameraController) {
         this.cameraController = cameraController;
         return this;
+    }
+
+    /** AIGEN: toggle lock-on to active TargetDummy in range (falls back to camera reset) */
+    toggleLockOn() {
+        if (!this.cameraController) return;
+        if (this.cameraController.lockTarget) {
+            this.cameraController.setLockTarget(null);
+            return;
+        }
+        const activeScene = game.Scene?.currentScene;
+        const dummy = activeScene?.targetDummy;
+        const model = this.player.model;
+        if (dummy && !dummy.destroyed && !dummy.isDead && model) {
+            const dummyPos = dummy.getPosition();
+            const playerPos = model.getPosition();
+            const dx = dummyPos.x - playerPos.x;
+            const dz = dummyPos.z - playerPos.z;
+            if (dx * dx + dz * dz <= 16 * 16) {
+                this.cameraController.setLockTarget(dummy);
+                return;
+            }
+        }
+        this.cameraController.resetBehindTarget();
+    }
+
+    updateLockOn(dt) {
+        const lockTarget = this.cameraController?.lockTarget;
+        if (!lockTarget || !this.player.model) return;
+        if (lockTarget.destroyed || lockTarget.isDead) {
+            this.cameraController.setLockTarget(null);
+            return;
+        }
+        const dummyPos = lockTarget.getPosition();
+        const playerPos = this.player.model.getPosition();
+        const dx = dummyPos.x - playerPos.x;
+        const dz = dummyPos.z - playerPos.z;
+        if (dx * dx + dz * dz > 18 * 18) {
+            this.cameraController.setLockTarget(null);
+            return;
+        }
+    }
+
+    rotateToward(targetYaw, dt, turnSpeed = 12.0, targetPitch = 0, targetRoll = 0) {
+        const model = this.player.model;
+        if (!model) return;
+        if (model.root && model.root.rotation.order !== "YXZ") {
+            model.root.rotation.order = "YXZ";
+        }
+        const diff = Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw));
+        const step = Math.min(1, dt * turnSpeed);
+        this.facingYaw += diff * step;
+        const leanAlpha = 1 - Math.exp(-10 * dt);
+        this.leanPitch += (targetPitch - this.leanPitch) * leanAlpha;
+        this.leanRoll += (targetRoll - this.leanRoll) * leanAlpha;
+        model.setRotation(this.leanPitch, this.facingYaw, this.leanRoll);
     }
 
     applyKnockback(impulse) {
@@ -55,10 +128,47 @@ export default class PlayerControls {
             return;
         }
 
+        if (this.attackComboResetTimer > 0) {
+            this.attackComboResetTimer -= dt;
+            if (this.attackComboResetTimer <= 0) {
+                this.attackComboIndex = 0;
+            }
+        }
+
+        const activeCtx = game.Input.getActiveContext();
+        const justEnteredGameplay = activeCtx === INPUT_CONTEXTS.GAMEPLAY && this._prevInputContext !== INPUT_CONTEXTS.GAMEPLAY;
+        this._prevInputContext = activeCtx;
+        if (justEnteredGameplay) {
+            this.rollPressedInGameplay = false;
+            this.sprintButtonDownTime = 0;
+            this.wasSprinting = false;
+        }
+
+        const ctx = INPUT_CONTEXTS.GAMEPLAY;
+        if (!justEnteredGameplay && game.Input.isActionPressed("lockOn", ctx)) {
+            this.toggleLockOn();
+        }
+        this.updateLockOn(dt);
+
         const moveDir = this.getMoveDirection();
-        this.updateStates(dt, moveDir);
+        this.updateStates(dt, moveDir, justEnteredGameplay);
+
+        const combatVel = this.combat.update(dt, moveDir);
+        if (this.player.state === STATES.ATTACK && !this.combat.isAttacking) {
+            this.player.setState(moveDir.lengthSq() > 0 ? STATES.JOG : STATES.IDLE);
+        }
+        if (this.player.state === STATES.PARRY && !this.combat.isParrying) {
+            this.player.setState(STATES.IDLE);
+        }
 
         const velocity = this.move(dt, moveDir);
+        if (this.combat.isAttacking) {
+            velocity.x = combatVel.x;
+            velocity.z = combatVel.z;
+        } else if (combatVel.x !== 0 || combatVel.z !== 0) {
+            velocity.x += combatVel.x;
+            velocity.z += combatVel.z;
+        }
         this.applyPhysics(dt, velocity);
 
         this.player.updateStamina(dt, this.config.stamina.regenRate);
@@ -68,7 +178,7 @@ export default class PlayerControls {
     /** AIMOD
      * prompt: resolve locomotion, 0.5s hold-to-sprint / tap-to-roll, block, heal, and combat states
      */
-    updateStates(dt, moveDir) {
+    updateStates(dt, moveDir, skipPressTriggers = false) {
         const input = game.Input;
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
         const mag = moveDir.length();
@@ -81,21 +191,29 @@ export default class PlayerControls {
             this.player.setActState(ACT_STATES.IDLE);
         }
 
-        // 2. Combat & Heal triggers
-        if (this.player.canAct()) {
-            if (input.isActionPressed("lightAttack", ctx) && this.tryLightAttack()) return;
-            if (input.isActionPressed("heavyAttack", ctx) && this.tryHeavyAttack()) return;
-            if (input.isActionPressed("parry", ctx) && this.tryParry()) return;
-        }
-        if (this.player.canHeal() && input.isActionPressed("heal", ctx)) {
-            this.tryHeal();
+        // 2. Combat & Heal triggers (allow combo buffering while attacking)
+        if (!skipPressTriggers) {
+            if (this.player.canAct() || this.player.state === STATES.ATTACK) {
+                if (input.isActionPressed("lightAttack", ctx) && this.tryLightAttack()) return;
+                if (input.isActionPressed("heavyAttack", ctx) && this.tryHeavyAttack()) return;
+            }
+            if (this.player.canAct()) {
+                if (input.isActionPressed("parry", ctx) && this.tryParry()) return;
+            }
+            if (this.player.canHeal() && input.isActionPressed("heal", ctx)) {
+                this.tryHeal();
+            }
         }
 
         // 3. Souls-like shared Sprint (hold >= 0.5s) / Roll (tap/release < 0.5s)
         const holdThreshold = this.config.movement.sprintHoldThreshold ?? 0.5;
         let isSprinting = false;
 
-        if (input.isActionDown("sprint", ctx)) {
+        if (!skipPressTriggers && (input.isActionPressed("roll", ctx) || input.isActionPressed("sprint", ctx))) {
+            this.rollPressedInGameplay = true;
+        }
+
+        if (this.rollPressedInGameplay && input.isActionDown("sprint", ctx)) {
             this.sprintButtonDownTime = Math.min(this.sprintButtonDownTime + dt, holdThreshold + 0.05);
             if (this.sprintButtonDownTime >= holdThreshold && isMoving && this.player.canMove() && this.player.stamina > 0 && !this.player.staminaExhausted) {
                 this.player.setState(STATES.SPRINT);
@@ -106,13 +224,16 @@ export default class PlayerControls {
         }
 
         if (input.isActionReleased("roll", ctx)) {
-            if (!this.wasSprinting && this.player.canRoll() && this.sprintButtonDownTime < holdThreshold) {
+            const canRollNow = this.player.canRoll() || (this.player.state === STATES.ATTACK && this.combat.canRollCancel());
+            if (this.rollPressedInGameplay && !this.wasSprinting && canRollNow && this.sprintButtonDownTime < holdThreshold) {
                 if (this.player.consumeStamina(this.config.stamina.rollCost, this.config.stamina.rollRegenDelay)) {
+                    if (this.player.state === STATES.ATTACK) this.combat.cancelAttack();
                     this.startRoll(moveDir);
                 }
             }
             this.sprintButtonDownTime = 0;
             this.wasSprinting = false;
+            this.rollPressedInGameplay = false;
         }
 
         // 4. Locomotion states (only when free to move and not sprinting)
@@ -145,6 +266,8 @@ export default class PlayerControls {
         }
 
         this.facingYaw = Math.atan2(this.rollDir.x, this.rollDir.z);
+        this.leanPitch = 0;
+        this.leanRoll = 0;
         this.player.model.setRotation(0, this.facingYaw, 0);
         this.player.model.stopAllOverlays(0.08);
         this.player.model.playOnce("Roll", 0.08, () => {
@@ -156,47 +279,34 @@ export default class PlayerControls {
     }
 
     tryLightAttack() {
-        if (!this.player.consumeStamina(this.config.stamina.lightAttackCost, this.config.stamina.attackRegenDelay)) {
-            return false;
-        }
+        if (!this.combat.requestLightAttack()) return false;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
-        this.player.model.stopAllOverlays(0.08);
-        this.player.model.playOnce("SwordSeq1", 0.08, () => {
-            if (this.player.state === STATES.ATTACK) this.player.setState(STATES.IDLE);
-        });
+        this.player.model?.stopAllOverlays(0.08);
         return true;
     }
 
     tryHeavyAttack() {
-        if (!this.player.consumeStamina(this.config.stamina.heavyAttackCost, this.config.stamina.strongAttackRegenDelay)) {
-            return false;
-        }
+        if (!this.combat.requestHeavyAttack()) return false;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
-        this.player.model.stopAllOverlays(0.08);
-        this.player.model.playOnce("HeavyAttack", 0.08, () => {
-            if (this.player.state === STATES.ATTACK) this.player.setState(STATES.IDLE);
-        });
+        this.player.model?.stopAllOverlays(0.08);
         return true;
     }
 
     tryParry() {
-        if (!this.player.consumeStamina(this.config.stamina.parryCost, this.config.stamina.parryRegenDelay)) {
-            return false;
-        }
+        if (!this.combat.requestParry()) return false;
         this.player.setState(STATES.PARRY);
         this.player.setActState(ACT_STATES.IDLE);
-        this.player.model.stopAllOverlays(0.06);
-        this.player.model.playOnce("Parry", 0.06, () => {
+        this.player.model?.stopAllOverlays(0.06);
+        this.player.model?.playOnce("Parry", 0.06, () => {
             if (this.player.state === STATES.PARRY) this.player.setState(STATES.IDLE);
         });
         return true;
     }
 
     tryHeal() {
-        const flaskId = this.player.equipment?.consumable ?? "crimson_flask";
-        if (!this.player.useInventoryItem(flaskId)) {
+        if (!this.player.inventory.useEquippedConsumable()) {
             return false;
         }
         this.player.setActState(ACT_STATES.HEALING);
@@ -285,31 +395,45 @@ export default class PlayerControls {
             }
             velocity.copy(dir).multiplyScalar(speed);
             this.updateFacing(dt, dir);
+        } else if (this.player.canMove() && (Math.abs(this.leanPitch) > 0.001 || Math.abs(this.leanRoll) > 0.001)) {
+            this.rotateToward(this.facingYaw, dt, 10.0, 0, 0);
         }
 
         return velocity;
     }
 
-    /** AIGEN
-     * prompt: smooth facing rotation toward movement direction or lockTarget
+    /** AIMOD
+     * prompt: face movement direction completely when sprinting; when locked on & walking/jogging, angle and lean body toward walk direction
      */
     updateFacing(dt, moveDir) {
         const model = this.player.model;
-        let targetYaw;
+        const moveYaw = Math.atan2(moveDir.x, moveDir.z);
+        let targetYaw = moveYaw;
+        let targetPitch = 0;
+        let targetRoll = 0;
 
         const lockTarget = this.cameraController?.lockTarget;
-        if (lockTarget && !lockTarget.destroyed) {
+        if (lockTarget && !lockTarget.destroyed && this.player.state !== STATES.SPRINT) {
             const p = model.getPosition();
             const t = lockTarget.getPosition();
-            targetYaw = Math.atan2(t.x - p.x, t.z - p.z);
-        } else {
-            targetYaw = Math.atan2(moveDir.x, moveDir.z);
+            const lockYaw = Math.atan2(t.x - p.x, t.z - p.z);
+            const relAngle = Math.atan2(Math.sin(moveYaw - lockYaw), Math.cos(moveYaw - lockYaw));
+            const backThreshold = Math.PI - (Math.PI / 6); // 150° (±30° around straight backwards)
+
+            if (Math.abs(relAngle) >= backThreshold) {
+                // Walking backwards: always angle & lean to the character's right
+                targetYaw = lockYaw - Math.PI * 0.38 * 0.5;
+                targetRoll = 0.14;
+                targetPitch = Math.cos(relAngle) * 0.10;
+            } else {
+                const clampedRel = Math.max(-Math.PI * 0.38, Math.min(Math.PI * 0.38, relAngle));
+                targetYaw = lockYaw + clampedRel * 0.5;
+                targetRoll = -Math.sin(relAngle) * 0.14;
+                targetPitch = Math.cos(relAngle) * 0.10;
+            }
         }
 
-        const diff = Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw));
-        const step = Math.min(1, dt * (this.config.movement.turnSpeed ?? 12.0));
-        this.facingYaw += diff * step;
-        model.setRotation(0, this.facingYaw, 0);
+        this.rotateToward(targetYaw, dt, this.config.movement.turnSpeed ?? 12.0, targetPitch, targetRoll);
     }
 
     /** AIGEN
@@ -368,9 +492,10 @@ export default class PlayerControls {
         const blocking = this.player.actState === ACT_STATES.BLOCK;
         const healing = this.player.actState === ACT_STATES.HEALING;
         const useLower = (blocking || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
-        const fromRecovery = m.currentAnimation === "Roll" || m.currentAnimation === "SprintPivot";
-        const moveFade = fromRecovery ? 0.25 : 0.12;
-        const idleFade = fromRecovery ? 0.25 : 0.15;
+        const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2";
+        const fromRecovery = m.currentAnimation === "Roll" || m.currentAnimation === "SprintPivot" || fromAttack;
+        const moveFade = fromAttack ? 0.28 : (fromRecovery ? 0.25 : 0.12);
+        const idleFade = fromAttack ? 0.28 : (fromRecovery ? 0.25 : 0.15);
 
         if (this.player.state === STATES.SPRINT) {
             m.play("Sprint", moveFade);
@@ -391,14 +516,62 @@ export default class PlayerControls {
         }
     }
 
+    /** AIGEN: smoothly turn Orin's Head bone toward the locked-on enemy (called post-mixer in renderCallbacks) */
+    updateHeadLookAt(dt) {
+        const model = this.player.model;
+        if (!model?.root) return;
+
+        if (!this._headBone) {
+            this._headBone = model.root.getObjectByName("Head") ?? null;
+            if (!this._headBone) {
+                model.root.traverse((obj) => {
+                    if (!this._headBone && obj.isBone && obj.name.toLowerCase().includes("head")) {
+                        this._headBone = obj;
+                    }
+                });
+            }
+        }
+        if (!this._headBone) return;
+
+        // Prevent compounding rotation across multiple render frames per 60Hz animation tick
+        if (this._hasHeadQuatHistory && this._headBone.quaternion.equals(this._lastOutputHeadQuat)) {
+            this._headBone.quaternion.copy(this._lastBaseHeadQuat);
+        } else {
+            this._lastBaseHeadQuat.copy(this._headBone.quaternion);
+        }
+
+        let desiredYaw = 0;
+        const lockTarget = this.cameraController?.lockTarget;
+        const isWalkOrJog = this.player.state === STATES.WALK || this.player.state === STATES.JOG;
+        if (lockTarget && !lockTarget.destroyed && !lockTarget.isDead && isWalkOrJog) {
+            const p = model.getPosition();
+            const t = lockTarget.getPosition();
+            const lockYaw = Math.atan2(t.x - p.x, t.z - p.z);
+            const rel = Math.atan2(Math.sin(lockYaw - this.facingYaw), Math.cos(lockYaw - this.facingYaw));
+            const maxHeadTurn = Math.PI * 0.42; // ~75 degrees
+            desiredYaw = Math.max(-maxHeadTurn, Math.min(maxHeadTurn, rel));
+        }
+
+        const alpha = 1 - Math.exp(-12 * dt);
+        this.headYawOffset += (desiredYaw - this.headYawOffset) * alpha;
+
+        if (Math.abs(this.headYawOffset) > 0.001) {
+            this._headQuat.setFromAxisAngle(this._upAxis, this.headYawOffset);
+            this._headBone.quaternion.premultiply(this._headQuat);
+        }
+
+        this._lastOutputHeadQuat.copy(this._headBone.quaternion);
+        this._hasHeadQuatHistory = true;
+    }
+
     /** AIMOD
-     * prompt: support both KBM action bindings and Controller leftStick analog magnitude
+     * prompt: support both KBM action bindings and Controller leftStick analog magnitude (allow reading during ATTACK for wind-up aim & move-cancel)
      */
     getMoveDirection() {
         const input = game.Input;
         const moveDir = Vector3(0, 0, 0);
 
-        if (!this.player.canMove() || !this.cameraController) {
+        if ((!this.player.canMove() && this.player.state !== STATES.ATTACK) || !this.cameraController) {
             return moveDir;
         }
 

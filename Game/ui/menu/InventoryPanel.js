@@ -24,9 +24,7 @@ export default class InventoryPanel {
 
     render() {
         const activeCat = CATEGORIES[this.categoryIdx].id;
-        const entries = this.player.inventory
-            .map((entry) => ({ entry, item: this.player.getItemData(entry.id) }))
-            .filter(({ item }) => item && (activeCat === "all" || item.category === activeCat));
+        const entries = this.player.inventory.getAll(activeCat);
 
         this.root.innerHTML = `
             <h2 class="ds-panel-title">Inventory</h2>
@@ -53,21 +51,17 @@ export default class InventoryPanel {
         const listEl = this.root.querySelector('[data-ref="list"]');
         const detailEl = this.root.querySelector('[data-ref="detail"]');
 
-        const showDetail = (entry, item) => {
-            if (!item) {
+        const showDetail = (entry) => {
+            if (!entry?.item) {
                 detailEl.innerHTML = `<span class="ds-stat-label">No items in this category.</span>`;
                 return;
             }
-            const stats = [];
-            if (item.attack != null) stats.push(`Attack: ${item.attack}`);
-            if (item.defense != null) stats.push(`Defense: ${item.defense}`);
-            if (item.stability != null) stats.push(`Stability: ${item.stability}`);
-            if (item.healAmount != null) stats.push(`Restores: ${item.healAmount} HP`);
-            if (item.weight != null) stats.push(`Weight: ${item.weight}`);
+            const { item, qty } = entry;
+            const stats = item.getStatSummary().map((s) => `${s.label}: ${s.value}`);
 
             detailEl.innerHTML = `
-                <div style="font-size:17px;font-weight:bold;color:#fff;">${item.name}</div>
-                <div style="font-size:12px;color:#a1a1aa;text-transform:uppercase;letter-spacing:0.08em;">${item.category} &bull; Qty: ${entry.qty}</div>
+                <div style="font-size:17px;font-weight:bold;color:#fff;">${item.getDisplayName()}</div>
+                <div style="font-size:12px;color:#a1a1aa;text-transform:uppercase;letter-spacing:0.08em;">${item.category} &bull; Qty: ${qty}</div>
                 <div style="font-size:13px;color:#d4d4d8;">${stats.join(" &nbsp;|&nbsp; ")}</div>
                 <p style="font-size:13px;color:#a1a1aa;margin:6px 0 0;line-height:1.45;">${item.description}</p>
             `;
@@ -78,26 +72,27 @@ export default class InventoryPanel {
             this.render();
         };
 
-        const items = entries.map(({ entry, item }) => {
-            const isEquipped = Object.values(this.player.equipment).includes(item.id);
+        const items = entries.map((entry) => {
+            const { item, qty } = entry;
+            const isEquipped = this.player.inventory.isEquipped(item.id);
             const row = document.createElement("div");
             row.className = "ds-inv-row ui";
             row.innerHTML = `
-                <span>${item.name}${isEquipped ? " [E]" : ""}</span>
-                <span class="ds-stat-label">x${entry.qty}</span>
+                <span>${item.getDisplayName()}${isEquipped ? " [E]" : ""}</span>
+                <span class="ds-stat-label">x${qty}</span>
             `;
             listEl.appendChild(row);
             return {
                 el: row,
                 onLeft: () => cycleCategory(-1),
                 onRight: () => cycleCategory(1),
-                onFocus: () => showDetail(entry, item),
+                onFocus: () => showDetail(entry),
                 onConfirm: () => this.openActionModal(entry, item),
             };
         });
 
         this.navigator.setItems(items);
-        showDetail(entries[0]?.entry ?? null, entries[0]?.item ?? null);
+        showDetail(entries[0] ?? null);
     }
 
     openActionModal(entry, item) {
@@ -106,23 +101,23 @@ export default class InventoryPanel {
         backdrop.className = "ds-modal-backdrop";
 
         const actions = [];
-        if (item.category === "consumable") {
+        if (item.canUse(this.player)) {
             actions.push({
                 label: "Use",
                 run: () => {
-                    this.player.useInventoryItem(item.id);
+                    this.player.inventory.use(item.id);
                     this.closeModal();
                     this.render();
                 },
             });
         }
-        if (item.slot) {
-            const equipped = this.player.equipment[item.slot] === item.id;
+        if (item.isEquipable()) {
+            const equipped = this.player.inventory.getEquipped(item.slot)?.id === item.id;
             actions.push({
                 label: equipped ? "Unequip" : "Equip",
                 run: () => {
-                    if (equipped) this.player.unequipSlot(item.slot);
-                    else this.player.equipItem(item.slot, item.id);
+                    if (equipped) this.player.inventory.unequip(item.slot);
+                    else this.player.inventory.equip(item.slot, item.id);
                     this.closeModal();
                     this.render();
                 },

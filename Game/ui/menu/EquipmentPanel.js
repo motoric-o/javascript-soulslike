@@ -52,12 +52,12 @@ export default class EquipmentPanel {
 
         const container = this.root.querySelector('[data-ref="slots"]');
         const items = SLOTS.map((slot) => {
-            const eq = this.player.getEquippedItem(slot.key);
+            const eq = this.player.inventory.getEquipped(slot.key);
             const row = document.createElement("div");
             row.className = "ds-equip-slot ui";
             row.innerHTML = `
                 <span class="ds-stat-label">${slot.label}</span>
-                <span class="ds-stat-val">${eq ? eq.name : "Empty"}</span>
+                <span class="ds-stat-val">${eq ? eq.getDisplayName() : "Empty"}</span>
             `;
             container.appendChild(row);
             return {
@@ -74,10 +74,8 @@ export default class EquipmentPanel {
 
     renderPicker() {
         const slotMeta = SLOTS.find((s) => s.key === this.activeSlot);
-        const current = this.player.getEquippedItem(this.activeSlot);
-        const candidates = this.player.inventory
-            .map((entry) => ({ entry, item: this.player.getItemData(entry.id) }))
-            .filter(({ item }) => item && item.slot === this.activeSlot);
+        const current = this.player.inventory.getEquipped(this.activeSlot);
+        const candidates = this.player.inventory.getForSlot(this.activeSlot);
 
         this.root.innerHTML = `
             <h2 class="ds-panel-title">Equipment — ${slotMeta?.label ?? ""}</h2>
@@ -91,10 +89,10 @@ export default class EquipmentPanel {
         const previewEl = this.root.querySelector('[data-ref="preview"]');
 
         const updatePreview = (item) => {
-            const curAtk = current?.attack ?? 0;
-            const nextAtk = item?.attack ?? 0;
-            const curDef = current?.defense ?? 0;
-            const nextDef = item?.defense ?? 0;
+            const curAtk = current?.getAttack?.() ?? 0;
+            const nextAtk = item?.getAttack?.() ?? 0;
+            const curDef = current?.getDefense?.() ?? 0;
+            const nextDef = item?.getDefense?.() ?? 0;
             const curWt = current?.weight ?? 0;
             const nextWt = item?.weight ?? 0;
 
@@ -106,7 +104,7 @@ export default class EquipmentPanel {
             };
 
             previewEl.innerHTML = `
-                <div style="font-size:16px;font-weight:bold;color:#fff;">${item ? item.name : "Unequip"}</div>
+                <div style="font-size:16px;font-weight:bold;color:#fff;">${item ? item.getDisplayName() : "Unequip"}</div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Attack</span><span class="ds-stat-val">${fmtDelta(curAtk, nextAtk)}</span></div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Defense</span><span class="ds-stat-val">${fmtDelta(curDef, nextDef)}</span></div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Weight</span><span class="ds-stat-val">${fmtDelta(curWt, nextWt, true)}</span></div>
@@ -114,20 +112,21 @@ export default class EquipmentPanel {
             `;
         };
 
-        const items = candidates.map(({ entry, item }) => {
-            const isEquipped = this.player.equipment[this.activeSlot] === item.id;
+        const items = candidates.map((entry) => {
+            const { item, qty } = entry;
+            const isEquipped = this.player.inventory.getEquipped(this.activeSlot)?.id === item.id;
             const row = document.createElement("div");
             row.className = "ds-inv-row ui";
             row.innerHTML = `
-                <span>${item.name}${isEquipped ? " [E]" : ""}</span>
-                <span class="ds-stat-label">x${entry.qty}</span>
+                <span>${item.getDisplayName()}${isEquipped ? " [E]" : ""}</span>
+                <span class="ds-stat-label">x${qty}</span>
             `;
             listEl.appendChild(row);
             return {
                 el: row,
                 onFocus: () => updatePreview(item),
                 onConfirm: () => {
-                    this.player.equipItem(this.activeSlot, item.id);
+                    this.player.inventory.equip(this.activeSlot, item.id);
                     this.activeSlot = null;
                     this.render();
                 },
@@ -142,7 +141,7 @@ export default class EquipmentPanel {
             el: unequipRow,
             onFocus: () => updatePreview(null),
             onConfirm: () => {
-                this.player.unequipSlot(this.activeSlot);
+                this.player.inventory.unequip(this.activeSlot);
                 this.activeSlot = null;
                 this.render();
             },

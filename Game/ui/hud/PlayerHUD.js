@@ -101,8 +101,8 @@ export default class PlayerHUD {
             this.refs.soulsCrest.classList.add("ds-souls-pulse");
         };
 
-        game.Event?.on("player:equipmentChanged", this._onGearOrInvChanged);
-        game.Event?.on("player:inventoryChanged", this._onGearOrInvChanged);
+        game.Event?.on("inventory:equipmentChanged", this._onGearOrInvChanged);
+        game.Event?.on("inventory:changed", this._onGearOrInvChanged);
         game.Event?.on("player:soulsChanged", this._onSoulsChanged);
 
         this.refreshQuickSlots();
@@ -110,22 +110,22 @@ export default class PlayerHUD {
     }
 
     refreshQuickSlots() {
-        if (!this.player) return;
-        const lh = this.player.getEquippedItem("leftHand");
-        const rh = this.player.getEquippedItem("rightHand");
-        const flaskId = this.player.equipment?.consumable ?? "crimson_flask";
-        const flask = this.player.getItemData(flaskId);
-        const flaskEntry = this.player.getInventoryEntry(flaskId);
+        if (!this.player?.inventory) return;
+        const inv = this.player.inventory;
+        const lh = inv.getEquipped("leftHand");
+        const rh = inv.getEquipped("rightHand");
+        const flask = inv.getEquipped("consumable");
+        const flaskQty = flask ? inv.getQuantity(flask.id) : 0;
 
         this.refs.lhCode.textContent = lh?.shortLabel ?? "---";
-        this.refs.lhName.textContent = lh?.name ?? "Empty";
+        this.refs.lhName.textContent = lh?.getDisplayName?.() ?? "Empty";
 
         this.refs.rhCode.textContent = rh?.shortLabel ?? "---";
-        this.refs.rhName.textContent = rh?.name ?? "Empty";
+        this.refs.rhName.textContent = rh?.getDisplayName?.() ?? "Empty";
 
         this.refs.flaskCode.textContent = flask?.shortLabel ?? "---";
-        this.refs.flaskName.textContent = flask?.name ?? "Empty";
-        this.refs.flaskCount.textContent = String(flaskEntry?.qty ?? 0);
+        this.refs.flaskName.textContent = flask?.getDisplayName?.() ?? "Empty";
+        this.refs.flaskCount.textContent = String(flaskQty);
     }
 
     update(dt) {
@@ -206,8 +206,8 @@ export default class PlayerHUD {
     }
 
     destroy() {
-        game?.Event?.off("player:equipmentChanged", this._onGearOrInvChanged);
-        game?.Event?.off("player:inventoryChanged", this._onGearOrInvChanged);
+        game?.Event?.off("inventory:equipmentChanged", this._onGearOrInvChanged);
+        game?.Event?.off("inventory:changed", this._onGearOrInvChanged);
         game?.Event?.off("player:soulsChanged", this._onSoulsChanged);
         game?.UIManager?.removeElement(this.rootEl);
     }

@@ -7,7 +7,7 @@ import PlayerControls from "./PlayerControls.js";
 import * as THREE from "three";
 import default_config from "../../config/character/default_config.json";
 import playerConfig from "../../config/player/config.json";
-import itemCatalog from "../../config/items/items.json";
+import Inventory from "../../items/Inventory.js";
 import ModelObject from "../../../Engine/GameObjects/3D/ModelObject.js";
 import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
 import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.js";
@@ -34,19 +34,17 @@ export default class Player extends Character {
          * prompt: add releasedSouls counter, starter inventory, and equipment slots for HUD and DS1 menus
          */
         this.releasedSouls = 0;
-        this.inventory = [
-            { id: "iron_shortsword", qty: 1 },
-            { id: "knight_greatsword", qty: 1 },
-            { id: "wooden_buckler", qty: 1 },
-            { id: "heater_shield", qty: 1 },
-            { id: "crimson_flask", qty: itemCatalog.crimson_flask?.maxCharges ?? 5 },
-            { id: "ashen_emblem", qty: 1 },
-        ];
-        this.equipment = {
-            rightHand: "iron_shortsword",
-            leftHand: "wooden_buckler",
-            consumable: "crimson_flask",
-        };
+        this.inventory = new Inventory(this);
+        this.inventory.addItem("iron_shortsword", 1);
+        this.inventory.addItem("knight_greatsword", 1);
+        this.inventory.addItem("wooden_buckler", 1);
+        this.inventory.addItem("heater_shield", 1);
+        this.inventory.addItem("eucalyptus_flask", 5);
+        this.inventory.addItem("ashen_emblem", 1);
+
+        this.inventory.equip("rightHand", "iron_shortsword");
+        this.inventory.equip("leftHand", "wooden_buckler");
+        this.inventory.equip("consumable", "eucalyptus_flask");
 
         if (this.model) {
             this.registerFallbackAnimations();
@@ -54,7 +52,7 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: add soul release, equipment, inventory, and derived combat stats helpers on Player
+     * prompt: add soul release and delegate combat stats to Inventory
      */
     releaseSoul(count = 1) {
         this.releasedSouls += count;
@@ -62,61 +60,8 @@ export default class Player extends Character {
         return this.releasedSouls;
     }
 
-    getItemData(itemId) {
-        return itemId ? (itemCatalog[itemId] ?? null) : null;
-    }
-
-    getInventoryEntry(itemId) {
-        return this.inventory.find((entry) => entry.id === itemId) ?? null;
-    }
-
-    getEquippedItem(slot) {
-        return this.getItemData(this.equipment[slot]);
-    }
-
-    equipItem(slot, itemId) {
-        const item = this.getItemData(itemId);
-        if (!item || item.slot !== slot) return false;
-        if (!this.getInventoryEntry(itemId)) return false;
-
-        this.equipment[slot] = itemId;
-        game?.Event?.fire("player:equipmentChanged", { slot, itemId });
-        return true;
-    }
-
-    unequipSlot(slot) {
-        if (!(slot in this.equipment)) return false;
-        this.equipment[slot] = null;
-        game?.Event?.fire("player:equipmentChanged", { slot, itemId: null });
-        return true;
-    }
-
-    useInventoryItem(itemId) {
-        const entry = this.getInventoryEntry(itemId);
-        const item = this.getItemData(itemId);
-        if (!entry || !item || entry.qty <= 0) return false;
-
-        if (item.category === "consumable" && item.healAmount) {
-            this.health = Math.min(this.stats.maxHealth, this.health + item.healAmount);
-            entry.qty -= 1;
-            game?.Event?.fire("player:inventoryChanged", { itemId, qty: entry.qty });
-            return true;
-        }
-        return false;
-    }
-
     getCombatStats() {
-        const rh = this.getEquippedItem("rightHand");
-        const lh = this.getEquippedItem("leftHand");
-        const { strength = 10, dexterity = 10 } = this.stats.levels ?? {};
-        const scaling = Math.max(0, (strength - 10) * 2 + (dexterity - 10));
-
-        return {
-            attackPower: (rh?.attack ?? 8) + scaling,
-            guardDefense: lh?.defense ?? 0,
-            stability: lh?.stability ?? 0,
-            equipWeight: Number(((rh?.weight ?? 0) + (lh?.weight ?? 0)).toFixed(1)),
-        };
+        return this.inventory.getCombatStats(this.stats.levels);
     }
 
     /** AIGEN
