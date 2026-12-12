@@ -30,6 +30,14 @@ export default class MemoryEcho {
 
         this.echoNpc = null;
         this._npcMaterials = [];
+        this._npcHeadBone = null;
+        this._npcHeadYaw = 0;
+        this._npcHeadQuat = new THREE.Quaternion();
+        this._npcLastBaseHeadQuat = new THREE.Quaternion();
+        this._npcLastOutputHeadQuat = new THREE.Quaternion();
+        this._npcHasHeadQuatHistory = false;
+        this._npcUpAxis = new THREE.Vector3(0, 1, 0);
+        this._inRange = false;
 
         this.group = new THREE.Group();
         this.group.position.copy(this.position);
@@ -150,9 +158,12 @@ export default class MemoryEcho {
         npc.setAnimations(await game.Assets.getAnimations(url));
 
         const npcPos = this.position.clone().add(new THREE.Vector3(1.15, 0, -0.35));
+        this._npcPos = npcPos;
+        this._npcBaseYaw = -Math.PI * 0.68;
+        this._npcCurrentYaw = this._npcBaseYaw;
         npc.setPosition(npcPos.x, npcPos.y, npcPos.z);
         // Face slightly inward toward the Memory Echo & player approach
-        npc.setRotation(0, -Math.PI * 0.68, 0);
+        npc.setRotation(0, this._npcBaseYaw, 0);
 
         this.scene.addObject(npc);
         npc.play("Idle");
@@ -223,7 +234,7 @@ export default class MemoryEcho {
     }
 
     rest(player) {
-        if (!player || player.state === STATES.DEAD) return;
+        if (!player || player.state === STATES.DEAD || this._resting || this._activating) return;
 
         player.health = player.stats.maxHealth;
         player.stamina = player.stats.maxStamina;
@@ -242,6 +253,53 @@ export default class MemoryEcho {
         }
 
         this.motes.burst(24);
+        this.screenBanner?.hideInteractionPrompt();
+        this._playRestAnimation(player);
+    }
+
+    _playRestAnimation(player) {
+        if (!player?.model || !player.model.hasAnimation?.("Rest_Down")) return;
+        this._resting = true;
+        const pPos = player.model.getPosition();
+        const yaw = Math.atan2(this.position.x - pPos.x, this.position.z - pPos.z);
+        if (player.controls) {
+            player.controls.facingYaw = yaw;
+            player.controls.combat?.cancelAttack();
+        }
+        player.model.setRotation(0, yaw, 0);
+        player.model.stopAllOverlays(0.08);
+        player.setActState(ACT_STATES.IDLE);
+        player.setState(PLAYER_STATES.BONFIRE_REST);
+        this._setEquippedHandMeshesVisible(player, false);
+        player.model.playOnce("Rest_Down", 0.18, () => {
+            if (!this._resting) return;
+            player.model.play("Rest_Loop", 0.08);
+            if (this.screenBanner?.showRestMenu) {
+                this.screenBanner.showRestMenu({
+                    onLeave: () => this._standUpFromRest(player),
+                });
+            } else {
+                this._standUpFromRest(player);
+            }
+        });
+    }
+
+    _standUpFromRest(player) {
+        if (!player?.model || !player.model.hasAnimation?.("Rest_Up")) {
+            this._resting = false;
+            this._setEquippedHandMeshesVisible(player, true);
+            if (player?.state === PLAYER_STATES.BONFIRE_REST) {
+                player.setState(STATES.IDLE);
+            }
+            return;
+        }
+        player.model.playOnce("Rest_Up", 0.12, () => {
+            this._resting = false;
+            this._setEquippedHandMeshesVisible(player, true);
+            if (player.state === PLAYER_STATES.BONFIRE_REST) {
+                player.setState(STATES.IDLE);
+            }
+        });
     }
 
     update(dt, player) {
@@ -288,15 +346,16 @@ export default class MemoryEcho {
             }
         }
 
-        if (this._activating || !player?.model || player.state === STATES.DEAD || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
+        const pPos = player?.model ? player.model.getPosition() : null;
+        const dx = pPos ? pPos.x - this.position.x : 0;
+        const dz = pPos ? pPos.z - this.position.z : 0;
+        const inRange = Boolean(pPos) && (dx * dx + dz * dz <= this.interactRadius * this.interactRadius);
+        this._inRange = inRange;
+
+        if (this._activating || this._resting || !pPos || player.state === STATES.DEAD || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
             this.screenBanner?.hideInteractionPrompt();
             return;
         }
-
-        const pPos = player.model.getPosition();
-        const dx = pPos.x - this.position.x;
-        const dz = pPos.z - this.position.z;
-        const inRange = dx * dx + dz * dz <= this.interactRadius * this.interactRadius;
 
         if (inRange) {
             const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
@@ -312,5 +371,47 @@ export default class MemoryEcho {
         } else {
             this.screenBanner?.hideInteractionPrompt();
         }
+    }
+
+    /** AIGEN: smoothly turn only the Echo NPC's Head bone toward the player when in range (post-mixer) */
+    updateHeadLookAt(dt, player) {
+        const npc = this.echoNpc;
+        if (!npc?.root || !this.activated) return;
+
+        if (!this._npcHeadBone) {
+            this._npcHeadBone = npc.root.getObjectByName("Head") ?? null;
+            if (!this._npcHeadBone) {
+                npc.root.traverse((obj) => {
+                    if (!this._npcHeadBone && obj.isBone && obj.name.toLowerCase().includes("head")) {
+                        this._npcHeadBone = obj;
+                    }
+                });
+            }
+        }
+        if (!this._npcHeadBone) return;
+
+        if (this._npcHasHeadQuatHistory && this._npcHeadBone.quaternion.equals(this._npcLastOutputHeadQuat)) {
+            this._npcHeadBone.quaternion.copy(this._npcLastBaseHeadQuat);
+        } else {
+            this._npcLastBaseHeadQuat.copy(this._npcHeadBone.quaternion);
+        }
+
+        let desiredYaw = 0;
+        if (this._inRange && player?.model && player.state !== STATES.DEAD && this._npcPos) {
+            const pPos = player.model.getPosition();
+            const lookYaw = Math.atan2(pPos.x - this._npcPos.x, pPos.z - this._npcPos.z);
+            const rel = Math.atan2(Math.sin(lookYaw - this._npcBaseYaw), Math.cos(lookYaw - this._npcBaseYaw));
+            const maxTurn = Math.PI * 0.45;
+            desiredYaw = Math.max(-maxTurn, Math.min(maxTurn, rel));
+        }
+
+        this._npcHeadYaw += (desiredYaw - this._npcHeadYaw) * (1 - Math.exp(-10 * dt));
+        if (Math.abs(this._npcHeadYaw) > 0.001) {
+            this._npcHeadQuat.setFromAxisAngle(this._npcUpAxis, this._npcHeadYaw);
+            this._npcHeadBone.quaternion.premultiply(this._npcHeadQuat);
+        }
+
+        this._npcLastOutputHeadQuat.copy(this._npcHeadBone.quaternion);
+        this._npcHasHeadQuatHistory = true;
     }
 }

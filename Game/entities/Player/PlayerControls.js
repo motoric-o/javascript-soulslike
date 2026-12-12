@@ -35,6 +35,21 @@ export default class PlayerControls {
         this._lastOutputHeadQuat = new THREE.Quaternion();
         this._hasHeadQuatHistory = false;
         this._upAxis = new THREE.Vector3(0, 1, 0);
+        this._rightUpperArmBone = null;
+        this._rightLowerArmBone = null;
+        this._swordCarryBlend = 0;
+        this._swordCarryUpperDeg = 4;
+        this._swordCarryUpperYDeg = -6;
+        this._swordCarryUpperZDeg = -10;
+        this._swordCarryLowerDeg = 24;
+        this._armQuat = new THREE.Quaternion();
+        this._armEuler = new THREE.Euler(0, 0, 0, "XYZ");
+        this._lastBaseUpperArmQuat = new THREE.Quaternion();
+        this._lastOutputUpperArmQuat = new THREE.Quaternion();
+        this._hasUpperArmQuatHistory = false;
+        this._lastBaseLowerArmQuat = new THREE.Quaternion();
+        this._lastOutputLowerArmQuat = new THREE.Quaternion();
+        this._hasLowerArmQuatHistory = false;
         this.sprintPivotTimer = 0;
         this.staggerTimer = 0;
         this.knockback = Vector3(0, 0, 0);
@@ -730,6 +745,72 @@ export default class PlayerControls {
 
         this._lastOutputHeadQuat.copy(this._headBone.quaternion);
         this._hasHeadQuatHistory = true;
+    }
+
+    /** AIGEN: lower Orin's sword-holding right arm/forearm during walk/jog/sprint (post-mixer, 240Hz-safe) */
+    updateSwordCarryPose(dt) {
+        const model = this.player.model;
+        if (!model?.root) return;
+
+        if (!this._rightUpperArmBone) {
+            this._rightUpperArmBone = model.root.getObjectByName("RightUpperArm") ?? null;
+        }
+        if (!this._rightLowerArmBone) {
+            this._rightLowerArmBone = model.root.getObjectByName("RightLowerArm") ?? null;
+        }
+        if (!this._rightUpperArmBone || !this._rightLowerArmBone) return;
+
+        if (this._hasUpperArmQuatHistory && this._rightUpperArmBone.quaternion.equals(this._lastOutputUpperArmQuat)) {
+            this._rightUpperArmBone.quaternion.copy(this._lastBaseUpperArmQuat);
+        } else {
+            this._lastBaseUpperArmQuat.copy(this._rightUpperArmBone.quaternion);
+        }
+
+        if (this._hasLowerArmQuatHistory && this._rightLowerArmBone.quaternion.equals(this._lastOutputLowerArmQuat)) {
+            this._rightLowerArmBone.quaternion.copy(this._lastBaseLowerArmQuat);
+        } else {
+            this._lastBaseLowerArmQuat.copy(this._rightLowerArmBone.quaternion);
+        }
+
+        const hasRightHandWeapon = Boolean(this.player.inventory?.equipment?.rightHand);
+        const isLocomotion = [STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.player.state);
+        const active = hasRightHandWeapon && isLocomotion && this.player.actState === ACT_STATES.IDLE;
+        const target = active ? 1 : 0;
+        const targetUpperDeg = this.player.state === STATES.JOG ? 6 : 4;
+        const targetUpperYDeg = this.player.state === STATES.JOG ? -8 : -5;
+        const targetUpperZDeg = this.player.state === STATES.JOG ? -14 : -10;
+        const targetLowerDeg = this.player.state === STATES.JOG ? 46 : 24;
+        const alpha = 1 - Math.exp(-14 * dt);
+        this._swordCarryBlend += (target - this._swordCarryBlend) * alpha;
+        this._swordCarryUpperDeg += (targetUpperDeg - this._swordCarryUpperDeg) * alpha;
+        this._swordCarryUpperYDeg += (targetUpperYDeg - this._swordCarryUpperYDeg) * alpha;
+        this._swordCarryUpperZDeg += (targetUpperZDeg - this._swordCarryUpperZDeg) * alpha;
+        this._swordCarryLowerDeg += (targetLowerDeg - this._swordCarryLowerDeg) * alpha;
+
+        if (this._swordCarryBlend > 0.001) {
+            this._armEuler.set(
+                THREE.MathUtils.degToRad(this._swordCarryUpperDeg * this._swordCarryBlend),
+                THREE.MathUtils.degToRad(this._swordCarryUpperYDeg * this._swordCarryBlend),
+                THREE.MathUtils.degToRad(this._swordCarryUpperZDeg * this._swordCarryBlend),
+                "XYZ"
+            );
+            this._armQuat.setFromEuler(this._armEuler);
+            this._rightUpperArmBone.quaternion.multiply(this._armQuat);
+
+            this._armEuler.set(
+                THREE.MathUtils.degToRad(this._swordCarryLowerDeg * this._swordCarryBlend),
+                0,
+                THREE.MathUtils.degToRad(-6 * this._swordCarryBlend),
+                "XYZ"
+            );
+            this._armQuat.setFromEuler(this._armEuler);
+            this._rightLowerArmBone.quaternion.multiply(this._armQuat);
+        }
+
+        this._lastOutputUpperArmQuat.copy(this._rightUpperArmBone.quaternion);
+        this._hasUpperArmQuatHistory = true;
+        this._lastOutputLowerArmQuat.copy(this._rightLowerArmBone.quaternion);
+        this._hasLowerArmQuatHistory = true;
     }
 
     /** AIMOD

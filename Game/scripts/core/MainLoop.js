@@ -104,7 +104,9 @@ export async function startMainLoop(sceneName = "greybox") {
         targetDummy?.hurtAnimator?.update(dt);
         hollowKnight?.hurtAnimator?.update(dt);
         hollowKnight?.ai?.updateHeadLookAt(dt, player);
+        memoryEcho.updateHeadLookAt(dt, player);
         player.controls.updateHeadLookAt(dt);
+        player.controls.updateSwordCarryPose(dt);
         HurtboxRegistry.updateDebug(dt);
         if (game.Debug.enabled) {
             const parryActive = Boolean(player.controls?.combat?.isParryActive?.());

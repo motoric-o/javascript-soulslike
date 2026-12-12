@@ -310,6 +310,117 @@ export default class Player extends Character {
                 ],
             }, { referenceRoot: m.root, degrees: true }));
         }
+        if (!m.hasAnimation("Rest_Down")) {
+            fallbacks.push(makePoseClip("Rest_Down", {
+                LowerTorso: [
+                    { time: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
+                    { time: 0.45, pos: [0, -0.24, 0], rot: [-6, 0, 0] },
+                ],
+                UpperTorso: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [-10, 0, 0] },
+                ],
+                Head: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [-18, 0, 0] },
+                ],
+                LeftUpperLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [-82, 0, 0] },
+                ],
+                LeftLowerLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [88, 0, 0] },
+                ],
+                RightUpperLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [12, 0, 0] },
+                ],
+                RightLowerLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [95, 0, 0] },
+                ],
+                LeftUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [-38, 12, 6] },
+                ],
+                LeftLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [-40, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [-32, -12, -6] },
+                ],
+                RightLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.45, rot: [-45, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Rest_Loop")) {
+            fallbacks.push(makePoseClip("Rest_Loop", {
+                LowerTorso: [{ time: 0, pos: [0, -0.24, 0], rot: [-6, 0, 0] }],
+                UpperTorso: [{ time: 0, rot: [-10, 0, 0] }],
+                Head: [{ time: 0, rot: [-18, 0, 0] }],
+                LeftUpperLeg: [{ time: 0, rot: [-82, 0, 0] }],
+                LeftLowerLeg: [{ time: 0, rot: [88, 0, 0] }],
+                RightUpperLeg: [{ time: 0, rot: [12, 0, 0] }],
+                RightLowerLeg: [{ time: 0, rot: [95, 0, 0] }],
+                LeftUpperArm: [{ time: 0, rot: [-38, 12, 6] }],
+                LeftLowerArm: [{ time: 0, rot: [-40, 0, 0] }],
+                RightUpperArm: [{ time: 0, rot: [-32, -12, -6] }],
+                RightLowerArm: [{ time: 0, rot: [-45, 0, 0] }],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Rest_Up")) {
+            fallbacks.push(makePoseClip("Rest_Up", {
+                LowerTorso: [
+                    { time: 0, pos: [0, -0.24, 0], rot: [-6, 0, 0] },
+                    { time: 0.45, pos: [0, 0, 0], rot: [0, 0, 0] },
+                ],
+                UpperTorso: [
+                    { time: 0, rot: [-10, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                Head: [
+                    { time: 0, rot: [-18, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                LeftUpperLeg: [
+                    { time: 0, rot: [-82, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                LeftLowerLeg: [
+                    { time: 0, rot: [88, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                RightUpperLeg: [
+                    { time: 0, rot: [12, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                RightLowerLeg: [
+                    { time: 0, rot: [95, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                LeftUpperArm: [
+                    { time: 0, rot: [-38, 12, 6] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                LeftLowerArm: [
+                    { time: 0, rot: [-40, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [-32, -12, -6] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+                RightLowerArm: [
+                    { time: 0, rot: [-45, 0, 0] },
+                    { time: 0.45, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
 
         if (fallbacks.length > 0) {
             m.addAnimations(fallbacks);
