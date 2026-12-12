@@ -45,6 +45,8 @@ export default class MemoryEcho {
         this._buildMesh();
 
         this.colliderObj = new PhysicalObject(this.group);
+        this.colliderObj.tags.push("memory_echo", "camera_ignore");
+        this.colliderObj.collisionBlacklistTags.push("camera");
         this.colliderObj.setColliderShape("cylinder", { halfHeight: 0.55, radius: 0.55 });
         scene.addStaticObject(this.colliderObj);
 

@@ -314,7 +314,7 @@ export default class Player extends Character {
             fallbacks.push(makePoseClip("Rest_Down", {
                 LowerTorso: [
                     { time: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
-                    { time: 0.45, pos: [0, -0.24, 0], rot: [-6, 0, 0] },
+                    { time: 0.45, pos: [0, -0.33, 0], rot: [-6, 0, 0] },
                 ],
                 UpperTorso: [
                     { time: 0, rot: [0, 0, 0] },
@@ -360,7 +360,7 @@ export default class Player extends Character {
         }
         if (!m.hasAnimation("Rest_Loop")) {
             fallbacks.push(makePoseClip("Rest_Loop", {
-                LowerTorso: [{ time: 0, pos: [0, -0.24, 0], rot: [-6, 0, 0] }],
+                LowerTorso: [{ time: 0, pos: [0, -0.33, 0], rot: [-6, 0, 0] }],
                 UpperTorso: [{ time: 0, rot: [-10, 0, 0] }],
                 Head: [{ time: 0, rot: [-18, 0, 0] }],
                 LeftUpperLeg: [{ time: 0, rot: [-82, 0, 0] }],
@@ -376,7 +376,7 @@ export default class Player extends Character {
         if (!m.hasAnimation("Rest_Up")) {
             fallbacks.push(makePoseClip("Rest_Up", {
                 LowerTorso: [
-                    { time: 0, pos: [0, -0.24, 0], rot: [-6, 0, 0] },
+                    { time: 0, pos: [0, -0.33, 0], rot: [-6, 0, 0] },
                     { time: 0.45, pos: [0, 0, 0], rot: [0, 0, 0] },
                 ],
                 UpperTorso: [
