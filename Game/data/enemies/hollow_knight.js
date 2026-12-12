@@ -23,7 +23,7 @@ export default {
     },
 
     soulsReward: 1,
-    respawnDelay: 5.0, // Phase 1-3 auto-respawn for testing (Bonfire-only in Phase 4)
+    respawnDelay: 0, // Respawns on Bonfire rest or Player death/respawn
 
     ai: {
         aggroRange: 10.5,

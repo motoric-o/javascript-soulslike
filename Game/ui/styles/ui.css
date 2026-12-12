@@ -594,3 +594,87 @@
     background: #ffffff;
     box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
 }
+
+/* AIGEN: Souls-like Screen Banner ("YOU DIED" / "BONFIRE RESTED") & Interaction Prompt */
+.ds-screen-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+}
+
+.ds-fade-curtain {
+    position: fixed;
+    inset: 0;
+    background: #000000;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+    pointer-events: none;
+}
+
+.ds-fade-curtain.ds-visible {
+    opacity: 1;
+}
+
+.ds-banner {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 26px 0;
+    background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.86) 24%,
+        rgba(0, 0, 0, 0.86) 76%,
+        rgba(0, 0, 0, 0) 100%
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.55s ease;
+}
+
+.ds-banner.ds-visible {
+    opacity: 1;
+}
+
+.ds-banner-text {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 46px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+    padding-left: 0.28em;
+}
+
+.ds-banner-death .ds-banner-text {
+    color: #a82424;
+}
+
+.ds-banner-bonfire .ds-banner-text {
+    color: #e4e4e7;
+}
+
+.ds-interact-prompt {
+    position: fixed;
+    left: 50%;
+    bottom: 18%;
+    transform: translateX(-50%);
+    padding: 8px 20px;
+    background: rgba(10, 10, 12, 0.9);
+    border: 1px solid #71717a;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.85);
+    color: #f4f4f5;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+.ds-interact-prompt.ds-visible {
+    opacity: 1;
+}

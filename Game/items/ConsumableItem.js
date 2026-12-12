@@ -8,8 +8,8 @@ export default class ConsumableItem extends Item {
         super(data);
         this.slot = data.slot ?? "consumable";
         this.healAmount = data.healAmount ?? 0;
-        this.maxCharges = data.maxCharges ?? 5;
-        this.refillAtBonfire = Boolean(data.refillAtBonfire);
+        this.maxCharges = data.maxCharges ?? data.maxQty ?? 5;
+        this.refillAtBonfire = Boolean(data.refillAtBonfire ?? data.replenishable);
         this.stackable = true;
         this.maxStack = this.maxCharges;
     }

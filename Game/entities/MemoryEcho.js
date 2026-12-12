@@ -1,0 +1,316 @@
+/** AIGEN
+ * Procedural 3D Memory Echo checkpoint with dormant/activated states & spectral blue Echo NPC:
+ * - Dormant until first interaction ("[E]/[A] Activate Memory Echo"), then awakens with bright blue
+ *   emissive glow, rising motes, and a translucent glowing blue Orin-rig Echo NPC beside it
+ * - Resting restores HP/Stamina/Posture, refills Eucalyptus Flasks, resets all enemies, and saves respawnPoint
+ */
+import * as THREE from "three";
+import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
+import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
+import ParticleEmitter from "../../Engine/GameObjects/3D/Particle.js";
+import playerConfig from "../config/player/config.json";
+import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
+import { ACT_STATES, STATES } from "./Character.js";
+import { PLAYER_STATES } from "./Player/Player.js";
+
+export default class MemoryEcho {
+    constructor(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null) {
+        this.scene = scene;
+        this.position = position.clone();
+        this.restPoint = position.clone().add(new THREE.Vector3(0, 0.2, -1.6));
+        this.screenBanner = screenBanner;
+        this.interactRadius = 2.4;
+        this.activated = false;
+        this._activating = false;
+        this._activatingTimer = 0;
+        this._activatingPlayer = null;
+        this._activationBlend = 0;
+        this._hoverPhase = 0;
+        this._time = 0;
+
+        this.echoNpc = null;
+        this._npcMaterials = [];
+
+        this.group = new THREE.Group();
+        this.group.position.copy(this.position);
+
+        this._buildMesh();
+
+        this.colliderObj = new PhysicalObject(this.group);
+        this.colliderObj.setColliderShape("cylinder", { halfHeight: 0.55, radius: 0.55 });
+        scene.addStaticObject(this.colliderObj);
+
+        this.motes = new ParticleEmitter({
+            maxParticles: 36,
+            rate: 10,
+            lifetimeMin: 1.0,
+            lifetimeMax: 2.0,
+            speedMin: 0.35,
+            speedMax: 0.9,
+            spread: 0.35,
+            direction: new THREE.Vector3(0, 1, 0),
+            gravity: new THREE.Vector3(0, 0.15, 0),
+            startColor: new THREE.Color(0xf4f4f5),
+            endColor: new THREE.Color(0xbae6fd),
+            emitting: false,
+            position: this.position.clone().add(new THREE.Vector3(0, 0.65, 0)),
+            size: 0.055,
+        });
+        scene.addObject(this.motes);
+    }
+
+    _buildMesh() {
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.9, metalness: 0.12 });
+        this._echoMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0xf0f9ff,
+            emissiveIntensity: 0.2,
+            roughness: 0.2,
+            metalness: 0.25,
+            transparent: true,
+            opacity: 0.45,
+        });
+        this._ringMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0xffffff,
+            emissiveIntensity: 0.15,
+            roughness: 0.25,
+            metalness: 0.3,
+            transparent: true,
+            opacity: 0.45,
+        });
+
+        // Weathered circular stone base
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.22, 8), stoneMat);
+        base.position.y = 0.11;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        this.group.add(base);
+
+        // Hovering Memory Echo core
+        this.echoCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this._echoMat);
+        this.echoCore.position.y = 1.05;
+        this.group.add(this.echoCore);
+
+        // Orbiting resonance ring
+        this.echoRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.018, 8, 28), this._ringMat);
+        this.echoRing.position.y = 1.05;
+        this.echoRing.rotation.x = Math.PI * 0.38;
+        this.group.add(this.echoRing);
+
+        // Soft ethereal pale silver-blue glow (starts dim until activated)
+        this.light = new THREE.PointLight(0xe0f2fe, 0.4, 10.0, 1.8);
+        this.light.position.set(0, 1.05, 0);
+        this.group.add(this.light);
+    }
+
+    async _spawnEchoNpc() {
+        const url = playerConfig.model.url;
+        const height = playerConfig.model.height ?? 1.8;
+        const root = await game.Assets.instantiate(url);
+
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        root.traverse((child) => {
+            if (child.isSkinnedMesh) {
+                child.geometry.computeBoundingBox();
+                box.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld));
+            }
+        });
+        if (box.isEmpty()) box.setFromObject(root);
+        const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
+        root.scale.setScalar(height / rawHeight);
+
+        // Recolor with bright emissive blue & transparent spectral material
+        this._npcMaterials = [];
+        root.traverse((child) => {
+            if (child.isMesh) {
+                const ghostMat = new THREE.MeshStandardMaterial({
+                    color: 0xeef6ff,
+                    emissive: 0xdbeafe,
+                    emissiveIntensity: 1.2,
+                    roughness: 0.25,
+                    metalness: 0.15,
+                    transparent: true,
+                    opacity: 0.0,
+                    depthWrite: false,
+                });
+                child.material = ghostMat;
+                child.castShadow = false;
+                child.receiveShadow = false;
+                this._npcMaterials.push(ghostMat);
+            }
+        });
+
+        const npc = new ModelObject(root);
+        npc.canCollide = false;
+        npc.tags.push("npc");
+        npc.collisionBlacklistTags.push("camera", "player", "enemy");
+        npc.bodyType = "kinematicPosition";
+        npc.setAnimations(await game.Assets.getAnimations(url));
+
+        const npcPos = this.position.clone().add(new THREE.Vector3(1.15, 0, -0.35));
+        npc.setPosition(npcPos.x, npcPos.y, npcPos.z);
+        // Face slightly inward toward the Memory Echo & player approach
+        npc.setRotation(0, -Math.PI * 0.68, 0);
+
+        this.scene.addObject(npc);
+        npc.play("Idle");
+        root.visible = false;
+        this.echoNpc = npc;
+    }
+
+    static async spawn(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null) {
+        const echo = new MemoryEcho(scene, position, screenBanner);
+        await echo._spawnEchoNpc();
+        return echo;
+    }
+
+    activate(player) {
+        if (this.activated || this._activating) return;
+        this._activating = true;
+        this._activatingTimer = 1.6;
+        this._activatingPlayer = player;
+        this.screenBanner?.hideInteractionPrompt();
+        this._playPrayAnimation(player);
+    }
+
+    _completeActivation() {
+        this._activating = false;
+        this.activated = true;
+        this.motes.emitting = true;
+        this.motes.burst(32);
+        if (this.echoNpc?.root) {
+            this.echoNpc.root.visible = true;
+        }
+        if (this._activatingPlayer) {
+            // Save checkpoint without resting/resetting enemies or vitals
+            this._activatingPlayer.respawnPoint = this.restPoint.clone();
+            this._activatingPlayer = null;
+        }
+    }
+
+    _setEquippedHandMeshesVisible(player, visible) {
+        const eq = player?.inventory?.equipment;
+        if (!eq) return;
+        for (const slot of ["rightHand", "leftHand"]) {
+            const attached = eq[slot]?._attachedObject;
+            if (attached) {
+                attached.visible = visible;
+            }
+        }
+    }
+
+    _playPrayAnimation(player) {
+        if (!player?.model || !player.model.hasAnimation?.("Pray")) return;
+        const pPos = player.model.getPosition();
+        const yaw = Math.atan2(this.position.x - pPos.x, this.position.z - pPos.z);
+        if (player.controls) {
+            player.controls.facingYaw = yaw;
+            player.controls.combat?.cancelAttack();
+        }
+        player.model.setRotation(0, yaw, 0);
+        player.model.stopAllOverlays(0.08);
+        player.setActState(ACT_STATES.IDLE);
+        player.setState(PLAYER_STATES.BONFIRE_REST);
+        this._setEquippedHandMeshesVisible(player, false);
+        player.model.playOnce("Pray", 0.18, () => {
+            this._setEquippedHandMeshesVisible(player, true);
+            if (player.state === PLAYER_STATES.BONFIRE_REST) {
+                player.setState(STATES.IDLE);
+            }
+        });
+    }
+
+    rest(player) {
+        if (!player || player.state === STATES.DEAD) return;
+
+        player.health = player.stats.maxHealth;
+        player.stamina = player.stats.maxStamina;
+        player.staminaExhausted = false;
+        player.staminaRegenDelay = 0;
+        player.poise = player.stats.maxPoise ?? 30;
+        player.posture = player.stats.maxPosture ?? 100;
+        player.actState = ACT_STATES.IDLE;
+        player.respawnPoint = this.restPoint.clone();
+        player.inventory?.refillBonfireItems?.();
+
+        if (Array.isArray(this.scene.enemies)) {
+            for (const enemy of this.scene.enemies) {
+                enemy.resetToSpawn?.();
+            }
+        }
+
+        this.motes.burst(24);
+    }
+
+    update(dt, player) {
+        this._time += dt;
+        if (this._activating) {
+            this._activatingTimer -= dt;
+            if (this._activatingTimer <= 0) {
+                this._completeActivation();
+            }
+        }
+        const targetBlend = this.activated ? 1.0 : 0.0;
+        this._activationBlend += (targetBlend - this._activationBlend) * Math.min(1, dt * 3.5);
+        const b = this._activationBlend;
+
+        this._hoverPhase += dt * (1.2 + b * 1.4);
+        const hoverY = 1.05 + Math.sin(this._hoverPhase) * (0.03 + b * 0.06);
+        if (this.echoCore) {
+            this.echoCore.position.y = hoverY;
+            this.echoCore.rotation.y += dt * (0.25 + b * 0.8);
+        }
+        if (this.echoRing) {
+            this.echoRing.position.y = hoverY;
+            this.echoRing.rotation.z -= dt * (0.2 + b * 0.6);
+        }
+        if (this._echoMat) {
+            this._echoMat.emissiveIntensity = 0.2 + b * 1.5;
+            this._echoMat.opacity = 0.4 + b * 0.52;
+        }
+        if (this._ringMat) {
+            this._ringMat.emissiveIntensity = 0.15 + b * 0.85;
+            this._ringMat.opacity = 0.35 + b * 0.55;
+        }
+        if (this.light) {
+            const flicker = Math.sin(this._time * 4.5) * 0.3 * b;
+            this.light.intensity = 0.35 + b * 2.45 + flicker;
+        }
+
+        // Smoothly fade in the spectral blue Echo NPC when activated
+        if (this._npcMaterials.length > 0) {
+            const npcOpacity = b * (0.42 + Math.sin(this._time * 3.0) * 0.04);
+            for (const mat of this._npcMaterials) {
+                mat.opacity = npcOpacity;
+                mat.emissiveIntensity = 1.3 + Math.sin(this._time * 3.0) * 0.25;
+            }
+        }
+
+        if (this._activating || !player?.model || player.state === STATES.DEAD || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
+            this.screenBanner?.hideInteractionPrompt();
+            return;
+        }
+
+        const pPos = player.model.getPosition();
+        const dx = pPos.x - this.position.x;
+        const dz = pPos.z - this.position.z;
+        const inRange = dx * dx + dz * dz <= this.interactRadius * this.interactRadius;
+
+        if (inRange) {
+            const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+            const action = this.activated ? "Rest at Memory Echo" : "Activate Memory Echo";
+            this.screenBanner?.showInteractionPrompt(`${key} ${action}`);
+            if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {
+                if (!this.activated) {
+                    this.activate(player);
+                } else {
+                    this.rest(player);
+                }
+            }
+        } else {
+            this.screenBanner?.hideInteractionPrompt();
+        }
+    }
+}

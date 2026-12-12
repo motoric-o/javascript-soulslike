@@ -653,7 +653,7 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD].includes(this.player.state)) {
+        if (this.sprintPivotTimer > 0 || [STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest"].includes(this.player.state)) {
             return;
         }
 

@@ -71,8 +71,10 @@ export default class EnemyAI {
 
     reset() {
         this.aiState = AI_STATES.IDLE;
+        this.facingYaw = 0;
         this.leanPitch = 0;
         this.leanRoll = 0;
+        this.headYawOffset = 0;
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
         this.staminaResetTimer = 0;
@@ -86,6 +88,7 @@ export default class EnemyAI {
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         this._setDebugBladeVisible(false);
+        this.enemy.model?.setRotation(0, 0, 0);
         this.enemy.model?.play("Idle", 0.1);
     }
 

@@ -47,6 +47,7 @@ export default class Player extends Character {
         this.inventory.equip("rightHand", "iron_shortsword");
         this.inventory.equip("leftHand", "wooden_buckler");
         this.inventory.equip("consumable", "eucalyptus_flask");
+        this.respawnPoint = Vector3(0, 0.2, 0);
 
         if (this.model) {
             this._initModelSystems();
@@ -231,6 +232,84 @@ export default class Player extends Character {
                 ],
             }, { referenceRoot: m.root, degrees: true }));
         }
+        if (!m.hasAnimation("Pray")) {
+            fallbacks.push(makePoseClip("Pray", {
+                LowerTorso: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [0, 0, 0] },
+                    { time: 2.85, rot: [0, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                UpperTorso: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [-6, 0, 0] },
+                    { time: 2.85, rot: [-6, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                Head: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [-28, 0, 0] },
+                    { time: 2.85, rot: [-28, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                LeftUpperLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [0, 0, -2] },
+                    { time: 2.85, rot: [0, 0, -2] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                RightUpperLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [0, 0, 2] },
+                    { time: 2.85, rot: [0, 0, 2] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                LeftLowerLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                RightLowerLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                LeftUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [-68, 42, 10] },
+                    { time: 2.85, rot: [-68, 42, 10] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                LeftLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [-62, 0, 0] },
+                    { time: 2.85, rot: [-62, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                LeftHand: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [0, 0, 0] },
+                    { time: 2.85, rot: [0, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [-68, -42, -10] },
+                    { time: 2.85, rot: [-68, -42, -10] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                RightLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [-62, 0, 0] },
+                    { time: 2.85, rot: [-62, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+                RightHand: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.65, rot: [0, 0, 0] },
+                    { time: 2.85, rot: [0, 0, 0] },
+                    { time: 3.5, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
 
         if (fallbacks.length > 0) {
             m.addAnimations(fallbacks);
@@ -345,8 +424,8 @@ export default class Player extends Character {
         return amount;
     }
 
-    /** AIGEN: respawn player at spawn/checkpoint with full vitals */
-    respawn(spawnPos = Vector3(0, 0.2, 0)) {
+    /** AIGEN: respawn player at Memory Echo / checkpoint with full vitals & refilled flasks */
+    respawn(spawnPos = this.respawnPoint ?? Vector3(0, 0.2, 2.5)) {
         this.health = this.stats.maxHealth;
         this.stamina = this.stats.maxStamina;
         this.staminaExhausted = false;
@@ -356,8 +435,17 @@ export default class Player extends Character {
         this.invulnerable = false;
         this.state = STATES.IDLE;
         this.actState = ACT_STATES.IDLE;
-        this.controls?.combat?.cancelAttack();
-        this.controls?.cameraController?.setLockTarget?.(null);
+        if (this.controls) {
+            this.controls.combat?.cancelAttack();
+            this.controls.knockback.set(0, 0, 0);
+            this.controls.rollTrail.set(0, 0, 0);
+            this.controls.verticalVelocity = 0;
+            this.controls.staggerTimer = 0;
+            this.controls.leanPitch = 0;
+            this.controls.leanRoll = 0;
+            this.controls.cameraController?.setLockTarget?.(null);
+        }
+        this.inventory?.refillBonfireItems?.();
         if (this.hurtboxRig) this.hurtboxRig.enabled = true;
         this.model?.setPosition(spawnPos.x, spawnPos.y, spawnPos.z);
         this.model?.play("Idle", 0.1);

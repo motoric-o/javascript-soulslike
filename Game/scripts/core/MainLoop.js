@@ -4,12 +4,14 @@
 import playerConfig from "../../config/player/config.json";
 import Player from "../../entities/Player/Player.js";
 import { STATES } from "../../entities/Character.js";
+import MemoryEcho from "../../entities/MemoryEcho.js";
 import Enemy from "../../entities/Enemy.js";
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
+import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { Vector3 } from "../../../Engine/Util/Math.js";
@@ -20,6 +22,7 @@ import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
+export let screenBanner = null;
 export let systemMenu = null;
 export let cameraController = null;
 export let activeScene = null;
@@ -32,17 +35,21 @@ export async function startMainLoop(sceneName = "greybox") {
     activeScene = scene;
     game.Scene.addScene(scene);
 
-    player = await Player.spawn(scene, Vector3(0, 0.2, 0));
+    player = await Player.spawn(scene, Vector3(0, 0.2, 2.5));
+    player.respawnPoint = Vector3(0, 0.2, 2.5);
     const targetDummy = await createTargetDummy(scene, Vector3(-2.8, 0.2, -4.5));
-    const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -5.5), hollowKnightConfig);
+    const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -9.5), hollowKnightConfig);
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
+    screenBanner = new ScreenBanner();
+    const memoryEcho = await MemoryEcho.spawn(scene, Vector3(0, 0, 5.5), screenBanner);
+    player.respawnPoint = memoryEcho.restPoint.clone();
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
     systemMenu = new SystemMenu(player, cameraController);
 
-    const spawnPoint = Vector3(0, 0.2, 0);
-    let playerRespawnTimer = 0;
+    let deathFlowActive = false;
+    let deathTimer = 0;
 
     scene.bindToUpdate((dt) => {
         if (game.Input.isKeyPressed("]", "any")) {
@@ -53,6 +60,7 @@ export async function startMainLoop(sceneName = "greybox") {
             game.UIManager.setCursorVisible(!game.UIManager.cursorVisible);
         }
 
+        screenBanner.update(dt);
         systemMenu.update(dt);
         if (game.hitstopTimer > 0) {
             game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
@@ -60,20 +68,34 @@ export async function startMainLoop(sceneName = "greybox") {
         }
         player.controls.update(dt);
         hollowKnight.update(dt, player);
+        memoryEcho.update(dt, player);
 
-        // Temporary Phase 1-3 auto-respawn when player dies (upgraded to YOU DIED + Bonfire in Phase 4)
+        // Souls-like "YOU DIED" -> fade to black -> Memory Echo respawn & full enemy reset
         if (player.state === STATES.DEAD) {
-            if (playerRespawnTimer <= 0) {
-                playerRespawnTimer = 3.0;
+            if (!deathFlowActive) {
+                deathFlowActive = true;
+                deathTimer = 2.8;
+                cameraController.setLockTarget(null);
+                screenBanner.hideInteractionPrompt();
+                screenBanner.showBanner("YOU DIED", "death", 2.5);
             } else {
-                playerRespawnTimer -= dt;
-                if (playerRespawnTimer <= 0) {
-                    player.respawn(spawnPoint);
-                    hollowKnight.resetToSpawn();
+                deathTimer -= dt;
+                if (deathTimer <= 0.95) {
+                    screenBanner.setFadeBlack(true);
+                }
+                if (deathTimer <= 0) {
+                    deathFlowActive = false;
+                    player.respawn();
+                    if (Array.isArray(scene.enemies)) {
+                        for (const enemy of scene.enemies) {
+                            enemy.resetToSpawn?.();
+                        }
+                    }
+                    cameraController.smoothedPivot = null;
+                    cameraController.resetBehindTarget();
+                    screenBanner.setFadeBlack(false);
                 }
             }
-        } else {
-            playerRespawnTimer = 0;
         }
     });
 
