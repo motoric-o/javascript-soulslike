@@ -2,6 +2,7 @@
 import playerConfig from "../../config/player/config.json";
 import * as THREE from "three";
 import { STATES, ACT_STATES } from "../Character.js";
+import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import { Vector3 } from "../../../Engine/Util/Math.js";
 /** AIMOD
@@ -363,6 +364,9 @@ export default class PlayerControls {
      * prompt: resolve locomotion, 0.5s hold-to-sprint / tap-to-roll, block, heal, and combat states
      */
     updateStates(dt, moveDir, skipPressTriggers = false) {
+        if (this.player.state === PLAYER_STATES.CRITICAL) {
+            return;
+        }
         const input = game.Input;
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
         const mag = moveDir.length();
@@ -470,6 +474,7 @@ export default class PlayerControls {
 
     tryLightAttack() {
         if (!this.combat.requestLightAttack()) return false;
+        if (this.combat.isCritical) return true;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.08);
@@ -698,7 +703,7 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest"].includes(this.player.state)) {
+        if (this.sprintPivotTimer > 0 || [STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL].includes(this.player.state)) {
             return;
         }
 

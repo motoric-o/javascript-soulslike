@@ -21,6 +21,7 @@ export const PLAYER_STATES = Object.freeze({
     ...STATES,
     HEALING: "healing",
     BONFIRE_REST: "bonfire_rest",
+    CRITICAL: "critical",
 });
 
 export default class Player extends Character {
@@ -219,6 +220,104 @@ export default class Player extends Character {
                     { time: 0, rot: [-65, 0, 0] },
                     { time: 0.14, rot: [-8, 0, 0] },
                     { time: 0.42, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Riposte")) {
+            fallbacks.push(makePoseClip("Riposte", {
+                LowerTorso: [
+                    { time: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
+                    { time: 0.22, pos: [0, -0.03, -0.04], rot: [4, 0, 0] },
+                    { time: 0.32, pos: [0, -0.06, 0.14], rot: [-12, 0, 0] },
+                    { time: 0.78, pos: [0, -0.08, 0.18], rot: [-14, 0, 0] },
+                    { time: 0.94, pos: [0, 0, 0], rot: [4, 0, 0] },
+                    { time: 1.35, pos: [0, 0, 0], rot: [0, 0, 0] },
+                ],
+                UpperTorso: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.22, rot: [4, -25, 0] },
+                    { time: 0.32, rot: [-12, 24, 0] },
+                    { time: 0.78, rot: [-14, 26, 0] },
+                    { time: 0.94, rot: [8, -28, 0] },
+                    { time: 1.35, rot: [0, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.22, rot: [15, -20, 10] },
+                    { time: 0.32, rot: [-88, 6, 0] },
+                    { time: 0.78, rot: [-92, 6, 0] },
+                    { time: 0.94, rot: [-50, -30, 15] },
+                    { time: 1.35, rot: [0, 0, 0] },
+                ],
+                RightLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.22, rot: [-75, 0, 0] },
+                    { time: 0.32, rot: [-5, 0, 0] },
+                    { time: 0.78, rot: [-5, 0, 0] },
+                    { time: 0.94, rot: [-35, 0, 0] },
+                    { time: 1.35, rot: [0, 0, 0] },
+                ],
+                LeftUpperLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.32, rot: [-35, 0, 0] },
+                    { time: 0.78, rot: [-35, 0, 0] },
+                    { time: 1.35, rot: [0, 0, 0] },
+                ],
+                LeftLowerLeg: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.32, rot: [35, 0, 0] },
+                    { time: 0.78, rot: [35, 0, 0] },
+                    { time: 1.35, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Backstab")) {
+            fallbacks.push(makePoseClip("Backstab", {
+                LowerTorso: [
+                    { time: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
+                    { time: 0.18, pos: [0, -0.02, 0.04], rot: [-4, 0, 0] },
+                    { time: 0.28, pos: [0, -0.05, 0.12], rot: [-10, 0, 0] },
+                    { time: 0.76, pos: [0, -0.06, 0.14], rot: [-12, 0, 0] },
+                    { time: 0.90, pos: [0, 0, 0], rot: [2, 0, 0] },
+                    { time: 1.30, pos: [0, 0, 0], rot: [0, 0, 0] },
+                ],
+                UpperTorso: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.18, rot: [-8, -16, 0] },
+                    { time: 0.28, rot: [-14, 22, 0] },
+                    { time: 0.76, rot: [-14, 26, 0] },
+                    { time: 0.90, rot: [6, -24, 0] },
+                    { time: 1.30, rot: [0, 0, 0] },
+                ],
+                LeftUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.18, rot: [-72, 18, 0] },
+                    { time: 0.76, rot: [-72, 18, 0] },
+                    { time: 0.90, rot: [-95, 6, 0] },
+                    { time: 1.30, rot: [0, 0, 0] },
+                ],
+                LeftLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.18, rot: [-25, 0, 0] },
+                    { time: 0.76, rot: [-25, 0, 0] },
+                    { time: 0.90, rot: [-5, 0, 0] },
+                    { time: 1.30, rot: [0, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.18, rot: [12, -18, 12] },
+                    { time: 0.28, rot: [-88, 4, 0] },
+                    { time: 0.76, rot: [-90, 8, 0] },
+                    { time: 0.90, rot: [-42, -26, 12] },
+                    { time: 1.30, rot: [0, 0, 0] },
+                ],
+                RightLowerArm: [
+                    { time: 0, rot: [0, 0, 0] },
+                    { time: 0.18, rot: [-70, 0, 0] },
+                    { time: 0.28, rot: [-5, 0, 0] },
+                    { time: 0.76, rot: [-5, 0, 0] },
+                    { time: 0.90, rot: [-30, 0, 0] },
+                    { time: 1.30, rot: [0, 0, 0] },
                 ],
             }, { referenceRoot: m.root, degrees: true }));
         }

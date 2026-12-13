@@ -14,6 +14,7 @@ export default class EquipableItem extends Item {
         this.baseDefense = data.baseDefense ?? data.defense ?? 0;
         this.damageReduction = data.damageReduction ?? 0;
         this.basePoiseDamage = data.basePoiseDamage ?? 0;
+        this.criticalMultiplier = data.criticalMultiplier ?? 2.4;
         this.stability = data.stability ?? 0;
         this.stabilityUpgradeStep = data.stabilityUpgradeStep ?? 2;
         this.visual = data.visual ?? null;
@@ -65,6 +66,10 @@ export default class EquipableItem extends Item {
 
     getPoiseDamage() {
         return this.basePoiseDamage > 0 ? this.basePoiseDamage + this.level * (this.upgradeStep * 0.5) : 0;
+    }
+
+    getCriticalMultiplier() {
+        return this.criticalMultiplier ?? 2.4;
     }
 
     canUpgrade() {

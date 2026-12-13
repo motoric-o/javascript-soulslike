@@ -13,6 +13,7 @@ export default () => new EquipableItem({
     baseDefense: 8,
     damageReduction: 0.5,
     basePoiseDamage: 18,
+    criticalMultiplier: 2.6,
     stability: 18,
     maxLevel: 5,
     upgradeStep: 0.15,

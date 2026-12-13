@@ -18,6 +18,7 @@ export const AI_STATES = Object.freeze({
     RECOVER: "recover",
     STAGGER: "stagger",
     STUNNED: "stunned",
+    CRITICAL_VICTIM: "critical_victim",
     DEAD: "dead",
 });
 
@@ -104,7 +105,7 @@ export default class EnemyAI {
     }
 
     triggerStunned(duration = 2.3) {
-        if (this.enemy.state === STATES.DEAD) return;
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM) return;
         this._cancelAttack();
         this.aiState = AI_STATES.STUNNED;
         this.stateTimer = duration;
@@ -115,6 +116,22 @@ export default class EnemyAI {
             severity: 2.0,
         });
         this.enemy.model?.play("Idle", 0.18);
+    }
+
+    beginCriticalVictim(duration = 1.35, alignYaw = null) {
+        if (this.enemy.state === STATES.DEAD) return;
+        this._cancelAttack();
+        this.knockback.set(0, 0, 0);
+        this.aiState = AI_STATES.CRITICAL_VICTIM;
+        this.stateTimer = duration;
+        this.enemy.setState(STATES.STUNNED);
+        if (typeof alignYaw === "number") {
+            this.facingYaw = alignYaw;
+            this.leanPitch = 0;
+            this.leanRoll = 0;
+            this.enemy.model?.setRotation(0, alignYaw, 0);
+        }
+        this.enemy.model?.play("Idle", 0.12);
     }
 
     _cancelAttack() {
@@ -218,11 +235,11 @@ export default class EnemyAI {
 
         const vel = { x: 0, z: 0 };
 
-        // Stagger / Stunned recovery timers
-        if (this.aiState === AI_STATES.STAGGER || this.aiState === AI_STATES.STUNNED) {
+        // Critical victim lock + Stagger / Stunned recovery timers
+        if (this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.STAGGER || this.aiState === AI_STATES.STUNNED) {
             this.stateTimer -= dt;
             if (this.stateTimer <= 0) {
-                if (this.aiState === AI_STATES.STUNNED) {
+                if (this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.CRITICAL_VICTIM) {
                     this.enemy.posture = this.enemy.stats.maxPosture ?? 95;
                 }
                 this.aiState = AI_STATES.RECOVER;
