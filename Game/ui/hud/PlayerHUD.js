@@ -123,11 +123,12 @@ export default class PlayerHUD {
         const flask = inv.getEquipped("consumable");
         const flaskQty = flask ? inv.getQuantity(flask.id) : 0;
 
+        const is2H = Boolean(this.player.isTwoHanding);
         this.refs.lhCode.textContent = lh?.shortLabel ?? "---";
-        this.refs.lhName.textContent = lh?.getDisplayName?.() ?? "Empty";
+        this.refs.lhName.textContent = is2H && lh ? `${lh.getDisplayName()} (Stowed)` : (lh?.getDisplayName?.() ?? "Empty");
 
         this.refs.rhCode.textContent = rh?.shortLabel ?? "---";
-        this.refs.rhName.textContent = rh?.getDisplayName?.() ?? "Empty";
+        this.refs.rhName.textContent = is2H && rh ? `${rh.getDisplayName()} [2H]` : (rh?.getDisplayName?.() ?? "Empty");
 
         this.refs.flaskCode.textContent = flask?.shortLabel ?? "---";
         this.refs.flaskName.textContent = flask?.getDisplayName?.() ?? "Empty";

@@ -29,6 +29,7 @@ export default class PlayerControls {
         this.leanPitch = 0;
         this.leanRoll = 0;
         this.headYawOffset = 0;
+        this._idleBodyAligning = false;
         this._headBone = null;
         this._headQuat = new THREE.Quaternion();
         this._lastBaseHeadQuat = new THREE.Quaternion();
@@ -374,11 +375,17 @@ export default class PlayerControls {
             this.player.setActState(ACT_STATES.IDLE);
         }
 
-        // 2. Combat & Heal triggers (allow combo buffering while attacking)
+        // 2. Combat, Stance & Heal triggers (allow combo buffering while attacking)
         if (!skipPressTriggers) {
+            if (this.player.canAct() && input.isActionPressed("toggleTwoHand", ctx)) {
+                this.player.toggleTwoHand();
+            }
             if (this.player.canAct() || this.player.state === STATES.ATTACK) {
                 if (input.isActionPressed("lightAttack", ctx) && this.tryLightAttack()) return;
                 if (input.isActionPressed("heavyAttack", ctx) && this.tryHeavyAttack()) return;
+                if (!this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand") && input.isActionPressed("block", ctx)) {
+                    if (this.combat.requestPunch("left")) return;
+                }
             }
             if (this.player.canAct()) {
                 if (input.isActionPressed("parry", ctx) && this.tryParry()) return;
@@ -578,8 +585,31 @@ export default class PlayerControls {
             }
             velocity.copy(dir).multiplyScalar(speed);
             this.updateFacing(dt, dir);
-        } else if (this.player.canMove() && (Math.abs(this.leanPitch) > 0.001 || Math.abs(this.leanRoll) > 0.001)) {
-            this.rotateToward(this.facingYaw, dt, 10.0, 0, 0);
+        } else if (this.player.canMove()) {
+            const lockTarget = this.cameraController?.lockTarget;
+            if (lockTarget && !lockTarget.destroyed && !lockTarget.isDead && this.player.model) {
+                const p = this.player.model.getPosition();
+                const t = lockTarget.getPosition();
+                const lockYaw = Math.atan2(t.x - p.x, t.z - p.z);
+                const rel = Math.atan2(Math.sin(lockYaw - this.facingYaw), Math.cos(lockYaw - this.facingYaw));
+                const maxHeadTurn = Math.PI * 0.40; // ~72 deg
+                if (Math.abs(rel) > maxHeadTurn) {
+                    this._idleBodyAligning = true;
+                }
+                if (this._idleBodyAligning) {
+                    this.rotateToward(lockYaw, dt, 8.0, 0, 0);
+                    if (Math.abs(rel) < 0.05) {
+                        this._idleBodyAligning = false;
+                    }
+                } else if (Math.abs(this.leanPitch) > 0.001 || Math.abs(this.leanRoll) > 0.001) {
+                    this.rotateToward(this.facingYaw, dt, 10.0, 0, 0);
+                }
+            } else {
+                this._idleBodyAligning = false;
+                if (Math.abs(this.leanPitch) > 0.001 || Math.abs(this.leanRoll) > 0.001) {
+                    this.rotateToward(this.facingYaw, dt, 10.0, 0, 0);
+                }
+            }
         }
 
         return velocity;
@@ -673,8 +703,10 @@ export default class PlayerControls {
         }
 
         const blocking = this.player.actState === ACT_STATES.BLOCK;
+        const shieldBlocking = blocking && !this.player.isTwoHanding;
         const healing = this.player.actState === ACT_STATES.HEALING;
-        const useLower = (blocking || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        const useLower = ((blocking && this.player.isTwoHanding) || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
         const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2";
         const fromRecovery = m.currentAnimation === "Roll" || m.currentAnimation === "SprintPivot" || fromAttack;
         const moveFade = fromAttack ? 0.28 : (fromRecovery ? 0.25 : 0.12);
@@ -683,16 +715,28 @@ export default class PlayerControls {
         if (this.player.state === STATES.SPRINT) {
             m.play("Sprint", moveFade);
         } else if (this.player.state === STATES.JOG) {
-            m.play(useLower && m.hasAnimation("Jog_Lower") ? "Jog_Lower" : (m.hasAnimation("Jog") ? "Jog" : "Walk"), moveFade);
+            const clip = useLower && m.hasAnimation("Jog_Lower")
+                ? "Jog_Lower"
+                : (useNoLeftArm && m.hasAnimation("Jog_NoLeftArm")
+                    ? "Jog_NoLeftArm"
+                    : (m.hasAnimation("Jog") ? "Jog" : "Walk"));
+            m.play(clip, moveFade);
         } else if (this.player.state === STATES.WALK) {
-            m.play(useLower ? "Walk_Lower" : (m.hasAnimation("Walk") ? "Walk" : "Jog"), moveFade);
+            const clip = useLower
+                ? "Walk_Lower"
+                : (useNoLeftArm && m.hasAnimation("Walk_NoLeftArm")
+                    ? "Walk_NoLeftArm"
+                    : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
+            m.play(clip, moveFade);
         } else {
-            m.play(useLower ? "Idle_Lower" : "Idle", idleFade);
+            const clip = useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : "Idle");
+            m.play(clip, idleFade);
         }
 
-        if (blocking && m.hasAnimation("Block_Upper")) {
+        const blockClip = this.player.isTwoHanding ? "WeaponBlock_Upper" : "Block_Upper";
+        if (blocking && m.hasAnimation(blockClip)) {
             if (!m.hasOverlay("upper")) {
-                m.playOverlay("upper", "Block_Upper", { fadeTime: 0.12, loop: true });
+                m.playOverlay("upper", blockClip, { fadeTime: 0.12, loop: true });
             }
         } else if (!healing && m.hasOverlay("upper")) {
             m.stopOverlay("upper", 0.12);
@@ -725,8 +769,8 @@ export default class PlayerControls {
 
         let desiredYaw = 0;
         const lockTarget = this.cameraController?.lockTarget;
-        const isWalkOrJog = this.player.state === STATES.WALK || this.player.state === STATES.JOG;
-        if (lockTarget && !lockTarget.destroyed && !lockTarget.isDead && isWalkOrJog) {
+        const canLookAt = this.player.state === STATES.IDLE || this.player.state === STATES.WALK || this.player.state === STATES.JOG;
+        if (lockTarget && !lockTarget.destroyed && !lockTarget.isDead && canLookAt) {
             const p = model.getPosition();
             const t = lockTarget.getPosition();
             const lockYaw = Math.atan2(t.x - p.x, t.z - p.z);

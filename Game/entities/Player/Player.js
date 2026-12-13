@@ -36,6 +36,7 @@ export default class Player extends Character {
          * prompt: add releasedSouls counter, starter inventory, and equipment slots for HUD and DS1 menus
          */
         this.releasedSouls = 0;
+        this.isTwoHanding = false;
         this.inventory = new Inventory(this);
         this.inventory.addItem("iron_shortsword", 1);
         this.inventory.addItem("knight_greatsword", 1);
@@ -65,6 +66,28 @@ export default class Player extends Character {
 
     getCombatStats() {
         return this.inventory.getCombatStats(this.stats.levels);
+    }
+
+    /** AIGEN: toggle two-handing stance on right-hand weapon (stows left-hand shield, enables 50% weapon guard) */
+    setTwoHanding(active) {
+        const hasRightWeapon = Boolean(this.inventory?.getEquipped?.("rightHand"));
+        const next = Boolean(active) && hasRightWeapon;
+        if (this.isTwoHanding === next) return this.isTwoHanding;
+        this.isTwoHanding = next;
+
+        const leftItem = this.inventory?.getEquipped?.("leftHand");
+        if (leftItem?._attachedObject) {
+            leftItem._attachedObject.visible = !this.isTwoHanding;
+        }
+        if (this.actState === ACT_STATES.BLOCK) {
+            this.model?.stopOverlay("upper", 0.08);
+        }
+        game?.Event?.fire("inventory:equipmentChanged", { slot: "rightHand", item: this.inventory?.getEquipped?.("rightHand") ?? null });
+        return this.isTwoHanding;
+    }
+
+    toggleTwoHand() {
+        return this.setTwoHanding(!this.isTwoHanding);
     }
 
     /** AIGEN
@@ -125,13 +148,78 @@ export default class Player extends Character {
             });
         }
 
+        // Masked locomotion excluding only LeftArm for 1H shield blocking (keeps torso, head, right arm animated)
+        if (m.hasAnimation("Jog") && !m.hasAnimation("Jog_NoLeftArm")) {
+            m.createMaskedAnimation("Jog", "Jog_NoLeftArm", R15_MASKS.LEFT_ARM, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+        if (m.hasAnimation("Walk") && !m.hasAnimation("Walk_NoLeftArm")) {
+            m.createMaskedAnimation("Walk", "Walk_NoLeftArm", R15_MASKS.LEFT_ARM, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+        if (m.hasAnimation("Idle") && !m.hasAnimation("Idle_NoLeftArm")) {
+            m.createMaskedAnimation("Idle", "Idle_NoLeftArm", R15_MASKS.LEFT_ARM, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+
         const fallbacks = [];
         if (!m.hasAnimation("Block_Upper")) {
             fallbacks.push(makePoseClip("Block_Upper", {
-                UpperTorso: [{ time: 0, rot: [0, -15, 0] }],
                 LeftUpperArm: [{ time: 0, rot: [-65, 35, 0] }],
                 LeftLowerArm: [{ time: 0, rot: [-45, 0, 0] }],
-                RightUpperArm: [{ time: 0, rot: [-20, -10, 15] }],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("WeaponBlock_Upper")) {
+            fallbacks.push(makePoseClip("WeaponBlock_Upper", {
+                UpperTorso: [{ time: 0, rot: [-4, 18, 0] }],
+                RightUpperArm: [{ time: 0, rot: [-62, -26, -10] }],
+                RightLowerArm: [{ time: 0, rot: [-55, 0, 0] }],
+                LeftUpperArm: [{ time: 0, rot: [-58, 34, 8] }],
+                LeftLowerArm: [{ time: 0, rot: [-58, 0, 0] }],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Punch_Right")) {
+            fallbacks.push(makePoseClip("Punch_Right", {
+                UpperTorso: [
+                    { time: 0, rot: [0, -14, 0] },
+                    { time: 0.14, rot: [-8, 28, 0] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
+                RightUpperArm: [
+                    { time: 0, rot: [-25, -10, 0] },
+                    { time: 0.14, rot: [-88, -12, 0] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
+                RightLowerArm: [
+                    { time: 0, rot: [-65, 0, 0] },
+                    { time: 0.14, rot: [-8, 0, 0] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
+            }, { referenceRoot: m.root, degrees: true }));
+        }
+        if (!m.hasAnimation("Punch_Left")) {
+            fallbacks.push(makePoseClip("Punch_Left", {
+                UpperTorso: [
+                    { time: 0, rot: [0, 14, 0] },
+                    { time: 0.14, rot: [-8, -28, 0] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
+                LeftUpperArm: [
+                    { time: 0, rot: [-25, 10, 0] },
+                    { time: 0.14, rot: [-88, 12, 0] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
+                LeftLowerArm: [
+                    { time: 0, rot: [-65, 0, 0] },
+                    { time: 0.14, rot: [-8, 0, 0] },
+                    { time: 0.42, rot: [0, 0, 0] },
+                ],
             }, { referenceRoot: m.root, degrees: true }));
         }
         if (!m.hasAnimation("Heal_Upper")) {
@@ -432,6 +520,17 @@ export default class Player extends Character {
         return [STATES.IDLE, STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.state) && [ACT_STATES.IDLE, ACT_STATES.BLOCK].includes(this.actState);
     }
 
+    /** AIGEN: require non-exhausted stamina and either a left-hand shield (1H) or right-hand weapon (2H) to block */
+    canBlock() {
+        if (!super.canBlock() || this.staminaExhausted || this.stamina <= 0) {
+            return false;
+        }
+        if (this.isTwoHanding) {
+            return Boolean(this.inventory?.getEquipped?.("rightHand"));
+        }
+        return Boolean(this.inventory?.getEquipped?.("leftHand"));
+    }
+
     /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise/posture */
     takeDamage(amount, attacker = null, hitInfo = {}) {
         if (this.invulnerable || this.state === STATES.DEAD) {
@@ -466,40 +565,82 @@ export default class Player extends Character {
             return 0;
         }
 
-        // 2. Shield Block & Guard Break
-        if (isFrontal && this.actState === ACT_STATES.BLOCK) {
-            const shield = this.inventory?.getEquipped?.("leftHand");
-            const defense = shield?.getDefense?.() ?? 20;
-            const stability = shield?.stability ?? 20;
-            const blockRatio = Math.max(0.35, Math.min(0.92, defense / 60));
-            const chipDamage = Math.round(amount * (1 - blockRatio));
-            const stamCost = Math.max(6, amount * (1 - stability / 100));
-
-            this.consumeStamina(stamCost, 0.9);
-            this.health = Math.max(0, this.health - chipDamage);
-
-            this.hurtAnimator?.triggerHit({
-                region: "leftArm",
-                hitDirection: hitInfo.hitDirection ?? null,
-                severity: 0.65,
-            });
-            if (hitInfo.hitDirection && this.controls) {
-                this.controls.applyKnockback(hitInfo.hitDirection.clone().multiplyScalar(2.4 * (hitInfo.severity ?? 1.0)));
+        // Compute horizontal push-away knockback direction (away from attacker)
+        const getPushDir = () => {
+            if (attacker?.model && this.model) {
+                const pPos = this.model.getPosition();
+                const aPos = attacker.model.getPosition();
+                const push = new THREE.Vector3(pPos.x - aPos.x, 0, pPos.z - aPos.z);
+                if (push.lengthSq() > 1e-6) return push.normalize();
             }
+            if (hitInfo.hitDirection) {
+                const push = new THREE.Vector3(hitInfo.hitDirection.x, 0, hitInfo.hitDirection.z);
+                if (push.lengthSq() > 1e-6) return push.normalize();
+            }
+            return null;
+        };
 
-            if (this.health <= 0) {
-                this.setState(STATES.DEAD);
-                this.setActState(ACT_STATES.IDLE);
-                this.controls?.combat?.cancelAttack();
-                if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+        // 2. Shield Block (100% negation) or Two-Hand Weapon Guard (50% negation) & Guard Break
+        if (isFrontal && this.actState === ACT_STATES.BLOCK) {
+            const guardItem = this.isTwoHanding
+                ? this.inventory?.getEquipped?.("rightHand")
+                : this.inventory?.getEquipped?.("leftHand");
+            if (guardItem) {
+                const reduction = this.isTwoHanding ? 0.50 : (guardItem.getDamageReduction?.() ?? 1.0);
+                const stability = guardItem.getStability?.() ?? guardItem.stability ?? 20;
+                const incomingStam = (hitInfo.poiseDamage ?? amount * 0.8) * 1.15;
+                const stamCost = Math.max(5, Math.round(incomingStam * (1 - Math.min(85, stability) / 100)));
+
+                // Immediately face the attacker when absorbing a hit with guard raised
+                if (attacker?.model && this.model) {
+                    const pPos = this.model.getPosition();
+                    const aPos = attacker.model.getPosition();
+                    const faceYaw = Math.atan2(aPos.x - pPos.x, aPos.z - pPos.z);
+                    if (this.controls) {
+                        this.controls.facingYaw = faceYaw;
+                        this.controls._idleBodyAligning = false;
+                    }
+                    this.model.setRotation(0, faceYaw, 0);
+                }
+
+                const guardBroken = this.stamina <= stamCost;
+                this.consumeStamina(stamCost, guardBroken ? 1.2 : 0.85);
+
+                // Clean block uses full guard negation (0 HP chip for 100% shields); guard break bleeds partial damage
+                const effectiveReduction = guardBroken ? reduction * 0.5 : reduction;
+                const chipDamage = Math.round(amount * (1 - effectiveReduction));
+                this.health = Math.max(0, this.health - chipDamage);
+
+                this.hurtAnimator?.triggerHit({
+                    region: this.isTwoHanding ? "rightArm" : "leftArm",
+                    hitDirection: hitInfo.hitDirection ?? null,
+                    severity: guardBroken ? 1.1 : 0.5,
+                });
+                const pushDir = getPushDir();
+                if (pushDir && this.controls) {
+                    const baseKb = 12.5 * (hitInfo.severity ?? 1.0);
+                    const kbMag = guardBroken
+                        ? baseKb * 0.9
+                        : baseKb * Math.max(0.28, 1 - stability / 90);
+                    this.controls.applyKnockback(pushDir.multiplyScalar(kbMag));
+                }
+                game.hitstopTimer = guardBroken ? 0.06 : 0.035;
+
+                if (this.health <= 0) {
+                    this.setState(STATES.DEAD);
+                    this.setActState(ACT_STATES.IDLE);
+                    this.controls?.combat?.cancelAttack();
+                    if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+                    return chipDamage;
+                }
+
+                // Guard break when stamina is exhausted
+                if (guardBroken || this.stamina <= 0 || this.staminaExhausted) {
+                    this.setActState(ACT_STATES.IDLE);
+                    this.controls?.triggerStunned(1.25);
+                }
                 return chipDamage;
             }
-
-            // Guard break if stamina hit 0
-            if (this.stamina <= 0 || this.staminaExhausted) {
-                this.controls?.triggerStunned(1.2);
-            }
-            return chipDamage;
         }
 
         // 3. Direct Unblocked Hit
@@ -511,10 +652,6 @@ export default class Player extends Character {
             severity: hitInfo.severity ?? 1.0,
         });
 
-        if (hitInfo.hitDirection && this.controls) {
-            this.controls.applyKnockback(hitInfo.hitDirection.clone().multiplyScalar(3.4 * (hitInfo.severity ?? 1.0)));
-        }
-
         if (this.health <= 0) {
             this.setState(STATES.DEAD);
             this.setActState(ACT_STATES.IDLE);
@@ -523,9 +660,17 @@ export default class Player extends Character {
             return amount;
         }
 
-        // Hyper-armor poise only resists stagger while attacking; otherwise any direct hit staggers
+        // Hyper-armor poise only resists stagger while attacking; otherwise any direct hit staggers.
+        // Only apply knockback when the hit actually staggers or stuns the player.
         const hasHyperArmor = this.state === STATES.ATTACK;
         const outcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
+        const didStaggerOrStun = outcome === "stunned" || outcome === "stagger" || !hasHyperArmor;
+        if (didStaggerOrStun) {
+            const pushDir = getPushDir();
+            if (pushDir && this.controls) {
+                this.controls.applyKnockback(pushDir.multiplyScalar(12.5 * (hitInfo.severity ?? 1.0)));
+            }
+        }
         if (outcome === "stunned") {
             this.controls?.triggerStunned(1.5);
         } else if (outcome === "stagger" || !hasHyperArmor) {

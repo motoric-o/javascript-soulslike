@@ -209,7 +209,7 @@ export default class MemoryEcho {
         for (const slot of ["rightHand", "leftHand"]) {
             const attached = eq[slot]?._attachedObject;
             if (attached) {
-                attached.visible = visible;
+                attached.visible = visible && !(slot === "leftHand" && player?.isTwoHanding);
             }
         }
     }

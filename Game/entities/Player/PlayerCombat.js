@@ -73,7 +73,9 @@ export default class PlayerCombat {
     requestLightAttack() {
         if (this.isParrying) return false;
         const weapon = this.getRightWeapon();
-        if (!weapon || !Array.isArray(weapon.combo) || weapon.combo.length === 0) return false;
+        if (!weapon || !Array.isArray(weapon.combo) || weapon.combo.length === 0) {
+            return this.requestPunch("right");
+        }
 
         if (this.isAttacking) {
             const comboStart = this.currentStep?.comboWindowStart ?? 1.0;
@@ -108,8 +110,39 @@ export default class PlayerCombat {
         return this.startStep(weapon.heavyAttack, true);
     }
 
+    requestPunch(hand = "right") {
+        if (this.isParrying || this.isAttacking) return false;
+        const isLeft = hand === "left";
+        const step = {
+            clip: isLeft ? "Punch_Left" : "Punch_Right",
+            stateDuration: 0.44,
+            lungeStart: 0.04,
+            lungeDuration: 0.14,
+            lungeSpeed: 4.2,
+            activeStart: 0.09,
+            activeEnd: 0.24,
+            bufferWindowStart: 0.30,
+            comboWindowStart: 0.38,
+            moveCancelStart: 0.34,
+            cancelWindowStart: 0.32,
+            staminaCost: 10,
+            baseDamage: 14,
+            basePoiseDamage: 8,
+            damageMultiplier: 1.0,
+            poiseDamageMultiplier: 1.0,
+            fadeIn: 0.08,
+            hitbox: {
+                bone: isLeft ? "LeftHand" : "RightHand",
+                bladeBase: [0, 0, 0],
+                bladeTip: [0, 0.04, -0.22],
+                radius: 0.14,
+            },
+        };
+        return this.startStep(step, false);
+    }
+
     requestParry() {
-        if (this.isAttacking || this.isParrying) return false;
+        if (this.isAttacking || this.isParrying || this.player.isTwoHanding) return false;
         const shield = this.getLeftShield();
         const parry = shield?.parry;
         if (!parry) return false;
@@ -337,7 +370,7 @@ export default class PlayerCombat {
         if (!model?.root) return;
 
         const weapon = this.getRightWeapon();
-        const hb = weapon?.hitbox ?? DEFAULT_BLADE_HITBOX;
+        const hb = step.hitbox ?? weapon?.hitbox ?? DEFAULT_BLADE_HITBOX;
         const boneName = hb.bone ?? "RightHand";
         const bone = model.getBone?.(boneName) ?? model.root.getObjectByName(boneName);
         if (!bone) return;
@@ -377,8 +410,8 @@ export default class PlayerCombat {
             4
         );
 
-        const baseDmg = weapon ? weapon.getAttack() : 20;
-        const basePoiseDmg = weapon ? weapon.getPoiseDamage() : 12;
+        const baseDmg = step.baseDamage ?? (weapon ? weapon.getAttack() : 14);
+        const basePoiseDmg = step.basePoiseDamage ?? (weapon ? weapon.getPoiseDamage() : 8);
         for (const hit of hits) {
             const owner = hit.owner;
             if (!owner || this.hitTargets.has(owner)) continue;

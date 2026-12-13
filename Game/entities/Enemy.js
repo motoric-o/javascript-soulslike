@@ -75,16 +75,30 @@ export default class Enemy extends Character {
             severity: hitInfo.severity ?? 1.0,
         });
 
-        if (hitInfo.hitDirection) {
-            this.ai.knockback.addScaledVector(hitInfo.hitDirection, 3.2 * (hitInfo.severity ?? 1.0));
-        }
-
         if (this.health <= 0) {
             this.die(attacker);
             return finalDmg;
         }
 
         const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
+        if (poiseOutcome === "stunned" || poiseOutcome === "stagger") {
+            // Only apply knockback when enemy is actually staggered or stunned
+            let pushDir = null;
+            if (attacker?.model && this.model) {
+                const ePos = this.model.getPosition();
+                const aPos = attacker.model.getPosition();
+                const d = new THREE.Vector3(ePos.x - aPos.x, 0, ePos.z - aPos.z);
+                if (d.lengthSq() > 1e-6) pushDir = d.normalize();
+            }
+            if (!pushDir && hitInfo.hitDirection) {
+                const d = new THREE.Vector3(hitInfo.hitDirection.x, 0, hitInfo.hitDirection.z);
+                if (d.lengthSq() > 1e-6) pushDir = d.normalize();
+            }
+            if (pushDir) {
+                this.ai.knockback.addScaledVector(pushDir, 11.5 * (hitInfo.severity ?? 1.0));
+            }
+        }
+
         if (poiseOutcome === "stunned") {
             this.ai.triggerStunned(2.3);
         } else if (poiseOutcome === "stagger") {

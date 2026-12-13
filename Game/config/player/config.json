@@ -10,7 +10,7 @@
     "walkStickThreshold": 0.5,
     "sprintHoldThreshold": 0.5,
     "sprintPivotDuration": 0.25,
-    "knockbackDecay": 10.0,
+    "knockbackDecay": 6.0,
     "gravity": -22.0
   },
   "stamina": {
