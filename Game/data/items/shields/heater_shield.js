@@ -17,9 +17,11 @@ export default () => new EquipableItem({
     upgradeStep: 0.12,
     visual: { shape: "kite" },
     parry: {
-        activeStart: 0.14,
-        activeEnd: 0.21,
-        stateDuration: 0.62,
+        activeStart: 0.133,
+        activeEnd: 0.467,
+        bufferWindowStart: 0.55,
+        moveCancelStart: 0.72,
+        stateDuration: 1.15,
         staminaCost: 16,
     },
 });

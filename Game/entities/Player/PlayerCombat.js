@@ -55,6 +55,8 @@ export default class PlayerCombat {
         this.isParrying = false;
         this.parryTimer = 0;
         this.parryData = null;
+        this.parryCooldown = 0;
+        this.parryBufferedAction = null; // "light" | "heavy" | "parry" | null
 
         // Critical (Riposte / Backstab) state
         this.isCritical = false;
@@ -84,7 +86,14 @@ export default class PlayerCombat {
     }
 
     requestLightAttack() {
-        if (this.isParrying || this.isCritical) return false;
+        if (this.isCritical) return false;
+        if (this.isParrying) {
+            const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
+            if (this.parryTimer >= bufStart) {
+                this.parryBufferedAction = "light";
+            }
+            return false;
+        }
         const weapon = this.getRightWeapon();
         if (!weapon || !Array.isArray(weapon.combo) || weapon.combo.length === 0) {
             return this.requestPunch("right");
@@ -113,7 +122,14 @@ export default class PlayerCombat {
     }
 
     requestHeavyAttack() {
-        if (this.isParrying) return false;
+        if (this.isCritical) return false;
+        if (this.isParrying) {
+            const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
+            if (this.parryTimer >= bufStart) {
+                this.parryBufferedAction = "heavy";
+            }
+            return false;
+        }
         const weapon = this.getRightWeapon();
         if (!weapon || !weapon.heavyAttack) return false;
 
@@ -333,7 +349,15 @@ export default class PlayerCombat {
     }
 
     requestParry() {
-        if (this.isAttacking || this.isParrying || this.player.isTwoHanding) return false;
+        if (this.isAttacking || this.isCritical || this.player.isTwoHanding) return false;
+        if (this.isParrying) {
+            const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
+            if (this.parryTimer >= bufStart) {
+                this.parryBufferedAction = "parry";
+            }
+            return false;
+        }
+        if (this.parryCooldown > 0) return false;
         const shield = this.getLeftShield();
         const parry = shield?.parry;
         if (!parry) return false;
@@ -346,7 +370,22 @@ export default class PlayerCombat {
         this.isParrying = true;
         this.parryTimer = 0;
         this.parryData = parry;
+        this.parryCooldown = parry.stateDuration ?? 0.52;
+        this.parryBufferedAction = null;
         return true;
+    }
+
+    canParryRollCancel() {
+        if (!this.isParrying || !this.parryData) return true;
+        const moveCancel = this.parryData.moveCancelStart ?? (this.parryData.stateDuration ?? 0.52);
+        return this.parryTimer >= moveCancel;
+    }
+
+    endParry() {
+        this.isParrying = false;
+        this.parryTimer = 0;
+        this.parryData = null;
+        this.parryBufferedAction = null;
     }
 
     startStep(stepData, isHeavy = false) {
@@ -434,7 +473,7 @@ export default class PlayerCombat {
             this.player.invulnerable = true;
             this.criticalTimer += dt;
             const beat1Time = this.criticalDuration * 0.14;
-            const beat2Time = this.criticalDuration * 0.68;
+            const beat2Time = this.criticalDuration * 0.73;
             const target = this.criticalTarget;
             const yaw = this.controls.facingYaw ?? this.player.model?.root?.rotation?.y ?? 0;
             const hitDir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -484,13 +523,40 @@ export default class PlayerCombat {
             vel.z = this.attackTrail.z;
         }
 
-        // Update parry state
+        // Always tick parry cooldown (full stateDuration even if recovery is cancelled early)
+        if (this.parryCooldown > 0) {
+            this.parryCooldown = Math.max(0, this.parryCooldown - dt);
+        }
+
+        // Update parry state (buffer & move-cancel windows without reducing stateDuration cooldown)
         if (this.isParrying) {
             this.parryTimer += dt;
-            if (this.parryTimer >= (this.parryData?.stateDuration ?? 0.52)) {
-                this.isParrying = false;
-                this.parryTimer = 0;
-                this.parryData = null;
+            const duration = this.parryData?.stateDuration ?? 0.52;
+            const moveCancel = this.parryData?.moveCancelStart ?? duration;
+
+            if (this.parryTimer >= moveCancel) {
+                if (this.parryBufferedAction === "light") {
+                    this.endParry();
+                    this.controls.tryLightAttack();
+                    return vel;
+                }
+                if (this.parryBufferedAction === "heavy") {
+                    this.endParry();
+                    this.controls.tryHeavyAttack();
+                    return vel;
+                }
+                if (moveDir && (moveDir.x !== 0 || moveDir.z !== 0) && this.parryBufferedAction !== "parry") {
+                    this.endParry();
+                    return vel;
+                }
+            }
+
+            if (this.parryTimer >= duration) {
+                const wantReParry = this.parryBufferedAction === "parry";
+                this.endParry();
+                if (wantReParry && this.parryCooldown <= 0) {
+                    this.controls.tryParry();
+                }
             }
             return vel;
         }

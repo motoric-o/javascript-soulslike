@@ -172,6 +172,15 @@ export default class Player extends Character {
         // If a baked WeaponBlock clip exists, mask it to UPPER_BODY so lower-body locomotion stays animated
         if (m.hasAnimation("WeaponBlock") && !m.hasAnimation("WeaponBlock_Upper")) {
             m.createMaskedAnimation("WeaponBlock", "WeaponBlock_Upper", R15_MASKS.UPPER_BODY, {
+                exclude: false,
+                includeDescendants: true,
+            });
+        }
+
+        // If a baked ShieldBlock clip exists, mask it to LEFT_ARM so torso/right-arm/legs stay animated
+        if (m.hasAnimation("ShieldBlock") && !m.hasAnimation("Block_Upper")) {
+            m.createMaskedAnimation("ShieldBlock", "Block_Upper", R15_MASKS.LEFT_ARM, {
+                exclude: false,
                 includeDescendants: true,
             });
         }
@@ -740,10 +749,12 @@ export default class Player extends Character {
                     return chipDamage;
                 }
 
-                // Guard break when stamina is exhausted
+                // Guard break when stamina is exhausted; otherwise brief block-stun movement lock
                 if (guardBroken || this.stamina <= 0 || this.staminaExhausted) {
                     this.setActState(ACT_STATES.IDLE);
                     this.controls?.triggerStunned(1.25);
+                } else {
+                    this.controls?.triggerBlockStun(0.5);
                 }
                 return chipDamage;
             }

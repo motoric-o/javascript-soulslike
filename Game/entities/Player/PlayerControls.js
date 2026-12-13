@@ -54,6 +54,7 @@ export default class PlayerControls {
         this._hasLowerArmQuatHistory = false;
         this.sprintPivotTimer = 0;
         this.staggerTimer = 0;
+        this.blockStunTimer = 0;
         this.knockback = Vector3(0, 0, 0);
 
         this.sprintButtonDownTime = 0;
@@ -77,6 +78,14 @@ export default class PlayerControls {
     setCameraController(cameraController) {
         this.cameraController = cameraController;
         return this;
+    }
+
+    /** AIGEN: brief movement/action lock on shield/guard impact (knockback still slides cleanly) */
+    triggerBlockStun(duration = 0.5) {
+        this.blockStunTimer = Math.max(this.blockStunTimer, duration);
+        if (this.player.canMove()) {
+            this.player.setState(STATES.IDLE);
+        }
     }
 
     /** AIGEN: toggle lock-on to best in-sight target in range (falls back to camera reset) */
@@ -323,6 +332,10 @@ export default class PlayerControls {
         }
         this.updateLockOn(dt);
 
+        if (this.blockStunTimer > 0) {
+            this.blockStunTimer = Math.max(0, this.blockStunTimer - dt);
+        }
+
         if (this.player.state === STATES.STAGGER || this.player.state === STATES.STUNNED) {
             this.staggerTimer -= dt;
             if (this.staggerTimer <= 0) {
@@ -379,19 +392,27 @@ export default class PlayerControls {
             this.player.setActState(ACT_STATES.IDLE);
         }
 
+        // Brief block-stun lock after absorbing a shield hit: hold ground & disallow movement/actions
+        if (this.blockStunTimer > 0) {
+            if (this.player.canMove()) {
+                this.player.setState(STATES.IDLE);
+            }
+            return;
+        }
+
         // 2. Combat, Stance & Heal triggers (allow combo buffering while attacking)
         if (!skipPressTriggers) {
             if (this.player.canAct() && input.isActionPressed("toggleTwoHand", ctx)) {
                 this.player.toggleTwoHand();
             }
-            if (this.player.canAct() || this.player.state === STATES.ATTACK) {
+            if (this.player.canAct() || this.player.state === STATES.ATTACK || this.player.state === STATES.PARRY) {
                 if (input.isActionPressed("lightAttack", ctx) && this.tryLightAttack()) return;
                 if (input.isActionPressed("heavyAttack", ctx) && this.tryHeavyAttack()) return;
                 if (!this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand") && input.isActionPressed("block", ctx)) {
                     if (this.combat.requestPunch("left")) return;
                 }
             }
-            if (this.player.canAct()) {
+            if (this.player.canAct() || this.player.state === STATES.PARRY) {
                 if (input.isActionPressed("parry", ctx) && this.tryParry()) return;
             }
             if (this.player.canHeal() && input.isActionPressed("heal", ctx)) {
@@ -418,10 +439,13 @@ export default class PlayerControls {
         }
 
         if (input.isActionReleased("roll", ctx)) {
-            const canRollNow = this.player.canRoll() || (this.player.state === STATES.ATTACK && this.combat.canRollCancel());
+            const canRollNow = this.player.canRoll()
+                || (this.player.state === STATES.ATTACK && this.combat.canRollCancel())
+                || (this.player.state === STATES.PARRY && this.combat.canParryRollCancel());
             if (this.rollPressedInGameplay && !this.wasSprinting && canRollNow && this.sprintButtonDownTime < holdThreshold) {
                 if (this.player.consumeStamina(this.config.stamina.rollCost, this.config.stamina.rollRegenDelay)) {
                     if (this.player.state === STATES.ATTACK) this.combat.cancelAttack();
+                    if (this.player.state === STATES.PARRY) this.combat.endParry();
                     this.startRoll(moveDir);
                 }
             }
@@ -561,7 +585,7 @@ export default class PlayerControls {
             this.rollTrail.set(0, 0, 0);
         }
 
-        if (this.player.canMove() && moveDir.lengthSq() > 0) {
+        if (this.player.canMove() && this.blockStunTimer <= 0 && moveDir.lengthSq() > 0) {
             let speed = 0;
             if (this.player.state === STATES.SPRINT) {
                 speed = this.config.movement.sprintSpeed;
@@ -869,7 +893,7 @@ export default class PlayerControls {
         const input = game.Input;
         const moveDir = Vector3(0, 0, 0);
 
-        if ((!this.player.canMove() && this.player.state !== STATES.ATTACK) || !this.cameraController) {
+        if ((!this.player.canMove() && this.player.state !== STATES.ATTACK && this.player.state !== STATES.PARRY) || !this.cameraController) {
             return moveDir;
         }
 

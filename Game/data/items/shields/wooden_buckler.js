@@ -17,9 +17,11 @@ export default () => new EquipableItem({
     upgradeStep: 0.1,
     visual: { shape: "buckler" },
     parry: {
-        activeStart: 0.08,
-        activeEnd: 0.28,
-        stateDuration: 0.50,
+        activeStart: 0.133,
+        activeEnd: 0.467,
+        bufferWindowStart: 0.50,
+        moveCancelStart: 0.64,
+        stateDuration: 0.95,
         staminaCost: 12,
     },
 });

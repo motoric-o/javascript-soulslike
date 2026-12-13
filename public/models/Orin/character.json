@@ -11,7 +11,10 @@
     "SwordSeq2": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq2" },
     "WeaponBlock": { "file": "../../animations/combat/Straightsword.fbx", "action": "WeaponBlock" },
     "SwordHeavy": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordHeavy" },
-    "Riposte": { "file": "../../animations/combat/Straightsword.fbx", "action": "Riposte" }
+    "Riposte": { "file": "../../animations/combat/Straightsword.fbx", "action": "Riposte" },
+    "ShieldBlock": { "file": "../../animations/combat/Shields.fbx", "action": "ShieldBlock" },
+    "ShieldBash": { "file": "../../animations/combat/Shields.fbx", "action": "ShieldBash" },
+    "Parry": { "file": "../../animations/combat/Shields.fbx", "action": "Parry" }
   },
   "height": 1.8,
   "idle": null,
