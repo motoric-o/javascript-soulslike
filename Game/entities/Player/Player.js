@@ -169,6 +169,13 @@ export default class Player extends Character {
             });
         }
 
+        // If a baked WeaponBlock clip exists, mask it to UPPER_BODY so lower-body locomotion stays animated
+        if (m.hasAnimation("WeaponBlock") && !m.hasAnimation("WeaponBlock_Upper")) {
+            m.createMaskedAnimation("WeaponBlock", "WeaponBlock_Upper", R15_MASKS.UPPER_BODY, {
+                includeDescendants: true,
+            });
+        }
+
         const fallbacks = [];
         if (!m.hasAnimation("Block_Upper")) {
             fallbacks.push(makePoseClip("Block_Upper", {

@@ -463,15 +463,29 @@ def build():
     for clip, entry in cfg["clips"].items():
         if isinstance(entry, dict):
             fname = entry["file"]
+            action_name = entry.get("action")
             if entry.get("trimEnd"):
                 trim_ends[clip] = int(entry["trimEnd"])
         else:
             fname = entry
+            action_name = None
         if fname == cfg["base"] and base_action is not None and base_action not in clips.values():
             act = base_action
         else:
+            before_actions = set(bpy.data.actions)
             other, objs = import_fbx(fname)
-            act = other.animation_data.action if other.animation_data else None
+            imported_actions = [a for a in bpy.data.actions if a not in before_actions]
+
+            target_name = action_name or clip
+            matched = next(
+                (a for a in imported_actions if a.name == target_name or a.name.split("|")[-1] == target_name),
+                None,
+            )
+            if action_name and matched is None:
+                avail = [a.name for a in imported_actions]
+                raise RuntimeError(f"{fname} has no action matching {action_name!r}; found {avail}")
+
+            act = matched or (other.animation_data.action if other.animation_data else None)
             missing = bone_names - {b.name for b in other.data.bones}
             if missing:
                 log(f"WARNING: {fname} skeleton is missing {len(missing)} bones, e.g. {sorted(missing)[:3]}")
@@ -480,6 +494,9 @@ def build():
                 act = retarget_action_to_arm(arm, other, act)
             if other.animation_data:
                 other.animation_data.action = None
+            for extra_act in imported_actions:
+                if extra_act is not act and extra_act not in clips.values():
+                    bpy.data.actions.remove(extra_act)
             for o in objs:
                 bpy.data.objects.remove(o, do_unlink=True)
         if act is None:

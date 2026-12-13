@@ -261,6 +261,10 @@ export default class PlayerCombat {
         this.player.setActState(ACT_STATES.IDLE);
         this.player.setState(PLAYER_STATES.CRITICAL);
         pModel.stopAllOverlays(0.08);
+        const lh = this.player.inventory?.getEquipped?.("leftHand");
+        if (lh?._attachedObject) {
+            lh._attachedObject.visible = false;
+        }
 
         const enemyAlignYaw = type === "riposte"
             ? Math.atan2(snapX - ePos.x, snapZ - ePos.z)
@@ -287,6 +291,10 @@ export default class PlayerCombat {
         this.criticalBeat2Done = false;
         if (this.player.state !== STATES.ROLL) {
             this.player.invulnerable = false;
+        }
+        const lh = this.player.inventory?.getEquipped?.("leftHand");
+        if (lh?._attachedObject) {
+            lh._attachedObject.visible = !this.player.isTwoHanding;
         }
         if (this.player.state === PLAYER_STATES.CRITICAL) {
             this.player.setState(STATES.IDLE);

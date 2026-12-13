@@ -712,7 +712,7 @@ export default class PlayerControls {
         const healing = this.player.actState === ACT_STATES.HEALING;
         const useLower = ((blocking && this.player.isTwoHanding) || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
         const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
-        const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2";
+        const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2" || m.currentAnimation === "SwordHeavy" || m.currentAnimation === "HeavyAttack";
         const fromRecovery = m.currentAnimation === "Roll" || m.currentAnimation === "SprintPivot" || fromAttack;
         const moveFade = fromAttack ? 0.28 : (fromRecovery ? 0.25 : 0.12);
         const idleFade = fromAttack ? 0.28 : (fromRecovery ? 0.25 : 0.15);
