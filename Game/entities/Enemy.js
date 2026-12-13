@@ -75,16 +75,30 @@ export default class Enemy extends Character {
             severity: hitInfo.severity ?? 1.0,
         });
 
-        if (hitInfo.hitDirection) {
-            this.ai.knockback.addScaledVector(hitInfo.hitDirection, 3.2 * (hitInfo.severity ?? 1.0));
-        }
-
         if (this.health <= 0) {
             this.die(attacker);
             return finalDmg;
         }
 
         const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
+        if (poiseOutcome === "stunned" || poiseOutcome === "stagger") {
+            // Only apply knockback when enemy is actually staggered or stunned
+            let pushDir = null;
+            if (attacker?.model && this.model) {
+                const ePos = this.model.getPosition();
+                const aPos = attacker.model.getPosition();
+                const d = new THREE.Vector3(ePos.x - aPos.x, 0, ePos.z - aPos.z);
+                if (d.lengthSq() > 1e-6) pushDir = d.normalize();
+            }
+            if (!pushDir && hitInfo.hitDirection) {
+                const d = new THREE.Vector3(hitInfo.hitDirection.x, 0, hitInfo.hitDirection.z);
+                if (d.lengthSq() > 1e-6) pushDir = d.normalize();
+            }
+            if (pushDir) {
+                this.ai.knockback.addScaledVector(pushDir, 11.5 * (hitInfo.severity ?? 1.0));
+            }
+        }
+
         if (poiseOutcome === "stunned") {
             this.ai.triggerStunned(2.3);
         } else if (poiseOutcome === "stagger") {
@@ -98,6 +112,45 @@ export default class Enemy extends Character {
         if (this.state === STATES.DEAD || this.isDead) return;
         this.posture = 0;
         this.ai.triggerStunned(2.4);
+    }
+
+    /** AIGEN: lock enemy in CRITICAL_VICTIM state for Riposte / Backstab sequence */
+    beginCriticalVictim(type, duration = 1.35, alignYaw = null) {
+        if (this.state === STATES.DEAD || this.isDead) return;
+        this.ai.beginCriticalVictim(duration, alignYaw);
+    }
+
+    /** AIGEN: apply critical beat damage (Beat 1 keeps alive >= 1 HP; Beat 2 delivers kill/launch) */
+    takeCriticalHit(amount, attacker, hitInfo = {}) {
+        if (this.state === STATES.DEAD || this.isDead) return 0;
+
+        let finalDmg = Math.max(1, Math.round(amount));
+        if (hitInfo.keepAlive && this.health - finalDmg < 1) {
+            finalDmg = Math.max(0, this.health - 1);
+        }
+
+        this.health = Math.max(0, this.health - finalDmg);
+        this.lastDamagedTime = performance.now() * 0.001;
+        this.recentDamage += finalDmg;
+        this.recentDamageTimer = 1.8;
+
+        this.hurtAnimator?.triggerHit({
+            region: hitInfo.region ?? "upperTorso",
+            hitDirection: hitInfo.hitDirection ?? null,
+            severity: hitInfo.severity ?? 1.4,
+        });
+
+        if (hitInfo.knockback && hitInfo.hitDirection) {
+            const push = new THREE.Vector3(hitInfo.hitDirection.x, 0, hitInfo.hitDirection.z);
+            if (push.lengthSq() > 1e-6) {
+                this.ai.knockback.addScaledVector(push.normalize(), hitInfo.knockback);
+            }
+        }
+
+        if (this.health <= 0) {
+            this.die(attacker);
+        }
+        return finalDmg;
     }
 
     die(attacker) {

@@ -12,8 +12,12 @@ export default class EquipableItem extends Item {
         this.slot = data.slot ?? "rightHand";
         this.baseAttack = data.baseAttack ?? data.attack ?? 0;
         this.baseDefense = data.baseDefense ?? data.defense ?? 0;
+        this.damageReduction = data.damageReduction ?? 0;
         this.basePoiseDamage = data.basePoiseDamage ?? 0;
+        this.criticalMultiplier = data.criticalMultiplier ?? 2.4;
         this.stability = data.stability ?? 0;
+        this.stabilityUpgradeStep = data.stabilityUpgradeStep ?? 2;
+        this.visual = data.visual ?? null;
 
         this.level = data.level ?? 0;
         this.maxLevel = data.maxLevel ?? 5;
@@ -52,8 +56,20 @@ export default class EquipableItem extends Item {
         return this.baseDefense > 0 ? this.baseDefense + this.level * this.upgradeStep : 0;
     }
 
+    getDamageReduction() {
+        return Math.max(0, Math.min(1, this.damageReduction));
+    }
+
+    getStability() {
+        return this.stability > 0 ? Math.round(this.stability + this.level * this.stabilityUpgradeStep) : 0;
+    }
+
     getPoiseDamage() {
         return this.basePoiseDamage > 0 ? this.basePoiseDamage + this.level * (this.upgradeStep * 0.5) : 0;
+    }
+
+    getCriticalMultiplier() {
+        return this.criticalMultiplier ?? 2.4;
     }
 
     canUpgrade() {
@@ -74,6 +90,8 @@ export default class EquipableItem extends Item {
             mesh = await game.Assets.instantiate(this.modelUrl);
         } else if (this.slot === "rightHand" && this.hitbox?.bladeBase && this.hitbox?.bladeTip) {
             mesh = this._createPlaceholderBladeMesh(this.hitbox);
+        } else if (this.slot === "leftHand") {
+            mesh = this._createPlaceholderShieldMesh(this.visual);
         }
         if (!mesh) return;
 
@@ -84,6 +102,55 @@ export default class EquipableItem extends Item {
             rotation: cfg.rotation ?? [0, 0, 0],
             scale: cfg.scale ?? 1,
         });
+        if (this.slot === "leftHand" && owner.isTwoHanding) {
+            this._attachedObject.visible = false;
+        }
+    }
+
+    _createPlaceholderShieldMesh(visual = null) {
+        const shapeType = visual?.shape ?? "kite";
+        const group = new THREE.Group();
+
+        if (shapeType === "buckler") {
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4c32, metalness: 0.15, roughness: 0.78 });
+            const ironMat = new THREE.MeshStandardMaterial({ color: 0x8a9099, metalness: 0.72, roughness: 0.35 });
+
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 16), woodMat);
+            disc.rotation.z = Math.PI / 2;
+            const boss = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), ironMat);
+            boss.scale.set(0.55, 1, 1);
+            boss.position.x = 0.02;
+
+            group.add(disc, boss);
+            group.position.set(0.08, 0.04, 0.0);
+        } else {
+            // Classic Heater / Kite Shield silhouette
+            const faceMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, metalness: 0.65, roughness: 0.4 });
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, metalness: 0.8, roughness: 0.3 });
+
+            const s = new THREE.Shape();
+            s.moveTo(-0.24, 0.30);
+            s.lineTo(0.24, 0.30);
+            s.lineTo(0.23, 0.02);
+            s.quadraticCurveTo(0.18, -0.24, 0, -0.36);
+            s.quadraticCurveTo(-0.18, -0.24, -0.23, 0.02);
+            s.closePath();
+
+            const extrude = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 });
+            extrude.center();
+            const shieldMesh = new THREE.Mesh(extrude, faceMat);
+            shieldMesh.rotation.y = Math.PI / 2;
+
+            const boss = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.34, 0.04), rimMat);
+            boss.position.set(0.015, 0.02, 0);
+            const cross = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.04, 0.28), rimMat);
+            cross.position.set(0.015, 0.08, 0);
+
+            group.add(shieldMesh, boss, cross);
+            group.position.set(0.10, 0.02, 0.0);
+        }
+
+        return group;
     }
 
     _createPlaceholderBladeMesh(hitbox) {
@@ -125,9 +192,12 @@ export default class EquipableItem extends Item {
         const rows = [];
         const atk = this.getAttack();
         const def = this.getDefense();
+        const red = Math.round(this.getDamageReduction() * 100);
+        const stab = this.getStability();
         if (atk > 0) rows.push({ label: "Attack", value: atk });
         if (def > 0) rows.push({ label: "Defense", value: def });
-        if (this.stability > 0) rows.push({ label: "Stability", value: this.stability });
+        if (red > 0) rows.push({ label: "Guard Negation", value: `${red}%` });
+        if (stab > 0) rows.push({ label: "Stability", value: stab });
         if (this.weight > 0) rows.push({ label: "Weight", value: this.weight });
         return rows;
     }

@@ -11,6 +11,7 @@
   "block":        { "keys": [],                "mouseButtons": [2], "buttons": ["LB"] },
   "parry":        { "keys": ["c"],             "mouseButtons": [],  "buttons": ["LT"] },
   "heal":         { "keys": ["r"],             "mouseButtons": [],  "buttons": ["X"] },
+  "toggleTwoHand":{ "keys": ["t"],             "mouseButtons": [],  "buttons": ["Y"] },
   "interact":     { "keys": ["e"],             "mouseButtons": [],  "buttons": ["A"] },
   "lockOn":       { "keys": [],                "mouseButtons": [1], "buttons": ["RS"] },
   "menu":         { "keys": ["h"],             "mouseButtons": [],  "buttons": ["Start"] },

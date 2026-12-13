@@ -120,6 +120,9 @@ export default class Inventory {
             prev.onUnequip(this.owner);
         }
         this.equipment[slot] = null;
+        if (slot === "rightHand" && this.owner?.isTwoHanding) {
+            this.owner.setTwoHanding(false);
+        }
 
         game?.Event?.fire("inventory:equipmentChanged", { slot, item: null });
         game?.Event?.fire("inventory:changed", { itemId: null });
@@ -164,7 +167,7 @@ export default class Inventory {
         return {
             attackPower: (rh?.getAttack?.() ?? 8) + scaling,
             guardDefense: lh?.getDefense?.() ?? 0,
-            stability: lh?.stability ?? 0,
+            stability: lh?.getStability?.() ?? lh?.stability ?? 0,
             equipWeight: Number(((rh?.weight ?? 0) + (lh?.weight ?? 0)).toFixed(1)),
         };
     }

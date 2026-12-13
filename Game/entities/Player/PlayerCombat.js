@@ -9,6 +9,8 @@
 import * as THREE from "three";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import { game } from "../../scripts/Game.js";
+import { ACT_STATES, STATES } from "../Character.js";
+import { PLAYER_STATES } from "./Player.js";
 
 const DEFAULT_BLADE_HITBOX = {
     bone: "RightHand",
@@ -53,6 +55,19 @@ export default class PlayerCombat {
         this.isParrying = false;
         this.parryTimer = 0;
         this.parryData = null;
+        this.parryCooldown = 0;
+        this.parryBufferedAction = null; // "light" | "heavy" | "parry" | null
+
+        // Critical (Riposte / Backstab) state
+        this.isCritical = false;
+        this.criticalType = null;
+        this.criticalTarget = null;
+        this.criticalTimer = 0;
+        this.criticalDuration = 1.35;
+        this.criticalBeat1Done = false;
+        this.criticalBeat2Done = false;
+        this.criticalTotalDamage = 0;
+        this._criticalToken = 0;
 
         // Debug wireframe blade hitbox
         this._debugBoxMesh = null;
@@ -71,9 +86,25 @@ export default class PlayerCombat {
     }
 
     requestLightAttack() {
-        if (this.isParrying) return false;
+        if (this.isCritical) return false;
+        if (this.isParrying) {
+            const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
+            if (this.parryTimer >= bufStart) {
+                this.parryBufferedAction = "light";
+            }
+            return false;
+        }
         const weapon = this.getRightWeapon();
-        if (!weapon || !Array.isArray(weapon.combo) || weapon.combo.length === 0) return false;
+        if (!weapon || !Array.isArray(weapon.combo) || weapon.combo.length === 0) {
+            return this.requestPunch("right");
+        }
+
+        if (!this.isAttacking) {
+            const crit = this.findCriticalTarget();
+            if (crit) {
+                return this.startCritical(crit.type, crit.enemy);
+            }
+        }
 
         if (this.isAttacking) {
             const comboStart = this.currentStep?.comboWindowStart ?? 1.0;
@@ -91,7 +122,14 @@ export default class PlayerCombat {
     }
 
     requestHeavyAttack() {
-        if (this.isParrying) return false;
+        if (this.isCritical) return false;
+        if (this.isParrying) {
+            const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
+            if (this.parryTimer >= bufStart) {
+                this.parryBufferedAction = "heavy";
+            }
+            return false;
+        }
         const weapon = this.getRightWeapon();
         if (!weapon || !weapon.heavyAttack) return false;
 
@@ -108,8 +146,218 @@ export default class PlayerCombat {
         return this.startStep(weapon.heavyAttack, true);
     }
 
+    findCriticalTarget() {
+        const weapon = this.getRightWeapon();
+        const pModel = this.player.model;
+        const scene = game.Scene?.currentScene;
+        if (!weapon || !pModel || !scene) return null;
+
+        const candidates = [];
+        const seen = new Set();
+        for (const list of [scene.enemies, scene.lockableTargets]) {
+            if (!Array.isArray(list)) continue;
+            for (const entry of list) {
+                const target = entry?.ownerEnemy ?? entry;
+                if (target && !seen.has(target)) {
+                    seen.add(target);
+                    candidates.push(target);
+                }
+            }
+        }
+        if (candidates.length === 0) return null;
+
+        const pPos = pModel.getPosition();
+        const pYaw = this.controls.facingYaw ?? pModel.root?.rotation?.y ?? 0;
+        const pFwdX = Math.sin(pYaw);
+        const pFwdZ = Math.cos(pYaw);
+
+        let bestRiposte = null;
+        let bestRiposteDist = Infinity;
+        let bestBackstab = null;
+        let bestBackstabDist = Infinity;
+
+        for (const enemy of candidates) {
+            const eModel = enemy.model ?? enemy;
+            if (!enemy || enemy.isDead || enemy.state === STATES.DEAD || !eModel?.getPosition) continue;
+            if (enemy.ai?.aiState === "critical_victim") continue;
+
+            const ePos = eModel.getPosition();
+            const dxPtoE = ePos.x - pPos.x;
+            const dzPtoE = ePos.z - pPos.z;
+            const dist = Math.hypot(dxPtoE, dzPtoE);
+            if (dist < 0.05) continue;
+
+            const dirPtoEX = dxPtoE / dist;
+            const dirPtoEZ = dzPtoE / dist;
+            const playerFacingEnemy = pFwdX * dirPtoEX + pFwdZ * dirPtoEZ;
+
+            const eYaw = enemy.ai?.facingYaw ?? eModel.root?.rotation?.y ?? 0;
+            const eFwdX = Math.sin(eYaw);
+            const eFwdZ = Math.cos(eYaw);
+            // Enemy-to-player unit vector is -dirPtoE
+            const enemyFacingPlayer = -(eFwdX * dirPtoEX + eFwdZ * dirPtoEZ);
+
+            // 1. Riposte: front of STUNNED enemy
+            if (
+                enemy.state === STATES.STUNNED &&
+                enemy.config?.behavior?.canBeRiposted !== false &&
+                dist <= 2.0 &&
+                enemyFacingPlayer >= 0.35 &&
+                playerFacingEnemy >= 0.35 &&
+                dist < bestRiposteDist
+            ) {
+                bestRiposte = enemy;
+                bestRiposteDist = dist;
+                continue;
+            }
+
+            // 2. Backstab: rear cone behind enemy
+            if (
+                enemy.config?.behavior?.canBeBackstabbed !== false &&
+                dist <= 1.75 &&
+                enemyFacingPlayer <= -0.55 &&
+                playerFacingEnemy >= 0.45 &&
+                dist < bestBackstabDist
+            ) {
+                bestBackstab = enemy;
+                bestBackstabDist = dist;
+            }
+        }
+
+        if (bestRiposte) return { type: "riposte", enemy: bestRiposte };
+        if (bestBackstab) return { type: "backstab", enemy: bestBackstab };
+        return null;
+    }
+
+    startCritical(type, enemy) {
+        const weapon = this.getRightWeapon();
+        const pModel = this.player.model;
+        const eModel = enemy?.model ?? enemy;
+        if (!weapon || !pModel || !eModel?.getPosition) return false;
+
+        this.cancelAttack();
+        this.isParrying = false;
+        this.isCritical = true;
+        this.criticalType = type;
+        this.criticalTarget = enemy;
+        this.criticalTimer = 0;
+        const clipName = pModel.hasAnimation?.("Riposte") ? "Riposte" : (type === "riposte" ? "Riposte" : "Backstab");
+        const clipDuration = pModel.actions?.get?.(clipName)?.getClip?.()?.duration;
+        this.criticalDuration = (clipDuration && clipDuration > 0.2)
+            ? clipDuration
+            : (type === "riposte" ? 1.35 : 1.30);
+        this.criticalBeat1Done = false;
+        this.criticalBeat2Done = false;
+
+        const critMult = weapon.getCriticalMultiplier?.() ?? 2.4;
+        const typeScale = type === "backstab" ? 0.85 : 1.0;
+        this.criticalTotalDamage = Math.max(1, Math.round(weapon.getAttack() * critMult * typeScale));
+
+        const pPos = pModel.getPosition();
+        const ePos = eModel.getPosition();
+        const eYaw = enemy.ai?.facingYaw ?? eModel.root?.rotation?.y ?? 0;
+        const eFwdX = Math.sin(eYaw);
+        const eFwdZ = Math.cos(eYaw);
+
+        const offsetDist = type === "riposte" ? 1.55 : 1.35;
+        const sign = type === "riposte" ? 1 : -1;
+        const snapX = ePos.x + eFwdX * offsetDist * sign;
+        const snapZ = ePos.z + eFwdZ * offsetDist * sign;
+        const faceEnemyYaw = Math.atan2(ePos.x - snapX, ePos.z - snapZ);
+
+        pModel.setPosition(snapX, pPos.y, snapZ);
+        pModel.setRotation(0, faceEnemyYaw, 0);
+        if (this.controls) {
+            this.controls.facingYaw = faceEnemyYaw;
+            this.controls.leanPitch = 0;
+            this.controls.leanRoll = 0;
+        }
+
+        this.player.invulnerable = true;
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.setState(PLAYER_STATES.CRITICAL);
+        pModel.stopAllOverlays(0.08);
+        const lh = this.player.inventory?.getEquipped?.("leftHand");
+        if (lh?._attachedObject) {
+            lh._attachedObject.visible = false;
+        }
+
+        const enemyAlignYaw = type === "riposte"
+            ? Math.atan2(snapX - ePos.x, snapZ - ePos.z)
+            : eYaw;
+        enemy.beginCriticalVictim?.(type, this.criticalDuration, enemyAlignYaw);
+
+        const token = ++this._criticalToken;
+        if (pModel.hasAnimation?.(clipName)) {
+            pModel.playOnce(clipName, 0.08, () => {
+                if (this._criticalToken === token && this.isCritical) {
+                    this.endCritical();
+                }
+            });
+        }
+        return true;
+    }
+
+    endCritical() {
+        this.isCritical = false;
+        this.criticalType = null;
+        this.criticalTarget = null;
+        this.criticalTimer = 0;
+        this.criticalBeat1Done = false;
+        this.criticalBeat2Done = false;
+        if (this.player.state !== STATES.ROLL) {
+            this.player.invulnerable = false;
+        }
+        const lh = this.player.inventory?.getEquipped?.("leftHand");
+        if (lh?._attachedObject) {
+            lh._attachedObject.visible = !this.player.isTwoHanding;
+        }
+        if (this.player.state === PLAYER_STATES.CRITICAL) {
+            this.player.setState(STATES.IDLE);
+        }
+    }
+
+    requestPunch(hand = "right") {
+        if (this.isParrying || this.isAttacking) return false;
+        const isLeft = hand === "left";
+        const step = {
+            clip: isLeft ? "Punch_Left" : "Punch_Right",
+            stateDuration: 0.44,
+            lungeStart: 0.04,
+            lungeDuration: 0.14,
+            lungeSpeed: 4.2,
+            activeStart: 0.09,
+            activeEnd: 0.24,
+            bufferWindowStart: 0.30,
+            comboWindowStart: 0.38,
+            moveCancelStart: 0.34,
+            cancelWindowStart: 0.32,
+            staminaCost: 10,
+            baseDamage: 14,
+            basePoiseDamage: 8,
+            damageMultiplier: 1.0,
+            poiseDamageMultiplier: 1.0,
+            fadeIn: 0.08,
+            hitbox: {
+                bone: isLeft ? "LeftHand" : "RightHand",
+                bladeBase: [0, 0, 0],
+                bladeTip: [0, 0.04, -0.22],
+                radius: 0.14,
+            },
+        };
+        return this.startStep(step, false);
+    }
+
     requestParry() {
-        if (this.isAttacking || this.isParrying) return false;
+        if (this.isAttacking || this.isCritical || this.player.isTwoHanding) return false;
+        if (this.isParrying) {
+            const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
+            if (this.parryTimer >= bufStart) {
+                this.parryBufferedAction = "parry";
+            }
+            return false;
+        }
+        if (this.parryCooldown > 0) return false;
         const shield = this.getLeftShield();
         const parry = shield?.parry;
         if (!parry) return false;
@@ -122,7 +370,22 @@ export default class PlayerCombat {
         this.isParrying = true;
         this.parryTimer = 0;
         this.parryData = parry;
+        this.parryCooldown = parry.stateDuration ?? 0.52;
+        this.parryBufferedAction = null;
         return true;
+    }
+
+    canParryRollCancel() {
+        if (!this.isParrying || !this.parryData) return true;
+        const moveCancel = this.parryData.moveCancelStart ?? (this.parryData.stateDuration ?? 0.52);
+        return this.parryTimer >= moveCancel;
+    }
+
+    endParry() {
+        this.isParrying = false;
+        this.parryTimer = 0;
+        this.parryData = null;
+        this.parryBufferedAction = null;
     }
 
     startStep(stepData, isHeavy = false) {
@@ -206,6 +469,49 @@ export default class PlayerCombat {
     update(dt, moveDir) {
         const vel = { x: 0, z: 0 };
 
+        if (this.isCritical) {
+            this.player.invulnerable = true;
+            this.criticalTimer += dt;
+            const beat1Time = this.criticalDuration * 0.14;
+            const beat2Time = this.criticalDuration * 0.73;
+            const target = this.criticalTarget;
+            const yaw = this.controls.facingYaw ?? this.player.model?.root?.rotation?.y ?? 0;
+            const hitDir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+
+            if (!this.criticalBeat1Done && this.criticalTimer >= beat1Time) {
+                this.criticalBeat1Done = true;
+                const dmg1 = Math.max(1, Math.round(this.criticalTotalDamage * 0.35));
+                target?.takeCriticalHit?.(dmg1, this.player, {
+                    beat: 1,
+                    keepAlive: true,
+                    region: "upperTorso",
+                    severity: 1.15,
+                    hitDirection: hitDir,
+                });
+                game.hitstopTimer = 0.07;
+            }
+
+            if (!this.criticalBeat2Done && this.criticalTimer >= beat2Time) {
+                this.criticalBeat2Done = true;
+                const dmg1 = Math.max(1, Math.round(this.criticalTotalDamage * 0.35));
+                const dmg2 = Math.max(1, this.criticalTotalDamage - dmg1);
+                target?.takeCriticalHit?.(dmg2, this.player, {
+                    beat: 2,
+                    keepAlive: false,
+                    region: "upperTorso",
+                    severity: 1.85,
+                    hitDirection: hitDir,
+                    knockback: 14.0,
+                });
+                game.hitstopTimer = 0.09;
+            }
+
+            if (this.criticalTimer >= this.criticalDuration + 0.08) {
+                this.endCritical();
+            }
+            return vel;
+        }
+
         // Decay any leftover trail velocity smoothly
         if (!this.isAttacking) {
             const decay = Math.exp(-this.trailDecay * dt);
@@ -217,13 +523,40 @@ export default class PlayerCombat {
             vel.z = this.attackTrail.z;
         }
 
-        // Update parry state
+        // Always tick parry cooldown (full stateDuration even if recovery is cancelled early)
+        if (this.parryCooldown > 0) {
+            this.parryCooldown = Math.max(0, this.parryCooldown - dt);
+        }
+
+        // Update parry state (buffer & move-cancel windows without reducing stateDuration cooldown)
         if (this.isParrying) {
             this.parryTimer += dt;
-            if (this.parryTimer >= (this.parryData?.stateDuration ?? 0.52)) {
-                this.isParrying = false;
-                this.parryTimer = 0;
-                this.parryData = null;
+            const duration = this.parryData?.stateDuration ?? 0.52;
+            const moveCancel = this.parryData?.moveCancelStart ?? duration;
+
+            if (this.parryTimer >= moveCancel) {
+                if (this.parryBufferedAction === "light") {
+                    this.endParry();
+                    this.controls.tryLightAttack();
+                    return vel;
+                }
+                if (this.parryBufferedAction === "heavy") {
+                    this.endParry();
+                    this.controls.tryHeavyAttack();
+                    return vel;
+                }
+                if (moveDir && (moveDir.x !== 0 || moveDir.z !== 0) && this.parryBufferedAction !== "parry") {
+                    this.endParry();
+                    return vel;
+                }
+            }
+
+            if (this.parryTimer >= duration) {
+                const wantReParry = this.parryBufferedAction === "parry";
+                this.endParry();
+                if (wantReParry && this.parryCooldown <= 0) {
+                    this.controls.tryParry();
+                }
             }
             return vel;
         }
@@ -337,7 +670,7 @@ export default class PlayerCombat {
         if (!model?.root) return;
 
         const weapon = this.getRightWeapon();
-        const hb = weapon?.hitbox ?? DEFAULT_BLADE_HITBOX;
+        const hb = step.hitbox ?? weapon?.hitbox ?? DEFAULT_BLADE_HITBOX;
         const boneName = hb.bone ?? "RightHand";
         const bone = model.getBone?.(boneName) ?? model.root.getObjectByName(boneName);
         if (!bone) return;
@@ -377,8 +710,8 @@ export default class PlayerCombat {
             4
         );
 
-        const baseDmg = weapon ? weapon.getAttack() : 20;
-        const basePoiseDmg = weapon ? weapon.getPoiseDamage() : 12;
+        const baseDmg = step.baseDamage ?? (weapon ? weapon.getAttack() : 14);
+        const basePoiseDmg = step.basePoiseDamage ?? (weapon ? weapon.getPoiseDamage() : 8);
         for (const hit of hits) {
             const owner = hit.owner;
             if (!owner || this.hitTargets.has(owner)) continue;

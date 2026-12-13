@@ -100,6 +100,17 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
         }
     };
 
+    dummy.beginCriticalVictim = () => {};
+    dummy.takeCriticalHit = (amount, attacker, hitInfo = {}) => {
+        if (dummy.isDead) return 0;
+        let finalDmg = Math.max(1, Math.round(amount));
+        if (hitInfo.keepAlive && dummy.hp - finalDmg < 1) {
+            finalDmg = Math.max(0, dummy.hp - 1);
+        }
+        dummy.takeDamage(finalDmg, attacker, hitInfo);
+        return finalDmg;
+    };
+
     scene.bindToUpdate((dt) => {
         if (dummy.recentDamageTimer > 0) {
             dummy.recentDamageTimer -= dt;

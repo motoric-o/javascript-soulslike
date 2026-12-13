@@ -18,6 +18,7 @@ export const AI_STATES = Object.freeze({
     RECOVER: "recover",
     STAGGER: "stagger",
     STUNNED: "stunned",
+    CRITICAL_VICTIM: "critical_victim",
     DEAD: "dead",
 });
 
@@ -45,8 +46,10 @@ export default class EnemyAI {
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
         this.staminaResetTimer = 0;
-        this.strafeDir = 1;
-        this.strafeSwitchTimer = this.aiCfg.strafeSwitchInterval ?? 2.2;
+        this.strafeDir = Math.random() < 0.5 ? 1 : -1;
+        this.strafeSwitchTimer = this._nextStrafeInterval();
+        this.strafeSpeedScale = 1.0;
+        this.strafeIdealDist = 3.1;
 
         // Attack execution state
         this.currentMoveIndex = 0;
@@ -102,7 +105,7 @@ export default class EnemyAI {
     }
 
     triggerStunned(duration = 2.3) {
-        if (this.enemy.state === STATES.DEAD) return;
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM) return;
         this._cancelAttack();
         this.aiState = AI_STATES.STUNNED;
         this.stateTimer = duration;
@@ -113,6 +116,22 @@ export default class EnemyAI {
             severity: 2.0,
         });
         this.enemy.model?.play("Idle", 0.18);
+    }
+
+    beginCriticalVictim(duration = 1.35, alignYaw = null) {
+        if (this.enemy.state === STATES.DEAD) return;
+        this._cancelAttack();
+        this.knockback.set(0, 0, 0);
+        this.aiState = AI_STATES.CRITICAL_VICTIM;
+        this.stateTimer = duration;
+        this.enemy.setState(STATES.STUNNED);
+        if (typeof alignYaw === "number") {
+            this.facingYaw = alignYaw;
+            this.leanPitch = 0;
+            this.leanRoll = 0;
+            this.enemy.model?.setRotation(0, alignYaw, 0);
+        }
+        this.enemy.model?.play("Idle", 0.12);
     }
 
     _cancelAttack() {
@@ -129,9 +148,27 @@ export default class EnemyAI {
         return this.enemy.staminaExhausted || this.enemy.stamina < this.minMoveCost;
     }
 
+    _nextStrafeInterval() {
+        const base = this.aiCfg.strafeSwitchInterval ?? 2.2;
+        return base * (0.55 + Math.random() * 1.1);
+    }
+
+    _pickStrafeVariation() {
+        const roll = Math.random();
+        if (roll < 0.65) {
+            this.strafeDir = this.strafeDir === 0 ? (Math.random() < 0.5 ? 1 : -1) : -this.strafeDir;
+        } else if (roll < 0.82) {
+            this.strafeDir = 0; // brief cautious pause / spacing adjust
+        }
+        this.strafeSpeedScale = 0.78 + Math.random() * 0.37;
+        this.strafeIdealDist = 2.6 + Math.random() * 1.2;
+        this.strafeSwitchTimer = this._nextStrafeInterval();
+    }
+
     _enterStrafe() {
         this.aiState = AI_STATES.STRAFE;
         this.enemy.setState(STATES.WALK);
+        this._pickStrafeVariation();
         if (this._needsStaminaRecovery() && this.staminaResetTimer <= 0) {
             this.staminaResetTimer = this.aiCfg.staminaResetDelay ?? 2.5;
         }
@@ -198,11 +235,11 @@ export default class EnemyAI {
 
         const vel = { x: 0, z: 0 };
 
-        // Stagger / Stunned recovery timers
-        if (this.aiState === AI_STATES.STAGGER || this.aiState === AI_STATES.STUNNED) {
+        // Critical victim lock + Stagger / Stunned recovery timers
+        if (this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.STAGGER || this.aiState === AI_STATES.STUNNED) {
             this.stateTimer -= dt;
             if (this.stateTimer <= 0) {
-                if (this.aiState === AI_STATES.STUNNED) {
+                if (this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.CRITICAL_VICTIM) {
                     this.enemy.posture = this.enemy.stats.maxPosture ?? 95;
                 }
                 this.aiState = AI_STATES.RECOVER;
@@ -281,8 +318,7 @@ export default class EnemyAI {
         if (this.aiState === AI_STATES.STRAFE) {
             this.strafeSwitchTimer -= dt;
             if (this.strafeSwitchTimer <= 0) {
-                this.strafeDir *= -1;
-                this.strafeSwitchTimer = this.aiCfg.strafeSwitchInterval ?? 2.2;
+                this._pickStrafeVariation();
             }
 
             if (this._needsStaminaRecovery() && this.staminaResetTimer <= 0) {
@@ -295,38 +331,46 @@ export default class EnemyAI {
             const rightX = -fwdZ * this.strafeDir;
             const rightZ = fwdX * this.strafeDir;
 
-            // Gently maintain ideal spacing around ~3.1m while strafing
-            const radialPush = dist < 2.5 ? -0.45 : (dist > this.aiCfg.strafeRange ? 0.55 : 0);
-            const speed = this.aiCfg.walkSpeed ?? 2.1;
+            // Varied ideal spacing while strafing
+            const minComfort = Math.max(2.1, this.strafeIdealDist - 0.55);
+            const maxComfort = Math.min(this.aiCfg.strafeRange, this.strafeIdealDist + 0.65);
+            const radialPush = dist < minComfort ? -0.5 : (dist > maxComfort ? 0.55 : 0);
+            const speed = (this.aiCfg.walkSpeed ?? 2.1) * this.strafeSpeedScale;
             vel.x = (rightX + fwdX * radialPush) * speed;
             vel.z = (rightZ + fwdZ * radialPush) * speed;
 
             // Body lean toward strafe/walk direction while facing player (matching PlayerControls)
-            const moveYaw = Math.atan2(vel.x, vel.z);
-            const relAngle = Math.atan2(Math.sin(moveYaw - targetYaw), Math.cos(moveYaw - targetYaw));
-            const backThreshold = Math.PI - (Math.PI / 6);
-            let desiredYaw = targetYaw;
-            let targetPitch = 0;
-            let targetRoll = 0;
-            if (Math.abs(relAngle) >= backThreshold) {
-                desiredYaw = targetYaw - Math.PI * 0.38 * 0.5;
-                targetRoll = 0.14;
-                targetPitch = Math.cos(relAngle) * 0.10;
+            const hasVel = vel.x * vel.x + vel.z * vel.z > 0.01;
+            if (hasVel) {
+                const moveYaw = Math.atan2(vel.x, vel.z);
+                const relAngle = Math.atan2(Math.sin(moveYaw - targetYaw), Math.cos(moveYaw - targetYaw));
+                const backThreshold = Math.PI - (Math.PI / 6);
+                let desiredYaw = targetYaw;
+                let targetPitch = 0;
+                let targetRoll = 0;
+                if (Math.abs(relAngle) >= backThreshold) {
+                    desiredYaw = targetYaw - Math.PI * 0.38 * 0.5;
+                    targetRoll = 0.14;
+                    targetPitch = Math.cos(relAngle) * 0.10;
+                } else {
+                    const clampedRel = Math.max(-Math.PI * 0.38, Math.min(Math.PI * 0.38, relAngle));
+                    desiredYaw = targetYaw + clampedRel * 0.5;
+                    targetRoll = -Math.sin(relAngle) * 0.14;
+                    targetPitch = Math.cos(relAngle) * 0.10;
+                }
+                this._rotateToward(desiredYaw, dt, null, targetPitch, targetRoll);
+                this.enemy.setState(STATES.WALK);
+                model.play(model.hasAnimation("Walk") ? "Walk" : "Jog", 0.16);
             } else {
-                const clampedRel = Math.max(-Math.PI * 0.38, Math.min(Math.PI * 0.38, relAngle));
-                desiredYaw = targetYaw + clampedRel * 0.5;
-                targetRoll = -Math.sin(relAngle) * 0.14;
-                targetPitch = Math.cos(relAngle) * 0.10;
+                this._rotateToward(targetYaw, dt, null, 0, 0);
+                this.enemy.setState(STATES.IDLE);
+                model.play("Idle", 0.18);
             }
-            this._rotateToward(desiredYaw, dt, null, targetPitch, targetRoll);
-
-            this.enemy.setState(STATES.WALK);
-            model.play(model.hasAnimation("Walk") ? "Walk" : "Jog", 0.16);
 
             if (!this._needsStaminaRecovery()) {
                 if (dist <= this.aiCfg.attackRange && this.attackCooldownTimer <= 0) {
                     this._startAttack(0);
-                } else if (dist > this.aiCfg.strafeRange) {
+                } else if (this.attackCooldownTimer <= 0 || dist > this.aiCfg.strafeRange) {
                     this.aiState = AI_STATES.CHASE;
                 }
             }
@@ -613,7 +657,7 @@ export default class EnemyAI {
 
         const totalX = velocity.x + this.knockback.x;
         const totalZ = velocity.z + this.knockback.z;
-        const decay = Math.exp(-10.0 * dt);
+        const decay = Math.exp(-6.0 * dt);
         this.knockback.multiplyScalar(decay);
 
         cc.controller.computeColliderMovement(model.collider, {
