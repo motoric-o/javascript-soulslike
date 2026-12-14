@@ -47,8 +47,8 @@ export default class ScreenBanner {
         this.restMenuEl.addClass("ds-root").addClass("ds-rest-menu-overlay");
         this.restMenuEl.setHTML(`
             <div class="ds-panel ds-rest-menu-panel">
-                <div class="ds-rest-menu-title">Memory Echo</div>
-                <div class="ds-rest-menu-options">
+                <div class="ds-rest-menu-title" data-ref="restTitle">Memory Echo</div>
+                <div class="ds-rest-menu-options" data-ref="restOptions">
                     <button type="button" class="ds-rest-option" data-ref="fastTravelBtn">Fast Travel</button>
                     <button type="button" class="ds-rest-option" data-ref="leaveBtn">Leave</button>
                 </div>
@@ -57,14 +57,22 @@ export default class ScreenBanner {
         `);
         const menuEl = this.restMenuEl.getElement();
         this.restRefs = {
-            fastTravelBtn: menuEl.querySelector('[data-ref="fastTravelBtn"]'),
-            leaveBtn: menuEl.querySelector('[data-ref="leaveBtn"]'),
+            restTitle: menuEl.querySelector('[data-ref="restTitle"]'),
+            restOptions: menuEl.querySelector('[data-ref="restOptions"]'),
             restStatus: menuEl.querySelector('[data-ref="restStatus"]'),
         };
+        this._restMenuConfig = null;
+        this._inTravelSubmenu = false;
         this._restNavigator = new MenuNavigator({
             cols: 1,
             wrap: true,
-            onBack: () => this._leaveRestMenu(),
+            onBack: () => {
+                if (this._inTravelSubmenu) {
+                    this._renderMainRestOptions();
+                } else {
+                    this._leaveRestMenu();
+                }
+            },
         });
         game.UIManager?.addElement(this.restMenuEl);
     }
@@ -94,12 +102,12 @@ export default class ScreenBanner {
         this.refs.curtain.classList.toggle("ds-visible", Boolean(active));
     }
 
-    showRestMenu({ onLeave = null, onFastTravel = null } = {}) {
+    showRestMenu({ title = "Memory Echo", destinations = [], onLeave = null, onTravel = null, onFastTravel = null } = {}) {
         if (this._restMenuOpen) return;
         this._restMenuOpen = true;
         this._onRestLeave = onLeave;
+        this._restMenuConfig = { title, destinations, onLeave, onTravel, onFastTravel };
         this._prevCursorLocked = game.Input.cursorLocked;
-        this.restRefs.restStatus.textContent = "";
         this.restMenuEl.show();
         pushInputContext(INPUT_CONTEXTS.MENU);
         if (game.Input.getInputMode() === "kbm") {
@@ -108,22 +116,84 @@ export default class ScreenBanner {
         } else {
             game.UIManager.setCursorVisible(false);
         }
+        this._renderMainRestOptions();
+    }
+
+    _renderMainRestOptions() {
+        const cfg = this._restMenuConfig ?? {};
+        this._inTravelSubmenu = false;
+        this.restRefs.restTitle.textContent = cfg.title ?? "Memory Echo";
+        this.restRefs.restStatus.textContent = "";
+        this.restRefs.restOptions.innerHTML = "";
+
+        const travelBtn = document.createElement("button");
+        travelBtn.type = "button";
+        travelBtn.className = "ds-rest-option";
+        travelBtn.textContent = "Fast Travel";
+
+        const leaveBtn = document.createElement("button");
+        leaveBtn.type = "button";
+        leaveBtn.className = "ds-rest-option";
+        leaveBtn.textContent = "Leave";
+
+        this.restRefs.restOptions.append(travelBtn, leaveBtn);
         this._restNavigator.setItems([
             {
-                el: this.restRefs.fastTravelBtn,
+                el: travelBtn,
                 onConfirm: () => {
-                    if (onFastTravel) {
-                        onFastTravel();
-                    } else {
-                        this.restRefs.restStatus.textContent = "No other Memory Echoes discovered yet.";
+                    if (cfg.onFastTravel) {
+                        cfg.onFastTravel();
+                        return;
                     }
+                    const dests = cfg.destinations ?? [];
+                    if (dests.length === 0) {
+                        this.restRefs.restStatus.textContent = "No other Memory Echoes discovered yet.";
+                        return;
+                    }
+                    this._renderTravelDestinations(dests);
                 },
             },
             {
-                el: this.restRefs.leaveBtn,
+                el: leaveBtn,
                 onConfirm: () => this._leaveRestMenu(),
             },
         ], 0);
+    }
+
+    _renderTravelDestinations(destinations) {
+        const cfg = this._restMenuConfig ?? {};
+        this._inTravelSubmenu = true;
+        this.restRefs.restTitle.textContent = "Fast Travel";
+        this.restRefs.restStatus.textContent = "Select a discovered Memory Echo";
+        this.restRefs.restOptions.innerHTML = "";
+
+        const navItems = destinations.map((dest) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "ds-rest-option";
+            btn.textContent = dest.name ?? dest.id ?? "Memory Echo";
+            this.restRefs.restOptions.appendChild(btn);
+            return {
+                el: btn,
+                onConfirm: () => {
+                    const onTravel = cfg.onTravel;
+                    this.hideRestMenu();
+                    onTravel?.(dest);
+                },
+            };
+        });
+
+        const backBtn = document.createElement("button");
+        backBtn.type = "button";
+        backBtn.className = "ds-rest-option";
+        backBtn.textContent = "Back";
+        this.restRefs.restOptions.appendChild(backBtn);
+        navItems.push({
+            el: backBtn,
+            onConfirm: () => this._renderMainRestOptions(),
+        });
+
+        this._restNavigator.setItems(navItems, 0);
     }
 
     _leaveRestMenu() {

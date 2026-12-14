@@ -1,9 +1,9 @@
 {
   "model": { "url": "/models/Orin/Orin.glb", "height": 1.8, "colliderRadius": 0.4 },
   "movement": {
-    "walkSpeed": 2.8,
-    "jogSpeed": 5.5,
-    "sprintSpeed": 9.0,
+    "walkSpeed": 2,
+    "jogSpeed": 4.3,
+    "sprintSpeed": 6.7,
     "blockSpeedMultiplier": 0.55,
     "healSpeedMultiplier": 0.45,
     "turnSpeed": 12.0,

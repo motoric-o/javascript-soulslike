@@ -14,6 +14,7 @@ import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
+import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
@@ -27,31 +28,148 @@ export let systemMenu = null;
 export let cameraController = null;
 export let activeScene = null;
 
-export async function startMainLoop(sceneName = "greybox") {
-    showLoadingScreen("Loading...");
-    await loadAssets([playerConfig.model.url]);
+let _activeRenderCallback = null;
+let _canvasClickBound = false;
+let _loopGeneration = 0;
 
-    const scene = createGreyboxScene();
+export const MEMORY_ECHO_DESTINATIONS = [
+    { id: "greybox_echo", name: "Training Grounds (Greybox)", sceneName: "greybox", activated: false },
+    { id: "rest_f05", name: "Forest Main Rest (F05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
+    { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
+    { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: false },
+];
+
+MemoryEcho.travelRegistry = MEMORY_ECHO_DESTINATIONS;
+MemoryEcho.onSceneTravel = (targetSceneName, targetEchoId) => {
+    startMainLoop(targetSceneName, { targetEchoId });
+};
+
+function cleanupActiveLoop() {
+    _loopGeneration += 1;
+    if (_activeRenderCallback) {
+        const idx = game.renderCallbacks.indexOf(_activeRenderCallback);
+        if (idx !== -1) game.renderCallbacks.splice(idx, 1);
+        _activeRenderCallback = null;
+    }
+    if (player?.hurtboxRig) HurtboxRegistry.unregister(player.hurtboxRig);
+    if (activeScene?.targetDummy?.hurtboxRig) HurtboxRegistry.unregister(activeScene.targetDummy.hurtboxRig);
+    for (const enemy of activeScene?.enemies ?? []) {
+        if (enemy?.hurtboxRig) HurtboxRegistry.unregister(enemy.hurtboxRig);
+    }
+    playerHUD?.destroy?.();
+    enemyHPBar?.destroy?.();
+    screenBanner?.destroy?.();
+    systemMenu?.destroy?.();
+    playerHUD = null;
+    enemyHPBar = null;
+    screenBanner = null;
+    systemMenu = null;
+}
+
+export async function startMainLoop(sceneName = "greybox", options = {}) {
+    const prevSnapshot = player ? {
+        inventory: player.inventory?.toJSON?.() ?? null,
+        releasedSouls: player.releasedSouls ?? 0,
+        isTwoHanding: Boolean(player.isTwoHanding),
+    } : null;
+
+    cleanupActiveLoop();
+    showLoadingScreen("Loading...");
+    const preloadUrls = [playerConfig.model.url];
+    if (sceneName === "world") {
+        preloadUrls.push(
+            MAP_ASSETS.surfaceVisual,
+            MAP_ASSETS.surfaceCollider,
+            MAP_ASSETS.lowerVisual,
+            MAP_ASSETS.lowerCollider
+        );
+    }
+    await loadAssets(preloadUrls);
+
+    const scene = sceneName === "greybox" ? createGreyboxScene() : await createWorldScene();
     activeScene = scene;
     game.Scene.addScene(scene);
 
-    player = await Player.spawn(scene, Vector3(0, 0.2, 2.5));
-    player.respawnPoint = Vector3(0, 0.2, 2.5);
-    const targetDummy = await createTargetDummy(scene, Vector3(-2.8, 0.2, -4.5));
-    const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -9.5), hollowKnightConfig);
+    const markerPos = (name, fallback, yOffset = 0) => {
+        const m = scene.getMarker?.(name);
+        if (m?.position) {
+            return Vector3(m.position[0], m.position[1] + yOffset, m.position[2]);
+        }
+        return fallback;
+    };
+
+    const echoEntry = (id) => MEMORY_ECHO_DESTINATIONS.find((e) => e.id === id);
+
+    playerHUD = null;
+    screenBanner = new ScreenBanner();
+
+    if (sceneName === "world") {
+        await MemoryEcho.spawn(
+            scene,
+            markerPos("REST_MEMORY_ECHO_F05", Vector3(3.125, 0.0759, -8.75)),
+            screenBanner,
+            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_f05")?.activated) }
+        );
+        await MemoryEcho.spawn(
+            scene,
+            markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
+            screenBanner,
+            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated) }
+        );
+        await MemoryEcho.spawn(
+            scene,
+            markerPos("REST_MEMORY_ECHO_L05", Vector3(235.69, -52.005, 8.17)),
+            screenBanner,
+            { id: "rest_l05", name: "Guard Hall Rest (L05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated) }
+        );
+    } else {
+        await MemoryEcho.spawn(
+            scene,
+            Vector3(0, 0, 5.5),
+            screenBanner,
+            { id: "greybox_echo", name: "Training Grounds (Greybox)", activated: Boolean(echoEntry("greybox_echo")?.activated) }
+        );
+    }
+
+    const arrivalEcho = options.targetEchoId
+        ? (scene.memoryEchoes ?? []).find((e) => e.id === options.targetEchoId)
+        : null;
+    const defaultSpawn = sceneName === "world"
+        ? markerPos("SPAWN_PLAYER", Vector3(0, 0.35, 0), 0.35)
+        : Vector3(0, 0.2, 2.5);
+    const spawnPos = arrivalEcho
+        ? arrivalEcho.restPoint.clone().add(Vector3(0, 0.25, 0))
+        : defaultSpawn;
+
+    player = await Player.spawn(scene, spawnPos);
+    if (prevSnapshot) {
+        if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
+        player.releasedSouls = prevSnapshot.releasedSouls;
+        if (prevSnapshot.isTwoHanding) player.setTwoHanding(true);
+    }
+    const primaryEcho = arrivalEcho ?? scene.memoryEchoes?.[0] ?? null;
+    player.respawnPoint = primaryEcho ? primaryEcho.restPoint.clone() : spawnPos.clone();
+
+    const dummyPos = sceneName === "world" ? Vector3(-3.5, 0.2, -7.0) : Vector3(-2.8, 0.2, -4.5);
+    const knightPos = sceneName === "world"
+        ? markerPos("ENEMY_STD_F05_1", Vector3(39.25, -4.2, -2.125), 0.35)
+        : Vector3(2.8, 0.2, -9.5);
+    const targetDummy = await createTargetDummy(scene, dummyPos);
+    const hollowKnight = await Enemy.spawn(scene, knightPos, hollowKnightConfig);
+
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
-    screenBanner = new ScreenBanner();
-    const memoryEcho = await MemoryEcho.spawn(scene, Vector3(0, 0, 5.5), screenBanner);
-    player.respawnPoint = memoryEcho.restPoint.clone();
+
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
     systemMenu = new SystemMenu(player, cameraController);
 
+    const gen = _loopGeneration;
     let deathFlowActive = false;
     let deathTimer = 0;
 
     scene.bindToUpdate((dt) => {
+        if (gen !== _loopGeneration) return;
         if (game.Input.isKeyPressed("]", "any")) {
             game.Debug.toggle();
         }
@@ -60,15 +178,17 @@ export async function startMainLoop(sceneName = "greybox") {
             game.UIManager.setCursorVisible(!game.UIManager.cursorVisible);
         }
 
-        screenBanner.update(dt);
-        systemMenu.update(dt);
+        screenBanner?.update(dt);
+        systemMenu?.update(dt);
         if (game.hitstopTimer > 0) {
             game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
             return;
         }
         player.controls.update(dt);
         hollowKnight.update(dt, player);
-        memoryEcho.update(dt, player);
+        for (const echo of scene.memoryEchoes ?? []) {
+            echo.update(dt, player);
+        }
 
         // Souls-like "YOU DIED" -> fade to black -> Memory Echo respawn & full enemy reset
         if (player.state === STATES.DEAD) {
@@ -99,12 +219,14 @@ export async function startMainLoop(sceneName = "greybox") {
         }
     });
 
-    game.renderCallbacks.push((dt) => {
+    _activeRenderCallback = (dt) => {
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
         hollowKnight?.hurtAnimator?.update(dt);
         hollowKnight?.ai?.updateHeadLookAt(dt, player);
-        memoryEcho.updateHeadLookAt(dt, player);
+        for (const echo of scene.memoryEchoes ?? []) {
+            echo.updateHeadLookAt(dt, player);
+        }
         player.controls.updateHeadLookAt(dt);
         player.controls.updateSwordCarryPose(dt);
         HurtboxRegistry.updateDebug(dt);
@@ -118,17 +240,21 @@ export async function startMainLoop(sceneName = "greybox") {
         cameraController.update(dt);
         playerHUD?.update(dt);
         enemyHPBar?.update(dt);
-    });
+    };
+    game.renderCallbacks.push(_activeRenderCallback);
 
     setInputContext(INPUT_CONTEXTS.GAMEPLAY);
     game.Scene.enterScene(scene.name, game);
     hideLoadingScreen();
 
     // Lock cursor on canvas click during gameplay so mouse-look works without holding any button
-    game.renderer.domElement.addEventListener("click", () => {
-        if (game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY) && !game.Input.cursorLocked) {
-            game.Input.setCursorLocked(true);
-            game.UIManager.setCursorVisible(false);
-        }
-    });
+    if (!_canvasClickBound) {
+        _canvasClickBound = true;
+        game.renderer.domElement.addEventListener("click", () => {
+            if (game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY) && !game.Input.cursorLocked) {
+                game.Input.setCursorLocked(true);
+                game.UIManager.setCursorVisible(false);
+            }
+        });
+    }
 }
