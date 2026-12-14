@@ -185,6 +185,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             return;
         }
         player.controls.update(dt);
+        if (scene.updateLevelCulling && player?.model) {
+            scene.updateLevelCulling(player.model.getPosition().y);
+        }
         hollowKnight.update(dt, player);
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player);

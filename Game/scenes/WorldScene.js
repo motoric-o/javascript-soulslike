@@ -1,8 +1,11 @@
 /** AIGEN
  * WorldScene loading the imported Blender map bundles (surface + lower visual & trimesh colliders)
  * and markers.json metadata (recommended FogExp2, camera far plane, rest zones, spawn points).
+ * Optimizes static draw calls via spatial-chunk geometry merging by material, selective shadow
+ * casting, frozen static matrices, and height-based surface/lower visibility culling.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import GameScene from "../../Engine/GameObjects/Scene/GameScene.js";
 import Environment from "../../Engine/GameObjects/Scene/Environment.js";
 import GameCamera from "../../Engine/GameObjects/3D/GameCamera.js";
@@ -17,6 +20,9 @@ export const MAP_ASSETS = Object.freeze({
     lowerVisual: "/models/map/lower_visual.glb",
     lowerCollider: "/models/map/lower_collider.glb",
 });
+
+const CHUNK_SIZE = 50;
+const SHADOW_CAST_MIN_HEIGHT = 2.5;
 
 export async function loadMapMarkers() {
     const res = await fetch(MAP_ASSETS.markersUrl);
@@ -36,15 +42,119 @@ export function findMapMarker(markersData, name) {
     return null;
 }
 
-async function addMapBundle(scene, visualUrl, colliderUrl) {
-    const visualRoot = await game.Assets.instantiate(visualUrl);
+/**
+ * Bake world transform into a non-indexed clone without stripping vertex colors, secondary UVs,
+ * or tangents — preserving every material's exact shading and textures.
+ */
+function prepareWorldGeometry(rawGeom, matrixWorld) {
+    const g = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom.clone();
+    g.applyMatrix4(matrixWorld);
+    if (!g.attributes.normal) {
+        g.computeVertexNormals();
+    }
+    return g;
+}
+
+function buildOptimizedVisualGroup(visualRoot, label) {
+    visualRoot.updateMatrixWorld(true);
+
+    const optimizedGroup = new THREE.Group();
+    optimizedGroup.name = `${label}_optimized`;
+    optimizedGroup.matrixAutoUpdate = false;
+
+    // Bucket key: `${chunkX},${chunkZ}|${matId}|${hasUv ? 1 : 0}|${castShadow ? 1 : 0}`
+    const buckets = new Map();
+    const fallbacks = [];
+    const box = new THREE.Box3();
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    let originalDrawCalls = 0;
+
     visualRoot.traverse((child) => {
-        if (child.isMesh) {
-            child.castShadow = true;
+        if (!child.isMesh || !child.geometry || !child.material) return;
+        if (Array.isArray(child.material) || child.material.transparent || child.isSkinnedMesh || child.isInstancedMesh) {
             child.receiveShadow = true;
+            fallbacks.push(child);
+            originalDrawCalls += 1;
+            return;
         }
+
+        originalDrawCalls += 1;
+        if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
+        box.copy(child.geometry.boundingBox).applyMatrix4(child.matrixWorld);
+        box.getCenter(center);
+        box.getSize(size);
+
+        const cx = Math.floor(center.x / CHUNK_SIZE);
+        const cz = Math.floor(center.z / CHUNK_SIZE);
+        const castShadow = size.y >= SHADOW_CAST_MIN_HEIGHT;
+        const baked = prepareWorldGeometry(child.geometry, child.matrixWorld);
+        const attrSig = Object.keys(baked.attributes)
+            .sort()
+            .map((name) => `${name}:${baked.attributes[name].itemSize}`)
+            .join(",");
+        const key = `${cx},${cz}|${child.material.uuid}|${attrSig}|${castShadow ? 1 : 0}`;
+
+        let bucket = buckets.get(key);
+        if (!bucket) {
+            bucket = { material: child.material, castShadow, geoms: [] };
+            buckets.set(key, bucket);
+        }
+        bucket.geoms.push(baked);
     });
-    scene.root.add(visualRoot);
+
+    let mergedDrawCalls = 0;
+    for (const bucket of buckets.values()) {
+        const merged = bucket.geoms.length === 1
+            ? bucket.geoms[0]
+            : mergeGeometries(bucket.geoms, false);
+
+        if (merged) {
+            if (bucket.geoms.length > 1) {
+                for (const g of bucket.geoms) g.dispose();
+            }
+            merged.computeBoundingBox();
+            merged.computeBoundingSphere();
+            const mesh = new THREE.Mesh(merged, bucket.material);
+            mesh.castShadow = bucket.castShadow;
+            mesh.receiveShadow = true;
+            mesh.frustumCulled = true;
+            mesh.matrixAutoUpdate = false;
+            mesh.updateMatrix();
+            optimizedGroup.add(mesh);
+            mergedDrawCalls += 1;
+        } else {
+            // Fallback: keep individual world-baked meshes if merge fails
+            for (const g of bucket.geoms) {
+                g.computeBoundingBox();
+                g.computeBoundingSphere();
+                const mesh = new THREE.Mesh(g, bucket.material);
+                mesh.castShadow = bucket.castShadow;
+                mesh.receiveShadow = true;
+                mesh.matrixAutoUpdate = false;
+                mesh.updateMatrix();
+                optimizedGroup.add(mesh);
+                mergedDrawCalls += 1;
+            }
+        }
+    }
+
+    for (const fb of fallbacks) {
+        optimizedGroup.attach(fb);
+        fb.updateMatrix();
+        fb.matrixAutoUpdate = false;
+        mergedDrawCalls += 1;
+    }
+
+    optimizedGroup.updateMatrix();
+    console.log(`[WorldScene] ${label} draw calls optimized: ${originalDrawCalls} -> ${mergedDrawCalls}`);
+    return optimizedGroup;
+}
+
+async function addMapBundle(scene, label, visualUrl, colliderUrl) {
+    const visualRoot = await game.Assets.instantiate(visualUrl);
+    const optimizedVisual = buildOptimizedVisualGroup(visualRoot, label);
+    scene.root.add(optimizedVisual);
 
     const colliderRoot = await game.Assets.instantiate(colliderUrl);
     colliderRoot.updateMatrixWorld(true);
@@ -53,6 +163,8 @@ async function addMapBundle(scene, visualUrl, colliderUrl) {
     colliderObj.tags.push("world");
     colliderObj.setColliderShape("trimesh");
     scene.addStaticObject(colliderObj);
+
+    return optimizedVisual;
 }
 
 export async function createWorldScene() {
@@ -60,6 +172,11 @@ export async function createWorldScene() {
     const envCfg = markersData?.recommendedEnvironment ?? {};
     const fogCfg = envCfg.fog ?? { color: "#222933", density: 0.0045 };
     const fogColor = new THREE.Color(fogCfg.color ?? "#222933");
+
+    // Cap high-DPI pixel ratio to keep fill-rate smooth on large scenes
+    if (game?.renderer?.setPixelRatio) {
+        game.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    }
 
     const camera = new GameCamera();
     camera.root.far = envCfg.cameraFar ?? 500;
@@ -81,8 +198,18 @@ export async function createWorldScene() {
     scene.markers = markersData;
     scene.getMarker = (name) => findMapMarker(markersData, name);
 
-    await addMapBundle(scene, MAP_ASSETS.surfaceVisual, MAP_ASSETS.surfaceCollider);
-    await addMapBundle(scene, MAP_ASSETS.lowerVisual, MAP_ASSETS.lowerCollider);
+    scene.surfaceVisualRoot = await addMapBundle(scene, "surface", MAP_ASSETS.surfaceVisual, MAP_ASSETS.surfaceCollider);
+    scene.lowerVisualRoot = await addMapBundle(scene, "lower", MAP_ASSETS.lowerVisual, MAP_ASSETS.lowerCollider);
+
+    scene.updateLevelCulling = (playerY) => {
+        if (scene.surfaceVisualRoot) {
+            scene.surfaceVisualRoot.visible = playerY > -30;
+        }
+        if (scene.lowerVisualRoot) {
+            scene.lowerVisualRoot.visible = playerY < -18;
+        }
+    };
+    scene.updateLevelCulling(0);
 
     return scene;
 }
