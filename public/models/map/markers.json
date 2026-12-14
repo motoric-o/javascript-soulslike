@@ -1,0 +1,3203 @@
+{
+  "schemaVersion": "1.0.0",
+  "worldOrigin": "SPAWN_PLAYER",
+  "coordinateSystem": "threejs_y_up_meters",
+  "recommendedEnvironment": {
+    "fog": {
+      "type": "FogExp2",
+      "color": "#222933",
+      "density": 0.0045
+    },
+    "cameraFar": 500
+  },
+  "bundles": {
+    "surface": {
+      "visual": "surface_visual.glb",
+      "collider": "surface_collider.glb",
+      "navmesh": "navmesh_surface.glb",
+      "areas": [
+        "A1",
+        "A2"
+      ]
+    },
+    "lower": {
+      "visual": "lower_visual.glb",
+      "collider": "lower_collider.glb",
+      "navmesh": "navmesh_lower.glb",
+      "areas": [
+        "A3"
+      ]
+    },
+    "dynamicPropsExported": false
+  },
+  "counts": {
+    "A1": 15,
+    "A2": 31,
+    "A3": 32,
+    "total": 78
+  },
+  "markers": {
+    "A1": [
+      {
+        "name": "ENEMY_ELITE_F05_1",
+        "area": "A1",
+        "category": "enemy_elite",
+        "position": [
+          100.125,
+          -11.7578,
+          -5.875
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          100.125,
+          5.875,
+          -11.7578
+        ],
+        "properties": {
+          "type": "enemy_elite",
+          "zone": 3,
+          "note": "diamond pink di floormap"
+        }
+      },
+      {
+        "name": "ENEMY_STD_F05_1",
+        "area": "A1",
+        "category": "enemy_standard",
+        "position": [
+          39.25,
+          -4.5568,
+          -2.125
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          39.25,
+          2.125,
+          -4.5568
+        ],
+        "properties": {
+          "type": "enemy_standard",
+          "zone": 1
+        }
+      },
+      {
+        "name": "ENEMY_STD_F05_2",
+        "area": "A1",
+        "category": "enemy_standard",
+        "position": [
+          44.25,
+          -4.8497,
+          -2.125
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          44.25,
+          2.125,
+          -4.8497
+        ],
+        "properties": {
+          "type": "enemy_standard",
+          "zone": 1
+        }
+      },
+      {
+        "name": "ENEMY_STD_F05_3",
+        "area": "A1",
+        "category": "enemy_standard",
+        "position": [
+          67.375,
+          -8.024,
+          -19.625
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          67.375,
+          19.625,
+          -8.024
+        ],
+        "properties": {
+          "type": "enemy_standard",
+          "zone": 2
+        }
+      },
+      {
+        "name": "ENEMY_STD_F05_4",
+        "area": "A1",
+        "category": "enemy_standard",
+        "position": [
+          71.75,
+          -8.2947,
+          -19.0
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          71.75,
+          19.0,
+          -8.2947
+        ],
+        "properties": {
+          "type": "enemy_standard",
+          "zone": 2
+        }
+      },
+      {
+        "name": "ENEMY_STD_F05_5",
+        "area": "A1",
+        "category": "enemy_standard",
+        "position": [
+          94.25,
+          -11.4075,
+          -5.25
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          94.25,
+          5.25,
+          -11.4075
+        ],
+        "properties": {
+          "type": "enemy_standard",
+          "zone": 3
+        }
+      },
+      {
+        "name": "HORDE_ZONE_1",
+        "area": "A1",
+        "category": "horde_zone",
+        "position": [
+          41.5938,
+          -4.7111,
+          -1.7812
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          41.5938,
+          1.7812,
+          -4.7111
+        ],
+        "properties": {
+          "type": "horde_aggro_zone",
+          "canCollide": false,
+          "size_m": "<bpy id property array [2]>"
+        }
+      },
+      {
+        "name": "HORDE_ZONE_2",
+        "area": "A1",
+        "category": "horde_zone",
+        "position": [
+          69.7188,
+          -8.1168,
+          -19.2812
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          69.7188,
+          19.2812,
+          -8.1168
+        ],
+        "properties": {
+          "type": "horde_aggro_zone",
+          "canCollide": false,
+          "size_m": "<bpy id property array [2]>"
+        }
+      },
+      {
+        "name": "HORDE_ZONE_3",
+        "area": "A1",
+        "category": "horde_zone",
+        "position": [
+          96.5938,
+          -11.57,
+          -4.9062
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          96.5938,
+          4.9062,
+          -11.57
+        ],
+        "properties": {
+          "type": "horde_aggro_zone",
+          "canCollide": false,
+          "size_m": "<bpy id property array [2]>"
+        }
+      },
+      {
+        "name": "INTERACT_UPGRADE_BOOTH",
+        "area": "A1",
+        "category": "interact",
+        "position": [
+          8.375,
+          -0.0,
+          -16.5
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          8.375,
+          16.5,
+          -0.0
+        ],
+        "properties": {
+          "type": "interaction",
+          "target": "upgrade_booth",
+          "canCollide": false,
+          "radius_m": 2.0
+        }
+      },
+      {
+        "name": "MEMORY_1",
+        "area": "A1",
+        "category": "memory",
+        "position": [
+          73.4033,
+          -8.3117,
+          -23.4498
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          73.4033,
+          23.4498,
+          -8.3117
+        ],
+        "properties": {
+          "type": "memory_pickup",
+          "canCollide": false
+        }
+      },
+      {
+        "name": "NPC_SPIRIT_LEVELUP",
+        "area": "A1",
+        "category": "npc",
+        "position": [
+          6.875,
+          0.0901,
+          -8.75
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          6.875,
+          8.75,
+          0.0901
+        ],
+        "properties": {
+          "type": "npc_spirit_levelup",
+          "target": "spirit_npc_levelup",
+          "canCollide": false,
+          "radius_m": 2.0,
+          "note": "floating spirit, spawned by engine"
+        }
+      },
+      {
+        "name": "REST_MEMORY_ECHO_F05",
+        "area": "A1",
+        "category": "rest",
+        "position": [
+          3.125,
+          0.0759,
+          -8.75
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          3.125,
+          8.75,
+          0.0759
+        ],
+        "properties": {
+          "type": "rest_memory_echo",
+          "rapier_sensor": true,
+          "canCollide": false,
+          "radius_m": 2.5
+        }
+      },
+      {
+        "name": "SENSOR_S2_RETURN_ARRIVAL",
+        "area": "A1",
+        "category": "sensor",
+        "position": [
+          6.0,
+          -0.3594,
+          7.125
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          6.0,
+          -7.125,
+          -0.3594
+        ],
+        "properties": {
+          "type": "return_arrival_sensor",
+          "dynamic": true,
+          "opens_from": "C02",
+          "note": "gate mesh di-spawn dari engine"
+        }
+      },
+      {
+        "name": "SPAWN_PLAYER",
+        "area": "A1",
+        "category": "spawn",
+        "position": [
+          0.0,
+          0.0001,
+          -0.0
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          0.0,
+          0.0,
+          0.0001
+        ],
+        "properties": {
+          "type": "player_spawn",
+          "z_area": 5.5
+        }
+      }
+    ],
+    "A2": [
+      {
+        "name": "BOSS_GERON",
+        "area": "A2",
+        "category": "boss",
+        "position": [
+          241.74,
+          -12.42,
+          -3.48
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          241.74,
+          3.48,
+          -12.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_ELITE_C02_01",
+        "area": "A2",
+        "category": "enemy_elite",
+        "position": [
+          185.69,
+          -13.42,
+          21.62
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          185.69,
+          -21.62,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "role": "south_street_elite"
+        }
+      },
+      {
+        "name": "ENEMY_ELITE_C02_02",
+        "area": "A2",
+        "category": "enemy_elite",
+        "position": [
+          185.8,
+          -13.42,
+          -54.6
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          185.8,
+          54.6,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "role": "ne_plaza_elite"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_01",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          122.39,
+          -13.92,
+          -3.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          122.39,
+          3.38,
+          -13.92
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_02",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          126.89,
+          -13.92,
+          -3.68
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          126.89,
+          3.68,
+          -13.92
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_03",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          143.79,
+          -13.6319,
+          -3.58
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          143.79,
+          3.58,
+          -13.6319
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_04",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          154.69,
+          -13.42,
+          -4.48
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          154.69,
+          4.48,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_05",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          160.69,
+          -13.42,
+          -1.98
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          160.69,
+          1.98,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_06",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          163.69,
+          -13.42,
+          -4.48
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          163.69,
+          4.48,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_07",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          205.69,
+          -12.92,
+          -1.78
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          205.69,
+          1.78,
+          -12.92
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_08",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          205.69,
+          -12.92,
+          -4.93
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          205.69,
+          4.93,
+          -12.92
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_09",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          178.8,
+          -13.42,
+          -56.8
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          178.8,
+          56.8,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENEMY_STD_C02_10",
+        "area": "A2",
+        "category": "enemy_standard",
+        "position": [
+          189.2,
+          -13.42,
+          -58.6
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          189.2,
+          58.6,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ENTRY_C01",
+        "area": "A2",
+        "category": "marker",
+        "position": [
+          115.69,
+          -13.92,
+          -3.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          115.69,
+          3.38,
+          -13.92
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "FOG_GATE_C05",
+        "area": "A2",
+        "category": "fog_gate",
+        "position": [
+          219.69,
+          -12.42,
+          -3.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          219.69,
+          3.38,
+          -12.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "GATE_S2",
+        "area": "A2",
+        "category": "gate",
+        "position": [
+          153.38,
+          -13.42,
+          56.62
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          153.38,
+          -56.62,
+          -13.42
+        ],
+        "properties": {
+          "pivot": "hinge",
+          "area": "A2"
+        }
+      },
+      {
+        "name": "HORDE_ZONE_C02_1",
+        "area": "A2",
+        "category": "horde_zone",
+        "position": [
+          123.69,
+          -13.92,
+          -3.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          123.69,
+          3.38,
+          -13.92
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "HORDE_ZONE_C02_2",
+        "area": "A2",
+        "category": "horde_zone",
+        "position": [
+          156.69,
+          -13.42,
+          -3.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          156.69,
+          3.38,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "HORDE_ZONE_C02_3",
+        "area": "A2",
+        "category": "horde_zone",
+        "position": [
+          184.6,
+          -13.42,
+          -56.6
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          184.6,
+          56.6,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "ITEM_C02_01",
+        "area": "A2",
+        "category": "item",
+        "position": [
+          145.69,
+          -13.5867,
+          21.62
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          145.69,
+          -21.62,
+          -13.5867
+        ],
+        "properties": {
+          "area": "A2",
+          "role": "south_street_reward"
+        }
+      },
+      {
+        "name": "LEVER_F",
+        "area": "A2",
+        "category": "lever",
+        "position": [
+          153.07,
+          -12.69,
+          54.82
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          153.07,
+          -54.82,
+          -12.69
+        ],
+        "properties": {
+          "target": "GATE_S2",
+          "area": "A2"
+        }
+      },
+      {
+        "name": "MARKER_GATE_G1",
+        "area": "A2",
+        "category": "gate",
+        "position": [
+          235.69,
+          -12.42,
+          11.8
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          235.69,
+          -11.8,
+          -12.42
+        ],
+        "properties": {
+          "area": "A2",
+          "mechanism": "vertical_lift",
+          "lift_travel_m": 3.7,
+          "opened_by": "BOSS_GERON_DEFEAT"
+        }
+      },
+      {
+        "name": "MEMORY_C02_01",
+        "area": "A2",
+        "category": "memory",
+        "position": [
+          171.69,
+          -13.42,
+          -6.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          171.69,
+          6.38,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "role": "market_plaza_memory"
+        }
+      },
+      {
+        "name": "REST_MEMORY_ECHO_C05",
+        "area": "A2",
+        "category": "rest",
+        "position": [
+          240.39,
+          -12.42,
+          -9.48
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          240.39,
+          9.48,
+          -12.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "SEAM_F05_C01",
+        "area": "A2",
+        "category": "seam",
+        "position": [
+          115.69,
+          -13.92,
+          -3.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          115.69,
+          3.38,
+          -13.92
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "SEAM_S2_F05",
+        "area": "A2",
+        "category": "seam",
+        "position": [
+          155.69,
+          -13.42,
+          57.77
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          155.69,
+          -57.77,
+          -13.42
+        ],
+        "properties": {
+          "destination": "F05 Forest Camp",
+          "area": "A2"
+        }
+      },
+      {
+        "name": "SENSOR_C05_GERON",
+        "area": "A2",
+        "category": "sensor",
+        "position": [
+          230.19,
+          -12.42,
+          -3.53
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          230.19,
+          3.53,
+          -12.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "SENSOR_C06",
+        "area": "A2",
+        "category": "sensor",
+        "position": [
+          235.69,
+          -12.42,
+          10.72
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          235.69,
+          -10.72,
+          -12.42
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "SENSOR_SEAM_C01",
+        "area": "A2",
+        "category": "seam",
+        "position": [
+          115.6875,
+          -13.9232,
+          -3.375
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          115.6875,
+          3.375,
+          -13.9232
+        ],
+        "properties": {
+          "type": "area_seam",
+          "target": "C01_OuterGate",
+          "z": 0.0
+        }
+      },
+      {
+        "name": "SENSOR_SEAM_C02",
+        "area": "A2",
+        "category": "seam",
+        "position": [
+          155.69,
+          -13.4712,
+          61.2
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          155.69,
+          -61.2,
+          -13.4712
+        ],
+        "properties": {
+          "type": "area_seam",
+          "target": "C02_Postern",
+          "z": 0.0,
+          "note": "dipindah ke luar postern S2 (merge A1+A2)"
+        }
+      },
+      {
+        "name": "WATER_C05_FOUNTAIN",
+        "area": "A2",
+        "category": "water",
+        "position": [
+          235.69,
+          -11.7256,
+          -3.88
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          235.69,
+          3.88,
+          -11.7256
+        ],
+        "properties": {
+          "inner_radius_m": 2.187,
+          "shape": "octagonal",
+          "runtime": "water surface",
+          "area": "A2"
+        }
+      }
+    ],
+    "A3": [
+      {
+        "name": "BOSS_KING",
+        "area": "A3",
+        "category": "boss",
+        "position": [
+          222.06,
+          -52.39,
+          -132.94
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          222.06,
+          132.94,
+          -52.39
+        ],
+        "properties": {
+          "area": "A3",
+          "marker_type": "boss_encounter"
+        }
+      },
+      {
+        "name": "ENEMY_ELITE_L09_01",
+        "area": "A3",
+        "category": "enemy_elite",
+        "position": [
+          226.4,
+          -52.5,
+          -72.2
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          226.4,
+          72.2,
+          -52.5
+        ],
+        "properties": {
+          "marker_type": "enemy_elite",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L06_01",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          238.79,
+          -51.952,
+          -19.41
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          238.79,
+          19.41,
+          -51.952
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L06_02",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          231.19,
+          -51.952,
+          -30.91
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          231.19,
+          30.91,
+          -51.952
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L06_L08_01",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          232.99,
+          -52.0,
+          -44.63
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          232.99,
+          44.63,
+          -52.0
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L06_L08_02",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          229.89,
+          -52.0,
+          -50.13
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          229.89,
+          50.13,
+          -52.0
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L08_01",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          255.19,
+          -52.5,
+          -65.16
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          255.19,
+          65.16,
+          -52.5
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L08_02",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          252.69,
+          -52.5,
+          -71.16
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          252.69,
+          71.16,
+          -52.5
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L09_01",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          226.54,
+          -52.5,
+          -59.91
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          226.54,
+          59.91,
+          -52.5
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "ENEMY_STD_L09_02",
+        "area": "A3",
+        "category": "enemy_standard",
+        "position": [
+          226.54,
+          -52.5,
+          -66.91
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          226.54,
+          66.91,
+          -52.5
+        ],
+        "properties": {
+          "marker_type": "enemy_encounter",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "FOG_GATE_G4",
+        "area": "A3",
+        "category": "fog_gate",
+        "position": [
+          222.06,
+          -52.0,
+          -108.25
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          222.06,
+          108.25,
+          -52.0
+        ],
+        "properties": {
+          "marker_type": "fog_gate_placeholder",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "GATE_G3_RELATION_L07",
+        "area": "A3",
+        "category": "gate",
+        "position": [
+          231.49,
+          -52.0,
+          -38.21
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          231.49,
+          38.21,
+          -52.0
+        ],
+        "properties": {
+          "marker_type": "puzzle_gate",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "INTERACT_T03_FINAL_CHOICE",
+        "area": "A3",
+        "category": "interact",
+        "position": [
+          222.06,
+          -52.4,
+          -127.49
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          222.06,
+          127.49,
+          -52.4
+        ],
+        "properties": {
+          "marker_type": "final_interaction",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "LIFT_ARRIVAL_L04",
+        "area": "A3",
+        "category": "lift",
+        "position": [
+          235.69,
+          -50.0,
+          40.87
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          235.69,
+          -40.87,
+          -50.0
+        ],
+        "properties": {
+          "marker_type": "lift_arrival",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "LIFT_L03_L04",
+        "area": "A3",
+        "category": "lift",
+        "position": [
+          235.69,
+          -17.92,
+          40.87
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          235.69,
+          -40.87,
+          -17.92
+        ],
+        "properties": {
+          "travel_m": 32.08,
+          "area": "A2",
+          "top_z": -17.92,
+          "bottom_z": -50.0,
+          "travel_vec": "<bpy id property array [3]>"
+        },
+        "topPosition": [
+          235.69,
+          -17.92,
+          40.87
+        ],
+        "bottomPosition": [
+          235.69,
+          -50.0,
+          40.87
+        ],
+        "travelDistance": 32.08
+      },
+      {
+        "name": "MARKER_GATE_G3",
+        "area": "A3",
+        "category": "gate",
+        "position": [
+          231.49,
+          -52.0,
+          -38.21
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          231.49,
+          38.21,
+          -52.0
+        ],
+        "properties": {
+          "engine_name": "GATE_G3",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MARKER_GATE_G4",
+        "area": "A3",
+        "category": "gate",
+        "position": [
+          222.06,
+          -52.0,
+          -108.25
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          222.06,
+          108.25,
+          -52.0
+        ],
+        "properties": {
+          "engine_name": "GATE_G4",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MARKER_GATE_S3",
+        "area": "A3",
+        "category": "gate",
+        "position": [
+          242.76,
+          -50.02,
+          36.96
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          242.76,
+          -36.96,
+          -50.02
+        ],
+        "properties": {
+          "engine_name": "GATE_S3",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MARKER_GATE_S4",
+        "area": "A3",
+        "category": "gate",
+        "position": [
+          216.69,
+          -52.0,
+          -24.33
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          216.69,
+          24.33,
+          -52.0
+        ],
+        "properties": {
+          "engine_name": "GATE_S4",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MARKER_LEVER_A",
+        "area": "A3",
+        "category": "lever",
+        "position": [
+          234.34,
+          -50.0,
+          37.52
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          234.34,
+          -37.52,
+          -50.0
+        ],
+        "properties": {
+          "engine_name": "LEVER_A",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MARKER_LEVER_B",
+        "area": "A3",
+        "category": "lever",
+        "position": [
+          255.8,
+          -52.5,
+          -18.2
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          255.8,
+          18.2,
+          -52.5
+        ],
+        "properties": {
+          "engine_name": "LEVER_B",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MARKER_LEVER_C",
+        "area": "A3",
+        "category": "lever",
+        "position": [
+          264.95,
+          -52.5,
+          -34.45
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          264.95,
+          34.45,
+          -52.5
+        ],
+        "properties": {
+          "engine_name": "LEVER_C",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MARKER_LEVER_D",
+        "area": "A3",
+        "category": "lever",
+        "position": [
+          218.27,
+          -51.5,
+          -75.79
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          218.27,
+          75.79,
+          -51.5
+        ],
+        "properties": {
+          "engine_name": "LEVER_D",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "MEMORY_ECHO_L06",
+        "area": "A3",
+        "category": "memory",
+        "position": [
+          233.19,
+          -51.952,
+          -24.41
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          233.19,
+          24.41,
+          -51.952
+        ],
+        "properties": {
+          "marker_type": "memory",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "REST_MEMORY_ECHO_L05",
+        "area": "A3",
+        "category": "rest",
+        "position": [
+          235.69,
+          -52.005,
+          8.17
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          235.69,
+          -8.17,
+          -52.005
+        ],
+        "properties": {
+          "marker_type": "safe_rest",
+          "area": "A3",
+          "blueprint": "L05 safe rest"
+        }
+      },
+      {
+        "name": "S3_SIGHTLINE_L04_L05",
+        "area": "A3",
+        "category": "relation",
+        "position": [
+          235.72,
+          -48.35,
+          17.37
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          235.72,
+          -17.37,
+          -48.35
+        ],
+        "properties": {
+          "marker_type": "sightline",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "S4_RELATION_L09",
+        "area": "A3",
+        "category": "relation",
+        "position": [
+          216.11,
+          -51.5,
+          -72.93
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          216.11,
+          72.93,
+          -51.5
+        ],
+        "properties": {
+          "marker_type": "archive_gate",
+          "area": "A3",
+          "target": "GATE_S4"
+        }
+      },
+      {
+        "name": "SAFE_ZONE_L05_REST",
+        "area": "A3",
+        "category": "safe_zone",
+        "position": [
+          235.69,
+          -52.005,
+          8.17
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          235.69,
+          -8.17,
+          -52.005
+        ],
+        "properties": {
+          "nav_exclude_ai": true,
+          "marker_type": "safe_zone",
+          "area": "A3",
+          "room": "L05_GuardHall",
+          "note": "safe rest hall - navmesh kept continuous, AI spawn excluded"
+        }
+      },
+      {
+        "name": "SEAM_L04",
+        "area": "A3",
+        "category": "seam",
+        "position": [
+          235.69,
+          -50.0,
+          40.87
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          235.69,
+          -40.87,
+          -50.0
+        ],
+        "properties": {
+          "area": "A2"
+        }
+      },
+      {
+        "name": "SENSOR_L08_01",
+        "area": "A3",
+        "category": "sensor",
+        "position": [
+          247.99,
+          -51.3,
+          -64.06
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          247.99,
+          64.06,
+          -51.3
+        ],
+        "properties": {
+          "marker_type": "sensor",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "SENSOR_L10_01",
+        "area": "A3",
+        "category": "sensor",
+        "position": [
+          222.06,
+          -52.0,
+          -99.66
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          222.06,
+          99.66,
+          -52.0
+        ],
+        "properties": {
+          "marker_type": "sensor",
+          "area": "A3"
+        }
+      },
+      {
+        "name": "SPAWN_PLAYER_A3_DEBUG",
+        "area": "A3",
+        "category": "spawn",
+        "position": [
+          235.69,
+          -50.0,
+          40.87
+        ],
+        "rotationY": 1.5708,
+        "blenderPosition": [
+          235.69,
+          -40.87,
+          -50.0
+        ],
+        "properties": {
+          "area": "A3"
+        }
+      }
+    ]
+  },
+  "byName": {
+    "ENEMY_ELITE_F05_1": {
+      "name": "ENEMY_ELITE_F05_1",
+      "area": "A1",
+      "category": "enemy_elite",
+      "position": [
+        100.125,
+        -11.7578,
+        -5.875
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        100.125,
+        5.875,
+        -11.7578
+      ],
+      "properties": {
+        "type": "enemy_elite",
+        "zone": 3,
+        "note": "diamond pink di floormap"
+      }
+    },
+    "ENEMY_STD_F05_1": {
+      "name": "ENEMY_STD_F05_1",
+      "area": "A1",
+      "category": "enemy_standard",
+      "position": [
+        39.25,
+        -4.5568,
+        -2.125
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        39.25,
+        2.125,
+        -4.5568
+      ],
+      "properties": {
+        "type": "enemy_standard",
+        "zone": 1
+      }
+    },
+    "ENEMY_STD_F05_2": {
+      "name": "ENEMY_STD_F05_2",
+      "area": "A1",
+      "category": "enemy_standard",
+      "position": [
+        44.25,
+        -4.8497,
+        -2.125
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        44.25,
+        2.125,
+        -4.8497
+      ],
+      "properties": {
+        "type": "enemy_standard",
+        "zone": 1
+      }
+    },
+    "ENEMY_STD_F05_3": {
+      "name": "ENEMY_STD_F05_3",
+      "area": "A1",
+      "category": "enemy_standard",
+      "position": [
+        67.375,
+        -8.024,
+        -19.625
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        67.375,
+        19.625,
+        -8.024
+      ],
+      "properties": {
+        "type": "enemy_standard",
+        "zone": 2
+      }
+    },
+    "ENEMY_STD_F05_4": {
+      "name": "ENEMY_STD_F05_4",
+      "area": "A1",
+      "category": "enemy_standard",
+      "position": [
+        71.75,
+        -8.2947,
+        -19.0
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        71.75,
+        19.0,
+        -8.2947
+      ],
+      "properties": {
+        "type": "enemy_standard",
+        "zone": 2
+      }
+    },
+    "ENEMY_STD_F05_5": {
+      "name": "ENEMY_STD_F05_5",
+      "area": "A1",
+      "category": "enemy_standard",
+      "position": [
+        94.25,
+        -11.4075,
+        -5.25
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        94.25,
+        5.25,
+        -11.4075
+      ],
+      "properties": {
+        "type": "enemy_standard",
+        "zone": 3
+      }
+    },
+    "HORDE_ZONE_1": {
+      "name": "HORDE_ZONE_1",
+      "area": "A1",
+      "category": "horde_zone",
+      "position": [
+        41.5938,
+        -4.7111,
+        -1.7812
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        41.5938,
+        1.7812,
+        -4.7111
+      ],
+      "properties": {
+        "type": "horde_aggro_zone",
+        "canCollide": false,
+        "size_m": "<bpy id property array [2]>"
+      }
+    },
+    "HORDE_ZONE_2": {
+      "name": "HORDE_ZONE_2",
+      "area": "A1",
+      "category": "horde_zone",
+      "position": [
+        69.7188,
+        -8.1168,
+        -19.2812
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        69.7188,
+        19.2812,
+        -8.1168
+      ],
+      "properties": {
+        "type": "horde_aggro_zone",
+        "canCollide": false,
+        "size_m": "<bpy id property array [2]>"
+      }
+    },
+    "HORDE_ZONE_3": {
+      "name": "HORDE_ZONE_3",
+      "area": "A1",
+      "category": "horde_zone",
+      "position": [
+        96.5938,
+        -11.57,
+        -4.9062
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        96.5938,
+        4.9062,
+        -11.57
+      ],
+      "properties": {
+        "type": "horde_aggro_zone",
+        "canCollide": false,
+        "size_m": "<bpy id property array [2]>"
+      }
+    },
+    "INTERACT_UPGRADE_BOOTH": {
+      "name": "INTERACT_UPGRADE_BOOTH",
+      "area": "A1",
+      "category": "interact",
+      "position": [
+        8.375,
+        -0.0,
+        -16.5
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        8.375,
+        16.5,
+        -0.0
+      ],
+      "properties": {
+        "type": "interaction",
+        "target": "upgrade_booth",
+        "canCollide": false,
+        "radius_m": 2.0
+      }
+    },
+    "MEMORY_1": {
+      "name": "MEMORY_1",
+      "area": "A1",
+      "category": "memory",
+      "position": [
+        73.4033,
+        -8.3117,
+        -23.4498
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        73.4033,
+        23.4498,
+        -8.3117
+      ],
+      "properties": {
+        "type": "memory_pickup",
+        "canCollide": false
+      }
+    },
+    "NPC_SPIRIT_LEVELUP": {
+      "name": "NPC_SPIRIT_LEVELUP",
+      "area": "A1",
+      "category": "npc",
+      "position": [
+        6.875,
+        0.0901,
+        -8.75
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        6.875,
+        8.75,
+        0.0901
+      ],
+      "properties": {
+        "type": "npc_spirit_levelup",
+        "target": "spirit_npc_levelup",
+        "canCollide": false,
+        "radius_m": 2.0,
+        "note": "floating spirit, spawned by engine"
+      }
+    },
+    "REST_MEMORY_ECHO_F05": {
+      "name": "REST_MEMORY_ECHO_F05",
+      "area": "A1",
+      "category": "rest",
+      "position": [
+        3.125,
+        0.0759,
+        -8.75
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        3.125,
+        8.75,
+        0.0759
+      ],
+      "properties": {
+        "type": "rest_memory_echo",
+        "rapier_sensor": true,
+        "canCollide": false,
+        "radius_m": 2.5
+      }
+    },
+    "SENSOR_S2_RETURN_ARRIVAL": {
+      "name": "SENSOR_S2_RETURN_ARRIVAL",
+      "area": "A1",
+      "category": "sensor",
+      "position": [
+        6.0,
+        -0.3594,
+        7.125
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        6.0,
+        -7.125,
+        -0.3594
+      ],
+      "properties": {
+        "type": "return_arrival_sensor",
+        "dynamic": true,
+        "opens_from": "C02",
+        "note": "gate mesh di-spawn dari engine"
+      }
+    },
+    "SPAWN_PLAYER": {
+      "name": "SPAWN_PLAYER",
+      "area": "A1",
+      "category": "spawn",
+      "position": [
+        0.0,
+        0.0001,
+        -0.0
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        0.0,
+        0.0,
+        0.0001
+      ],
+      "properties": {
+        "type": "player_spawn",
+        "z_area": 5.5
+      }
+    },
+    "BOSS_GERON": {
+      "name": "BOSS_GERON",
+      "area": "A2",
+      "category": "boss",
+      "position": [
+        241.74,
+        -12.42,
+        -3.48
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        241.74,
+        3.48,
+        -12.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_ELITE_C02_01": {
+      "name": "ENEMY_ELITE_C02_01",
+      "area": "A2",
+      "category": "enemy_elite",
+      "position": [
+        185.69,
+        -13.42,
+        21.62
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        185.69,
+        -21.62,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "role": "south_street_elite"
+      }
+    },
+    "ENEMY_ELITE_C02_02": {
+      "name": "ENEMY_ELITE_C02_02",
+      "area": "A2",
+      "category": "enemy_elite",
+      "position": [
+        185.8,
+        -13.42,
+        -54.6
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        185.8,
+        54.6,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "role": "ne_plaza_elite"
+      }
+    },
+    "ENEMY_STD_C02_01": {
+      "name": "ENEMY_STD_C02_01",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        122.39,
+        -13.92,
+        -3.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        122.39,
+        3.38,
+        -13.92
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_02": {
+      "name": "ENEMY_STD_C02_02",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        126.89,
+        -13.92,
+        -3.68
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        126.89,
+        3.68,
+        -13.92
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_03": {
+      "name": "ENEMY_STD_C02_03",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        143.79,
+        -13.6319,
+        -3.58
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        143.79,
+        3.58,
+        -13.6319
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_04": {
+      "name": "ENEMY_STD_C02_04",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        154.69,
+        -13.42,
+        -4.48
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        154.69,
+        4.48,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_05": {
+      "name": "ENEMY_STD_C02_05",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        160.69,
+        -13.42,
+        -1.98
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        160.69,
+        1.98,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_06": {
+      "name": "ENEMY_STD_C02_06",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        163.69,
+        -13.42,
+        -4.48
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        163.69,
+        4.48,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_07": {
+      "name": "ENEMY_STD_C02_07",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        205.69,
+        -12.92,
+        -1.78
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        205.69,
+        1.78,
+        -12.92
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_08": {
+      "name": "ENEMY_STD_C02_08",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        205.69,
+        -12.92,
+        -4.93
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        205.69,
+        4.93,
+        -12.92
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_09": {
+      "name": "ENEMY_STD_C02_09",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        178.8,
+        -13.42,
+        -56.8
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        178.8,
+        56.8,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENEMY_STD_C02_10": {
+      "name": "ENEMY_STD_C02_10",
+      "area": "A2",
+      "category": "enemy_standard",
+      "position": [
+        189.2,
+        -13.42,
+        -58.6
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        189.2,
+        58.6,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ENTRY_C01": {
+      "name": "ENTRY_C01",
+      "area": "A2",
+      "category": "marker",
+      "position": [
+        115.69,
+        -13.92,
+        -3.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        115.69,
+        3.38,
+        -13.92
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "FOG_GATE_C05": {
+      "name": "FOG_GATE_C05",
+      "area": "A2",
+      "category": "fog_gate",
+      "position": [
+        219.69,
+        -12.42,
+        -3.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        219.69,
+        3.38,
+        -12.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "GATE_S2": {
+      "name": "GATE_S2",
+      "area": "A2",
+      "category": "gate",
+      "position": [
+        153.38,
+        -13.42,
+        56.62
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        153.38,
+        -56.62,
+        -13.42
+      ],
+      "properties": {
+        "pivot": "hinge",
+        "area": "A2"
+      }
+    },
+    "HORDE_ZONE_C02_1": {
+      "name": "HORDE_ZONE_C02_1",
+      "area": "A2",
+      "category": "horde_zone",
+      "position": [
+        123.69,
+        -13.92,
+        -3.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        123.69,
+        3.38,
+        -13.92
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "HORDE_ZONE_C02_2": {
+      "name": "HORDE_ZONE_C02_2",
+      "area": "A2",
+      "category": "horde_zone",
+      "position": [
+        156.69,
+        -13.42,
+        -3.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        156.69,
+        3.38,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "HORDE_ZONE_C02_3": {
+      "name": "HORDE_ZONE_C02_3",
+      "area": "A2",
+      "category": "horde_zone",
+      "position": [
+        184.6,
+        -13.42,
+        -56.6
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        184.6,
+        56.6,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "ITEM_C02_01": {
+      "name": "ITEM_C02_01",
+      "area": "A2",
+      "category": "item",
+      "position": [
+        145.69,
+        -13.5867,
+        21.62
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        145.69,
+        -21.62,
+        -13.5867
+      ],
+      "properties": {
+        "area": "A2",
+        "role": "south_street_reward"
+      }
+    },
+    "LEVER_F": {
+      "name": "LEVER_F",
+      "area": "A2",
+      "category": "lever",
+      "position": [
+        153.07,
+        -12.69,
+        54.82
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        153.07,
+        -54.82,
+        -12.69
+      ],
+      "properties": {
+        "target": "GATE_S2",
+        "area": "A2"
+      }
+    },
+    "MARKER_GATE_G1": {
+      "name": "MARKER_GATE_G1",
+      "area": "A2",
+      "category": "gate",
+      "position": [
+        235.69,
+        -12.42,
+        11.8
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        235.69,
+        -11.8,
+        -12.42
+      ],
+      "properties": {
+        "area": "A2",
+        "mechanism": "vertical_lift",
+        "lift_travel_m": 3.7,
+        "opened_by": "BOSS_GERON_DEFEAT"
+      }
+    },
+    "MEMORY_C02_01": {
+      "name": "MEMORY_C02_01",
+      "area": "A2",
+      "category": "memory",
+      "position": [
+        171.69,
+        -13.42,
+        -6.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        171.69,
+        6.38,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "role": "market_plaza_memory"
+      }
+    },
+    "REST_MEMORY_ECHO_C05": {
+      "name": "REST_MEMORY_ECHO_C05",
+      "area": "A2",
+      "category": "rest",
+      "position": [
+        240.39,
+        -12.42,
+        -9.48
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        240.39,
+        9.48,
+        -12.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "SEAM_F05_C01": {
+      "name": "SEAM_F05_C01",
+      "area": "A2",
+      "category": "seam",
+      "position": [
+        115.69,
+        -13.92,
+        -3.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        115.69,
+        3.38,
+        -13.92
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "SEAM_S2_F05": {
+      "name": "SEAM_S2_F05",
+      "area": "A2",
+      "category": "seam",
+      "position": [
+        155.69,
+        -13.42,
+        57.77
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        155.69,
+        -57.77,
+        -13.42
+      ],
+      "properties": {
+        "destination": "F05 Forest Camp",
+        "area": "A2"
+      }
+    },
+    "SENSOR_C05_GERON": {
+      "name": "SENSOR_C05_GERON",
+      "area": "A2",
+      "category": "sensor",
+      "position": [
+        230.19,
+        -12.42,
+        -3.53
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        230.19,
+        3.53,
+        -12.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "SENSOR_C06": {
+      "name": "SENSOR_C06",
+      "area": "A2",
+      "category": "sensor",
+      "position": [
+        235.69,
+        -12.42,
+        10.72
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        235.69,
+        -10.72,
+        -12.42
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "SENSOR_SEAM_C01": {
+      "name": "SENSOR_SEAM_C01",
+      "area": "A2",
+      "category": "seam",
+      "position": [
+        115.6875,
+        -13.9232,
+        -3.375
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        115.6875,
+        3.375,
+        -13.9232
+      ],
+      "properties": {
+        "type": "area_seam",
+        "target": "C01_OuterGate",
+        "z": 0.0
+      }
+    },
+    "SENSOR_SEAM_C02": {
+      "name": "SENSOR_SEAM_C02",
+      "area": "A2",
+      "category": "seam",
+      "position": [
+        155.69,
+        -13.4712,
+        61.2
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        155.69,
+        -61.2,
+        -13.4712
+      ],
+      "properties": {
+        "type": "area_seam",
+        "target": "C02_Postern",
+        "z": 0.0,
+        "note": "dipindah ke luar postern S2 (merge A1+A2)"
+      }
+    },
+    "WATER_C05_FOUNTAIN": {
+      "name": "WATER_C05_FOUNTAIN",
+      "area": "A2",
+      "category": "water",
+      "position": [
+        235.69,
+        -11.7256,
+        -3.88
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        235.69,
+        3.88,
+        -11.7256
+      ],
+      "properties": {
+        "inner_radius_m": 2.187,
+        "shape": "octagonal",
+        "runtime": "water surface",
+        "area": "A2"
+      }
+    },
+    "BOSS_KING": {
+      "name": "BOSS_KING",
+      "area": "A3",
+      "category": "boss",
+      "position": [
+        222.06,
+        -52.39,
+        -132.94
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        222.06,
+        132.94,
+        -52.39
+      ],
+      "properties": {
+        "area": "A3",
+        "marker_type": "boss_encounter"
+      }
+    },
+    "ENEMY_ELITE_L09_01": {
+      "name": "ENEMY_ELITE_L09_01",
+      "area": "A3",
+      "category": "enemy_elite",
+      "position": [
+        226.4,
+        -52.5,
+        -72.2
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        226.4,
+        72.2,
+        -52.5
+      ],
+      "properties": {
+        "marker_type": "enemy_elite",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L06_01": {
+      "name": "ENEMY_STD_L06_01",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        238.79,
+        -51.952,
+        -19.41
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        238.79,
+        19.41,
+        -51.952
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L06_02": {
+      "name": "ENEMY_STD_L06_02",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        231.19,
+        -51.952,
+        -30.91
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        231.19,
+        30.91,
+        -51.952
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L06_L08_01": {
+      "name": "ENEMY_STD_L06_L08_01",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        232.99,
+        -52.0,
+        -44.63
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        232.99,
+        44.63,
+        -52.0
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L06_L08_02": {
+      "name": "ENEMY_STD_L06_L08_02",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        229.89,
+        -52.0,
+        -50.13
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        229.89,
+        50.13,
+        -52.0
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L08_01": {
+      "name": "ENEMY_STD_L08_01",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        255.19,
+        -52.5,
+        -65.16
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        255.19,
+        65.16,
+        -52.5
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L08_02": {
+      "name": "ENEMY_STD_L08_02",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        252.69,
+        -52.5,
+        -71.16
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        252.69,
+        71.16,
+        -52.5
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L09_01": {
+      "name": "ENEMY_STD_L09_01",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        226.54,
+        -52.5,
+        -59.91
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        226.54,
+        59.91,
+        -52.5
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "ENEMY_STD_L09_02": {
+      "name": "ENEMY_STD_L09_02",
+      "area": "A3",
+      "category": "enemy_standard",
+      "position": [
+        226.54,
+        -52.5,
+        -66.91
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        226.54,
+        66.91,
+        -52.5
+      ],
+      "properties": {
+        "marker_type": "enemy_encounter",
+        "area": "A3"
+      }
+    },
+    "FOG_GATE_G4": {
+      "name": "FOG_GATE_G4",
+      "area": "A3",
+      "category": "fog_gate",
+      "position": [
+        222.06,
+        -52.0,
+        -108.25
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        222.06,
+        108.25,
+        -52.0
+      ],
+      "properties": {
+        "marker_type": "fog_gate_placeholder",
+        "area": "A3"
+      }
+    },
+    "GATE_G3_RELATION_L07": {
+      "name": "GATE_G3_RELATION_L07",
+      "area": "A3",
+      "category": "gate",
+      "position": [
+        231.49,
+        -52.0,
+        -38.21
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        231.49,
+        38.21,
+        -52.0
+      ],
+      "properties": {
+        "marker_type": "puzzle_gate",
+        "area": "A3"
+      }
+    },
+    "INTERACT_T03_FINAL_CHOICE": {
+      "name": "INTERACT_T03_FINAL_CHOICE",
+      "area": "A3",
+      "category": "interact",
+      "position": [
+        222.06,
+        -52.4,
+        -127.49
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        222.06,
+        127.49,
+        -52.4
+      ],
+      "properties": {
+        "marker_type": "final_interaction",
+        "area": "A3"
+      }
+    },
+    "LIFT_ARRIVAL_L04": {
+      "name": "LIFT_ARRIVAL_L04",
+      "area": "A3",
+      "category": "lift",
+      "position": [
+        235.69,
+        -50.0,
+        40.87
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        235.69,
+        -40.87,
+        -50.0
+      ],
+      "properties": {
+        "marker_type": "lift_arrival",
+        "area": "A3"
+      }
+    },
+    "LIFT_L03_L04": {
+      "name": "LIFT_L03_L04",
+      "area": "A3",
+      "category": "lift",
+      "position": [
+        235.69,
+        -17.92,
+        40.87
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        235.69,
+        -40.87,
+        -17.92
+      ],
+      "properties": {
+        "travel_m": 32.08,
+        "area": "A2",
+        "top_z": -17.92,
+        "bottom_z": -50.0,
+        "travel_vec": "<bpy id property array [3]>"
+      },
+      "topPosition": [
+        235.69,
+        -17.92,
+        40.87
+      ],
+      "bottomPosition": [
+        235.69,
+        -50.0,
+        40.87
+      ],
+      "travelDistance": 32.08
+    },
+    "MARKER_GATE_G3": {
+      "name": "MARKER_GATE_G3",
+      "area": "A3",
+      "category": "gate",
+      "position": [
+        231.49,
+        -52.0,
+        -38.21
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        231.49,
+        38.21,
+        -52.0
+      ],
+      "properties": {
+        "engine_name": "GATE_G3",
+        "area": "A3"
+      }
+    },
+    "MARKER_GATE_G4": {
+      "name": "MARKER_GATE_G4",
+      "area": "A3",
+      "category": "gate",
+      "position": [
+        222.06,
+        -52.0,
+        -108.25
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        222.06,
+        108.25,
+        -52.0
+      ],
+      "properties": {
+        "engine_name": "GATE_G4",
+        "area": "A3"
+      }
+    },
+    "MARKER_GATE_S3": {
+      "name": "MARKER_GATE_S3",
+      "area": "A3",
+      "category": "gate",
+      "position": [
+        242.76,
+        -50.02,
+        36.96
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        242.76,
+        -36.96,
+        -50.02
+      ],
+      "properties": {
+        "engine_name": "GATE_S3",
+        "area": "A3"
+      }
+    },
+    "MARKER_GATE_S4": {
+      "name": "MARKER_GATE_S4",
+      "area": "A3",
+      "category": "gate",
+      "position": [
+        216.69,
+        -52.0,
+        -24.33
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        216.69,
+        24.33,
+        -52.0
+      ],
+      "properties": {
+        "engine_name": "GATE_S4",
+        "area": "A3"
+      }
+    },
+    "MARKER_LEVER_A": {
+      "name": "MARKER_LEVER_A",
+      "area": "A3",
+      "category": "lever",
+      "position": [
+        234.34,
+        -50.0,
+        37.52
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        234.34,
+        -37.52,
+        -50.0
+      ],
+      "properties": {
+        "engine_name": "LEVER_A",
+        "area": "A3"
+      }
+    },
+    "MARKER_LEVER_B": {
+      "name": "MARKER_LEVER_B",
+      "area": "A3",
+      "category": "lever",
+      "position": [
+        255.8,
+        -52.5,
+        -18.2
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        255.8,
+        18.2,
+        -52.5
+      ],
+      "properties": {
+        "engine_name": "LEVER_B",
+        "area": "A3"
+      }
+    },
+    "MARKER_LEVER_C": {
+      "name": "MARKER_LEVER_C",
+      "area": "A3",
+      "category": "lever",
+      "position": [
+        264.95,
+        -52.5,
+        -34.45
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        264.95,
+        34.45,
+        -52.5
+      ],
+      "properties": {
+        "engine_name": "LEVER_C",
+        "area": "A3"
+      }
+    },
+    "MARKER_LEVER_D": {
+      "name": "MARKER_LEVER_D",
+      "area": "A3",
+      "category": "lever",
+      "position": [
+        218.27,
+        -51.5,
+        -75.79
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        218.27,
+        75.79,
+        -51.5
+      ],
+      "properties": {
+        "engine_name": "LEVER_D",
+        "area": "A3"
+      }
+    },
+    "MEMORY_ECHO_L06": {
+      "name": "MEMORY_ECHO_L06",
+      "area": "A3",
+      "category": "memory",
+      "position": [
+        233.19,
+        -51.952,
+        -24.41
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        233.19,
+        24.41,
+        -51.952
+      ],
+      "properties": {
+        "marker_type": "memory",
+        "area": "A3"
+      }
+    },
+    "REST_MEMORY_ECHO_L05": {
+      "name": "REST_MEMORY_ECHO_L05",
+      "area": "A3",
+      "category": "rest",
+      "position": [
+        235.69,
+        -52.005,
+        8.17
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        235.69,
+        -8.17,
+        -52.005
+      ],
+      "properties": {
+        "marker_type": "safe_rest",
+        "area": "A3",
+        "blueprint": "L05 safe rest"
+      }
+    },
+    "S3_SIGHTLINE_L04_L05": {
+      "name": "S3_SIGHTLINE_L04_L05",
+      "area": "A3",
+      "category": "relation",
+      "position": [
+        235.72,
+        -48.35,
+        17.37
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        235.72,
+        -17.37,
+        -48.35
+      ],
+      "properties": {
+        "marker_type": "sightline",
+        "area": "A3"
+      }
+    },
+    "S4_RELATION_L09": {
+      "name": "S4_RELATION_L09",
+      "area": "A3",
+      "category": "relation",
+      "position": [
+        216.11,
+        -51.5,
+        -72.93
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        216.11,
+        72.93,
+        -51.5
+      ],
+      "properties": {
+        "marker_type": "archive_gate",
+        "area": "A3",
+        "target": "GATE_S4"
+      }
+    },
+    "SAFE_ZONE_L05_REST": {
+      "name": "SAFE_ZONE_L05_REST",
+      "area": "A3",
+      "category": "safe_zone",
+      "position": [
+        235.69,
+        -52.005,
+        8.17
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        235.69,
+        -8.17,
+        -52.005
+      ],
+      "properties": {
+        "nav_exclude_ai": true,
+        "marker_type": "safe_zone",
+        "area": "A3",
+        "room": "L05_GuardHall",
+        "note": "safe rest hall - navmesh kept continuous, AI spawn excluded"
+      }
+    },
+    "SEAM_L04": {
+      "name": "SEAM_L04",
+      "area": "A3",
+      "category": "seam",
+      "position": [
+        235.69,
+        -50.0,
+        40.87
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        235.69,
+        -40.87,
+        -50.0
+      ],
+      "properties": {
+        "area": "A2"
+      }
+    },
+    "SENSOR_L08_01": {
+      "name": "SENSOR_L08_01",
+      "area": "A3",
+      "category": "sensor",
+      "position": [
+        247.99,
+        -51.3,
+        -64.06
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        247.99,
+        64.06,
+        -51.3
+      ],
+      "properties": {
+        "marker_type": "sensor",
+        "area": "A3"
+      }
+    },
+    "SENSOR_L10_01": {
+      "name": "SENSOR_L10_01",
+      "area": "A3",
+      "category": "sensor",
+      "position": [
+        222.06,
+        -52.0,
+        -99.66
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        222.06,
+        99.66,
+        -52.0
+      ],
+      "properties": {
+        "marker_type": "sensor",
+        "area": "A3"
+      }
+    },
+    "SPAWN_PLAYER_A3_DEBUG": {
+      "name": "SPAWN_PLAYER_A3_DEBUG",
+      "area": "A3",
+      "category": "spawn",
+      "position": [
+        235.69,
+        -50.0,
+        40.87
+      ],
+      "rotationY": 1.5708,
+      "blenderPosition": [
+        235.69,
+        -40.87,
+        -50.0
+      ],
+      "properties": {
+        "area": "A3"
+      }
+    }
+  }
+}
