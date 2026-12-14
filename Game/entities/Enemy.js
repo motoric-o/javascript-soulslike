@@ -163,8 +163,20 @@ export default class Enemy extends Character {
         }
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
-        if (attacker && typeof attacker.releaseSoul === "function") {
-            attacker.releaseSoul(this.config.soulsReward ?? 1);
+        if (attacker) {
+            if (this.config.isBoss && typeof attacker.releaseSoul === "function") {
+                attacker.releaseSoul(this.config.soulsReward ?? 1);
+            }
+            if (typeof attacker.addMemories === "function") {
+                attacker.addMemories(this.config.memoriesReward ?? 150);
+            }
+            if (Array.isArray(this.config.drops) && attacker.inventory) {
+                for (const drop of this.config.drops) {
+                    if (Math.random() <= (drop.chance ?? 1.0)) {
+                        attacker.inventory.addItem(drop.itemId, drop.qty ?? 1);
+                    }
+                }
+            }
         }
     }
 

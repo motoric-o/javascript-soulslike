@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt: create InventoryPanel with category tabs, item list, detail pane, and Use/Equip action modal
  */
+import { game, INPUT_CONTEXTS } from "../../scripts/Game.js";
 import MenuNavigator from "./MenuNavigator.js";
 
 const CATEGORIES = [
@@ -8,6 +9,7 @@ const CATEGORIES = [
     { id: "weapon", label: "Weapons" },
     { id: "shield", label: "Shields" },
     { id: "consumable", label: "Consumables" },
+    { id: "loot", label: "Materials" },
     { id: "key", label: "Key Items" },
 ];
 
@@ -84,8 +86,6 @@ export default class InventoryPanel {
             listEl.appendChild(row);
             return {
                 el: row,
-                onLeft: () => cycleCategory(-1),
-                onRight: () => cycleCategory(1),
                 onFocus: () => showDetail(entry),
                 onConfirm: () => this.openActionModal(entry, item),
             };
@@ -161,6 +161,17 @@ export default class InventoryPanel {
         if (this.modalNav) {
             this.modalNav.update();
         } else {
+            const input = game?.Input;
+            if (input?.isActionPressed("uiLeft", INPUT_CONTEXTS.MENU)) {
+                this.categoryIdx = (this.categoryIdx - 1 + CATEGORIES.length) % CATEGORIES.length;
+                this.render();
+                return;
+            }
+            if (input?.isActionPressed("uiRight", INPUT_CONTEXTS.MENU)) {
+                this.categoryIdx = (this.categoryIdx + 1) % CATEGORIES.length;
+                this.render();
+                return;
+            }
             this.navigator.update();
         }
     }

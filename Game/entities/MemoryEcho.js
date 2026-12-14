@@ -250,11 +250,13 @@ export default class MemoryEcho {
         }
         player.model.setRotation(0, yaw, 0);
         player.model.stopAllOverlays(0.08);
+        player.invulnerable = true;
         player.setActState(ACT_STATES.IDLE);
         player.setState(PLAYER_STATES.BONFIRE_REST);
         this._setEquippedHandMeshesVisible(player, false);
         player.model.playOnce("Pray", 0.18, () => {
             this._praying = false;
+            player.invulnerable = false;
             this._setEquippedHandMeshesVisible(player, true);
             if (player.state === PLAYER_STATES.BONFIRE_REST) {
                 player.setState(STATES.IDLE);

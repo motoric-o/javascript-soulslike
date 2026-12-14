@@ -22,6 +22,7 @@ export default class EquipableItem extends Item {
         this.level = data.level ?? 0;
         this.maxLevel = data.maxLevel ?? 5;
         this.upgradeStep = data.upgradeStep ?? 0;
+        this.upgradeCosts = data.upgradeCosts ?? null;
 
         this.hitbox = data.hitbox ?? null;
         this.parry = data.parry ?? null;
@@ -48,24 +49,24 @@ export default class EquipableItem extends Item {
         return this.level > 0 ? `${this.name} +${this.level}` : this.name;
     }
 
-    getAttack() {
-        return this.baseAttack > 0 ? this.baseAttack + this.level * this.upgradeStep : 0;
+    getAttack(level = this.level) {
+        return this.baseAttack > 0 ? Math.round(this.baseAttack * (1 + level * this.upgradeStep)) : 0;
     }
 
-    getDefense() {
-        return this.baseDefense > 0 ? this.baseDefense + this.level * this.upgradeStep : 0;
+    getDefense(level = this.level) {
+        return this.baseDefense > 0 ? Math.round(this.baseDefense * (1 + level * this.upgradeStep)) : 0;
     }
 
     getDamageReduction() {
         return Math.max(0, Math.min(1, this.damageReduction));
     }
 
-    getStability() {
-        return this.stability > 0 ? Math.round(this.stability + this.level * this.stabilityUpgradeStep) : 0;
+    getStability(level = this.level) {
+        return this.stability > 0 ? Math.round(this.stability + level * this.stabilityUpgradeStep) : 0;
     }
 
-    getPoiseDamage() {
-        return this.basePoiseDamage > 0 ? this.basePoiseDamage + this.level * (this.upgradeStep * 0.5) : 0;
+    getPoiseDamage(level = this.level) {
+        return this.basePoiseDamage > 0 ? Math.round(this.basePoiseDamage * (1 + level * (this.upgradeStep * 0.5))) : 0;
     }
 
     getCriticalMultiplier() {
@@ -73,7 +74,35 @@ export default class EquipableItem extends Item {
     }
 
     canUpgrade() {
-        return this.level < this.maxLevel;
+        return this.category === "weapon" && this.level < this.maxLevel;
+    }
+
+    getUpgradeCost(targetLevel = this.level + 1) {
+        if (targetLevel > this.maxLevel) return null;
+        if (Array.isArray(this.upgradeCosts) && this.upgradeCosts[targetLevel - 1]) {
+            return this.upgradeCosts[targetLevel - 1];
+        }
+        const defaultMemories = [100, 200, 350, 500, 800];
+        const defaultShards = [1, 2, 3, 4, 6];
+        const idx = Math.max(0, Math.min(defaultMemories.length - 1, targetLevel - 1));
+        return {
+            memories: defaultMemories[idx],
+            materialId: "memory_shard",
+            materialQty: defaultShards[idx],
+        };
+    }
+
+    getNextLevelPreview() {
+        if (!this.canUpgrade()) return null;
+        const nextLevel = this.level + 1;
+        return {
+            nextLevel,
+            attack: this.getAttack(nextLevel),
+            defense: this.getDefense(nextLevel),
+            poiseDamage: this.getPoiseDamage(nextLevel),
+            stability: this.getStability(nextLevel),
+            cost: this.getUpgradeCost(nextLevel),
+        };
     }
 
     upgrade() {

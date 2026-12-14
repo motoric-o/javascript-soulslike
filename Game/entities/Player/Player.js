@@ -37,6 +37,7 @@ export default class Player extends Character {
          * prompt: add releasedSouls counter, starter inventory, and equipment slots for HUD and DS1 menus
          */
         this.releasedSouls = 0;
+        this.memories = 250;
         this.isTwoHanding = false;
         this.inventory = new Inventory(this);
         this.inventory.addItem("iron_shortsword", 1);
@@ -44,6 +45,7 @@ export default class Player extends Character {
         this.inventory.addItem("wooden_buckler", 1);
         this.inventory.addItem("heater_shield", 1);
         this.inventory.addItem("eucalyptus_flask", 5);
+        this.inventory.addItem("memory_shard", 3);
         this.inventory.addItem("ashen_emblem", 1);
 
         this.inventory.equip("rightHand", "iron_shortsword");
@@ -63,6 +65,21 @@ export default class Player extends Character {
         this.releasedSouls += count;
         game?.Event?.fire("player:soulsChanged", this.releasedSouls);
         return this.releasedSouls;
+    }
+
+    addMemories(amount = 0) {
+        if (amount <= 0) return this.memories;
+        this.memories += Math.round(amount);
+        game?.Event?.fire("player:memoriesChanged", this.memories);
+        return this.memories;
+    }
+
+    spendMemories(amount = 0) {
+        const cost = Math.max(0, Math.round(amount));
+        if (this.memories < cost) return false;
+        this.memories -= cost;
+        game?.Event?.fire("player:memoriesChanged", this.memories);
+        return true;
     }
 
     getCombatStats() {

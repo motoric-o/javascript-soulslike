@@ -5,6 +5,7 @@ import wooden_buckler from "./shields/wooden_buckler.js";
 import heater_shield from "./shields/heater_shield.js";
 import eucalyptus_flask from "./consumables/eucalyptus_flask.js";
 import ashen_emblem from "./keys/ashen_emblem.js";
+import memory_shard from "./loots/memory_shard.js";
 
 export const ITEM_FACTORIES = {
     // Weapons
@@ -17,6 +18,9 @@ export const ITEM_FACTORIES = {
 
     // Consumables
     eucalyptus_flask,
+
+    // Materials / Loots
+    memory_shard,
 
     // Key Items
     ashen_emblem,

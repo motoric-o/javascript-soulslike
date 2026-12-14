@@ -22,7 +22,10 @@ export default {
         poiseRegenDelay: 2.5,
     },
 
-    soulsReward: 1,
+    isBoss: false,
+    soulsReward: 0,
+    memoriesReward: 150,
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 1.0 }],
     respawnDelay: 0, // Respawns on Bonfire rest or Player death/respawn
 
     ai: {

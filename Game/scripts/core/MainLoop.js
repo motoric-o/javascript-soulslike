@@ -5,6 +5,7 @@ import playerConfig from "../../config/player/config.json";
 import Player from "../../entities/Player/Player.js";
 import { STATES } from "../../entities/Character.js";
 import MemoryEcho from "../../entities/MemoryEcho.js";
+import BlacksmithNPC from "../../entities/BlacksmithNPC.js";
 import Enemy from "../../entities/Enemy.js";
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import { createTargetDummy } from "../../entities/TargetDummy.js";
@@ -13,6 +14,7 @@ import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
+import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
 import { Vector3 } from "../../../Engine/Util/Math.js";
@@ -25,6 +27,7 @@ export let playerHUD = null;
 export let enemyHPBar = null;
 export let screenBanner = null;
 export let systemMenu = null;
+export let reinforceUI = null;
 export let cameraController = null;
 export let activeScene = null;
 
@@ -60,16 +63,19 @@ function cleanupActiveLoop() {
     enemyHPBar?.destroy?.();
     screenBanner?.destroy?.();
     systemMenu?.destroy?.();
+    reinforceUI?.destroy?.();
     playerHUD = null;
     enemyHPBar = null;
     screenBanner = null;
     systemMenu = null;
+    reinforceUI = null;
 }
 
 export async function startMainLoop(sceneName = "greybox", options = {}) {
     const prevSnapshot = player ? {
         inventory: player.inventory?.toJSON?.() ?? null,
         releasedSouls: player.releasedSouls ?? 0,
+        memories: player.memories ?? 250,
         isTwoHanding: Boolean(player.isTwoHanding),
     } : null;
 
@@ -102,6 +108,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     playerHUD = null;
     screenBanner = new ScreenBanner();
+    reinforceUI = new WeaponReinforceUI();
+    let blacksmithNpc = null;
 
     if (sceneName === "world") {
         await MemoryEcho.spawn(
@@ -121,6 +129,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             markerPos("REST_MEMORY_ECHO_L05", Vector3(235.69, -52.005, 8.17)),
             screenBanner,
             { id: "rest_l05", name: "Guard Hall Rest (L05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated) }
+        );
+        blacksmithNpc = await BlacksmithNPC.spawn(
+            scene,
+            markerPos("INTERACT_UPGRADE_BOOTH", Vector3(8.375, 0, -16.5)),
+            screenBanner,
+            reinforceUI,
+            { interactRadius: 2.6, yaw: -Math.PI * 0.25 }
         );
     } else {
         await MemoryEcho.spawn(
@@ -145,6 +160,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     if (prevSnapshot) {
         if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
         player.releasedSouls = prevSnapshot.releasedSouls;
+        player.memories = prevSnapshot.memories;
         if (prevSnapshot.isTwoHanding) player.setTwoHanding(true);
     }
     const primaryEcho = arrivalEcho ?? scene.memoryEchoes?.[0] ?? null;
@@ -180,6 +196,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
         screenBanner?.update(dt);
         systemMenu?.update(dt);
+        reinforceUI?.update(dt);
         if (game.hitstopTimer > 0) {
             game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
             return;
@@ -192,6 +209,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player);
         }
+        blacksmithNpc?.update(dt, player);
 
         // Souls-like "YOU DIED" -> fade to black -> Memory Echo respawn & full enemy reset
         if (player.state === STATES.DEAD) {
@@ -230,6 +248,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const echo of scene.memoryEchoes ?? []) {
             echo.updateHeadLookAt(dt, player);
         }
+        blacksmithNpc?.updateHeadLookAt(dt, player);
         player.controls.updateHeadLookAt(dt);
         player.controls.updateSwordCarryPose(dt);
         HurtboxRegistry.updateDebug(dt);
