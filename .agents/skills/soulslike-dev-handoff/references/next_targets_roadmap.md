@@ -4,11 +4,8 @@ Prioritized roadmap derived from unimplemented markers in `public/models/map/mar
 
 ---
 
-## Milestone 1 — Bugfix & Stability Pass
-Resolve **P0** and **P1** items in [known_issues_and_fixes.md](./known_issues_and_fixes.md) first:
-- Disable dead enemy Rapier colliders (`Enemy.die()` / `resetToSpawn()`).
-- Fix `Engine/Util/ThreeHelpers.js` (`disposeObject`, `worldToScreen`, `screenToWorld`).
-- Add void kill plane (`y < -95`), player-following directional shadow frustum, `RETURN_HOME` leash behavior, rest i-frames, scene GPU disposal, and loot-drop HUD toast.
+## Milestone 1 — Bugfix & Stability Pass (COMPLETE)
+Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` greybox), `RETURN_HOME` leash behaviour, rest i-frames, enemy death animation, loot orbs and pick-up popup, forest foliage cutouts, player-following shadows with underground dimming, scene GPU disposal and bundle splitting. See [known_issues_and_fixes.md](./known_issues_and_fixes.md) for what is still open.
 
 ---
 

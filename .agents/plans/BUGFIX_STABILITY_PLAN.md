@@ -1,6 +1,6 @@
 # Bugfix and Stability Plan
 
-- **Status:** IN PROGRESS
+- **Status:** DONE
 - **Target:** Roadmap Milestone 1
 - **Written against:** `feat/upgrades-and-group-ai` at `a4c7691`
 - **Issues file:** `.agents/issues/BUGFIX_STABILITY_ISSUES.md` (create only when escalating)
@@ -12,7 +12,7 @@
 | 3 | Enemy death animation and loot notification | No | DONE |
 | 4A | Forest FPS drops and see-through leaves | No | DONE |
 | 4B | Striped terrain and shadows that follow the player | No | DONE |
-| 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | IN REVIEW |
+| 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | DONE |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase. 4A and 4B count as separate phases.
 
@@ -705,7 +705,7 @@ In-game:
 
 # Phase 5: Scene cleanup, helpers and bundle
 
-**Status:** IN REVIEW
+**Status:** DONE
 
 **Files:** `Engine/Util/ThreeHelpers.js`, new `Game/scripts/core/SceneCleanup.js`, `Game/scripts/core/MainLoop.js`, new `vite.config.mjs`
 
@@ -854,7 +854,7 @@ Verified: this setup builds into `rapier` (4.3 MB), `three` (0.7 MB) and `index`
 ### Phase 5 checks
 
 - [x] `npx vite build` exits with code 0 and **no warnings**.
-- [ ] The dev server still starts with `npx vite`. (user to check)
+- [x] The dev server still starts with `npx vite`.
 
 In-game:
 
