@@ -14,6 +14,7 @@ export const AI_STATES = Object.freeze({
     IDLE: "idle",
     CHASE: "chase",
     STRAFE: "strafe",
+    CIRCLE_WAIT: "circle_wait",
     ATTACK: "attack",
     RECOVER: "recover",
     STAGGER: "stagger",
@@ -38,6 +39,7 @@ export default class EnemyAI {
         );
 
         this.aiState = AI_STATES.IDLE;
+        this.coordinator = null;
         this.facingYaw = 0;
         this.leanPitch = 0;
         this.leanRoll = 0;
@@ -115,7 +117,12 @@ export default class EnemyAI {
         return true;
     }
 
+    _hasAttackToken() {
+        return !this.coordinator || this.coordinator.hasAttackToken(this.enemy);
+    }
+
     reset() {
+        this.coordinator?.releaseToken(this.enemy, 0);
         this.aiState = AI_STATES.IDLE;
         this.facingYaw = 0;
         this.leanPitch = 0;
@@ -141,6 +148,7 @@ export default class EnemyAI {
     triggerStagger(duration = 0.45) {
         if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED) return;
         this._cancelAttack();
+        this.coordinator?.releaseToken(this.enemy, 1.0);
         this.aiState = AI_STATES.STAGGER;
         this.stateTimer = duration;
         this.enemy.setState(STATES.STAGGER);
@@ -150,6 +158,7 @@ export default class EnemyAI {
     triggerStunned(duration = 2.3) {
         if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM) return;
         this._cancelAttack();
+        this.coordinator?.releaseToken(this.enemy, 1.8);
         this.aiState = AI_STATES.STUNNED;
         this.stateTimer = duration;
         this.enemy.setState(STATES.STUNNED);
@@ -164,6 +173,7 @@ export default class EnemyAI {
     beginCriticalVictim(duration = 1.35, alignYaw = null) {
         if (this.enemy.state === STATES.DEAD) return;
         this._cancelAttack();
+        this.coordinator?.releaseToken(this.enemy, 2.0);
         this.knockback.set(0, 0, 0);
         this.aiState = AI_STATES.CRITICAL_VICTIM;
         this.stateTimer = duration;
@@ -372,7 +382,9 @@ export default class EnemyAI {
             this.stateTimer -= dt;
             this._rotateToward(targetYaw, dt);
             if (this.stateTimer <= 0) {
-                if (this._needsStaminaRecovery() || dist <= this.aiCfg.strafeRange) {
+                if (!this._hasAttackToken()) {
+                    this.aiState = AI_STATES.CIRCLE_WAIT;
+                } else if (this._needsStaminaRecovery() || dist <= this.aiCfg.strafeRange) {
                     this._enterStrafe();
                 } else {
                     this.aiState = AI_STATES.CHASE;
@@ -385,6 +397,7 @@ export default class EnemyAI {
 
         // Leash back to IDLE if player leaves range
         if (this.aiState !== AI_STATES.IDLE && dist > this.aiCfg.leashRange) {
+            this.coordinator?.releaseToken(this.enemy, 0);
             this.aiState = AI_STATES.IDLE;
             this.enemy.setState(STATES.IDLE);
             this._playIdle(0.2);
@@ -395,7 +408,9 @@ export default class EnemyAI {
         // IDLE -> aggro check
         if (this.aiState === AI_STATES.IDLE) {
             if (dist <= this.aiCfg.aggroRange && this._hasLineOfSight(enemyPos, playerPos, player.model)) {
-                if (this._needsStaminaRecovery()) {
+                if (!this._hasAttackToken()) {
+                    this.aiState = AI_STATES.CIRCLE_WAIT;
+                } else if (this._needsStaminaRecovery()) {
                     this._enterStrafe();
                 } else {
                     this.aiState = AI_STATES.CHASE;
@@ -406,6 +421,61 @@ export default class EnemyAI {
             }
             this._applyPhysics(dt, vel);
             return;
+        }
+
+        // CIRCLE_WAIT: non-token aggro'd enemy orbits assigned outer-ring slot until granted an attack token
+        if (this.aiState === AI_STATES.CIRCLE_WAIT) {
+            if (this._needsStaminaRecovery() && this.staminaResetTimer <= 0) {
+                this.staminaResetTimer = this.aiCfg.staminaResetDelay ?? 2.5;
+            }
+            if (this._hasAttackToken() && !this._needsStaminaRecovery()) {
+                this.aiState = AI_STATES.CHASE;
+            } else {
+                const slot = this.coordinator?.getOuterRingSlot(this.enemy, playerPos);
+                const toSlotX = slot ? slot.x - enemyPos.x : 0;
+                const toSlotZ = slot ? slot.z - enemyPos.z : 0;
+                const slotDist = Math.hypot(toSlotX, toSlotZ);
+
+                const walkSpeed = (this.aiCfg.walkSpeed ?? 2.1) * 0.92;
+                if (slotDist > 0.65) {
+                    vel.x = (toSlotX / slotDist) * walkSpeed;
+                    vel.z = (toSlotZ / slotDist) * walkSpeed;
+                } else {
+                    // Gentle tangential orbit at outer ring
+                    const invD = dist > 0.001 ? 1 / dist : 0;
+                    const fwdX = toPlayerX * invD;
+                    const fwdZ = toPlayerZ * invD;
+                    vel.x = -fwdZ * this.strafeDir * walkSpeed * 0.55;
+                    vel.z = fwdX * this.strafeDir * walkSpeed * 0.55;
+                }
+
+                const hasVel = vel.x * vel.x + vel.z * vel.z > 0.02;
+                if (hasVel) {
+                    if (this.behavior.enableBodyLean !== false) {
+                        const moveYaw = Math.atan2(vel.x, vel.z);
+                        const relAngle = Math.atan2(Math.sin(moveYaw - targetYaw), Math.cos(moveYaw - targetYaw));
+                        const clampedRel = Math.max(-Math.PI * 0.35, Math.min(Math.PI * 0.35, relAngle));
+                        this._rotateToward(
+                            targetYaw + clampedRel * 0.45,
+                            dt,
+                            null,
+                            Math.cos(relAngle) * 0.08,
+                            -Math.sin(relAngle) * 0.12
+                        );
+                    } else {
+                        this._rotateToward(targetYaw, dt, null, 0, 0);
+                    }
+                    this.enemy.setState(STATES.WALK);
+                    this._playWalk(0.18);
+                } else {
+                    this._rotateToward(targetYaw, dt, null, 0, 0);
+                    this.enemy.setState(STATES.IDLE);
+                    this._playIdle(0.18);
+                }
+
+                this._applyPhysics(dt, vel);
+                return;
+            }
         }
 
         // STRAFE: orbit & wait for stamina reset or cooldown (with locked-on body lean)
@@ -465,7 +535,9 @@ export default class EnemyAI {
                 this._playIdle(0.18);
             }
 
-            if (!this._needsStaminaRecovery()) {
+            if (!this._hasAttackToken()) {
+                this.aiState = AI_STATES.CIRCLE_WAIT;
+            } else if (!this._needsStaminaRecovery()) {
                 if (dist <= this.maxAttackRange && this.attackCooldownTimer <= 0) {
                     if (!this._startAttack(dist) && dist > this.aiCfg.attackRange) {
                         this.aiState = AI_STATES.CHASE;
@@ -484,7 +556,13 @@ export default class EnemyAI {
 
         // CHASE: advance while stamina allows
         if (this.aiState === AI_STATES.CHASE) {
+            if (!this._hasAttackToken()) {
+                this.aiState = AI_STATES.CIRCLE_WAIT;
+                this._applyPhysics(dt, vel);
+                return;
+            }
             if (this._needsStaminaRecovery()) {
+                this.coordinator?.releaseToken(this.enemy, 1.4);
                 this._enterStrafe();
                 this._applyPhysics(dt, vel);
                 return;
@@ -572,6 +650,7 @@ export default class EnemyAI {
 
         if (this.attackTimer >= (move.stateDuration ?? 1.0)) {
             this._cancelAttack();
+            this.coordinator?.releaseToken(this.enemy, 1.35);
             this.attackCooldownTimer = this.aiCfg.attackCooldown ?? 1.0;
             this.aiState = AI_STATES.RECOVER;
             this.stateTimer = this.behavior.recoverDuration ?? 0.35;
@@ -710,7 +789,7 @@ export default class EnemyAI {
 
         let desiredYaw = 0;
         if (
-            this.aiState === AI_STATES.STRAFE &&
+            (this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT) &&
             !this.enemy.isDead &&
             player &&
             player.state !== STATES.DEAD &&
@@ -755,8 +834,20 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const cc = this.enemy.cc;
 
-        const totalX = velocity.x + this.knockback.x;
-        const totalZ = velocity.z + this.knockback.z;
+        let sepX = 0;
+        let sepZ = 0;
+        if (
+            this.coordinator &&
+            this.aiState !== AI_STATES.CRITICAL_VICTIM &&
+            this.aiState !== AI_STATES.ATTACK
+        ) {
+            const sep = this.coordinator.getSeparationVector(this.enemy);
+            sepX = sep.x;
+            sepZ = sep.z;
+        }
+
+        const totalX = velocity.x + this.knockback.x + sepX;
+        const totalZ = velocity.z + this.knockback.z + sepZ;
         const decay = Math.exp(-6.0 * dt);
         this.knockback.multiplyScalar(decay);
 

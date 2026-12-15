@@ -7,6 +7,7 @@ import { STATES } from "../../entities/Character.js";
 import MemoryEcho from "../../entities/MemoryEcho.js";
 import BlacksmithNPC from "../../entities/BlacksmithNPC.js";
 import Enemy from "../../entities/Enemy.js";
+import EnemyGroupCoordinator from "../../entities/EnemyGroupCoordinator.js";
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
@@ -30,6 +31,7 @@ export let systemMenu = null;
 export let reinforceUI = null;
 export let cameraController = null;
 export let activeScene = null;
+export let enemyCoordinator = null;
 
 let _activeRenderCallback = null;
 let _canvasClickBound = false;
@@ -59,6 +61,8 @@ function cleanupActiveLoop() {
     for (const enemy of activeScene?.enemies ?? []) {
         if (enemy?.hurtboxRig) HurtboxRegistry.unregister(enemy.hurtboxRig);
     }
+    enemyCoordinator?.clear?.();
+    enemyCoordinator = null;
     playerHUD?.destroy?.();
     enemyHPBar?.destroy?.();
     screenBanner?.destroy?.();
@@ -167,11 +171,35 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     player.respawnPoint = primaryEcho ? primaryEcho.restPoint.clone() : spawnPos.clone();
 
     const dummyPos = sceneName === "world" ? Vector3(-3.5, 0.2, -7.0) : Vector3(-2.8, 0.2, -4.5);
-    const knightPos = sceneName === "world"
-        ? markerPos("ENEMY_STD_F05_1", Vector3(39.25, -4.2, -2.125), 0.35)
-        : Vector3(2.8, 0.2, -9.5);
     const targetDummy = await createTargetDummy(scene, dummyPos);
-    const hollowKnight = await Enemy.spawn(scene, knightPos, hollowKnightConfig);
+    enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
+
+    if (sceneName === "world") {
+        const worldEnemyMarkers = [
+            "ENEMY_STD_F05_1",
+            "ENEMY_STD_F05_2",
+            "ENEMY_STD_F05_3",
+            "ENEMY_STD_F05_4",
+            "ENEMY_STD_F05_5",
+            "ENEMY_ELITE_F05_1",
+        ];
+        let spawnedCount = 0;
+        for (const mName of worldEnemyMarkers) {
+            const m = scene.getMarker?.(mName);
+            if (!m?.position) continue;
+            const pos = Vector3(m.position[0], m.position[1] + 0.35, m.position[2]);
+            const enemy = await Enemy.spawn(scene, pos, hollowKnightConfig);
+            enemyCoordinator.register(enemy);
+            spawnedCount++;
+        }
+        if (spawnedCount === 0) {
+            const fallbackEnemy = await Enemy.spawn(scene, Vector3(39.25, -3.85, -2.125), hollowKnightConfig);
+            enemyCoordinator.register(fallbackEnemy);
+        }
+    } else {
+        const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -9.5), hollowKnightConfig);
+        enemyCoordinator.register(hollowKnight);
+    }
 
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
@@ -205,7 +233,10 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
-        hollowKnight.update(dt, player);
+        enemyCoordinator?.update(dt, player);
+        for (const enemy of scene.enemies ?? []) {
+            enemy.update(dt, player);
+        }
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player);
         }
@@ -243,8 +274,10 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     _activeRenderCallback = (dt) => {
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
-        hollowKnight?.hurtAnimator?.update(dt);
-        hollowKnight?.ai?.updateHeadLookAt(dt, player);
+        for (const enemy of scene.enemies ?? []) {
+            enemy.hurtAnimator?.update(dt);
+            enemy.ai?.updateHeadLookAt(dt, player);
+        }
         for (const echo of scene.memoryEchoes ?? []) {
             echo.updateHeadLookAt(dt, player);
         }
