@@ -299,6 +299,7 @@ export default class MemoryEcho {
         }
         player.model.setRotation(0, yaw, 0);
         player.model.stopAllOverlays(0.08);
+        player.invulnerable = true; // AIMOD: i-frames while resting; must come after cancelAttack(), which clears them
         player.setActState(ACT_STATES.IDLE);
         player.setState(PLAYER_STATES.BONFIRE_REST);
         this._setEquippedHandMeshesVisible(player, false);
@@ -378,6 +379,7 @@ export default class MemoryEcho {
         }
 
         this._resting = false;
+        player.invulnerable = false; // AIMOD: end rest i-frames (same-scene fast travel)
         this._setEquippedHandMeshesVisible(player, true);
         if (player.state === PLAYER_STATES.BONFIRE_REST) {
             player.setState(STATES.IDLE);
@@ -390,6 +392,7 @@ export default class MemoryEcho {
     _standUpFromRest(player) {
         if (!player?.model || !player.model.hasAnimation?.("Rest_Up")) {
             this._resting = false;
+            if (player) player.invulnerable = false; // AIMOD: end rest i-frames (no Rest_Up clip)
             this._setEquippedHandMeshesVisible(player, true);
             if (player?.state === PLAYER_STATES.BONFIRE_REST) {
                 player.setState(STATES.IDLE);
@@ -398,6 +401,7 @@ export default class MemoryEcho {
         }
         player.model.playOnce("Rest_Up", 0.12, () => {
             this._resting = false;
+            player.invulnerable = false; // AIMOD: end rest i-frames once standing
             this._setEquippedHandMeshesVisible(player, true);
             if (player.state === PLAYER_STATES.BONFIRE_REST) {
                 player.setState(STATES.IDLE);

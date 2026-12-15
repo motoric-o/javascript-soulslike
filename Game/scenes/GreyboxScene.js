@@ -33,5 +33,7 @@ export function createGreyboxScene() {
     groundMesh.receiveShadow = true;
     scene.addStaticObject(new PhysicalObject(groundMesh));
 
+    scene.killPlaneY = -15; // AIGEN: falling off the greybox floor kills
+
     return scene;
 }

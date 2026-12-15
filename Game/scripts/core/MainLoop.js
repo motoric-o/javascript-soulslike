@@ -233,9 +233,18 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
+        // AIGEN
+        // prompt: kill the player and enemies that fall below the scene's kill plane
+        const killPlaneY = scene.killPlaneY ?? -70;
+        if (player.state !== STATES.DEAD && player.model.getPosition().y < killPlaneY) {
+            player.kill();
+        }
         enemyCoordinator?.update(dt, player);
         for (const enemy of scene.enemies ?? []) {
             enemy.update(dt, player);
+            if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
+                enemy.die(null); // no attacker: no reward; returns at next rest or player death
+            }
         }
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player);

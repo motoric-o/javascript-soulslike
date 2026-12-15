@@ -1,13 +1,13 @@
 # Bugfix and Stability Plan
 
-- **Status:** APPROVED
+- **Status:** IN PROGRESS
 - **Target:** Roadmap Milestone 1
 - **Written against:** `feat/upgrades-and-group-ai` at `a4c7691`
 - **Issues file:** `.agents/issues/BUGFIX_STABILITY_ISSUES.md` (create only when escalating)
 
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
-| 1 | Dead colliders, falling out of the world, resting i-frames | No | TODO |
+| 1 | Dead colliders, falling out of the world, resting i-frames | No | DONE |
 | 2 | Enemies walk home after losing the player | No | TODO |
 | 3 | Enemy death animation and loot notification | No | TODO |
 | 4 | Shadows that follow the player | No | TODO |
@@ -85,7 +85,7 @@ Exact code is in Task 5.1.
 
 # Phase 1: Dead colliders, falling and resting
 
-**Status:** TODO
+**Status:** DONE
 
 **Files:** `Game/entities/Enemy.js`, `Game/entities/TargetDummy.js`, `Game/entities/Player/Player.js`, `Game/entities/MemoryEcho.js`, `Game/scenes/WorldScene.js`, `Game/scenes/GreyboxScene.js`, `Game/scripts/core/MainLoop.js`
 
@@ -93,7 +93,7 @@ Exact code is in Task 5.1.
 
 **Cause:** `Enemy.die()` hides the model and disables its hurtboxes, but its Rapier capsule stays solid. The target dummy has the same bug.
 
-- [ ] In `Enemy.js`, add this method above `die()`:
+- [x] In `Enemy.js`, add this method above `die()`:
 
 ```js
 _setColliderEnabled(enabled) {
@@ -101,10 +101,10 @@ _setColliderEnabled(enabled) {
 }
 ```
 
-- [ ] In `die()`, return immediately if `this.isDead` is already true, so rewards can't be given twice.
-- [ ] In `die()`, call `this._setColliderEnabled(false)` after `this.hurtboxRig.enabled = false`.
-- [ ] In `resetToSpawn()`, call `this._setColliderEnabled(true)` after `this.hurtboxRig.enabled = true`.
-- [ ] In `TargetDummy.js`, call `dummy.collider?.setEnabled?.(false)` where `dummy.takeDamage` sets `hurtboxRig.enabled = false`. Call it with `true` where the respawn code in `scene.bindToUpdate` sets it back to `true`.
+- [x] In `die()`, return immediately if `this.isDead` is already true, so rewards can't be given twice.
+- [x] In `die()`, call `this._setColliderEnabled(false)` after `this.hurtboxRig.enabled = false`.
+- [x] In `resetToSpawn()`, call `this._setColliderEnabled(true)` after `this.hurtboxRig.enabled = true`.
+- [x] In `TargetDummy.js`, call `dummy.collider?.setEnabled?.(false)` where `dummy.takeDamage` sets `hurtboxRig.enabled = false`. Call it with `true` where the respawn code in `scene.bindToUpdate` sets it back to `true`.
 
 Verified: with Rapier 0.21, a disabled collider no longer blocks a character controller or raycasts, and re-enabling it restores both.
 
@@ -112,7 +112,7 @@ Verified: with Rapier 0.21, a disabled collider no longer blocks a character con
 
 **Cause:** the death code is duplicated in `Player.takeDamage()`, and there's no way to kill an invulnerable player.
 
-- [ ] In `Player.js`, add these methods above `takeDamage()`:
+- [x] In `Player.js`, add these methods above `takeDamage()`:
 
 ```js
 _enterDeath() {
@@ -130,13 +130,13 @@ kill() {
 }
 ```
 
-- [ ] In `takeDamage()`, replace the four duplicated lines in **both** `if (this.health <= 0)` blocks with `this._enterDeath();`. Keep each block's `return chipDamage;` or `return amount;`.
+- [x] In `takeDamage()`, replace the four duplicated lines in **both** `if (this.health <= 0)` blocks with `this._enterDeath();`. Keep each block's `return chipDamage;` or `return amount;`.
 
 ### Task 1.3: Add a kill plane
 
-- [ ] In `createWorldScene()`, set `scene.killPlaneY = -70;` just after `scene.getMarker` is assigned.
-- [ ] In `createGreyboxScene()`, set `scene.killPlaneY = -15;` before returning the scene.
-- [ ] In `MainLoop.js`, inside `scene.bindToUpdate`, add this after the `scene.updateLevelCulling` block:
+- [x] In `createWorldScene()`, set `scene.killPlaneY = -70;` just after `scene.getMarker` is assigned.
+- [x] In `createGreyboxScene()`, set `scene.killPlaneY = -15;` before returning the scene.
+- [x] In `MainLoop.js`, inside `scene.bindToUpdate`, add this after the `scene.updateLevelCulling` block:
 
 ```js
 const killPlaneY = scene.killPlaneY ?? -70;
@@ -145,7 +145,7 @@ if (player.state !== STATES.DEAD && player.model.getPosition().y < killPlaneY) {
 }
 ```
 
-- [ ] In the `for (const enemy of scene.enemies ?? [])` loop just below, after `enemy.update(dt, player)`, call `enemy.die(null)` if the enemy isn't dead and its `model.getPosition().y` is below `killPlaneY`. Passing `null` means no reward. The enemy returns at the next rest or player death.
+- [x] In the `for (const enemy of scene.enemies ?? [])` loop just below, after `enemy.update(dt, player)`, call `enemy.die(null)` if the enemy isn't dead and its `model.getPosition().y` is below `killPlaneY`. Passing `null` means no reward. The enemy returns at the next rest or player death.
 
 The existing "YOU DIED" block handles the rest. `respawn()` already resets falling speed.
 
@@ -155,13 +155,13 @@ The existing "YOU DIED" block handles the rest. `respawn()` already resets falli
 
 All changes are in `MemoryEcho.js`:
 
-- [ ] In `_playRestAnimation()`, set `player.invulnerable = true;` immediately before `player.setActState(ACT_STATES.IDLE);`. This must come after `cancelAttack()`.
-- [ ] In `_standUpFromRest()`, set `player.invulnerable = false;` in the `Rest_Up` finished callback. In the early-return branch, do the same inside an `if (player)` check, because `player` can be null there.
-- [ ] In `_completeFastTravel()`, set `player.invulnerable = false;` next to the final `this._resting = false;` (the same-scene path). The cross-scene path creates a new `Player`, so it needs nothing.
+- [x] In `_playRestAnimation()`, set `player.invulnerable = true;` immediately before `player.setActState(ACT_STATES.IDLE);`. This must come after `cancelAttack()`.
+- [x] In `_standUpFromRest()`, set `player.invulnerable = false;` in the `Rest_Up` finished callback. In the early-return branch, do the same inside an `if (player)` check, because `player` can be null there.
+- [x] In `_completeFastTravel()`, set `player.invulnerable = false;` next to the final `this._resting = false;` (the same-scene path). The cross-scene path creates a new `Player`, so it needs nothing.
 
 ### Phase 1 checks
 
-- [ ] `npx vite build` exits with code 0.
+- [x] `npx vite build` exits with code 0.
 
 In-game:
 

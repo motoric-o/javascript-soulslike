@@ -93,6 +93,7 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
             dummy.isDead = true;
             dummy._respawnTimer = 2.5;
             dummy.hurtboxRig.enabled = false;
+            dummy.collider?.setEnabled?.(false); // AIMOD: dead dummy must not block movement
             root.visible = false;
             if (attacker && typeof attacker.releaseSoul === "function") {
                 attacker.releaseSoul(1);
@@ -126,6 +127,7 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
                 dummy.recentDamage = 0;
                 dummy.recentDamageTimer = 0;
                 dummy.hurtboxRig.enabled = true;
+                dummy.collider?.setEnabled?.(true); // AIMOD: solid again on respawn
                 root.visible = true;
                 dummy.setPosition(dummy._spawnPos.x, dummy._spawnPos.y, dummy._spawnPos.z);
             }

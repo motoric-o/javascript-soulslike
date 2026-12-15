@@ -185,10 +185,20 @@ export default class Enemy extends Character {
         return finalDmg;
     }
 
+    /** AIGEN
+     * prompt: toggle the Rapier collider so dead enemies stop blocking movement and revived ones are solid again
+     */
+    _setColliderEnabled(enabled) {
+        this.model?.collider?.setEnabled?.(enabled);
+    }
+
+    // AIMOD: return early if already dead so rewards can't be granted twice; disable collider on death
     die(attacker) {
+        if (this.isDead) return;
         this.isDead = true;
         this.setState(STATES.DEAD);
         this.hurtboxRig.enabled = false;
+        this._setColliderEnabled(false);
         this.ai._cancelAttack();
         if (this.model?.root) {
             this.model.root.visible = false;
@@ -227,6 +237,7 @@ export default class Enemy extends Character {
         this.respawnTimer = 0;
 
         this.hurtboxRig.enabled = true;
+        this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
         if (this.model?.root) {
             this.model.root.visible = true;
         }

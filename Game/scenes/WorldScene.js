@@ -197,6 +197,7 @@ export async function createWorldScene() {
     const scene = new GameScene("world", camera, env);
     scene.markers = markersData;
     scene.getMarker = (name) => findMapMarker(markersData, name);
+    scene.killPlaneY = -70; // AIGEN: lowest map collider is at -52.7; below this the player/enemies are dead
 
     scene.surfaceVisualRoot = await addMapBundle(scene, "surface", MAP_ASSETS.surfaceVisual, MAP_ASSETS.surfaceCollider);
     scene.lowerVisualRoot = await addMapBundle(scene, "lower", MAP_ASSETS.lowerVisual, MAP_ASSETS.lowerCollider);

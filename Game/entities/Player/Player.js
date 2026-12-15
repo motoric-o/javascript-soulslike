@@ -663,6 +663,26 @@ export default class Player extends Character {
         return Boolean(this.inventory?.getEquipped?.("leftHand"));
     }
 
+    /** AIGEN
+     * prompt: single shared death routine so both takeDamage death paths and kill() behave identically
+     */
+    _enterDeath() {
+        this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
+        this.setState(STATES.DEAD);
+        this.controls?.combat?.cancelAttack();
+        if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+    }
+
+    /** AIGEN
+     * prompt: add kill() so falling out of the world ignores i-frames and guarding
+     * Unconditional death that ignores i-frames and guarding (falling out of the world, scripted deaths).
+     */
+    kill() {
+        if (this.state === STATES.DEAD) return;
+        this.health = 0;
+        this._enterDeath();
+    }
+
     /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise/posture */
     takeDamage(amount, attacker = null, hitInfo = {}) {
         if (this.invulnerable || this.state === STATES.DEAD) {
@@ -760,10 +780,7 @@ export default class Player extends Character {
                 game.hitstopTimer = guardBroken ? 0.06 : 0.035;
 
                 if (this.health <= 0) {
-                    this.setState(STATES.DEAD);
-                    this.setActState(ACT_STATES.IDLE);
-                    this.controls?.combat?.cancelAttack();
-                    if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+                    this._enterDeath(); // AIMOD: use shared death path
                     return chipDamage;
                 }
 
@@ -788,10 +805,7 @@ export default class Player extends Character {
         });
 
         if (this.health <= 0) {
-            this.setState(STATES.DEAD);
-            this.setActState(ACT_STATES.IDLE);
-            this.controls?.combat?.cancelAttack();
-            if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+            this._enterDeath(); // AIMOD: use shared death path
             return amount;
         }
 
