@@ -23,6 +23,7 @@ import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
+import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 
 export let player = null;
 export let playerHUD = null;
@@ -98,6 +99,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     await loadAssets(preloadUrls);
 
     const scene = sceneName === "greybox" ? createGreyboxScene() : await createWorldScene();
+    const previousScene = activeScene; // AIGEN: disposed after the new scene is entered (see SceneCleanup)
     activeScene = scene;
     game.Scene.addScene(scene);
 
@@ -321,6 +323,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     setInputContext(INPUT_CONTEXTS.GAMEPLAY);
     game.Scene.enterScene(scene.name, game);
+    // AIGEN: free the old scene's GPU resources only now; before enterScene() it is still being drawn behind the loading screen
+    disposeExitedScene(previousScene).catch((err) => console.warn("[SceneCleanup] failed:", err));
     hideLoadingScreen();
 
     // Lock cursor on canvas click during gameplay so mouse-look works without holding any button

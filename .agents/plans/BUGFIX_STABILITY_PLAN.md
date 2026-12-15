@@ -12,7 +12,7 @@
 | 3 | Enemy death animation and loot notification | No | DONE |
 | 4A | Forest FPS drops and see-through leaves | No | DONE |
 | 4B | Striped terrain and shadows that follow the player | No | DONE |
-| 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | TODO |
+| 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | IN REVIEW |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase. 4A and 4B count as separate phases.
 
@@ -79,9 +79,9 @@ All are in Phase 5. Ask the user before making them.
 
 | # | File and function | Change | Reason | Used by | Applied |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| E1 | `Engine/Util/ThreeHelpers.js`, `disposeObject()` | Replace the body and add an options argument | Calls `THREE.disposeObject`, which doesn't exist, so it throws | Nothing yet. Phase 5 is the first use. | No |
-| E2 | Same file, `worldToScreen()` | Replace the body | Calls a function that doesn't exist | Nothing | No |
-| E3 | Same file, `screenToWorld()` | Replace the body | Calls a function that doesn't exist | Nothing | No |
+| E1 | `Engine/Util/ThreeHelpers.js`, `disposeObject()` | Replace the body and add an options argument | Calls `THREE.disposeObject`, which doesn't exist, so it throws | Nothing yet. Phase 5 is the first use. | Yes |
+| E2 | Same file, `worldToScreen()` | Replace the body | Calls a function that doesn't exist | Nothing | Yes |
+| E3 | Same file, `screenToWorld()` | Replace the body | Calls a function that doesn't exist | Nothing | Yes |
 
 Exact code is in Task 5.1.
 
@@ -705,7 +705,7 @@ In-game:
 
 # Phase 5: Scene cleanup, helpers and bundle
 
-**Status:** TODO
+**Status:** IN REVIEW
 
 **Files:** `Engine/Util/ThreeHelpers.js`, new `Game/scripts/core/SceneCleanup.js`, `Game/scripts/core/MainLoop.js`, new `vite.config.mjs`
 
@@ -713,7 +713,7 @@ In-game:
 
 **Ask the user for permission before this task.** Tell them about E1, E2 and E3 from the Engine changes table. Nothing currently calls these three functions, so the change can't affect existing behaviour.
 
-- [ ] Replace the three broken functions in `ThreeHelpers.js`, leaving the functions between them alone. Tag each one `AIMOD` with a prompt, and add `// USER` where the untouched functions resume:
+- [x] Replace the three broken functions in `ThreeHelpers.js`, leaving the functions between them alone. Tag each one `AIMOD` with a prompt, and add `// USER` where the untouched functions resume:
 
 ```js
 /**
@@ -764,14 +764,14 @@ export function screenToWorld(screenPos, camera, width, height) {
 }
 ```
 
-- [ ] Mark E1 to E3 as applied in the Engine changes table, so the user can copy them to the engine repository.
-- [ ] Run the build. All three `IMPORT_IS_UNDEFINED` warnings are gone.
+- [x] Mark E1 to E3 as applied in the Engine changes table, so the user can copy them to the engine repository.
+- [x] Run the build. All three `IMPORT_IS_UNDEFINED` warnings are gone.
 
 ### Task 5.2: Clean up the scene you left
 
 **Cause:** fast travel removes the old scene's physics bodies, but its merged map geometry, cloned materials, particles and shadow map stay in GPU memory. Each visit to the world adds another copy.
 
-- [ ] Create `Game/scripts/core/SceneCleanup.js`:
+- [x] Create `Game/scripts/core/SceneCleanup.js`:
 
 ```js
 /** AIGEN
@@ -811,8 +811,8 @@ export async function disposeExitedScene(scene) {
 }
 ```
 
-- [ ] In `startMainLoop()`, store `const previousScene = activeScene;` before `activeScene = scene;`.
-- [ ] Immediately **after** `game.Scene.enterScene(scene.name, game);`, add:
+- [x] In `startMainLoop()`, store `const previousScene = activeScene;` before `activeScene = scene;`.
+- [x] Immediately **after** `game.Scene.enterScene(scene.name, game);`, add:
 
 ```js
 disposeExitedScene(previousScene).catch((err) => console.warn("[SceneCleanup] failed:", err));
@@ -824,7 +824,7 @@ A separate `Enemy.destroy()` isn't needed. The debug blade and hurtbox meshes ar
 
 ### Task 5.3: Split the bundle
 
-- [ ] Create `vite.config.mjs` in the project root. It must be `.mjs`, because `package.json` sets `"type": "commonjs"`.
+- [x] Create `vite.config.mjs` in the project root. It must be `.mjs`, because `package.json` sets `"type": "commonjs"`.
 
 ```js
 import { defineConfig } from "vite";
@@ -853,8 +853,8 @@ Verified: this setup builds into `rapier` (4.3 MB), `three` (0.7 MB) and `index`
 
 ### Phase 5 checks
 
-- [ ] `npx vite build` exits with code 0 and **no warnings**.
-- [ ] The dev server still starts with `npx vite`.
+- [x] `npx vite build` exits with code 0 and **no warnings**.
+- [ ] The dev server still starts with `npx vite`. (user to check)
 
 In-game:
 
