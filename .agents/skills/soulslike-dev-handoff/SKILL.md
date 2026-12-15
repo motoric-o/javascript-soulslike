@@ -1,0 +1,56 @@
+---
+name: soulslike-dev-handoff
+description: >-
+  Development handoff and project continuity guide for the javascript-soulslike
+  project (Three.js + Rapier3D + Vite). Use whenever starting a new session,
+  resuming work after compaction, planning the next milestone, fixing known
+  bugs/tech debt, or onboarding onto the Game/ and Engine/ architecture.
+---
+
+# Soulslike Development Handoff
+
+Use this skill to resume development quickly without re-discovering completed systems, known bugs, map markers, or engine gotchas.
+
+---
+
+## 1. Current Project Snapshot
+
+- **Stack:** Vanilla ES Modules, Three.js, Rapier3D physics (`Engine/Core/Physics.js`), Vite (`npx vite build`).
+- **Environment:** Windows PowerShell 5.1 (`;` instead of `&&`; `Select-String` instead of `rg`).
+- **Entrypoint:** `index.js` → `Game/scripts/core/MainMenu.js` (stub) → `Game/scripts/core/MainLoop.js`.
+- **Completed Core Systems:**
+  - **Combat (Phases 1–2):** 1H shield blocking (`100%` negation, stamina drain, guard break, `0.5s` block-stun, tighter normal-shield parry vs buckler, parry input buffer), Two-Handing (`T` / `Y`, `50%` weapon guard), unarmed punches, Riposte & Backstab critical strikes (i-frames, 2-beat impale/rip-out, shield stow), directional knockback on stagger/stun, swept blade hitboxes (`HurtboxRig`), procedural hurt recoil (`ProceduralHurtAnimator`).
+  - **Progression & Economy (Phase 3):** Weapon-only reinforcement (`EquipableItem`, `Inventory`, `WeaponReinforceUI`), `Memory Shard` upgrade material, separate `memories` currency + bottom-right animated HUD counter (`releasedSouls` reserved for boss souls), placeholder bronze `Orin.glb` `BlacksmithNPC` at `INTERACT_UPGRADE_BOOTH`.
+  - **World & Checkpoints:** `WorldScene.js` loading `surface`/`lower` visual + trimesh collider bundles and `markers.json`, `50m` chunk-merged static geometry, height-based surface/lower visibility culling, `MemoryEcho` checkpoints (pray activation with i-frames, kneel rest menu, cross-scene fast travel `greybox <-> world`, Echo NPC head look-at).
+  - **Enemy AI & Group Combat (Phases 4–5):** Data-driven `EnemyConfigSchema.js` + reusable `movesets/sword_knight.js` + refactored `hollow_knight.js`; `EnemyGroupCoordinator.js` (`maxActiveAttackers = 2`, outer-ring `CIRCLE_WAIT` slots, fair token rotation, separation steering) wired to Forest F05 enemies (`ENEMY_STD_F05_1..5` + `ENEMY_ELITE_F05_1`).
+
+---
+
+## 2. Where to Read Next (Progressive Disclosure)
+
+Load only the reference file relevant to the current task:
+
+| Task | Reference File |
+| :--- | :--- |
+| Fixing bugs, physics defects, build warnings, or performance leaks | [references/known_issues_and_fixes.md](./references/known_issues_and_fixes.md) |
+| Choosing or planning the next feature, NPC, boss, map mechanic, or animation | [references/next_targets_roadmap.md](./references/next_targets_roadmap.md) |
+| Touching animations, WorldScene merging, camera raycasts, inputs, or scene travel | [references/architecture_and_gotchas.md](./references/architecture_and_gotchas.md) |
+| Authoring or debugging Blender animations on `__Orin_Armature` | Use the sibling `blender-soulslike-animation` skill |
+
+---
+
+## 3. Working Conventions & Guardrails
+
+- **Plan Approval:** Whenever proposing a plan or multi-step implementation, wait for the user's explicit `"proceed"` before editing files.
+- **Verification:** Always run `npx vite build` after code changes and confirm exit code `0`.
+- **Attribution Comments:** Keep existing tags and tag all new or changed code. `AIGEN` (fully the AI's idea and code) and `AIMOD` (the user's idea or code, modified by the AI) both need a ` * prompt: <request>` line. `// USER` (fully the user's) has none. See "Attribution tags" in `.claude/CLAUDE.md`.
+- **Git & Commits:**
+  - Use **Conventional Commits** (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `perf(scope): ...`).
+  - The user stages and commits locally (sandbox blocks `.git/index.lock`); provide detailed commit messages only.
+  - `.agents/` is gitignored — never mention or include `.agents/` files in commit messages.
+
+---
+
+## 4. Keeping This Handoff Current
+
+When a session resolves bugs from `known_issues_and_fixes.md`, completes a milestone from `next_targets_roadmap.md`, or uncovers a new engine gotcha, update the corresponding file under `references/` and the snapshot in Section 1 so the next session stays accurate.
