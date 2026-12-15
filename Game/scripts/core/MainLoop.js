@@ -7,6 +7,7 @@ import { STATES } from "../../entities/Character.js";
 import MemoryEcho from "../../entities/MemoryEcho.js";
 import BlacksmithNPC from "../../entities/BlacksmithNPC.js";
 import Enemy from "../../entities/Enemy.js";
+import LootOrb from "../../entities/LootOrb.js";
 import EnemyGroupCoordinator from "../../entities/EnemyGroupCoordinator.js";
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import { createTargetDummy } from "../../entities/TargetDummy.js";
@@ -249,6 +250,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player);
         }
+        // AIGEN
+        // prompt: update loot orbs; only the nearest in-range orb shows a prompt and can be picked up
+        if (scene.lootOrbs?.length) {
+            const nearestOrb = LootOrb.findNearest(scene.lootOrbs, player.model.getPosition());
+            for (const orb of [...scene.lootOrbs]) {
+                orb.update(dt, player, screenBanner, orb === nearestOrb);
+            }
+        }
         blacksmithNpc?.update(dt, player);
 
         // Souls-like "YOU DIED" -> fade to black -> Memory Echo respawn & full enemy reset
@@ -258,6 +267,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 deathTimer = 2.8;
                 cameraController.setLockTarget(null);
                 screenBanner.hideInteractionPrompt();
+                screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
                 screenBanner.showBanner("YOU DIED", "death", 2.5);
             } else {
                 deathTimer -= dt;

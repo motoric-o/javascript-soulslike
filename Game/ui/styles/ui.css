@@ -679,6 +679,44 @@
     opacity: 1;
 }
 
+.ds-loot-popup {
+    position: fixed;
+    left: 50%;
+    top: 62%;
+    transform: translateX(-50%);
+    min-width: 320px;
+    padding: 14px 36px 12px;
+    text-align: center;
+    background: rgba(10, 10, 12, 0.92);
+    border-top: 1px solid #71717a;
+    border-bottom: 1px solid #71717a;
+    color: #f4f4f5;
+    font-family: "Times New Roman", Georgia, serif;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.ds-loot-popup.ds-visible {
+    opacity: 1;
+}
+
+.ds-loot-label {
+    font-size: 12px;
+    color: #a1a1aa;
+}
+
+.ds-loot-name {
+    margin: 6px 0 8px;
+    font-size: 20px;
+}
+
+.ds-loot-hint {
+    font-size: 12px;
+    color: #a1a1aa;
+}
+
 /* --- Memory Echo Rest Menu --- */
 .ds-rest-menu-overlay {
     position: fixed;

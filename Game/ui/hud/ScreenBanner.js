@@ -27,6 +27,11 @@ export default class ScreenBanner {
                 <span class="ds-banner-text" data-ref="bannerText"></span>
             </div>
             <div class="ds-interact-prompt" data-ref="prompt"></div>
+            <div class="ds-loot-popup" data-ref="lootPopup">
+                <div class="ds-loot-label">Item acquired</div>
+                <div class="ds-loot-name" data-ref="lootName"></div>
+                <div class="ds-loot-hint" data-ref="lootHint"></div>
+            </div>
         `);
 
         const el = this.rootEl.getElement();
@@ -35,7 +40,16 @@ export default class ScreenBanner {
             banner: el.querySelector('[data-ref="banner"]'),
             bannerText: el.querySelector('[data-ref="bannerText"]'),
             prompt: el.querySelector('[data-ref="prompt"]'),
+            lootPopup: el.querySelector('[data-ref="lootPopup"]'),
+            lootName: el.querySelector('[data-ref="lootName"]'),
+            lootHint: el.querySelector('[data-ref="lootHint"]'),
         };
+
+        // AIGEN: queue of picked-up items; the popup stays open (input paused) until interact closes the last one
+        this._lootQueue = [];
+        this._lootOpen = false;
+        this._lootSkipFrames = 0;
+        this._offLoot = game.Event?.on("loot:acquired", (loot) => this.showLootPopup(loot));
 
         game.UIManager?.addElement(this.rootEl);
 
@@ -96,6 +110,50 @@ export default class ScreenBanner {
         this.refs.banner.classList.remove("ds-banner-death", "ds-banner-bonfire");
         this.refs.banner.classList.add(variant === "death" ? "ds-banner-death" : "ds-banner-bonfire");
         this.refs.banner.classList.add("ds-visible");
+    }
+
+    /** AIGEN
+     * prompt: show a centred "Item acquired" popup after a loot pick-up that stays until the player presses interact (like Dark Souls 3)
+     * Queues further items and pauses player input (MENU context) while any popup is open.
+     */
+    showLootPopup({ name, qty = 1 }) {
+        this._lootQueue.push(qty > 1 ? `${name} \u00d7${qty}` : name);
+        if (!this._lootOpen) this._openNextLoot(true);
+    }
+
+    _openNextLoot(first) {
+        const text = this._lootQueue.shift();
+        if (text === undefined) return;
+        this.refs.lootName.textContent = text;
+        this._updateLootHint();
+        this.refs.lootPopup.classList.add("ds-visible");
+        if (first) {
+            this._lootOpen = true;
+            game.allowCameraInMenu = true; // AIGEN: keep camera look working while the popup pauses other input
+            pushInputContext(INPUT_CONTEXTS.MENU);
+        }
+        this._lootSkipFrames = 1; // ignore the interact press that opened the popup
+    }
+
+    _updateLootHint() {
+        const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+        this.refs.lootHint.textContent = `${key} Close`;
+    }
+
+    /** AIGEN
+     * prompt: close the loot popup (and drop queued items) so input is restored, e.g. on player death or scene exit
+     */
+    closeLootPopup() {
+        this._lootQueue.length = 0;
+        if (!this._lootOpen) return;
+        this._lootOpen = false;
+        game.allowCameraInMenu = false;
+        this.refs.lootPopup.classList.remove("ds-visible");
+        popInputContext();
+    }
+
+    get isLootPopupOpen() {
+        return this._lootOpen;
     }
 
     setFadeBlack(active) {
@@ -229,9 +287,25 @@ export default class ScreenBanner {
                 this.refs.banner.classList.remove("ds-visible");
             }
         }
+        // AIGEN: loot popup closes with interact; the next queued item shows, input resumes after the last
+        if (this._lootOpen) {
+            this._updateLootHint();
+            if (this._lootSkipFrames > 0) {
+                this._lootSkipFrames--;
+            } else if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.MENU)) {
+                if (this._lootQueue.length > 0) {
+                    this._openNextLoot(false);
+                } else {
+                    this.closeLootPopup();
+                }
+            }
+        }
     }
 
     destroy() {
+        this._offLoot?.(); // AIGEN: avoid stacking listeners across fast travel
+        this._offLoot = null;
+        this.closeLootPopup();
         this.hideRestMenu();
         this._restNavigator?.destroy();
         game?.UIManager?.removeElement(this.rootEl);

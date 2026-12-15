@@ -13,6 +13,10 @@ import { game } from "../scripts/Game.js";
 import { createEnemyConfig } from "../data/enemies/EnemyConfigSchema.js";
 import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
+import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
+
+// AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
+const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, angle: 1.4, lift: 0.18 });
 
 export default class Enemy extends Character {
     constructor(config, model, cc, spawnPos) {
@@ -26,6 +30,9 @@ export default class Enemy extends Character {
         this.lastDamagedTime = -Infinity;
         this.recentDamage = 0;
         this.recentDamageTimer = 0;
+        this._death = null; // AIGEN: active death animation state
+        this._fadeMaterials = null; // AIGEN: cloned materials used for the death fade
+        this._lootOrb = null; // AIGEN: unclaimed drop orb, removed when this enemy respawns
 
         this.hurtboxRig = new HurtboxRig(this, this.model, normalized.hurtboxes ?? undefined);
         HurtboxRegistry.register(this.hurtboxRig);
@@ -200,9 +207,7 @@ export default class Enemy extends Character {
         this.hurtboxRig.enabled = false;
         this._setColliderEnabled(false);
         this.ai._cancelAttack();
-        if (this.model?.root) {
-            this.model.root.visible = false;
-        }
+        this._beginDeath(attacker); // AIMOD: animate the death instead of hiding the model at once
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
         if (attacker) {
@@ -212,13 +217,93 @@ export default class Enemy extends Character {
             if (typeof attacker.addMemories === "function") {
                 attacker.addMemories(this.config.memoriesReward ?? 150);
             }
-            if (Array.isArray(this.config.drops) && attacker.inventory) {
-                for (const drop of this.config.drops) {
-                    if (Math.random() <= (drop.chance ?? 1.0)) {
-                        attacker.inventory.addItem(drop.itemId, drop.qty ?? 1);
-                    }
-                }
+            // AIMOD: drops are left as a pick-up orb (LootOrb) instead of going straight into the inventory
+            if (Array.isArray(this.config.drops) && attacker.inventory && this.model) {
+                const rolled = this.config.drops
+                    .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
+                    .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
+                this._lootOrb = LootOrb.spawn(game.Scene?.currentScene, this.model.getPosition(), rolled, this) ?? null;
             }
+        }
+    }
+
+    /** AIGEN
+     * prompt: start the code-driven (or clip-driven) enemy death animation, falling away from the attacker
+     */
+    _beginDeath(attacker) {
+        const model = this.model;
+        if (!model?.root) return;
+
+        const clip = this.config.animations?.death;
+        const useClip = Boolean(clip && model.hasAnimation(clip));
+        if (useClip) model.playOnce(clip, 0.1);
+        else this.ai._playIdle(0.15);
+
+        // Fall away from the attacker: backward if they're in front, forward if they're behind
+        const pos = model.getPosition();
+        const yaw = this.ai.facingYaw;
+        let direction = -1; // negative pitch = backward
+        if (attacker?.model) {
+            const a = attacker.model.getPosition();
+            const facing = Math.sin(yaw) * (a.x - pos.x) + Math.cos(yaw) * (a.z - pos.z);
+            if (facing < 0) direction = 1;
+        }
+        model.root.rotation.order = "YXZ";
+        this._death = { time: 0, yaw, direction, useClip, x: pos.x, y: pos.y, z: pos.z, fading: false };
+    }
+
+    /** AIGEN
+     * prompt: advance the enemy death animation (fall, lie still, fade out, hide)
+     */
+    _updateDeath(dt) {
+        const d = this._death;
+        if (!d) return;
+        d.time += dt;
+
+        if (!d.useClip) {
+            const t = Math.min(1, d.time / DEATH.fall);
+            const eased = t * t; // accelerates like a fall
+            this.model.setRotation(d.direction * DEATH.angle * eased, d.yaw, 0);
+            this.model.setPosition(d.x, d.y + DEATH.lift * eased, d.z); // keeps the body above the ground
+        }
+
+        if (d.time >= DEATH.fadeStart) {
+            if (!d.fading) {
+                d.fading = true;
+                this._setFading(true);
+            }
+            const k = Math.min(1, (d.time - DEATH.fadeStart) / (DEATH.end - DEATH.fadeStart));
+            for (const f of this._fadeMaterials) f.material.opacity = f.opacity * (1 - k);
+        }
+
+        if (d.time >= DEATH.end) {
+            this.model.root.visible = false;
+            this._death = null;
+        }
+    }
+
+    /** AIGEN
+     * prompt: make enemy materials transparent for the death fade, cloning them first so the player and asset cache are unaffected
+     */
+    _setFading(active) {
+        if (!this._fadeMaterials) {
+            if (!active) return;
+            // Clone on first use: materials may be shared with the player or the asset cache
+            this._fadeMaterials = [];
+            this.model.root.traverse((child) => {
+                if (!child.isMesh || !child.material) return;
+                const list = Array.isArray(child.material) ? child.material : [child.material];
+                const clones = list.map((m) => m.clone());
+                child.material = Array.isArray(child.material) ? clones : clones[0];
+                for (const material of clones) {
+                    this._fadeMaterials.push({ material, opacity: material.opacity, transparent: material.transparent });
+                }
+            });
+        }
+        for (const f of this._fadeMaterials) {
+            f.material.transparent = active ? true : f.transparent;
+            f.material.opacity = f.opacity;
+            f.material.needsUpdate = true; // three.js needs this when `transparent` changes
         }
     }
 
@@ -238,6 +323,10 @@ export default class Enemy extends Character {
 
         this.hurtboxRig.enabled = true;
         this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
+        this._death = null; // AIMOD: cancel any death animation still playing
+        this._setFading(false);
+        this._lootOrb?.remove(); // AIMOD: unclaimed loot disappears on respawn
+        this._lootOrb = null;
         if (this.model?.root) {
             this.model.root.visible = true;
         }
@@ -254,6 +343,7 @@ export default class Enemy extends Character {
         }
 
         if (this.isDead) {
+            this._updateDeath(dt); // AIMOD: play the death animation while the body is still visible
             if (this.respawnTimer > 0) {
                 this.respawnTimer -= dt;
                 if (this.respawnTimer <= 0) {

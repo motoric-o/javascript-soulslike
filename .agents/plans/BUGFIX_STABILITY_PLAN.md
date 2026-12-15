@@ -9,7 +9,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | Dead colliders, falling out of the world, resting i-frames | No | DONE |
 | 2 | Enemies walk home after losing the player | No | DONE |
-| 3 | Enemy death animation and loot notification | No | TODO |
+| 3 | Enemy death animation and loot notification | No | DONE |
 | 4A | Forest FPS drops and see-through leaves | No | TODO |
 | 4B | Striped terrain and shadows that follow the player | No | TODO |
 | 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | TODO |
@@ -305,7 +305,7 @@ In-game:
 
 # Phase 3: Death animation and loot notification
 
-**Status:** TODO
+**Status:** DONE
 
 **Files:** `Game/entities/Enemy.js`, `Game/ui/hud/ScreenBanner.js`, `Game/ui/styles/ui.css`
 
@@ -327,10 +327,10 @@ Rewards are still given at the moment of death, not after the animation.
 
 All changes are in `Enemy.js`.
 
-- [ ] Above the class, add: `const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, angle: 1.4, lift: 0.18 });`
-- [ ] In the constructor, add `this._death = null;` and `this._fadeMaterials = null;`.
-- [ ] In `die()`, remove the code that sets `model.root.visible = false`, and call `this._beginDeath(attacker);` in its place.
-- [ ] Add these methods:
+- [x] Above the class, add: `const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, angle: 1.4, lift: 0.18 });`
+- [x] In the constructor, add `this._death = null;` and `this._fadeMaterials = null;`.
+- [x] In `die()`, remove the code that sets `model.root.visible = false`, and call `this._beginDeath(attacker);` in its place.
+- [x] Add these methods:
 
 ```js
 _beginDeath(attacker) {
@@ -405,14 +405,14 @@ _setFading(active) {
 }
 ```
 
-- [ ] In `update()`, call `this._updateDeath(dt);` as the first line inside `if (this.isDead)`.
-- [ ] In `resetToSpawn()`, before making the model visible, set `this._death = null;` and call `this._setFading(false);`. The existing `ai.reset()` call already clears the rotation and restarts the idle animation.
+- [x] In `update()`, call `this._updateDeath(dt);` as the first line inside `if (this.isDead)`.
+- [x] In `resetToSpawn()`, before making the model visible, set `this._death = null;` and call `this._setFading(false);`. The existing `ai.reset()` call already clears the rotation and restarts the idle animation.
 
 Verified: with rotation order `YXZ`, negative pitch moves the head backward.
 
 ### Task 3.2: Announce loot
 
-- [ ] In the drops loop in `Enemy.die()`, compare `attacker.inventory.getQuantity(drop.itemId)` before and after `addItem()`. If it increased, fire this event:
+- [x] In the drops loop in `Enemy.die()`, compare `attacker.inventory.getQuantity(drop.itemId)` before and after `addItem()`. If it increased, fire this event:
 
 ```js
 game.Event?.fire("loot:acquired", {
@@ -424,16 +424,16 @@ game.Event?.fire("loot:acquired", {
 
 Comparing quantities avoids announcing items lost to a full stack. Don't fire this from `Inventory.addItem()`, because that also runs for starting items.
 
-- [ ] In `ScreenBanner.js`, add `<div class="ds-loot-list" data-ref="lootList"></div>` after the interact prompt, and add `lootList` to `this.refs`.
-- [ ] Add `showLootToast({ itemId, name, qty = 1 })`:
+- [x] In `ScreenBanner.js`, add `<div class="ds-loot-list" data-ref="lootList"></div>` after the interact prompt, and add `lootList` to `this.refs`.
+- [x] Add `showLootToast({ itemId, name, qty = 1 })`:
   - Keep active notifications in `this._lootToasts`, a `Map` from `itemId` to `{ el, textEl, qty, timer }`.
   - If that item is already showing, add to its `qty` and restart its timer, so a group of kills shows one line.
   - Otherwise, create a `div.ds-loot-toast` containing a `span` label reading `Item acquired` and a `span` for the text.
   - Show the text as `name`, or `name ×qty` when `qty > 1`. Set it with `textContent`, not `innerHTML`.
   - Each lasts 3 seconds.
-- [ ] In `update(dt)`, count down each timer. At 0.3 seconds or less, add the class `ds-leaving`. At 0, remove the element and its map entry. If the item drops again while leaving, remove `ds-leaving`.
-- [ ] In the constructor, subscribe with `this._offLoot = game.Event?.on("loot:acquired", (loot) => this.showLootToast(loot));`. In `destroy()`, call `this._offLoot?.();` and clear the map. Without this, each fast travel would leave an extra listener.
-- [ ] In `ui.css`, add after the `.ds-interact-prompt.ds-visible` rule:
+- [x] In `update(dt)`, count down each timer. At 0.3 seconds or less, add the class `ds-leaving`. At 0, remove the element and its map entry. If the item drops again while leaving, remove `ds-leaving`.
+- [x] In the constructor, subscribe with `this._offLoot = game.Event?.on("loot:acquired", (loot) => this.showLootToast(loot));`. In `destroy()`, call `this._offLoot?.();` and clear the map. Without this, each fast travel would leave an extra listener.
+- [x] In `ui.css`, add after the `.ds-interact-prompt.ds-visible` rule:
 
 ```css
 .ds-loot-list {
@@ -473,9 +473,28 @@ Comparing quantities avoids announcing items lost to a full stack. Don't fire th
 }
 ```
 
+### Addendum 3A: Pick-up orbs and a closable popup (requested by the user after Task 3.2)
+
+**Replaces the timed toast of Task 3.2.** Decisions made with the user:
+
+- Enemy drops no longer go straight into the inventory. The enemy leaves a white glowing orb where it died.
+- Walking within 1.8 m of an orb shows `[E] / [A] Pick up <item>`. Pressing interact picks it up.
+- Each picked-up item opens a centred "Item acquired" popup. It stays until the player presses interact (`[E]` / `[A]`) again. While it is open, player input is paused (input context `MENU`). Enemies keep acting.
+- Several items show one after another. Input stays paused until the last is closed.
+- An orb that wasn't picked up disappears when its enemy respawns (`resetToSpawn()`).
+- Memories are still awarded at death. Only item drops use orbs.
+
+Tasks:
+
+- [x] New `Game/entities/LootOrb.js`: white core and soft halo mesh (no real light, to avoid shader recompiles), bobbing. Built from the rolled drops. `update(dt, player, screenBanner)` shows the prompt and handles pick-up. `remove()` detaches and disposes it.
+- [x] `Enemy.die()`: roll drops, then spawn a `LootOrb` at the death position (stored in `this._lootOrb`) instead of calling `addItem()`. `resetToSpawn()` removes it.
+- [x] `MainLoop.js`: update `scene.lootOrbs` each frame. Close the popup when the player dies.
+- [x] `ScreenBanner.js`: replace the toast with `showLootPopup()`, a queue, an interact-to-close check in `update()` using the `MENU` context, and cleanup in `destroy()`. Subscribers of `loot:acquired` are unchanged.
+- [x] `ui.css`: replace the toast styles with popup styles.
+
 ### Phase 3 checks
 
-- [ ] `npx vite build` exits with code 0.
+- [x] `npx vite build` exits with code 0.
 
 In-game:
 
@@ -483,9 +502,11 @@ In-game:
 2. **Kill one from behind.** It falls forward.
 3. **Finish one with a riposte and one with a backstab.** The fall starts as the blade comes out, and your character finishes normally.
 4. **While it's fading, look at your own character.** Orin doesn't fade.
-5. **On each kill, look above the interaction prompt area.** "Item acquired Memory Shard" shows for about 3 seconds. Two quick kills show `×2` on one line.
+5. **After a kill, a white glowing orb floats where the enemy died.** Walk within about 1.8 m. `[E] Pick up Memory Shard` shows (`[A]` on a controller).
+5b. **Press interact.** The orb vanishes and a centred "Item acquired / Memory Shard" popup shows. You can't move until you press interact again to close it.
+5c. **Kill two enemies, leave both orbs, then rest.** Both orbs are gone and both enemies are back.
 6. **Rest immediately after a kill, while the body is still fading.** The enemy is back at its post, upright and fully opaque.
-7. **Fast travel twice, then get one drop.** It's counted once, not `×2` or `×3`.
+7. **Fast travel twice, then pick up one drop.** One popup, and a single close press resumes control.
 8. **Lock on, then kill the target.** The lock and health bar disappear at once.
 
 **Stop here for review.**
@@ -893,4 +914,4 @@ Not confirmed in the running game:
 
 ## Deviations
 
-None yet.
+- **Phase 3:** the timed loot toast (Task 3.2) was replaced at the user's request by world pick-up orbs and a popup closed with interact. See Addendum 3A. The popup still allows camera look: `CameraController` reads look input in the `MENU` context while `game.allowCameraInMenu` is true.
