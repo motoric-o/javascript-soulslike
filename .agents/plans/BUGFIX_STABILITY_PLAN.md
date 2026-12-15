@@ -11,7 +11,7 @@
 | 2 | Enemies walk home after losing the player | No | DONE |
 | 3 | Enemy death animation and loot notification | No | DONE |
 | 4A | Forest FPS drops and see-through leaves | No | DONE |
-| 4B | Striped terrain and shadows that follow the player | No | TODO |
+| 4B | Striped terrain and shadows that follow the player | No | DONE |
 | 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | TODO |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase. 4A and 4B count as separate phases.
@@ -597,7 +597,7 @@ Striped ground is still expected here. Phase 4B fixes it.
 
 # Phase 4B: Striped terrain and shadows that follow the player
 
-**Status:** TODO
+**Status:** DONE
 
 **Files:** `Game/scenes/WorldScene.js`, `Game/scripts/core/MainLoop.js`
 
@@ -619,7 +619,7 @@ Fade with `light.shadow.intensity`. **Don't toggle `light.castShadow`**, because
 
 In `WorldScene.js`:
 
-- [ ] Add above `createWorldScene()`:
+- [x] Add above `createWorldScene()`:
 
 ```js
 const SUN_OFFSET = new THREE.Vector3(45, 80, 35);
@@ -657,7 +657,7 @@ function createShadowFollower(light) {
 }
 ```
 
-- [ ] In `createWorldScene()`, replace the `env.addDirectionalLight(...)` call. Keep its colour and intensity:
+- [x] In `createWorldScene()`, replace the `env.addDirectionalLight(...)` call. Keep its colour and intensity:
 
 ```js
 const sun = env.addDirectionalLight(0xfff4e0, 1.35, SUN_OFFSET, {
@@ -672,14 +672,14 @@ sun.shadow.normalBias = 0.08; // removes the striped shadow acne on sloped groun
 
 Both bias values matter. With `bias: -0.00025` and no `normalBias`, the stripes were **worse** than today. They were gone at every tested spot from `normalBias = 0.05` upwards, and `0.08` leaves a margin without visibly detaching shadows from feet. `addDirectionalLight()` has no option for `normalBias`, so set it on the returned light. This avoids an `Engine/` edit.
 
-- [ ] After `scene.updateLevelCulling(0);`, add `scene.updateShadowTarget = createShadowFollower(sun);`.
+- [x] After `scene.updateLevelCulling(0);`, add `scene.updateShadowTarget = createShadowFollower(sun);`.
 
 ### Task 4B.2: Call it
 
 In `MainLoop.js`:
 
-- [ ] After `player` is spawned, call `scene.updateShadowTarget?.(spawnPos);` so the first frame is correct.
-- [ ] In `scene.bindToUpdate`, after `scene.updateLevelCulling(...)`, call `scene.updateShadowTarget?.(player.model.getPosition());`. The greybox has no such function, so its light is unaffected.
+- [x] After `player` is spawned, call `scene.updateShadowTarget?.(spawnPos);` so the first frame is correct.
+- [x] In `scene.bindToUpdate`, after `scene.updateLevelCulling(...)`, call `scene.updateShadowTarget?.(player.model.getPosition());`. The greybox has no such function, so its light is unaffected.
 
 Verified in a copy of the project: the follower and bias values above give clean ground in the forest and working shadows in Castle Town and the courtyard, and the Guard Hall and library look the same as before. The two `MainLoop.js` calls in this task were not part of that test.
 
@@ -687,7 +687,7 @@ Verified: the snapping maths was run for 200 small player movements. A fixed wor
 
 ### Phase 4B checks
 
-- [ ] `npx vite build` exits with code 0.
+- [x] `npx vite build` exits with code 0.
 
 In-game:
 
@@ -914,4 +914,5 @@ Not confirmed in the running game:
 
 ## Deviations
 
+- **Phase 4B:** at the user's request, added `createUndergroundDimmer()` in `WorldScene.js`. It lowers ambient (0.6 to 0.2) and sun (1.35 to 0.2) between `y = -13` and `y = -17`, so the Upper Lift Room (about -17.9) and the Lower Kingdom are dark. It runs from `scene.updateShadowTarget`, so `MainLoop.js` is unchanged. Not in the original plan; tune the `AMBIENT_*`, `SUN_*` and `DIM_*` constants.
 - **Phase 3:** the timed loot toast (Task 3.2) was replaced at the user's request by world pick-up orbs and a popup closed with interact. See Addendum 3A. The popup still allows camera look: `CameraController` reads look input in the `MENU` context while `game.allowCameraInMenu` is true.

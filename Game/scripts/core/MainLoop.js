@@ -162,6 +162,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         : defaultSpawn;
 
     player = await Player.spawn(scene, spawnPos);
+    scene.updateShadowTarget?.(spawnPos); // AIGEN: correct shadow area on the very first frame
     if (prevSnapshot) {
         if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
         player.releasedSouls = prevSnapshot.releasedSouls;
@@ -234,6 +235,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
+        scene.updateShadowTarget?.(player.model.getPosition()); // AIGEN: keep the sun's shadow area on the player
         // AIGEN
         // prompt: kill the player and enemies that fall below the scene's kill plane
         const killPlaneY = scene.killPlaneY ?? -70;

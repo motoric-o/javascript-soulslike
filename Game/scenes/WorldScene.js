@@ -183,6 +183,63 @@ async function addMapBundle(scene, label, visualUrl, colliderUrl) {
     return optimizedVisual;
 }
 
+const SUN_OFFSET = new THREE.Vector3(45, 80, 35);
+const SHADOW_EXTENT = 70;
+const SHADOW_MAP_SIZE = 2048;
+const SHADOW_FADE_TOP = -16;
+const SHADOW_FADE_BOTTOM = -20;
+
+/** AIGEN
+ * prompt: make the sun's shadow area follow the player (snapped to shadow-map texels so edges don't shimmer) and fade shadows out underground
+ * Fades with light.shadow.intensity; castShadow is never toggled, which would recompile every lit material.
+ */
+function createShadowFollower(light) {
+    const basis = new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+    const right = new THREE.Vector3().setFromMatrixColumn(basis, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(basis, 1);
+    const texel = (SHADOW_EXTENT * 2) / SHADOW_MAP_SIZE;
+    const center = new THREE.Vector3();
+
+    light.shadow.needsUpdate = true; // always render once, even if the player starts underground
+
+    return (playerPos) => {
+        const fade = THREE.MathUtils.clamp(
+            (playerPos.y - SHADOW_FADE_BOTTOM) / (SHADOW_FADE_TOP - SHADOW_FADE_BOTTOM), 0, 1
+        );
+        light.shadow.intensity = fade;
+        light.shadow.autoUpdate = fade > 0; // skip the shadow pass underground
+        if (fade <= 0) return;
+
+        center.copy(playerPos);
+        const r = center.dot(right);
+        const u = center.dot(up);
+        center.addScaledVector(right, Math.round(r / texel) * texel - r);
+        center.addScaledVector(up, Math.round(u / texel) * texel - u);
+        light.target.position.copy(center);
+        light.position.copy(center).add(SUN_OFFSET);
+    };
+}
+
+// Underground dimming: the Upper Lift Room (y about -18) and the Lower Kingdom (y -50 and below) are lit darker than the surface
+const AMBIENT_SURFACE = 0.6;
+const AMBIENT_UNDERGROUND = 0.2;
+const SUN_SURFACE = 1.35;
+const SUN_UNDERGROUND = 0.2;
+const DIM_TOP = -13; // above the cellar stairs: surface lighting (the courtyard Memory Echo is at -12.4)
+const DIM_BOTTOM = -17; // below this the lift room and Lower Kingdom are fully dim
+
+/** AIGEN
+ * prompt: make the ambient of the Upper Lift Room and the Lower Kingdom relatively dark
+ * Blends ambient and sun intensity by player height. Intensity is a uniform, so this causes no shader recompile.
+ */
+function createUndergroundDimmer(ambient, sun) {
+    return (playerY) => {
+        const t = THREE.MathUtils.clamp((DIM_TOP - playerY) / (DIM_TOP - DIM_BOTTOM), 0, 1);
+        ambient.intensity = THREE.MathUtils.lerp(AMBIENT_SURFACE, AMBIENT_UNDERGROUND, t);
+        sun.intensity = THREE.MathUtils.lerp(SUN_SURFACE, SUN_UNDERGROUND, t);
+    };
+}
+
 export async function createWorldScene() {
     const markersData = await loadMapMarkers();
     const envCfg = markersData?.recommendedEnvironment ?? {};
@@ -203,12 +260,16 @@ export async function createWorldScene() {
     const env = new Environment()
         .setBackground(fogColor.clone())
         .setExpFog(fogColor, fogCfg.density ?? 0.0045);
-    env.addAmbientLight(0xd8e2f0, 0.6);
-    env.addDirectionalLight(0xfff4e0, 1.35, Vector3(45, 80, 35), {
+    const ambient = env.addAmbientLight(0xd8e2f0, AMBIENT_SURFACE);
+    // AIMOD: shadow area is 70 m around the player with a 220 m depth range, set up for createShadowFollower()
+    const sun = env.addDirectionalLight(0xfff4e0, SUN_SURFACE, SUN_OFFSET, {
         castShadow: true,
-        mapSize: 2048,
-        extent: 90,
+        mapSize: SHADOW_MAP_SIZE,
+        extent: SHADOW_EXTENT,
+        far: 220,
+        bias: -0.00025,
     });
+    sun.shadow.normalBias = 0.08; // removes the striped shadow acne on sloped ground
 
     const scene = new GameScene("world", camera, env);
     scene.markers = markersData;
@@ -227,6 +288,13 @@ export async function createWorldScene() {
         }
     };
     scene.updateLevelCulling(0);
+    const followShadows = createShadowFollower(sun);
+    const dimUnderground = createUndergroundDimmer(ambient, sun);
+    // AIGEN: called each frame from MainLoop with the player position
+    scene.updateShadowTarget = (playerPos) => {
+        followShadows(playerPos);
+        dimUnderground(playerPos.y);
+    };
 
     return scene;
 }
