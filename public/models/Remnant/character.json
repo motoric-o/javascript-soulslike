@@ -1,0 +1,18 @@
+{
+  "name": "Remnant",
+  "base": "Remnant-rig.fbx",
+  "clips": {
+    "Idle": "../../animations/Idle.fbx",
+    "Jog": "../../animations/Jog.fbx",
+    "Sprint": { "file": "../../animations/Sprint.fbx", "trimEnd": 1 },
+    "Walk": "../../animations/Walk.fbx",
+    "SwordSeq1": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq1" },
+    "SwordSeq2": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq2" },
+    "SwordHeavy": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordHeavy" }
+  },
+  "boneFrames": { "from": "../Orin/Orin.glb", "bones": ["LeftFoot", "RightFoot"] },
+  "removeParts": ["Head"],
+  "height": 1.8,
+  "idle": null,
+  "alpha": "opaque"
+}

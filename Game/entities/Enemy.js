@@ -12,6 +12,7 @@ import ProceduralHurtAnimator from "../combat/ProceduralHurtAnimator.js";
 import { game } from "../scripts/Game.js";
 import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
+import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 
 export default class Enemy extends Character {
     constructor(config, model, cc, spawnPos) {
@@ -229,6 +230,7 @@ export default class Enemy extends Character {
         if (box.isEmpty()) box.setFromObject(root);
         const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
         root.scale.setScalar(height / rawHeight);
+        applyGroundOffset(root, config.groundOffset ?? 0);
 
         const tint = config.tint ?? { multiply: 0.55, hueShift: 0.02, saturationShift: -0.1, lightnessShift: -0.05 };
         root.traverse((child) => {

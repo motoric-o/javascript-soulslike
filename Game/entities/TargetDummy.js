@@ -10,11 +10,17 @@ import playerConfig from "../config/player/config.json";
 import { HurtboxRig, HurtboxRegistry } from "../combat/HurtboxRig.js";
 import ProceduralHurtAnimator from "../combat/ProceduralHurtAnimator.js";
 import { game } from "../scripts/Game.js";
+import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 
 export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0.2, -4.5), options = {}) {
     const url = options.url ?? playerConfig.model.url;
     const height = options.height ?? 2.7;
     const colliderRadius = options.colliderRadius ?? 0.58;
+    const label = options.name ?? "TargetDummy";
+    // tint: { multiply, hueShift, saturationShift, lightnessShift } or null for untinted
+    const tint = options.tint === undefined
+        ? { multiply: 0.75, hueShift: 0.06, saturationShift: 0.15, lightnessShift: -0.04 }
+        : options.tint;
 
     const root = await game.Assets.instantiate(url);
     root.updateMatrixWorld(true);
@@ -28,6 +34,7 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
     if (box.isEmpty()) box.setFromObject(root);
     const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
     root.scale.setScalar(height / rawHeight);
+    applyGroundOffset(root, options.groundOffset ?? 0);
 
     // Clone materials for subtle weathered tint distinct from Player Orin
     root.traverse((child) => {
@@ -35,7 +42,7 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
             const mats = Array.isArray(child.material) ? child.material : [child.material];
             const cloned = mats.map((m) => {
                 const c = m.clone();
-                if (c.color) c.color.multiplyScalar(0.75).offsetHSL(0.06, 0.15, -0.04);
+                if (c.color && tint) c.color.multiplyScalar(tint.multiply).offsetHSL(tint.hueShift, tint.saturationShift, tint.lightnessShift);
                 return c;
             });
             child.material = Array.isArray(child.material) ? cloned : cloned[0];
@@ -86,7 +93,7 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
         });
 
         console.log(
-            `[TargetDummy] Hit ${hitInfo.part ?? "body"} (x${hitInfo.damageMultiplier ?? 1}) for ${amount} dmg (HP: ${dummy.hp}/${dummy.maxHp})`
+            `[${label}] Hit ${hitInfo.part ?? "body"} (x${hitInfo.damageMultiplier ?? 1}) for ${amount} dmg (HP: ${dummy.hp}/${dummy.maxHp})`
         );
 
         if (dummy.hp <= 0) {

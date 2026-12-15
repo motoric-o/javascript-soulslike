@@ -14,6 +14,7 @@ import ModelObject from "../../../Engine/GameObjects/3D/ModelObject.js";
 import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
 import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.js";
 import { Vector3 } from "../../../Engine/Util/Math.js";
+import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 
 // USER
@@ -846,7 +847,7 @@ export default class Player extends Character {
      * prompt: add static Player.spawn helper to instantiate Orin, scale to height, attach capsule + CharacterController, and add to scene
      */
     static async spawn(scene, spawnPos = Vector3(0, 0.2, 0), config = playerConfig) {
-        const { url, height = 1.8, colliderRadius = 0.4 } = config.model;
+        const { url, height = 1.8, colliderRadius = 0.4, groundOffset = 0 } = config.model;
         const root = await game.Assets.instantiate(url);
 
         root.updateMatrixWorld(true);
@@ -860,6 +861,7 @@ export default class Player extends Character {
         if (box.isEmpty()) box.setFromObject(root);
         const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
         root.scale.setScalar(height / rawHeight);
+        applyGroundOffset(root, groundOffset);
 
         const model = new ModelObject(root);
         model.setColliderShape("capsule", {
