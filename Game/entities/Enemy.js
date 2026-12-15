@@ -10,32 +10,58 @@ import CharacterController from "../../Engine/GameObjects/Physics/CharacterContr
 import { HurtboxRig, HurtboxRegistry } from "../combat/HurtboxRig.js";
 import ProceduralHurtAnimator from "../combat/ProceduralHurtAnimator.js";
 import { game } from "../scripts/Game.js";
+import { createEnemyConfig } from "../data/enemies/EnemyConfigSchema.js";
 import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
+import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
+
+// AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
+const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, angle: 1.4, lift: 0.18 });
 
 export default class Enemy extends Character {
     constructor(config, model, cc, spawnPos) {
-        super(config.name, config.stats, model, cc);
-        this.config = config;
+        const normalized = createEnemyConfig(config);
+        super(normalized.name, normalized.stats, model, cc);
+        this.config = normalized;
+        this.behavior = normalized.behavior;
         this.spawnPos = spawnPos.clone();
         this.isDead = false;
         this.respawnTimer = 0;
         this.lastDamagedTime = -Infinity;
         this.recentDamage = 0;
         this.recentDamageTimer = 0;
+        this._death = null; // AIGEN: active death animation state
+        this._fadeMaterials = null; // AIGEN: cloned materials used for the death fade
+        this._lootOrb = null; // AIGEN: unclaimed drop orb, removed when this enemy respawns
 
-        this.hurtboxRig = new HurtboxRig(this, this.model);
+        this.hurtboxRig = new HurtboxRig(this, this.model, normalized.hurtboxes ?? undefined);
         HurtboxRegistry.register(this.hurtboxRig);
         this.hurtAnimator = new ProceduralHurtAnimator(this.model);
-        this.ai = new EnemyAI(this, config);
+        this.ai = new EnemyAI(this, normalized);
 
-        this._attachPlaceholderWeapon();
+        this._attachWeapon();
     }
 
-    _attachPlaceholderWeapon() {
+    _attachWeapon() {
         const wb = this.config.weapon;
         if (!wb || !this.model) return;
+        const boneName = wb.bone ?? "RightHand";
+
+        if (wb.modelUrl) {
+            game.Assets.instantiate(wb.modelUrl).then((meshRoot) => {
+                if (!meshRoot || !this.model) return;
+                if (wb.scale) meshRoot.scale.setScalar(wb.scale);
+                if (Array.isArray(wb.offset)) meshRoot.position.set(...wb.offset);
+                if (Array.isArray(wb.rotation)) meshRoot.rotation.set(...wb.rotation);
+                this.model.attachToBone(boneName, meshRoot);
+            }).catch((err) => {
+                console.warn(`[Enemy] Failed to load weapon model ${wb.modelUrl}:`, err);
+            });
+            return;
+        }
+
+        if (!wb.bladeBase || !wb.bladeTip) return;
 
         const base = new THREE.Vector3(...wb.bladeBase);
         const tip = new THREE.Vector3(...wb.bladeTip);
@@ -44,8 +70,16 @@ export default class Enemy extends Character {
         const mid = base.clone().addScaledVector(dir, 0.5);
 
         const group = new THREE.Group();
-        const bladeMat = new THREE.MeshStandardMaterial({ color: 0x7b8089, metalness: 0.7, roughness: 0.35 });
-        const hiltMat = new THREE.MeshStandardMaterial({ color: 0x26211c, metalness: 0.3, roughness: 0.7 });
+        const bladeMat = new THREE.MeshStandardMaterial({
+            color: wb.bladeColor ?? 0x7b8089,
+            metalness: 0.7,
+            roughness: 0.35,
+        });
+        const hiltMat = new THREE.MeshStandardMaterial({
+            color: wb.hiltColor ?? 0x26211c,
+            metalness: 0.3,
+            roughness: 0.7,
+        });
 
         const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().normalize());
         const blade = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.08, len), bladeMat);
@@ -57,13 +91,15 @@ export default class Enemy extends Character {
         guard.quaternion.copy(quat);
 
         group.add(blade, guard);
-        this.model.attachToBone(wb.bone ?? "RightHand", group);
+        this.model.attachToBone(boneName, group);
     }
 
     takeDamage(amount, attacker, hitInfo = {}) {
         if (this.state === STATES.DEAD || this.isDead) return 0;
 
-        const counterMult = this.state === STATES.STUNNED ? 1.35 : 1.0;
+        const counterMult = this.state === STATES.STUNNED
+            ? (this.behavior.counterDamageMultiplier ?? 1.35)
+            : 1.0;
         const finalDmg = Math.round(amount * counterMult);
         this.health = Math.max(0, this.health - finalDmg);
         this.lastDamagedTime = performance.now() * 0.001;
@@ -82,7 +118,9 @@ export default class Enemy extends Character {
         }
 
         const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
-        if (poiseOutcome === "stunned" || poiseOutcome === "stagger") {
+        const allowStagger = this.behavior.canBeStaggered !== false;
+        const kbResist = Math.max(0, Math.min(1, this.behavior.knockbackResistance ?? 0));
+        if (poiseOutcome === "stunned" || (poiseOutcome === "stagger" && allowStagger)) {
             // Only apply knockback when enemy is actually staggered or stunned
             let pushDir = null;
             if (attacker?.model && this.model) {
@@ -95,15 +133,15 @@ export default class Enemy extends Character {
                 const d = new THREE.Vector3(hitInfo.hitDirection.x, 0, hitInfo.hitDirection.z);
                 if (d.lengthSq() > 1e-6) pushDir = d.normalize();
             }
-            if (pushDir) {
-                this.ai.knockback.addScaledVector(pushDir, 11.5 * (hitInfo.severity ?? 1.0));
+            if (pushDir && kbResist < 1) {
+                this.ai.knockback.addScaledVector(pushDir, 11.5 * (hitInfo.severity ?? 1.0) * (1 - kbResist));
             }
         }
 
         if (poiseOutcome === "stunned") {
-            this.ai.triggerStunned(2.3);
-        } else if (poiseOutcome === "stagger") {
-            this.ai.triggerStagger(0.45);
+            this.ai.triggerStunned(this.behavior.stunnedDuration ?? 2.3);
+        } else if (poiseOutcome === "stagger" && allowStagger) {
+            this.ai.triggerStagger(this.behavior.staggerDuration ?? 0.45);
         }
 
         return finalDmg;
@@ -111,8 +149,9 @@ export default class Enemy extends Character {
 
     onParried() {
         if (this.state === STATES.DEAD || this.isDead) return;
+        if (this.behavior.canBeParried === false) return;
         this.posture = 0;
-        this.ai.triggerStunned(2.4);
+        this.ai.triggerStunned(this.behavior.parriedStunDuration ?? 2.4);
     }
 
     /** AIGEN: lock enemy in CRITICAL_VICTIM state for Riposte / Backstab sequence */
@@ -154,18 +193,118 @@ export default class Enemy extends Character {
         return finalDmg;
     }
 
+    /** AIGEN
+     * prompt: toggle the Rapier collider so dead enemies stop blocking movement and revived ones are solid again
+     */
+    _setColliderEnabled(enabled) {
+        this.model?.collider?.setEnabled?.(enabled);
+    }
+
+    // AIMOD: return early if already dead so rewards can't be granted twice; disable collider on death
     die(attacker) {
+        if (this.isDead) return;
         this.isDead = true;
         this.setState(STATES.DEAD);
         this.hurtboxRig.enabled = false;
+        this._setColliderEnabled(false);
         this.ai._cancelAttack();
-        if (this.model?.root) {
-            this.model.root.visible = false;
-        }
+        this._beginDeath(attacker); // AIMOD: animate the death instead of hiding the model at once
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
-        if (attacker && typeof attacker.releaseSoul === "function") {
-            attacker.releaseSoul(this.config.soulsReward ?? 1);
+        if (attacker) {
+            if (this.config.isBoss && typeof attacker.releaseSoul === "function") {
+                attacker.releaseSoul(this.config.soulsReward ?? 1);
+            }
+            if (typeof attacker.addMemories === "function") {
+                attacker.addMemories(this.config.memoriesReward ?? 150);
+            }
+            // AIMOD: drops are left as a pick-up orb (LootOrb) instead of going straight into the inventory
+            if (Array.isArray(this.config.drops) && attacker.inventory && this.model) {
+                const rolled = this.config.drops
+                    .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
+                    .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
+                this._lootOrb = LootOrb.spawn(game.Scene?.currentScene, this.model.getPosition(), rolled, this) ?? null;
+            }
+        }
+    }
+
+    /** AIGEN
+     * prompt: start the code-driven (or clip-driven) enemy death animation, falling away from the attacker
+     */
+    _beginDeath(attacker) {
+        const model = this.model;
+        if (!model?.root) return;
+
+        const clip = this.config.animations?.death;
+        const useClip = Boolean(clip && model.hasAnimation(clip));
+        if (useClip) model.playOnce(clip, 0.1);
+        else this.ai._playIdle(0.15);
+
+        // Fall away from the attacker: backward if they're in front, forward if they're behind
+        const pos = model.getPosition();
+        const yaw = this.ai.facingYaw;
+        let direction = -1; // negative pitch = backward
+        if (attacker?.model) {
+            const a = attacker.model.getPosition();
+            const facing = Math.sin(yaw) * (a.x - pos.x) + Math.cos(yaw) * (a.z - pos.z);
+            if (facing < 0) direction = 1;
+        }
+        model.root.rotation.order = "YXZ";
+        this._death = { time: 0, yaw, direction, useClip, x: pos.x, y: pos.y, z: pos.z, fading: false };
+    }
+
+    /** AIGEN
+     * prompt: advance the enemy death animation (fall, lie still, fade out, hide)
+     */
+    _updateDeath(dt) {
+        const d = this._death;
+        if (!d) return;
+        d.time += dt;
+
+        if (!d.useClip) {
+            const t = Math.min(1, d.time / DEATH.fall);
+            const eased = t * t; // accelerates like a fall
+            this.model.setRotation(d.direction * DEATH.angle * eased, d.yaw, 0);
+            this.model.setPosition(d.x, d.y + DEATH.lift * eased, d.z); // keeps the body above the ground
+        }
+
+        if (d.time >= DEATH.fadeStart) {
+            if (!d.fading) {
+                d.fading = true;
+                this._setFading(true);
+            }
+            const k = Math.min(1, (d.time - DEATH.fadeStart) / (DEATH.end - DEATH.fadeStart));
+            for (const f of this._fadeMaterials) f.material.opacity = f.opacity * (1 - k);
+        }
+
+        if (d.time >= DEATH.end) {
+            this.model.root.visible = false;
+            this._death = null;
+        }
+    }
+
+    /** AIGEN
+     * prompt: make enemy materials transparent for the death fade, cloning them first so the player and asset cache are unaffected
+     */
+    _setFading(active) {
+        if (!this._fadeMaterials) {
+            if (!active) return;
+            // Clone on first use: materials may be shared with the player or the asset cache
+            this._fadeMaterials = [];
+            this.model.root.traverse((child) => {
+                if (!child.isMesh || !child.material) return;
+                const list = Array.isArray(child.material) ? child.material : [child.material];
+                const clones = list.map((m) => m.clone());
+                child.material = Array.isArray(child.material) ? clones : clones[0];
+                for (const material of clones) {
+                    this._fadeMaterials.push({ material, opacity: material.opacity, transparent: material.transparent });
+                }
+            });
+        }
+        for (const f of this._fadeMaterials) {
+            f.material.transparent = active ? true : f.transparent;
+            f.material.opacity = f.opacity;
+            f.material.needsUpdate = true; // three.js needs this when `transparent` changes
         }
     }
 
@@ -184,6 +323,11 @@ export default class Enemy extends Character {
         this.respawnTimer = 0;
 
         this.hurtboxRig.enabled = true;
+        this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
+        this._death = null; // AIMOD: cancel any death animation still playing
+        this._setFading(false);
+        this._lootOrb?.remove(); // AIMOD: unclaimed loot disappears on respawn
+        this._lootOrb = null;
         if (this.model?.root) {
             this.model.root.visible = true;
         }
@@ -200,6 +344,7 @@ export default class Enemy extends Character {
         }
 
         if (this.isDead) {
+            this._updateDeath(dt); // AIMOD: play the death animation while the body is still visible
             if (this.respawnTimer > 0) {
                 this.respawnTimer -= dt;
                 if (this.respawnTimer <= 0) {
@@ -213,7 +358,8 @@ export default class Enemy extends Character {
         this.ai.update(dt, player);
     }
 
-    static async spawn(scene, spawnPos, config) {
+    static async spawn(scene, spawnPos, rawConfig) {
+        const config = createEnemyConfig(rawConfig);
         const url = config.modelUrl;
         const height = config.height ?? 2.2;
         const colliderRadius = config.colliderRadius ?? 0.48;
@@ -232,18 +378,20 @@ export default class Enemy extends Character {
         root.scale.setScalar(height / rawHeight);
         applyGroundOffset(root, config.groundOffset ?? 0);
 
-        const tint = config.tint ?? { multiply: 0.55, hueShift: 0.02, saturationShift: -0.1, lightnessShift: -0.05 };
+        const tint = config.tint;
         root.traverse((child) => {
             if (child.isMesh && child.material) {
-                const mats = Array.isArray(child.material) ? child.material : [child.material];
-                const cloned = mats.map((m) => {
-                    const c = m.clone();
-                    if (c.color) {
-                        c.color.multiplyScalar(tint.multiply).offsetHSL(tint.hueShift, tint.saturationShift, tint.lightnessShift);
-                    }
-                    return c;
-                });
-                child.material = Array.isArray(child.material) ? cloned : cloned[0];
+                if (tint) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    const cloned = mats.map((m) => {
+                        const c = m.clone();
+                        if (c.color) {
+                            c.color.multiplyScalar(tint.multiply).offsetHSL(tint.hueShift, tint.saturationShift, tint.lightnessShift);
+                        }
+                        return c;
+                    });
+                    child.material = Array.isArray(child.material) ? cloned : cloned[0];
+                }
                 child.castShadow = true;
                 child.receiveShadow = true;
             }
@@ -270,7 +418,8 @@ export default class Enemy extends Character {
         model.addChild(cc);
         model.setPosition(spawnPos.x, spawnPos.y, spawnPos.z);
         scene.addObject(model);
-        model.play("Idle");
+        const idleClip = config.animations?.idle ?? "Idle";
+        if (model.hasAnimation(idleClip)) model.play(idleClip);
 
         const enemy = new Enemy(config, model, cc, spawnPos);
         model.lockHeightOffset = height * 0.62;

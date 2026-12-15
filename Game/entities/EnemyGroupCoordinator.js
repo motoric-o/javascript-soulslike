@@ -1,0 +1,206 @@
+/** AIGEN
+ * Multi-Enemy Aggro & Combat Coordinator:
+ * - Limits simultaneous active attackers via attack tokens (default max 2)
+ * - Assigns evenly-spaced outer-ring angular slots for waiting aggro'd enemies (CIRCLE_WAIT)
+ * - Rotates tokens fairly on combo finish, stamina exhaustion, stagger, stun, or death
+ * - Provides smooth enemy-to-enemy separation steering so groups never stack
+ */
+import { STATES } from "./Character.js";
+import { AI_STATES } from "./EnemyAI.js";
+
+const AGGRO_STATES = new Set([
+    AI_STATES.CHASE,
+    AI_STATES.STRAFE,
+    AI_STATES.ATTACK,
+    AI_STATES.RECOVER,
+    AI_STATES.CIRCLE_WAIT,
+]);
+
+const INCAPACITATED_STATES = new Set([
+    AI_STATES.STAGGER,
+    AI_STATES.STUNNED,
+    AI_STATES.CRITICAL_VICTIM,
+    AI_STATES.DEAD,
+]);
+
+export default class EnemyGroupCoordinator {
+    constructor(options = {}) {
+        this.maxActiveAttackers = options.maxActiveAttackers ?? 2;
+        this.outerRingMin = options.outerRingMin ?? 4.6;
+        this.outerRingMax = options.outerRingMax ?? 6.2;
+        this.tokenTransferCooldown = options.tokenTransferCooldown ?? 0.6;
+        this.separationRadius = options.separationRadius ?? 1.6;
+        this.separationStrength = options.separationStrength ?? 3.2;
+
+        this.enemies = new Set();
+        this.activeTokens = new Set();
+        this.tokenCooldowns = new Map();
+        this.slotAngles = new Map();
+        this.globalTransferCooldown = 0;
+    }
+
+    register(enemy) {
+        if (!enemy) return;
+        this.enemies.add(enemy);
+        if (enemy.ai) {
+            enemy.ai.coordinator = this;
+        }
+    }
+
+    unregister(enemy) {
+        if (!enemy) return;
+        this.enemies.delete(enemy);
+        this.activeTokens.delete(enemy);
+        this.tokenCooldowns.delete(enemy);
+        this.slotAngles.delete(enemy);
+        if (enemy.ai && enemy.ai.coordinator === this) {
+            enemy.ai.coordinator = null;
+        }
+    }
+
+    clear() {
+        for (const enemy of this.enemies) {
+            if (enemy.ai && enemy.ai.coordinator === this) {
+                enemy.ai.coordinator = null;
+            }
+        }
+        this.enemies.clear();
+        this.activeTokens.clear();
+        this.tokenCooldowns.clear();
+        this.slotAngles.clear();
+        this.globalTransferCooldown = 0;
+    }
+
+    hasAttackToken(enemy) {
+        return this.activeTokens.has(enemy);
+    }
+
+    releaseToken(enemy, cooldown = 1.25) {
+        if (!enemy) return;
+        if (this.activeTokens.delete(enemy)) {
+            this.tokenCooldowns.set(enemy, Math.max(0.2, cooldown));
+            this.globalTransferCooldown = Math.max(this.globalTransferCooldown, this.tokenTransferCooldown);
+        }
+    }
+
+    getOuterRingSlot(enemy, playerPos) {
+        const radius = (this.outerRingMin + this.outerRingMax) * 0.5;
+        let angle = this.slotAngles.get(enemy);
+        if (angle === undefined && enemy?.model && playerPos) {
+            const p = enemy.model.getPosition();
+            angle = Math.atan2(p.x - playerPos.x, p.z - playerPos.z);
+        }
+        angle = angle ?? 0;
+        return {
+            x: (playerPos?.x ?? 0) + Math.sin(angle) * radius,
+            z: (playerPos?.z ?? 0) + Math.cos(angle) * radius,
+            radius,
+            angle,
+        };
+    }
+
+    getSeparationVector(enemy) {
+        const out = { x: 0, z: 0 };
+        if (!enemy?.model || enemy.isDead) return out;
+        const pos = enemy.model.getPosition();
+        const r = this.separationRadius;
+        const rSq = r * r;
+
+        for (const other of this.enemies) {
+            if (other === enemy || other.isDead || other.state === STATES.DEAD || !other.model) continue;
+            const oPos = other.model.getPosition();
+            const dx = pos.x - oPos.x;
+            const dz = pos.z - oPos.z;
+            const dSq = dx * dx + dz * dz;
+            if (dSq > 1e-5 && dSq < rSq) {
+                const d = Math.sqrt(dSq);
+                const weight = (r - d) / r;
+                out.x += (dx / d) * weight * this.separationStrength;
+                out.z += (dz / d) * weight * this.separationStrength;
+            }
+        }
+        return out;
+    }
+
+    update(dt, player) {
+        if (this.globalTransferCooldown > 0) {
+            this.globalTransferCooldown = Math.max(0, this.globalTransferCooldown - dt);
+        }
+        for (const [enemy, cd] of this.tokenCooldowns.entries()) {
+            const next = cd - dt;
+            if (next <= 0) this.tokenCooldowns.delete(enemy);
+            else this.tokenCooldowns.set(enemy, next);
+        }
+
+        const playerAlive = player && player.state !== STATES.DEAD && player.model;
+        if (!playerAlive) {
+            this.activeTokens.clear();
+            this.slotAngles.clear();
+            return;
+        }
+
+        const playerPos = player.model.getPosition();
+
+        // 1. Prune tokens from dead, idle, or incapacitated enemies
+        for (const enemy of [...this.activeTokens]) {
+            const aiState = enemy.ai?.aiState;
+            if (
+                !this.enemies.has(enemy) ||
+                enemy.isDead ||
+                enemy.state === STATES.DEAD ||
+                !AGGRO_STATES.has(aiState) ||
+                INCAPACITATED_STATES.has(aiState)
+            ) {
+                this.activeTokens.delete(enemy);
+            }
+        }
+
+        // 2. Gather aggro'd enemies that are able to participate
+        const aggroList = [];
+        for (const enemy of this.enemies) {
+            if (enemy.isDead || enemy.state === STATES.DEAD || !enemy.model || !enemy.ai) continue;
+            const aiState = enemy.ai.aiState;
+            if (!AGGRO_STATES.has(aiState) || INCAPACITATED_STATES.has(aiState)) continue;
+            const pos = enemy.model.getPosition();
+            const dx = pos.x - playerPos.x;
+            const dz = pos.z - playerPos.z;
+            const dist = Math.hypot(dx, dz);
+            const angle = Math.atan2(dx, dz);
+            aggroList.push({ enemy, dist, angle });
+        }
+
+        // 3. Fill open attack token slots fairly (prefer ready enemies with no cooldown & closest to player)
+        while (this.activeTokens.size < this.maxActiveAttackers && this.globalTransferCooldown <= 0) {
+            let best = null;
+            let bestScore = Infinity;
+            for (const entry of aggroList) {
+                if (this.activeTokens.has(entry.enemy)) continue;
+                if (entry.enemy.ai._needsStaminaRecovery?.()) continue;
+                const cd = this.tokenCooldowns.get(entry.enemy) ?? 0;
+                // Strongly prefer enemies off cooldown, then closest distance
+                const score = entry.dist + cd * 12.0;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = entry.enemy;
+                }
+            }
+            if (!best) break;
+            this.activeTokens.add(best);
+            this.tokenCooldowns.delete(best);
+        }
+
+        // 4. Assign evenly-spaced outer-ring angular slots to non-token aggro'd enemies
+        const waiters = aggroList
+            .filter((e) => !this.activeTokens.has(e.enemy))
+            .sort((a, b) => a.angle - b.angle);
+
+        this.slotAngles.clear();
+        if (waiters.length > 0) {
+            const baseAngle = waiters[0].angle;
+            const step = (Math.PI * 2) / Math.max(waiters.length, 3);
+            for (let i = 0; i < waiters.length; i++) {
+                this.slotAngles.set(waiters[i].enemy, baseAngle + i * step);
+            }
+        }
+    }
+}

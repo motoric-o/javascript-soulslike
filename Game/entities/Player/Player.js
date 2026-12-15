@@ -38,6 +38,7 @@ export default class Player extends Character {
          * prompt: add releasedSouls counter, starter inventory, and equipment slots for HUD and DS1 menus
          */
         this.releasedSouls = 0;
+        this.memories = 250;
         this.isTwoHanding = false;
         this.inventory = new Inventory(this);
         this.inventory.addItem("iron_shortsword", 1);
@@ -45,6 +46,7 @@ export default class Player extends Character {
         this.inventory.addItem("wooden_buckler", 1);
         this.inventory.addItem("heater_shield", 1);
         this.inventory.addItem("eucalyptus_flask", 5);
+        this.inventory.addItem("memory_shard", 3);
         this.inventory.addItem("ashen_emblem", 1);
 
         this.inventory.equip("rightHand", "iron_shortsword");
@@ -64,6 +66,21 @@ export default class Player extends Character {
         this.releasedSouls += count;
         game?.Event?.fire("player:soulsChanged", this.releasedSouls);
         return this.releasedSouls;
+    }
+
+    addMemories(amount = 0) {
+        if (amount <= 0) return this.memories;
+        this.memories += Math.round(amount);
+        game?.Event?.fire("player:memoriesChanged", this.memories);
+        return this.memories;
+    }
+
+    spendMemories(amount = 0) {
+        const cost = Math.max(0, Math.round(amount));
+        if (this.memories < cost) return false;
+        this.memories -= cost;
+        game?.Event?.fire("player:memoriesChanged", this.memories);
+        return true;
     }
 
     getCombatStats() {
@@ -647,6 +664,26 @@ export default class Player extends Character {
         return Boolean(this.inventory?.getEquipped?.("leftHand"));
     }
 
+    /** AIGEN
+     * prompt: single shared death routine so both takeDamage death paths and kill() behave identically
+     */
+    _enterDeath() {
+        this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
+        this.setState(STATES.DEAD);
+        this.controls?.combat?.cancelAttack();
+        if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+    }
+
+    /** AIGEN
+     * prompt: add kill() so falling out of the world ignores i-frames and guarding
+     * Unconditional death that ignores i-frames and guarding (falling out of the world, scripted deaths).
+     */
+    kill() {
+        if (this.state === STATES.DEAD) return;
+        this.health = 0;
+        this._enterDeath();
+    }
+
     /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise/posture */
     takeDamage(amount, attacker = null, hitInfo = {}) {
         if (this.invulnerable || this.state === STATES.DEAD) {
@@ -669,8 +706,9 @@ export default class Player extends Character {
             }
         }
 
-        // 1. Active Shield Parry
-        if (isFrontal && this.controls?.combat?.isParryActive?.()) {
+        // 1. Active Shield Parry (respects enemy behavior.canBeParried and move.parryable)
+        const moveParryable = attacker?.ai?.isCurrentMoveParryable?.() ?? true;
+        if (isFrontal && moveParryable && this.controls?.combat?.isParryActive?.()) {
             attacker?.onParried?.(this);
             this.hurtAnimator?.triggerHit({
                 region: "leftArm",
@@ -743,10 +781,7 @@ export default class Player extends Character {
                 game.hitstopTimer = guardBroken ? 0.06 : 0.035;
 
                 if (this.health <= 0) {
-                    this.setState(STATES.DEAD);
-                    this.setActState(ACT_STATES.IDLE);
-                    this.controls?.combat?.cancelAttack();
-                    if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+                    this._enterDeath(); // AIMOD: use shared death path
                     return chipDamage;
                 }
 
@@ -771,10 +806,7 @@ export default class Player extends Character {
         });
 
         if (this.health <= 0) {
-            this.setState(STATES.DEAD);
-            this.setActState(ACT_STATES.IDLE);
-            this.controls?.combat?.cancelAttack();
-            if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+            this._enterDeath(); // AIMOD: use shared death path
             return amount;
         }
 

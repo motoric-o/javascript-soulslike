@@ -68,6 +68,7 @@ export default class SystemMenu {
         this._onMenuAction = () => {
             const ctx = game.Input.getActiveContext();
             if (ctx === INPUT_CONTEXTS.CUTSCENE || ctx === INPUT_CONTEXTS.DEAD) return;
+            if (!this.isOpen && ctx !== INPUT_CONTEXTS.GAMEPLAY) return;
             this.toggle();
         };
         game.Input?.onActionPressed("menu", this._onMenuAction, "any");
@@ -99,7 +100,9 @@ export default class SystemMenu {
         if (!this.isOpen) return;
         this.closePanel();
         this.isOpen = false;
+        this.inPanel = false;
         this.rootEl.hide();
+        document.activeElement?.blur?.();
         popInputContext();
 
         if (game.Input.getInputMode() === "kbm") {
@@ -193,6 +196,8 @@ export default class SystemMenu {
     }
 
     destroy() {
+        if (this.isOpen) this.close();
+        game.Input?.offActionPressed("menu", this._onMenuAction);
         this.closePanel();
         this.stripNav.destroy();
         game?.UIManager?.removeElement(this.rootEl);

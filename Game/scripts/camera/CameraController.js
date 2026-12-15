@@ -97,8 +97,10 @@ export default class CameraController {
             }
 
             let manualTurn = false;
+            // AIMOD: the loot popup pauses input via the MENU context but must still allow camera look
+            const lookCtx = game.allowCameraInMenu && input.isActiveContext("menu") ? "menu" : "gameplay";
             if (input.getInputMode() === "controller") {
-                const stick = input.getRightStick();
+                const stick = input.getRightStick(lookCtx);
                 if (stick.x !== 0 || stick.y !== 0) {
                     manualTurn = true;
                     const sensScale = (cfg.sensitivity ?? this.baseSensitivity) / this.baseSensitivity;
@@ -107,7 +109,7 @@ export default class CameraController {
                     this.pitch = clamp(this.pitch + stick.y * stickSpeed * dt, cfg.minPitch, cfg.maxPitch);
                 }
             } else if (input.cursorLocked) {
-                const delta = input.getMouseDelta();
+                const delta = input.getMouseDelta(lookCtx); // AIMOD: use lookCtx so look works under the loot popup
                 if (delta.x !== 0 || delta.y !== 0) {
                     manualTurn = true;
                     this.yaw -= delta.x * cfg.sensitivity;

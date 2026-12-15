@@ -158,6 +158,53 @@ export default class Inventory {
         return changed;
     }
 
+    getUpgradeableWeapons() {
+        const list = [];
+        for (const entry of this.entries.values()) {
+            if (entry.item?.isEquipable?.() && entry.item.category === "weapon") {
+                list.push(entry);
+            }
+        }
+        return list;
+    }
+
+    canUpgradeItem(itemId) {
+        const item = this.getItem(itemId);
+        if (!item || typeof item.canUpgrade !== "function" || !item.canUpgrade()) {
+            return { ok: false, reason: "Max level reached" };
+        }
+        const cost = item.getUpgradeCost?.();
+        if (!cost) return { ok: false, reason: "Cannot upgrade" };
+        const ownedMat = cost.materialId ? this.getQuantity(cost.materialId) : Infinity;
+        const ownedMem = this.owner?.memories ?? 0;
+        if (cost.materialId && ownedMat < (cost.materialQty ?? 0)) {
+            return { ok: false, reason: "Insufficient materials", cost, ownedMat, ownedMem };
+        }
+        if (ownedMem < (cost.memories ?? 0)) {
+            return { ok: false, reason: "Insufficient memories", cost, ownedMat, ownedMem };
+        }
+        return { ok: true, cost, ownedMat, ownedMem };
+    }
+
+    upgradeItem(itemId) {
+        const check = this.canUpgradeItem(itemId);
+        if (!check.ok) return false;
+        const item = this.getItem(itemId);
+        const { cost } = check;
+        if (cost.memories > 0 && !this.owner?.spendMemories?.(cost.memories)) {
+            return false;
+        }
+        if (cost.materialId && cost.materialQty > 0) {
+            this.removeItem(cost.materialId, cost.materialQty);
+        }
+        if (!item.upgrade()) return false;
+        game?.Event?.fire("inventory:changed", { itemId });
+        if (this.isEquipped(itemId)) {
+            game?.Event?.fire("inventory:equipmentChanged", { slot: item.slot, item });
+        }
+        return true;
+    }
+
     getCombatStats(levels = {}) {
         const rh = this.equipment.rightHand;
         const lh = this.equipment.leftHand;

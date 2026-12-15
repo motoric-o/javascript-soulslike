@@ -21,7 +21,13 @@ export default class PlayerHUD {
         this._lastStaminaTrailWidth = "";
         this._lastExhausted = false;
         this._lastSouls = -1;
+        this._lastMemories = player?.memories ?? 0;
+        this._displayedMemories = this._lastMemories;
+        this._memoriesDelta = 0;
+        this._memoriesDeltaPeak = 0;
+        this._memoriesRollDelay = 0;
         this._pulseTimer = 0;
+        this._memPulseTimer = 0;
         this._lockPos = new THREE.Vector3();
         this._lockVisible = false;
 
@@ -74,6 +80,12 @@ export default class PlayerHUD {
                     </div>
                 </div>
             </div>
+            <div class="ds-hud-bottom-right">
+                <div class="ds-memories-delta" data-ref="memoriesDelta"></div>
+                <div class="ds-memories-box" data-ref="memoriesBox">
+                    <span class="ds-memories-count" data-ref="memoriesCount">0</span>
+                </div>
+            </div>
             <div class="ds-lock-reticle" data-ref="lockReticle" style="display: none;">
                 <div class="ds-lock-dot"></div>
             </div>
@@ -97,6 +109,9 @@ export default class PlayerHUD {
             flaskCode: el.querySelector('[data-ref="flaskCode"]'),
             flaskName: el.querySelector('[data-ref="flaskName"]'),
             flaskCount: el.querySelector('[data-ref="flaskCount"]'),
+            memoriesBox: el.querySelector('[data-ref="memoriesBox"]'),
+            memoriesCount: el.querySelector('[data-ref="memoriesCount"]'),
+            memoriesDelta: el.querySelector('[data-ref="memoriesDelta"]'),
         };
 
         game.UIManager?.addElement(this.rootEl);
@@ -106,10 +121,15 @@ export default class PlayerHUD {
             this._pulseTimer = 0.7;
             this.refs.soulsCrest.classList.add("ds-souls-pulse");
         };
+        this._onMemoriesChanged = () => {
+            this._memPulseTimer = 0.6;
+            this.refs.memoriesBox?.classList.add("ds-souls-pulse");
+        };
 
         game.Event?.on("inventory:equipmentChanged", this._onGearOrInvChanged);
         game.Event?.on("inventory:changed", this._onGearOrInvChanged);
         game.Event?.on("player:soulsChanged", this._onSoulsChanged);
+        game.Event?.on("player:memoriesChanged", this._onMemoriesChanged);
 
         this.refreshQuickSlots();
         this.update(0);
@@ -200,6 +220,61 @@ export default class PlayerHUD {
             this._pulseTimer -= dt;
             if (this._pulseTimer <= 0) {
                 this.refs.soulsCrest.classList.remove("ds-souls-pulse");
+            }
+        }
+
+        const memories = this.player.memories ?? 0;
+        if (memories !== this._lastMemories) {
+            const diff = memories - this._lastMemories;
+            this._memoriesDelta += diff;
+            this._memoriesDeltaPeak = Math.max(1, Math.abs(this._memoriesDelta));
+            this._memoriesRollDelay = 1.0;
+            if (this.refs.memoriesDelta) {
+                const rounded = Math.round(this._memoriesDelta);
+                const sign = rounded > 0 ? "+" : "";
+                this.refs.memoriesDelta.textContent = `${sign}${rounded}`;
+                this.refs.memoriesDelta.classList.toggle("ds-delta-loss", rounded < 0);
+                this.refs.memoriesDelta.style.opacity = "1";
+                this.refs.memoriesDelta.classList.add("ds-visible");
+            }
+            this._lastMemories = memories;
+        }
+
+        // Wait a 1.0s delay after showing +delta, then roll counter while draining & fading +delta toward 0
+        if (this._memoriesRollDelay > 0) {
+            this._memoriesRollDelay = Math.max(0, this._memoriesRollDelay - dt);
+        } else if (Math.abs(this._displayedMemories - memories) > 0.5) {
+            const gap = memories - this._displayedMemories;
+            const stepSpeed = Math.max(85, Math.abs(gap) * 3.5);
+            const step = Math.sign(gap) * Math.min(Math.abs(gap), stepSpeed * dt);
+            this._displayedMemories += step;
+            this._memoriesDelta = memories - this._displayedMemories;
+            if (this.refs.memoriesDelta) {
+                const rem = Math.round(this._memoriesDelta);
+                const sign = rem > 0 ? "+" : "";
+                this.refs.memoriesDelta.textContent = `${sign}${rem}`;
+                this.refs.memoriesDelta.classList.toggle("ds-delta-loss", rem < 0);
+                const ratio = Math.abs(this._memoriesDelta) / Math.max(1, this._memoriesDeltaPeak);
+                const fade = Math.max(0, Math.min(1, ratio / 0.4));
+                this.refs.memoriesDelta.style.opacity = fade.toFixed(3);
+            }
+        } else {
+            this._displayedMemories = memories;
+            this._memoriesDelta = 0;
+            if (this.refs.memoriesDelta?.classList.contains("ds-visible")) {
+                this.refs.memoriesDelta.style.opacity = "0";
+                this.refs.memoriesDelta.classList.remove("ds-visible");
+            }
+        }
+
+        const shownMem = String(Math.round(this._displayedMemories));
+        if (this.refs.memoriesCount && this.refs.memoriesCount.textContent !== shownMem) {
+            this.refs.memoriesCount.textContent = shownMem;
+        }
+        if (this._memPulseTimer > 0) {
+            this._memPulseTimer -= dt;
+            if (this._memPulseTimer <= 0) {
+                this.refs.memoriesBox?.classList.remove("ds-souls-pulse");
             }
         }
 

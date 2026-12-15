@@ -1,0 +1,183 @@
+/** AIGEN
+ * Data-driven Enemy Config Schema & normalizer:
+ * - Allows defining new enemies purely by importing a moveset + stats/data
+ * - Deep-merges defaults for stats, ai, behavior, animations, weapon, hurtboxes, rewards, and attacks
+ */
+
+export const DEFAULT_ENEMY_CONFIG = Object.freeze({
+    id: "enemy_default",
+    name: "Enemy",
+    modelUrl: "./models/Orin/Orin.glb",
+    height: 2.2,
+    colliderRadius: 0.48,
+    tint: {
+        multiply: 0.55,
+        hueShift: 0.02,
+        saturationShift: -0.1,
+        lightnessShift: -0.05,
+    },
+
+    stats: {
+        maxHealth: 300,
+        maxStamina: 90,
+        maxPoise: 30,
+        maxPosture: 90,
+        postureRegenRate: 10,
+        postureRegenDelay: 3.5,
+        poiseRegenDelay: 2.5,
+    },
+
+    isBoss: false,
+    soulsReward: 0,
+    memoriesReward: 150,
+    drops: [],
+    respawnDelay: 0,
+
+    ai: {
+        aggroRange: 10.5,
+        leashRange: 22.0,
+        attackRange: 2.6,
+        strafeRange: 4.2,
+        walkSpeed: 2.1,
+        chaseSpeed: 3.9,
+        returnSpeed: 3.1, // AIGEN: jog speed while walking back to spawn after leashing
+        chaseStaminaDrain: 8,
+        staminaResetDelay: 2.5,
+        attackCooldown: 1.0,
+        turnSpeed: 8.5,
+        strafeSwitchInterval: 2.2,
+    },
+
+    behavior: {
+        staggerDuration: 0.45,
+        stunnedDuration: 2.3,
+        parriedStunDuration: 2.4,
+        counterDamageMultiplier: 1.35,
+        recoverDuration: 0.35,
+        strafeMinDist: 2.1,
+        aggressiveness: 1.0,
+        comboChance: 0.72,
+        canBeParried: true,
+        canBeStaggered: true,
+        canBeBackstabbed: true,
+        canBeRiposted: true,
+        knockbackResistance: 0.0,
+        enableBodyLean: true,
+        enableHeadLookAt: true,
+        headBone: "Head",
+    },
+
+    animations: {
+        idle: "Idle",
+        walk: "Walk",
+        jog: "Jog",
+        stagger: null,
+        stunned: null,
+        death: null,
+    },
+
+    weapon: null,
+    hurtboxes: null,
+    attacks: [],
+});
+
+/**
+ * Create a normalized enemy configuration by merging defaults, an optional reusable moveset,
+ * and enemy-specific data overrides.
+ *
+ * @param {object} data Enemy-specific data (id, name, stats, ai, behavior, etc.)
+ * @param {object|null} [moveset=null] Optional reusable moveset (animations, weapon, attacks, etc.)
+ * @returns {object} Normalized enemy config ready for Enemy.spawn()
+ */
+export function createEnemyConfig(data = {}, moveset = null) {
+    if (data?.__normalized && !moveset) {
+        return data;
+    }
+
+    const ms = moveset ?? {};
+
+    const stats = {
+        ...DEFAULT_ENEMY_CONFIG.stats,
+        ...(ms.stats ?? {}),
+        ...(data.stats ?? {}),
+    };
+
+    const ai = {
+        ...DEFAULT_ENEMY_CONFIG.ai,
+        ...(ms.ai ?? {}),
+        ...(data.ai ?? {}),
+    };
+
+    const behavior = {
+        ...DEFAULT_ENEMY_CONFIG.behavior,
+        ...(ms.behavior ?? {}),
+        ...(data.behavior ?? {}),
+    };
+
+    const animations = {
+        ...DEFAULT_ENEMY_CONFIG.animations,
+        ...(ms.animations ?? {}),
+        ...(data.animations ?? {}),
+    };
+
+    const tint = data.tint === null
+        ? null
+        : {
+            ...DEFAULT_ENEMY_CONFIG.tint,
+            ...(ms.tint ?? {}),
+            ...(data.tint ?? {}),
+        };
+
+    // Weapon can be explicitly null (unarmed), a moveset default, or overridden by data
+    let weapon = DEFAULT_ENEMY_CONFIG.weapon;
+    if (data.weapon !== undefined) {
+        weapon = data.weapon === null ? null : { ...(ms.weapon ?? {}), ...data.weapon };
+    } else if (ms.weapon !== undefined) {
+        weapon = ms.weapon === null ? null : { ...ms.weapon };
+    }
+
+    const rawAttacks = Array.isArray(data.attacks)
+        ? data.attacks
+        : (Array.isArray(ms.attacks) ? ms.attacks : []);
+
+    const attacks = rawAttacks.map((move, idx) => ({
+        id: move.id ?? move.clip ?? `attack_${idx}`,
+        clip: move.clip ?? "SwordSeq1",
+        isOpener: move.isOpener ?? (idx === 0),
+        minRange: move.minRange ?? 0,
+        maxRange: move.maxRange ?? ai.attackRange,
+        weight: move.weight ?? 1.0,
+        nextMoves: Array.isArray(move.nextMoves) ? [...move.nextMoves] : [],
+        comboChance: move.comboChance ?? behavior.comboChance,
+        parryable: move.parryable ?? true,
+        hitbox: move.hitbox ? { ...move.hitbox } : null,
+        damage: move.damage ?? 24,
+        poiseDamage: move.poiseDamage ?? 20,
+        staminaCost: move.staminaCost ?? 24,
+        stateDuration: move.stateDuration ?? 1.0,
+        lungeStart: move.lungeStart ?? 0.25,
+        lungeDuration: move.lungeDuration ?? 0.28,
+        lungeSpeed: move.lungeSpeed ?? 6.0,
+        activeStart: move.activeStart ?? 0.34,
+        activeEnd: move.activeEnd ?? 0.60,
+        comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
+        fadeIn: move.fadeIn ?? 0.14,
+        severity: move.severity ?? 1.0,
+    }));
+
+    return {
+        ...DEFAULT_ENEMY_CONFIG,
+        ...ms,
+        ...data,
+        stats,
+        ai,
+        behavior,
+        animations,
+        tint,
+        weapon,
+        hurtboxes: data.hurtboxes !== undefined ? data.hurtboxes : (ms.hurtboxes ?? null),
+        drops: Array.isArray(data.drops) ? data.drops : (Array.isArray(ms.drops) ? ms.drops : []),
+        attacks,
+        __normalized: true,
+    };
+}

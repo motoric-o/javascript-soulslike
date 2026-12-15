@@ -14,19 +14,29 @@ import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
 
 export default class MemoryEcho {
-    constructor(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null) {
+    constructor(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
         this.scene = scene;
+        this.id = options.id ?? `memory_echo_${Date.now()}`;
+        this.name = options.name ?? "Memory Echo";
         this.position = position.clone();
-        this.restPoint = position.clone().add(new THREE.Vector3(0, 0.2, -1.6));
+        this.restPoint = position.clone().add(new THREE.Vector3(0, 0.25, 1.8));
         this.screenBanner = screenBanner;
-        this.interactRadius = 2.4;
-        this.activated = false;
+        this.interactRadius = options.interactRadius ?? 2.5;
+        this.activated = Boolean(options.activated);
         this._activating = false;
+        this._praying = false;
         this._activatingTimer = 0;
         this._activatingPlayer = null;
-        this._activationBlend = 0;
+        this._activationBlend = this.activated ? 1.0 : 0;
         this._hoverPhase = 0;
         this._time = 0;
+        this._showingPrompt = false;
+        this._travelState = null;
+
+        if (!Array.isArray(this.scene.memoryEchoes)) {
+            this.scene.memoryEchoes = [];
+        }
+        this.scene.memoryEchoes.push(this);
 
         this.echoNpc = null;
         this._npcMaterials = [];
@@ -169,14 +179,25 @@ export default class MemoryEcho {
 
         this.scene.addObject(npc);
         npc.play("Idle");
-        root.visible = false;
+        root.visible = this.activated;
         this.echoNpc = npc;
     }
 
-    static async spawn(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null) {
-        const echo = new MemoryEcho(scene, position, screenBanner);
+    static async spawn(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
+        const echo = new MemoryEcho(scene, position, screenBanner, options);
         await echo._spawnEchoNpc();
+        if (echo.activated && echo.motes) {
+            echo.motes.emitting = true;
+        }
         return echo;
+    }
+
+    getFastTravelDestinations() {
+        if (Array.isArray(MemoryEcho.travelRegistry)) {
+            return MemoryEcho.travelRegistry.filter((entry) => entry && entry.id !== this.id && entry.activated);
+        }
+        const all = this.scene?.memoryEchoes ?? [];
+        return all.filter((e) => e && e !== this && e.activated);
     }
 
     activate(player) {
@@ -191,6 +212,10 @@ export default class MemoryEcho {
     _completeActivation() {
         this._activating = false;
         this.activated = true;
+        if (Array.isArray(MemoryEcho.travelRegistry)) {
+            const entry = MemoryEcho.travelRegistry.find((e) => e.id === this.id);
+            if (entry) entry.activated = true;
+        }
         this.motes.emitting = true;
         this.motes.burst(32);
         if (this.echoNpc?.root) {
@@ -216,6 +241,7 @@ export default class MemoryEcho {
 
     _playPrayAnimation(player) {
         if (!player?.model || !player.model.hasAnimation?.("Pray")) return;
+        this._praying = true;
         const pPos = player.model.getPosition();
         const yaw = Math.atan2(this.position.x - pPos.x, this.position.z - pPos.z);
         if (player.controls) {
@@ -224,10 +250,13 @@ export default class MemoryEcho {
         }
         player.model.setRotation(0, yaw, 0);
         player.model.stopAllOverlays(0.08);
+        player.invulnerable = true;
         player.setActState(ACT_STATES.IDLE);
         player.setState(PLAYER_STATES.BONFIRE_REST);
         this._setEquippedHandMeshesVisible(player, false);
         player.model.playOnce("Pray", 0.18, () => {
+            this._praying = false;
+            player.invulnerable = false;
             this._setEquippedHandMeshesVisible(player, true);
             if (player.state === PLAYER_STATES.BONFIRE_REST) {
                 player.setState(STATES.IDLE);
@@ -270,6 +299,7 @@ export default class MemoryEcho {
         }
         player.model.setRotation(0, yaw, 0);
         player.model.stopAllOverlays(0.08);
+        player.invulnerable = true; // AIMOD: i-frames while resting; must come after cancelAttack(), which clears them
         player.setActState(ACT_STATES.IDLE);
         player.setState(PLAYER_STATES.BONFIRE_REST);
         this._setEquippedHandMeshesVisible(player, false);
@@ -278,6 +308,9 @@ export default class MemoryEcho {
             player.model.play("Rest_Loop", 0.08);
             if (this.screenBanner?.showRestMenu) {
                 this.screenBanner.showRestMenu({
+                    title: this.name,
+                    destinations: this.getFastTravelDestinations(),
+                    onTravel: (targetEcho) => this.fastTravelTo(targetEcho, player),
                     onLeave: () => this._standUpFromRest(player),
                 });
             } else {
@@ -286,9 +319,80 @@ export default class MemoryEcho {
         });
     }
 
+    fastTravelTo(targetEcho, player) {
+        if (!targetEcho || !player?.model) {
+            this._standUpFromRest(player);
+            return;
+        }
+        this._travelState = {
+            targetEcho,
+            player,
+            timer: 0.45,
+        };
+        this.screenBanner?.setFadeBlack(true);
+    }
+
+    _completeFastTravel() {
+        const state = this._travelState;
+        this._travelState = null;
+        if (!state) return;
+        const { targetEcho: targetDest, player } = state;
+
+        // Cross-scene fast travel (e.g. Greybox -> World F05 or World -> Greybox)
+        if (targetDest?.sceneName && targetDest.sceneName !== this.scene?.name && typeof MemoryEcho.onSceneTravel === "function") {
+            this._resting = false;
+            MemoryEcho.onSceneTravel(targetDest.sceneName, targetDest.id);
+            return;
+        }
+
+        const targetEcho = (targetDest instanceof MemoryEcho)
+            ? targetDest
+            : (this.scene?.memoryEchoes ?? []).find((e) => e.id === targetDest?.id);
+        if (!targetEcho) {
+            this._standUpFromRest(player);
+            this.screenBanner?.setFadeBlack(false);
+            return;
+        }
+
+        const dest = targetEcho.restPoint.clone();
+        player.model.setPosition(dest.x, dest.y + 0.35, dest.z);
+        player.respawnPoint = dest.clone();
+        player.health = player.stats.maxHealth;
+        player.stamina = player.stats.maxStamina;
+        player.staminaExhausted = false;
+        player.staminaRegenDelay = 0;
+        player.poise = player.stats.maxPoise ?? 30;
+        player.posture = player.stats.maxPosture ?? 100;
+        player.inventory?.refillBonfireItems?.();
+
+        if (Array.isArray(this.scene.enemies)) {
+            for (const enemy of this.scene.enemies) {
+                enemy.resetToSpawn?.();
+            }
+        }
+
+        const camCtrl = player.controls?.cameraController;
+        if (camCtrl) {
+            camCtrl.setLockTarget?.(null);
+            camCtrl.smoothedPivot = null;
+            camCtrl.resetBehindTarget?.();
+        }
+
+        this._resting = false;
+        player.invulnerable = false; // AIMOD: end rest i-frames (same-scene fast travel)
+        this._setEquippedHandMeshesVisible(player, true);
+        if (player.state === PLAYER_STATES.BONFIRE_REST) {
+            player.setState(STATES.IDLE);
+        }
+        player.model.play("Idle", 0.1);
+        targetEcho.motes?.burst(24);
+        this.screenBanner?.setFadeBlack(false);
+    }
+
     _standUpFromRest(player) {
         if (!player?.model || !player.model.hasAnimation?.("Rest_Up")) {
             this._resting = false;
+            if (player) player.invulnerable = false; // AIMOD: end rest i-frames (no Rest_Up clip)
             this._setEquippedHandMeshesVisible(player, true);
             if (player?.state === PLAYER_STATES.BONFIRE_REST) {
                 player.setState(STATES.IDLE);
@@ -297,6 +401,7 @@ export default class MemoryEcho {
         }
         player.model.playOnce("Rest_Up", 0.12, () => {
             this._resting = false;
+            player.invulnerable = false; // AIMOD: end rest i-frames once standing
             this._setEquippedHandMeshesVisible(player, true);
             if (player.state === PLAYER_STATES.BONFIRE_REST) {
                 player.setState(STATES.IDLE);
@@ -354,14 +459,26 @@ export default class MemoryEcho {
         const inRange = Boolean(pPos) && (dx * dx + dz * dz <= this.interactRadius * this.interactRadius);
         this._inRange = inRange;
 
-        if (this._activating || this._resting || !pPos || player.state === STATES.DEAD || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
-            this.screenBanner?.hideInteractionPrompt();
+        if (this._travelState) {
+            this._travelState.timer -= dt;
+            if (this._travelState.timer <= 0) {
+                this._completeFastTravel();
+            }
+            return;
+        }
+
+        if (this._activating || this._praying || this._resting || !pPos || player.state === STATES.DEAD || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
+            if (this._showingPrompt) {
+                this._showingPrompt = false;
+                this.screenBanner?.hideInteractionPrompt();
+            }
             return;
         }
 
         if (inRange) {
             const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
             const action = this.activated ? "Rest at Memory Echo" : "Activate Memory Echo";
+            this._showingPrompt = true;
             this.screenBanner?.showInteractionPrompt(`${key} ${action}`);
             if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {
                 if (!this.activated) {
@@ -370,7 +487,8 @@ export default class MemoryEcho {
                     this.rest(player);
                 }
             }
-        } else {
+        } else if (this._showingPrompt) {
+            this._showingPrompt = false;
             this.screenBanner?.hideInteractionPrompt();
         }
     }

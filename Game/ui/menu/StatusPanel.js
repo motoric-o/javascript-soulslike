@@ -24,6 +24,7 @@ export default class StatusPanel {
                     <div class="ds-stat-row"><span class="ds-stat-label">Name</span><span class="ds-stat-val">${p.name}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Level</span><span class="ds-stat-val">${totalLevel}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Souls Released</span><span class="ds-stat-val">${p.releasedSouls ?? 0}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Memories</span><span class="ds-stat-val">${p.memories ?? 0}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">HP</span><span class="ds-stat-val">${Math.ceil(p.health)} / ${p.stats.maxHealth}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Stamina</span><span class="ds-stat-val">${Math.ceil(p.stamina)} / ${p.stats.maxStamina}</span></div>
                 </div>
