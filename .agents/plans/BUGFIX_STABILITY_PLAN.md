@@ -10,7 +10,7 @@
 | 1 | Dead colliders, falling out of the world, resting i-frames | No | DONE |
 | 2 | Enemies walk home after losing the player | No | DONE |
 | 3 | Enemy death animation and loot notification | No | DONE |
-| 4A | Forest FPS drops and see-through leaves | No | TODO |
+| 4A | Forest FPS drops and see-through leaves | No | DONE |
 | 4B | Striped terrain and shadows that follow the player | No | TODO |
 | 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | TODO |
 
@@ -515,7 +515,7 @@ In-game:
 
 # Phase 4A: Forest FPS and see-through leaves
 
-**Status:** TODO
+**Status:** DONE
 
 **Files:** `Game/scenes/WorldScene.js`
 
@@ -538,7 +538,7 @@ Measured on the user's PC at 1845×909, in a copy of the project, as time to ren
 
 ### Task 4A.1: Turn foliage into cutouts
 
-- [ ] In `WorldScene.js`, add above `buildOptimizedVisualGroup()`:
+- [x] In `WorldScene.js`, add above `buildOptimizedVisualGroup()`:
 
 ```js
 const FOLIAGE_ALPHA_TEST = 0.5;
@@ -556,7 +556,7 @@ function makeFoliageCutout(material) {
 }
 ```
 
-- [ ] In `buildOptimizedVisualGroup()`, inside `visualRoot.traverse`, add this directly after the first `return` check and **before** the check for `child.material.transparent`:
+- [x] In `buildOptimizedVisualGroup()`, inside `visualRoot.traverse`, add this directly after the first `return` check and **before** the check for `child.material.transparent`:
 
 ```js
 if (!Array.isArray(child.material)) makeFoliageCutout(child.material);
@@ -568,7 +568,7 @@ Don't change `CHUNK_SIZE`. A value of 100 was tested: it lowered draw calls but 
 
 Merged trees taller than 2.5 m now cast shadows, through the existing `castShadow` rule. That's intended, since only dead trees cast them before. If leaves also receive shadows, though, the treetops darken each other too much.
 
-- [ ] In the merge loop, replace `mesh.receiveShadow = true;` in **both** branches (merged and fallback) with:
+- [x] In the merge loop, replace `mesh.receiveShadow = true;` in **both** branches (merged and fallback) with:
 
 ```js
 mesh.receiveShadow = bucket.material.alphaTest === 0; // leaves cast shadows but don't receive them
@@ -578,8 +578,8 @@ mesh.receiveShadow = bucket.material.alphaTest === 0; // leaves cast shadows but
 
 ### Phase 4A checks
 
-- [ ] `npx vite build` exits with code 0.
-- [ ] In the browser console, the `[WorldScene] surface draw calls optimized` line ends at about 515. Before this phase it ended at about 1044.
+- [x] `npx vite build` exits with code 0.
+- [x] In the browser console, the `[WorldScene] surface draw calls optimized` line ends at about 515. Before this phase it ended at about 1044.
 
 In-game, with the debug overlay on for the FPS number. The overlay itself costs some FPS, so always compare with it on:
 

@@ -55,6 +55,21 @@ function prepareWorldGeometry(rawGeom, matrixWorld) {
     return g;
 }
 
+const FOLIAGE_ALPHA_TEST = 0.5; // AIGEN: alpha cutoff for foliage cutouts
+
+/** AIGEN
+ * prompt: fix see-through leaves and forest FPS drops by turning BLEND foliage materials into depth-writing cutouts so they can be merged
+ * The map exports bark, leaves and flowers as BLEND. Treat them as cutouts instead, so they
+ * write depth, draw once and can be merged. Safe to run again on cached materials.
+ */
+function makeFoliageCutout(material) {
+    if (!material.transparent || !material.map || material.opacity < 1) return;
+    material.transparent = false;
+    material.depthWrite = true; // GLTFLoader turns this off for BLEND
+    material.alphaTest = FOLIAGE_ALPHA_TEST;
+    material.needsUpdate = true;
+}
+
 function buildOptimizedVisualGroup(visualRoot, label) {
     visualRoot.updateMatrixWorld(true);
 
@@ -72,6 +87,7 @@ function buildOptimizedVisualGroup(visualRoot, label) {
 
     visualRoot.traverse((child) => {
         if (!child.isMesh || !child.geometry || !child.material) return;
+        if (!Array.isArray(child.material)) makeFoliageCutout(child.material); // AIMOD: foliage becomes a mergeable cutout
         if (Array.isArray(child.material) || child.material.transparent || child.isSkinnedMesh || child.isInstancedMesh) {
             child.receiveShadow = true;
             fallbacks.push(child);
@@ -117,7 +133,7 @@ function buildOptimizedVisualGroup(visualRoot, label) {
             merged.computeBoundingSphere();
             const mesh = new THREE.Mesh(merged, bucket.material);
             mesh.castShadow = bucket.castShadow;
-            mesh.receiveShadow = true;
+            mesh.receiveShadow = bucket.material.alphaTest === 0; // AIMOD: leaves cast shadows but don't receive them
             mesh.frustumCulled = true;
             mesh.matrixAutoUpdate = false;
             mesh.updateMatrix();
@@ -130,7 +146,7 @@ function buildOptimizedVisualGroup(visualRoot, label) {
                 g.computeBoundingSphere();
                 const mesh = new THREE.Mesh(g, bucket.material);
                 mesh.castShadow = bucket.castShadow;
-                mesh.receiveShadow = true;
+                mesh.receiveShadow = bucket.material.alphaTest === 0; // AIMOD: same rule as the merged branch
                 mesh.matrixAutoUpdate = false;
                 mesh.updateMatrix();
                 optimizedGroup.add(mesh);
