@@ -102,7 +102,8 @@ export default class EnemyHPBar {
 
             const isLocked = lockTarget === model || lockTarget === unit;
             const recentlyDamaged = (nowSec - (unit.lastDamagedTime ?? -Infinity)) <= 5.0;
-            const isAggro = Boolean(unit.ai && unit.ai.aiState !== "idle");
+            // AIMOD: returning enemies are no longer aggro, so their bar hides
+            const isAggro = Boolean(unit.ai && unit.ai.aiState !== "idle" && unit.ai.aiState !== "return_home");
             let inRange = false;
             if (isAggro && playerPos) {
                 const pos = model.getPosition();

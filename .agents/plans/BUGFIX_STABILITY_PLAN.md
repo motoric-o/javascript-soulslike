@@ -8,12 +8,13 @@
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Dead colliders, falling out of the world, resting i-frames | No | DONE |
-| 2 | Enemies walk home after losing the player | No | TODO |
+| 2 | Enemies walk home after losing the player | No | DONE |
 | 3 | Enemy death animation and loot notification | No | TODO |
-| 4 | Shadows that follow the player | No | TODO |
+| 4A | Forest FPS drops and see-through leaves | No | TODO |
+| 4B | Striped terrain and shadows that follow the player | No | TODO |
 | 5 | Scene cleanup on travel, helper fixes, bundle splitting | **Yes, ask first** | TODO |
 
-Follow `.claude/CLAUDE.md`. Stop for review after every phase.
+Follow `.claude/CLAUDE.md`. Stop for review after every phase. 4A and 4B count as separate phases.
 
 ---
 
@@ -26,6 +27,8 @@ After this plan, the player will notice that:
 - Nothing can hurt them while they rest.
 - Enemies that lose them walk back to their post and heal.
 - Killed enemies collapse and fade, and dropped loot is announced.
+- Looking across the forest no longer drops the frame rate.
+- Tree leaves are solid from every angle, and the ground has no striped pattern.
 - Shadows work in Castle Town and the courtyard, not only in the Forest.
 - Repeated fast travel doesn't steadily use more GPU memory.
 
@@ -35,7 +38,7 @@ Don't add or change any of these:
 
 - New enemy types, elite stats, bosses, levelling, saving, audio or pathfinding.
 - Combat balance: damage, stamina, timings and ranges stay as they are.
-- The map files, Blender assets or `Orin.glb`.
+- The map files, Blender assets or `Orin.glb`. Phase 4A fixes the foliage materials in code after loading, not in the files.
 - Enemy leash rules. Phase 2 changes what happens **after** an enemy leashes, not when.
 
 ## Context
@@ -49,6 +52,7 @@ Don't add or change any of these:
 | Kill plane at `y = -95` | Uses `-70`. The lowest collider in the final map is at `-52.7`, so `-95` only makes the fall longer. |
 | Kill with `takeDamage(99999)` | Adds `player.kill()`. `takeDamage()` returns 0 during i-frames, so rolling off a ledge would not kill. |
 | Make the shadow area follow the player | Also fades shadows out underground. The Lower Kingdom is outside today's shadow area, so it's fully lit. Its ceilings would otherwise block the sun and darken it. |
+| Nothing about shadow stripes | Adds `normalBias`. Today's `bias` alone leaves stripes on sloped ground. |
 | Dispose everything in the old scene | Skips anything owned by the asset cache. Cloned models share geometry and materials with it, and with the next scene. |
 | `manualChunks` | Uses `codeSplitting`, its replacement in this project's Vite 8. |
 
@@ -179,7 +183,7 @@ In-game:
 
 # Phase 2: Enemies return home
 
-**Status:** TODO
+**Status:** DONE
 
 **Files:** `Game/entities/EnemyAI.js`, `Game/data/enemies/EnemyConfigSchema.js`, `Game/ui/hud/EnemyHPBar.js`. Read `Game/entities/EnemyGroupCoordinator.js`, but don't change it.
 
@@ -199,18 +203,18 @@ The coordinator needs no change: `RETURN_HOME` isn't in its `AGGRO_STATES`, so i
 
 ### Task 2.1: Add the state and settings
 
-- [ ] In `EnemyConfigSchema.js`, add `returnSpeed: 3.1,` after `chaseSpeed` in `DEFAULT_ENEMY_CONFIG.ai`. All enemies inherit it.
-- [ ] In `EnemyAI.js`, add `RETURN_HOME: "return_home",` to `AI_STATES`.
-- [ ] In the constructor, add `this._homeBestDist = Infinity;` and `this._homeStuckTimer = 0;`. Reset both to the same values in `reset()`.
+- [x] In `EnemyConfigSchema.js`, add `returnSpeed: 3.1,` after `chaseSpeed` in `DEFAULT_ENEMY_CONFIG.ai`. All enemies inherit it.
+- [x] In `EnemyAI.js`, add `RETURN_HOME: "return_home",` to `AI_STATES`.
+- [x] In the constructor, add `this._homeBestDist = Infinity;` and `this._homeStuckTimer = 0;`. Reset both to the same values in `reset()`.
 
 ### Task 2.2: Share the aggro check
 
-- [ ] Add a method `_tryAggro(dist, enemyPos, playerPos, playerModel)` that returns a boolean. Move the aggro logic from the `IDLE` branch of `update()` into it: the range and line-of-sight test, then the choice between `CIRCLE_WAIT`, `_enterStrafe()` and `CHASE`. Return `true` if the enemy aggroed.
-- [ ] Use it in the `IDLE` branch. If it returns `false`, keep the existing idle state and animation. Behaviour there must not change.
+- [x] Add a method `_tryAggro(dist, enemyPos, playerPos, playerModel)` that returns a boolean. Move the aggro logic from the `IDLE` branch of `update()` into it: the range and line-of-sight test, then the choice between `CIRCLE_WAIT`, `_enterStrafe()` and `CHASE`. Return `true` if the enemy aggroed.
+- [x] Use it in the `IDLE` branch. If it returns `false`, keep the existing idle state and animation. Behaviour there must not change.
 
 ### Task 2.3: Implement the return
 
-- [ ] Replace the body of the leash check in `update()`, and exclude the new state from its condition:
+- [x] Replace the body of the leash check in `update()`, and exclude the new state from its condition:
 
 ```js
 if (
@@ -230,7 +234,7 @@ if (this.aiState === AI_STATES.RETURN_HOME) {
 }
 ```
 
-- [ ] Add the method:
+- [x] Add the method:
 
 ```js
 _updateReturnHome(dt, vel, dist, enemyPos, playerPos, playerModel) {
@@ -273,18 +277,18 @@ _updateReturnHome(dt, vel, dist, enemyPos, playerPos, playerModel) {
 }
 ```
 
-- [ ] Add `_arriveHome()`. It does the following:
+- [x] Add `_arriveHome()`. It does the following:
   - Set `enemy.health`, `stamina`, `poise` and `posture` to their maximums, using the same expressions as `Enemy.resetToSpawn()`.
   - Set `enemy.staminaExhausted = false`, `enemy.recentDamage = 0` and `this.staminaResetTimer = 0`.
   - Set `aiState` to `IDLE` and the enemy state to `STATES.IDLE`, then call `_playIdle(0.2)`.
 
 ### Task 2.4: Hide the health bar of returning enemies
 
-- [ ] In `EnemyHPBar.update()`, `isAggro` is currently true for every state except `"idle"`. Also exclude `"return_home"`. The bar still shows when the enemy is locked on or was recently hit.
+- [x] In `EnemyHPBar.update()`, `isAggro` is currently true for every state except `"idle"`. Also exclude `"return_home"`. The bar still shows when the enemy is locked on or was recently hit.
 
 ### Phase 2 checks
 
-- [ ] `npx vite build` exits with code 0.
+- [x] `npx vite build` exits with code 0.
 
 In-game:
 
@@ -488,7 +492,89 @@ In-game:
 
 ---
 
-# Phase 4: Shadows that follow the player
+# Phase 4A: Forest FPS and see-through leaves
+
+**Status:** TODO
+
+**Files:** `Game/scenes/WorldScene.js`
+
+### Cause
+
+Both problems come from how the map was exported. The materials `Bark_NormalTree`, `Leaves_NormalTree`, `Leaves_Pine`, `Leaves`, `Flowers` and `MI_Vine` are set to `BLEND` (semi-transparent), although their textures are almost entirely either fully opaque or fully clear. The bark texture is fully opaque.
+
+- **See-through leaves:** three.js turns off depth writing for `BLEND` materials. Branches and trees behind a leaf can then draw over it, depending on the camera angle.
+- **FPS drops:** `buildOptimizedVisualGroup()` doesn't merge transparent meshes, so more than 600 of them are drawn one by one. Each is double-sided and transparent, so three.js also draws it twice and refreshes its material both times, every frame. This is CPU time, so lowering the resolution wouldn't help.
+
+The fix makes these materials cutouts: each pixel is either solid or discarded. They then write depth, draw once, and go through the existing chunk merging.
+
+Measured on the user's PC at 1845×909, in a copy of the project, as time to render one frame:
+
+| View | Before | 4A only | 4A and 4B |
+| :--- | :--- | :--- | :--- |
+| Castle bridge, facing the forest | 16.3 ms, 1559 draw calls | 5.7 ms, 665 calls | 4.9 ms, 656 calls |
+| Starting camp, facing the castle | 12.0 ms, 1471 draw calls | 4.5 ms, 865 calls | 5.0 ms, 857 calls |
+| Castle Town, facing the forest | 17.7 ms, 1828 draw calls | 4.7 ms, 823 calls | 4.7 ms, 742 calls |
+
+### Task 4A.1: Turn foliage into cutouts
+
+- [ ] In `WorldScene.js`, add above `buildOptimizedVisualGroup()`:
+
+```js
+const FOLIAGE_ALPHA_TEST = 0.5;
+
+/**
+ * The map exports bark, leaves and flowers as BLEND. Treat them as cutouts instead, so they
+ * write depth, draw once and can be merged. Safe to run again on cached materials.
+ */
+function makeFoliageCutout(material) {
+    if (!material.transparent || !material.map || material.opacity < 1) return;
+    material.transparent = false;
+    material.depthWrite = true; // GLTFLoader turns this off for BLEND
+    material.alphaTest = FOLIAGE_ALPHA_TEST;
+    material.needsUpdate = true;
+}
+```
+
+- [ ] In `buildOptimizedVisualGroup()`, inside `visualRoot.traverse`, add this directly after the first `return` check and **before** the check for `child.material.transparent`:
+
+```js
+if (!Array.isArray(child.material)) makeFoliageCutout(child.material);
+```
+
+Don't change `CHUNK_SIZE`. A value of 100 was tested: it lowered draw calls but made the bridge view slower.
+
+### Task 4A.2: Keep the leaves bright
+
+Merged trees taller than 2.5 m now cast shadows, through the existing `castShadow` rule. That's intended, since only dead trees cast them before. If leaves also receive shadows, though, the treetops darken each other too much.
+
+- [ ] In the merge loop, replace `mesh.receiveShadow = true;` in **both** branches (merged and fallback) with:
+
+```js
+mesh.receiveShadow = bucket.material.alphaTest === 0; // leaves cast shadows but don't receive them
+```
+
+`Bark_NormalTree` also becomes a cutout, so its trunks don't receive shadows either. That matches how the tests looked.
+
+### Phase 4A checks
+
+- [ ] `npx vite build` exits with code 0.
+- [ ] In the browser console, the `[WorldScene] surface draw calls optimized` line ends at about 515. Before this phase it ended at about 1044.
+
+In-game, with the debug overlay on for the FPS number. The overlay itself costs some FPS, so always compare with it on:
+
+1. **Stand on the castle bridge and face the forest.** FPS is clearly higher than the 54 in the user's screenshot.
+2. **Stand at the starting camp and face the castle.** FPS is clearly higher than the 73 in the user's screenshot.
+3. **Circle the camera around several leafy trees and bushes, near and far.** Leaves stay solid, and branches only show where there are real gaps.
+4. **Look at pines, ferns, flowers and distant trees.** They have clean edges, with no dark boxes around them, and they don't vanish at a distance.
+5. **Look at the ground under the trees.** It now has tree shadows.
+
+Striped ground is still expected here. Phase 4B fixes it.
+
+**Stop here for review.**
+
+---
+
+# Phase 4B: Striped terrain and shadows that follow the player
 
 **Status:** TODO
 
@@ -496,7 +582,9 @@ In-game:
 
 ### Design
 
-The sun's shadow area is centred on the world origin and covers 90 m each way. Castle Town and the courtyard are up to 240 m away, so they have no shadows. Its depth range is also only 100 m while the light is 98 m from its target, so some ground below the origin is already cut off.
+**Stripes:** the lines on the terrain aren't in its texture. They're shadow acne: the ground casts tiny shadows on itself, because the shadow map is too coarse for sloped ground. Turning shadows off removed them in testing, and so did a small `normalBias`, which shifts the shadow lookup slightly away from the surface.
+
+**Following:** The sun's shadow area is centred on the world origin and covers 90 m each way. Castle Town and the courtyard are up to 240 m away, so they have no shadows. Its depth range is also only 100 m while the light is 98 m from its target, so some ground below the origin is already cut off.
 
 The light and its target will move with the player, always keeping the same direction:
 
@@ -506,7 +594,7 @@ The light and its target will move with the player, always keeping the same dire
 
 Fade with `light.shadow.intensity`. **Don't toggle `light.castShadow`**, because that makes three.js recompile every lit material and causes a visible stutter.
 
-### Task 4.1: Move the shadow area
+### Task 4B.1: Move the shadow area
 
 In `WorldScene.js`:
 
@@ -558,33 +646,36 @@ const sun = env.addDirectionalLight(0xfff4e0, 1.35, SUN_OFFSET, {
     far: 220,
     bias: -0.00025,
 });
+sun.shadow.normalBias = 0.08; // removes the striped shadow acne on sloped ground
 ```
 
-The bias is halved because the depth range is about twice as long, which keeps its real-world size similar.
+Both bias values matter. With `bias: -0.00025` and no `normalBias`, the stripes were **worse** than today. They were gone at every tested spot from `normalBias = 0.05` upwards, and `0.08` leaves a margin without visibly detaching shadows from feet. `addDirectionalLight()` has no option for `normalBias`, so set it on the returned light. This avoids an `Engine/` edit.
 
 - [ ] After `scene.updateLevelCulling(0);`, add `scene.updateShadowTarget = createShadowFollower(sun);`.
 
-### Task 4.2: Call it
+### Task 4B.2: Call it
 
 In `MainLoop.js`:
 
 - [ ] After `player` is spawned, call `scene.updateShadowTarget?.(spawnPos);` so the first frame is correct.
 - [ ] In `scene.bindToUpdate`, after `scene.updateLevelCulling(...)`, call `scene.updateShadowTarget?.(player.model.getPosition());`. The greybox has no such function, so its light is unaffected.
 
+Verified in a copy of the project: the follower and bias values above give clean ground in the forest and working shadows in Castle Town and the courtyard, and the Guard Hall and library look the same as before. The two `MainLoop.js` calls in this task were not part of that test.
+
 Verified: the snapping maths was run for 200 small player movements. A fixed world point kept the same position within its shadow pixel each time, and the centre never moved more than 0.05 m from the player.
 
-### Phase 4 checks
+### Phase 4B checks
 
 - [ ] `npx vite build` exits with code 0.
 
 In-game:
 
-1. **Forest: look at the camp and trees.** Shadows look like they did before.
+1. **Starting camp: look down at the ground and rotate the camera slowly.** There are no stripes, near or far, on grass or on the dirt path. Orin's shadow still meets the feet.
 2. **Walk to Castle Town.** Orin, enemies and buildings cast shadows the whole way.
 3. **Stand by a building and walk slowly.** The shadow's edge doesn't crawl or flicker.
 4. **Courtyard (use the fast-travel tip in Context).** Shadows are present.
-5. **Guard Hall.** It's as bright as before this phase. Compare with a screenshot taken before starting Phase 4.
-6. **Turn on the debug overlay in Castle Town and compare the FPS with before.** See Risks if it drops noticeably.
+5. **Guard Hall.** It's as bright as before this phase. Compare with a screenshot taken before starting Phase 4B.
+6. **Turn on the debug overlay and repeat the two FPS views from Phase 4A.** FPS is about the same as after 4A. Check Castle Town too.
 7. **Undo any temporary `activated: true` edits.**
 
 **Stop here for review.**
@@ -762,10 +853,12 @@ Once the user confirms Phase 5, set this plan to `DONE` and update the handoff:
 
 - **`known_issues_and_fixes.md`:** remove issues 1 to 9.
 - **`next_targets_roadmap.md`:** mark Milestone 1 as complete.
-- **`SKILL.md` Section 1:** add the kill plane, return-home behaviour, enemy death animation, loot notification, following shadows and scene cleanup.
+- **`SKILL.md` Section 1:** add the kill plane, return-home behaviour, enemy death animation, loot notification, foliage cutouts, following shadows and scene cleanup.
 - **`architecture_and_gotchas.md`:** add these:
   - Use `player.kill()` for deaths that must ignore i-frames.
   - `cancelAttack()` clears `invulnerable`, so set i-frames after it.
+  - Map foliage is exported as `BLEND`. `makeFoliageCutout()` in `WorldScene.js` turns it into cutouts. Transparent double-sided meshes are drawn twice and can't be merged, so avoid them in large numbers.
+  - The sun needs its `normalBias`, or sloped ground shows stripes.
   - Fade shadows with `shadow.intensity`, never by toggling `castShadow`.
   - Dispose scenes only after `enterScene()`, and skip resources in the asset cache.
   - Enemies need `_setColliderEnabled()` on death and on reset.
@@ -781,9 +874,12 @@ Once the user confirms Phase 5, set this plan to `DONE` and update the handoff:
 | 3 | Orin fades too | Materials weren't cloned in `_setFading()`. |
 | 3 | The body sinks into or floats above the ground | Adjust `DEATH.lift`. `0.18` is an estimate for a 2.2 m enemy, not measured. |
 | 3 | A short stutter on the first kill | Expected once, while three.js compiles the transparent material. Report it if it happens on every kill. |
-| 4 | Striped or speckled shadows | Move `bias` towards `-0.0005`. |
-| 4 | Shadows look detached from feet | Move `bias` towards `0`. |
-| 4 | Lower FPS in Castle Town | Expected to some degree, because it had no shadows before. Try `SHADOW_EXTENT = 50`. Tell the user before choosing a lower value. |
+| 4A | Leaves look thin or ragged far away | Lower `FOLIAGE_ALPHA_TEST` towards `0.3`. |
+| 4A | A glass, water or glow effect turned solid | It matched `makeFoliageCutout()`. Skip that material by name. None in the current map should match. |
+| 4A | FPS didn't improve | Check that the cutout call runs before the `transparent` check, and that the console line shows about 515. |
+| 4B | Stripes are still visible somewhere | Raise `normalBias` in steps of `0.02`, up to `0.15`. |
+| 4B | Shadows look detached from feet | Lower `normalBias` towards `0.05`. |
+| 4B | Lower FPS in Castle Town | Not expected: it measured 3.0 ms per frame, from 3.5 ms. If it happens, try `SHADOW_EXTENT = 50`. Tell the user before choosing a lower value. |
 | 5 | Something is black or missing after travel | Its resource may belong to both scenes but not be in the asset cache. Find it and add it to `skip`. |
 | 5 | `[SceneCleanup]` numbers keep rising | Something is created outside the scene root. Compare `renderer.info.memory` before and after each step of `startMainLoop()`. |
 
@@ -793,7 +889,7 @@ Not confirmed in the running game:
 
 - The `DEATH` timings look right. They're a starting point for the user to adjust.
 - `ds-loot-list` doesn't overlap other HUD elements at common window sizes.
-- The frame rate in Castle Town stays acceptable with shadows on.
+- The measured frame times carry over to normal play. They were taken by rendering fixed views, not while playing with the debug overlay on.
 
 ## Deviations
 

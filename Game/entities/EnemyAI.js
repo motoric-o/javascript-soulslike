@@ -15,6 +15,7 @@ export const AI_STATES = Object.freeze({
     CHASE: "chase",
     STRAFE: "strafe",
     CIRCLE_WAIT: "circle_wait",
+    RETURN_HOME: "return_home", // AIGEN: walking back to spawnPos after the player left leash range
     ATTACK: "attack",
     RECOVER: "recover",
     STAGGER: "stagger",
@@ -55,6 +56,8 @@ export default class EnemyAI {
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
         this.staminaResetTimer = 0;
+        this._homeBestDist = Infinity; // AIGEN: RETURN_HOME progress tracking
+        this._homeStuckTimer = 0;
         this.strafeDir = Math.random() < 0.5 ? 1 : -1;
         this.strafeSwitchTimer = this._nextStrafeInterval();
         this.strafeSpeedScale = 1.0;
@@ -131,6 +134,8 @@ export default class EnemyAI {
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
         this.staminaResetTimer = 0;
+        this._homeBestDist = Infinity; // AIGEN: clear RETURN_HOME progress tracking
+        this._homeStuckTimer = 0;
         this.currentMoveIndex = 0;
         this.currentMove = null;
         this.attackTimer = 0;
@@ -312,6 +317,83 @@ export default class EnemyAI {
         return !hit || hit.object === playerModel || hit.distance >= dist - 0.5;
     }
 
+    /** AIGEN
+     * prompt: share the IDLE aggro check so a returning enemy can re-engage with the same rules
+     * Returns true if the enemy aggroed (state set to CIRCLE_WAIT, STRAFE or CHASE).
+     */
+    _tryAggro(dist, enemyPos, playerPos, playerModel) {
+        if (dist > this.aiCfg.aggroRange || !this._hasLineOfSight(enemyPos, playerPos, playerModel)) {
+            return false;
+        }
+        if (!this._hasAttackToken()) {
+            this.aiState = AI_STATES.CIRCLE_WAIT;
+        } else if (this._needsStaminaRecovery()) {
+            this._enterStrafe();
+        } else {
+            this.aiState = AI_STATES.CHASE;
+        }
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: after leashing, jog in a straight line back to spawnPos and heal; teleport home only when the player can't see it
+     */
+    _updateReturnHome(dt, vel, dist, enemyPos, playerPos, playerModel) {
+        if (this._tryAggro(dist, enemyPos, playerPos, playerModel)) {
+            this._applyPhysics(dt, vel);
+            return;
+        }
+
+        const home = this.enemy.spawnPos;
+        const dx = home.x - enemyPos.x;
+        const dz = home.z - enemyPos.z;
+        const homeDist = Math.hypot(dx, dz);
+
+        if (homeDist <= 0.6) {
+            this._arriveHome();
+            this._applyPhysics(dt, vel);
+            return;
+        }
+
+        if (homeDist < this._homeBestDist - 0.25) {
+            this._homeBestDist = homeDist;
+            this._homeStuckTimer = 0;
+        } else {
+            this._homeStuckTimer += dt;
+        }
+
+        const stuckAndUnseen = this._homeStuckTimer > 2.0 && dist > (this.aiCfg.aggroRange ?? 10.5) + 4;
+        if (dist > 40 || stuckAndUnseen) {
+            this.enemy.resetToSpawn(); // also resets this AI; don't apply movement afterwards
+            return;
+        }
+
+        const speed = this.aiCfg.returnSpeed ?? 3.1;
+        vel.x = (dx / homeDist) * speed;
+        vel.z = (dz / homeDist) * speed;
+        this._rotateToward(Math.atan2(dx, dz), dt);
+        this.enemy.setState(STATES.JOG);
+        this._playJog(0.18);
+        this._applyPhysics(dt, vel);
+    }
+
+    /** AIGEN
+     * prompt: refill vitals when a returning enemy reaches its spawn point and go back to IDLE
+     */
+    _arriveHome() {
+        const enemy = this.enemy;
+        enemy.health = enemy.stats.maxHealth;
+        enemy.stamina = enemy.stats.maxStamina;
+        enemy.staminaExhausted = false;
+        enemy.poise = enemy.stats.maxPoise ?? 32;
+        enemy.posture = enemy.stats.maxPosture ?? 95;
+        enemy.recentDamage = 0;
+        this.staminaResetTimer = 0;
+        this.aiState = AI_STATES.IDLE;
+        enemy.setState(STATES.IDLE);
+        this._playIdle(0.2);
+    }
+
     update(dt, player) {
         const model = this.enemy.model;
         const cc = this.enemy.cc;
@@ -395,27 +477,26 @@ export default class EnemyAI {
             return;
         }
 
-        // Leash back to IDLE if player leaves range
-        if (this.aiState !== AI_STATES.IDLE && dist > this.aiCfg.leashRange) {
+        // AIMOD: leash now sends the enemy walking home (RETURN_HOME) instead of freezing in IDLE
+        if (
+            this.aiState !== AI_STATES.IDLE &&
+            this.aiState !== AI_STATES.RETURN_HOME &&
+            dist > this.aiCfg.leashRange
+        ) {
             this.coordinator?.releaseToken(this.enemy, 0);
-            this.aiState = AI_STATES.IDLE;
-            this.enemy.setState(STATES.IDLE);
-            this._playIdle(0.2);
-            this._applyPhysics(dt, vel);
+            this.aiState = AI_STATES.RETURN_HOME;
+            this._homeBestDist = Infinity;
+            this._homeStuckTimer = 0;
+        }
+
+        if (this.aiState === AI_STATES.RETURN_HOME) {
+            this._updateReturnHome(dt, vel, dist, enemyPos, playerPos, player.model);
             return;
         }
 
         // IDLE -> aggro check
         if (this.aiState === AI_STATES.IDLE) {
-            if (dist <= this.aiCfg.aggroRange && this._hasLineOfSight(enemyPos, playerPos, player.model)) {
-                if (!this._hasAttackToken()) {
-                    this.aiState = AI_STATES.CIRCLE_WAIT;
-                } else if (this._needsStaminaRecovery()) {
-                    this._enterStrafe();
-                } else {
-                    this.aiState = AI_STATES.CHASE;
-                }
-            } else {
+            if (!this._tryAggro(dist, enemyPos, playerPos, player.model)) {
                 this.enemy.setState(STATES.IDLE);
                 this._playIdle(0.2);
             }

@@ -40,6 +40,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         strafeRange: 4.2,
         walkSpeed: 2.1,
         chaseSpeed: 3.9,
+        returnSpeed: 3.1, // AIGEN: jog speed while walking back to spawn after leashing
         chaseStaminaDrain: 8,
         staminaResetDelay: 2.5,
         attackCooldown: 1.0,
