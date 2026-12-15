@@ -1,16 +1,17 @@
 /** AIGEN
  * Hollow Knight enemy archetype config:
- * - Uses Orin.glb scaled to 2.2m with dark weathered armor tint
+ * - Uses Guard Knight.glb scaled to 2.2m (untinted silver plate armor)
  * - Timer-based stamina reset in STRAFE state (no per-tick stamina regen)
  * - Poise (short flinch -> STAGGER) & Posture (posture break / parry -> STUNNED)
  */
 export default {
     id: "hollow_knight",
     name: "Hollow Knight",
-    modelUrl: "./models/Orin/Orin.glb",
+    modelUrl: "./models/Remnant/Remnant.glb",
     height: 2.2,
     colliderRadius: 0.48,
-    tint: { multiply: 0.48, hueShift: 0.02, saturationShift: -0.15, lightnessShift: -0.06 },
+    groundOffset: 0, // metres; + raises the mesh, - lowers it (collider unaffected)
+    tint: { multiply: 1, hueShift: 0, saturationShift: 0, lightnessShift: 0 },
 
     stats: {
         maxHealth: 450,

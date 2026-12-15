@@ -39,6 +39,15 @@ export async function startMainLoop(sceneName = "greybox") {
     player.respawnPoint = Vector3(0, 0.2, 2.5);
     const targetDummy = await createTargetDummy(scene, Vector3(-2.8, 0.2, -4.5));
     const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -9.5), hollowKnightConfig);
+    // Guard Knight ("Remnant") dummy: same model/height/groundOffset as the Hollow Knight enemy, for testing
+    const remnantDummy = await createTargetDummy(scene, Vector3(-5.6, 0.2, -6.5), {
+        name: "RemnantDummy",
+        url: hollowKnightConfig.modelUrl,
+        height: hollowKnightConfig.height,
+        colliderRadius: hollowKnightConfig.colliderRadius,
+        groundOffset: hollowKnightConfig.groundOffset,
+        tint: null,
+    });
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
     screenBanner = new ScreenBanner();
@@ -54,6 +63,19 @@ export async function startMainLoop(sceneName = "greybox") {
     scene.bindToUpdate((dt) => {
         if (game.Input.isKeyPressed("]", "any")) {
             game.Debug.toggle();
+        }
+        // Debug: K toggles floor-clip camera (no collision, can go under the floor) + see-through ground
+        if (game.Input.isKeyPressed("k", "any")) {
+            const on = !cameraController.floorClip;
+            cameraController.floorClip = on;
+            const mat = scene.groundMesh?.material;
+            if (mat) {
+                mat.transparent = on;
+                mat.opacity = on ? 0.3 : 1;
+                mat.depthWrite = !on;
+                mat.needsUpdate = true;
+            }
+            console.log(`[Camera] Floor clip ${on ? "ON" : "OFF"}`);
         }
         if (game.Input.isKeyPressed("l", "any")) {
             game.Input.setCursorLocked(!game.Input.cursorLocked);
@@ -102,6 +124,7 @@ export async function startMainLoop(sceneName = "greybox") {
     game.renderCallbacks.push((dt) => {
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
+        remnantDummy?.hurtAnimator?.update(dt);
         hollowKnight?.hurtAnimator?.update(dt);
         hollowKnight?.ai?.updateHeadLookAt(dt, player);
         memoryEcho.updateHeadLookAt(dt, player);
