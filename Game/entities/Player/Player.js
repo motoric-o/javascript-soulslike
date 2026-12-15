@@ -685,8 +685,9 @@ export default class Player extends Character {
             }
         }
 
-        // 1. Active Shield Parry
-        if (isFrontal && this.controls?.combat?.isParryActive?.()) {
+        // 1. Active Shield Parry (respects enemy behavior.canBeParried and move.parryable)
+        const moveParryable = attacker?.ai?.isCurrentMoveParryable?.() ?? true;
+        if (isFrontal && moveParryable && this.controls?.combat?.isParryActive?.()) {
             attacker?.onParried?.(this);
             this.hurtAnimator?.triggerHit({
                 region: "leftArm",

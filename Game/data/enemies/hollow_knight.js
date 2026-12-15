@@ -1,10 +1,12 @@
 /** AIGEN
  * Hollow Knight enemy archetype config:
+ * - Data-driven: imports reusable SWORD_KNIGHT_MOVESET and overrides stats/rewards/tint
  * - Uses Orin.glb scaled to 2.2m with dark weathered armor tint
- * - Timer-based stamina reset in STRAFE state (no per-tick stamina regen)
- * - Poise (short flinch -> STAGGER) & Posture (posture break / parry -> STUNNED)
  */
-export default {
+import { createEnemyConfig } from "./EnemyConfigSchema.js";
+import SWORD_KNIGHT_MOVESET from "./movesets/sword_knight.js";
+
+export default createEnemyConfig({
     id: "hollow_knight",
     name: "Hollow Knight",
     modelUrl: "./models/Orin/Orin.glb",
@@ -26,7 +28,7 @@ export default {
     soulsReward: 0,
     memoriesReward: 150,
     drops: [{ itemId: "memory_shard", qty: 1, chance: 1.0 }],
-    respawnDelay: 0, // Respawns on Bonfire rest or Player death/respawn
+    respawnDelay: 0,
 
     ai: {
         aggroRange: 10.5,
@@ -41,44 +43,4 @@ export default {
         turnSpeed: 8.5,
         strafeSwitchInterval: 2.2,
     },
-
-    weapon: {
-        bone: "RightHand",
-        bladeBase: [0, 0.08, -0.05],
-        bladeTip: [0, 0.08, -0.95],
-        radius: 0.12,
-    },
-
-    attacks: [
-        {
-            clip: "SwordSeq1",
-            damage: 24,
-            poiseDamage: 20,
-            staminaCost: 28,
-            stateDuration: 1.05,
-            lungeStart: 0.30,
-            lungeDuration: 0.28,
-            lungeSpeed: 6.5,
-            activeStart: 0.36,
-            activeEnd: 0.62,
-            comboWindowStart: 0.80,
-            fadeIn: 0.14,
-            severity: 1.0,
-        },
-        {
-            clip: "SwordSeq2",
-            damage: 28,
-            poiseDamage: 24,
-            staminaCost: 26,
-            stateDuration: 0.92,
-            lungeStart: 0.20,
-            lungeDuration: 0.26,
-            lungeSpeed: 6.5,
-            activeStart: 0.30,
-            activeEnd: 0.54,
-            comboWindowStart: 0.68,
-            fadeIn: 0.12,
-            severity: 1.15,
-        },
-    ],
-};
+}, SWORD_KNIGHT_MOVESET);

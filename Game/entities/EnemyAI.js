@@ -26,9 +26,16 @@ export default class EnemyAI {
     constructor(enemy, config) {
         this.enemy = enemy;
         this.config = config;
-        this.aiCfg = config.ai;
+        this.aiCfg = config.ai ?? {};
+        this.behavior = config.behavior ?? {};
+        this.anims = config.animations ?? { idle: "Idle", walk: "Walk", jog: "Jog" };
         this.attacks = config.attacks ?? [];
+        this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
         this.minMoveCost = this.attacks.reduce((min, m) => Math.min(min, m.staminaCost ?? 20), Infinity);
+        this.maxAttackRange = this.attacks.reduce(
+            (max, m) => Math.max(max, m.isOpener ? (m.maxRange ?? this.aiCfg.attackRange ?? 2.6) : 0),
+            this.aiCfg.attackRange ?? 2.6
+        );
 
         this.aiState = AI_STATES.IDLE;
         this.facingYaw = 0;
@@ -72,6 +79,42 @@ export default class EnemyAI {
         this._yAxis = new THREE.Vector3(0, 1, 0);
     }
 
+    _playAnim(clipName, fadeIn = 0.16) {
+        const model = this.enemy.model;
+        if (!model || !clipName) return;
+        if (model.hasAnimation(clipName)) {
+            model.play(clipName, fadeIn);
+        }
+    }
+
+    _playIdle(fadeIn = 0.18) {
+        this._playAnim(this.anims.idle ?? "Idle", fadeIn);
+    }
+
+    _playWalk(fadeIn = 0.16) {
+        const model = this.enemy.model;
+        const walkClip = this.anims.walk ?? "Walk";
+        const jogClip = this.anims.jog ?? "Jog";
+        if (model?.hasAnimation(walkClip)) model.play(walkClip, fadeIn);
+        else if (model?.hasAnimation(jogClip)) model.play(jogClip, fadeIn);
+        else this._playIdle(fadeIn);
+    }
+
+    _playJog(fadeIn = 0.15) {
+        const model = this.enemy.model;
+        const jogClip = this.anims.jog ?? "Jog";
+        const walkClip = this.anims.walk ?? "Walk";
+        if (model?.hasAnimation(jogClip)) model.play(jogClip, fadeIn);
+        else if (model?.hasAnimation(walkClip)) model.play(walkClip, fadeIn);
+        else this._playIdle(fadeIn);
+    }
+
+    isCurrentMoveParryable() {
+        if (this.behavior.canBeParried === false) return false;
+        if (this.currentMove && this.currentMove.parryable === false) return false;
+        return true;
+    }
+
     reset() {
         this.aiState = AI_STATES.IDLE;
         this.facingYaw = 0;
@@ -92,7 +135,7 @@ export default class EnemyAI {
         this._hasPrevBlade = false;
         this._setDebugBladeVisible(false);
         this.enemy.model?.setRotation(0, 0, 0);
-        this.enemy.model?.play("Idle", 0.1);
+        this._playIdle(0.1);
     }
 
     triggerStagger(duration = 0.45) {
@@ -101,7 +144,7 @@ export default class EnemyAI {
         this.aiState = AI_STATES.STAGGER;
         this.stateTimer = duration;
         this.enemy.setState(STATES.STAGGER);
-        this.enemy.model?.play("Idle", 0.12);
+        this._playAnim(this.anims.stagger ?? this.anims.idle ?? "Idle", 0.12);
     }
 
     triggerStunned(duration = 2.3) {
@@ -115,7 +158,7 @@ export default class EnemyAI {
             hitDirection: new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw)),
             severity: 2.0,
         });
-        this.enemy.model?.play("Idle", 0.18);
+        this._playAnim(this.anims.stunned ?? this.anims.idle ?? "Idle", 0.18);
     }
 
     beginCriticalVictim(duration = 1.35, alignYaw = null) {
@@ -131,7 +174,7 @@ export default class EnemyAI {
             this.leanRoll = 0;
             this.enemy.model?.setRotation(0, alignYaw, 0);
         }
-        this.enemy.model?.play("Idle", 0.12);
+        this._playIdle(0.12);
     }
 
     _cancelAttack() {
@@ -174,26 +217,77 @@ export default class EnemyAI {
         }
     }
 
-    _startAttack(moveIndex = 0) {
-        if (this.attacks.length === 0) return false;
-        const move = this.attacks[moveIndex % this.attacks.length];
+    _weightedPick(candidates) {
+        if (!candidates || candidates.length === 0) return null;
+        if (candidates.length === 1) return candidates[0];
+        let total = 0;
+        for (const c of candidates) total += Math.max(0.01, c.weight ?? 1.0);
+        let r = Math.random() * total;
+        for (const c of candidates) {
+            r -= Math.max(0.01, c.weight ?? 1.0);
+            if (r <= 0) return c;
+        }
+        return candidates[candidates.length - 1];
+    }
+
+    _pickOpenerMove(dist) {
+        if (this.attacks.length === 0) return null;
+        const openers = this.attacks.filter((m) =>
+            m.isOpener &&
+            dist >= (m.minRange ?? 0) &&
+            dist <= (m.maxRange ?? this.aiCfg.attackRange ?? 2.6) &&
+            this.enemy.stamina >= (m.staminaCost ?? 20)
+        );
+        if (openers.length > 0) return this._weightedPick(openers);
+        return null;
+    }
+
+    _pickFollowupMove(currentMove, dist) {
+        if (!currentMove || !Array.isArray(currentMove.nextMoves) || currentMove.nextMoves.length === 0) {
+            return null;
+        }
+        const chance = currentMove.comboChance ?? this.behavior.comboChance ?? 0.72;
+        if (Math.random() > chance) return null;
+
+        const candidates = [];
+        for (const nextId of currentMove.nextMoves) {
+            const nextMove = this.attackMap.get(nextId);
+            if (!nextMove) continue;
+            const maxR = (nextMove.maxRange ?? this.aiCfg.attackRange ?? 2.6) + 0.5;
+            if (dist >= (nextMove.minRange ?? 0) && dist <= maxR && this.enemy.stamina >= (nextMove.staminaCost ?? 20)) {
+                candidates.push(nextMove);
+            }
+        }
+        return this._weightedPick(candidates);
+    }
+
+    _startAttackMove(move) {
         if (!move || this.enemy.stamina < (move.staminaCost ?? 20)) return false;
 
         this.enemy.consumeStamina(move.staminaCost ?? 20, 0);
         this.aiState = AI_STATES.ATTACK;
         this.enemy.setState(STATES.ATTACK);
-        this.currentMoveIndex = moveIndex % this.attacks.length;
+        this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
         this.attackTimer = 0;
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
         this.hitTargets.clear();
         this._hasPrevBlade = false;
+        this._comboChecked = false;
 
         if (this.enemy.model?.hasAnimation(move.clip)) {
             this.enemy.model.playOnce(move.clip, move.fadeIn ?? 0.14);
         }
         return true;
+    }
+
+    _startAttack(distOrIndex = 0) {
+        if (this.attacks.length === 0) return false;
+        const move = typeof distOrIndex === "object"
+            ? distOrIndex
+            : this._pickOpenerMove(distOrIndex);
+        return this._startAttackMove(move);
     }
 
     _hasLineOfSight(enemyPos, playerPos, playerModel) {
@@ -254,7 +348,7 @@ export default class EnemyAI {
         if (!playerAlive) {
             this.aiState = AI_STATES.IDLE;
             this.enemy.setState(STATES.IDLE);
-            model.play("Idle", 0.2);
+            this._playIdle(0.2);
             this._applyPhysics(dt, vel);
             return;
         }
@@ -284,7 +378,7 @@ export default class EnemyAI {
                     this.aiState = AI_STATES.CHASE;
                 }
             }
-            model.play("Idle", 0.2);
+            this._playIdle(0.2);
             this._applyPhysics(dt, vel);
             return;
         }
@@ -293,7 +387,7 @@ export default class EnemyAI {
         if (this.aiState !== AI_STATES.IDLE && dist > this.aiCfg.leashRange) {
             this.aiState = AI_STATES.IDLE;
             this.enemy.setState(STATES.IDLE);
-            model.play("Idle", 0.2);
+            this._playIdle(0.2);
             this._applyPhysics(dt, vel);
             return;
         }
@@ -308,7 +402,7 @@ export default class EnemyAI {
                 }
             } else {
                 this.enemy.setState(STATES.IDLE);
-                model.play("Idle", 0.2);
+                this._playIdle(0.2);
             }
             this._applyPhysics(dt, vel);
             return;
@@ -332,7 +426,7 @@ export default class EnemyAI {
             const rightZ = fwdX * this.strafeDir;
 
             // Varied ideal spacing while strafing
-            const minComfort = Math.max(2.1, this.strafeIdealDist - 0.55);
+            const minComfort = Math.max(this.behavior.strafeMinDist ?? 2.1, this.strafeIdealDist - 0.55);
             const maxComfort = Math.min(this.aiCfg.strafeRange, this.strafeIdealDist + 0.65);
             const radialPush = dist < minComfort ? -0.5 : (dist > maxComfort ? 0.55 : 0);
             const speed = (this.aiCfg.walkSpeed ?? 2.1) * this.strafeSpeedScale;
@@ -342,34 +436,40 @@ export default class EnemyAI {
             // Body lean toward strafe/walk direction while facing player (matching PlayerControls)
             const hasVel = vel.x * vel.x + vel.z * vel.z > 0.01;
             if (hasVel) {
-                const moveYaw = Math.atan2(vel.x, vel.z);
-                const relAngle = Math.atan2(Math.sin(moveYaw - targetYaw), Math.cos(moveYaw - targetYaw));
-                const backThreshold = Math.PI - (Math.PI / 6);
-                let desiredYaw = targetYaw;
-                let targetPitch = 0;
-                let targetRoll = 0;
-                if (Math.abs(relAngle) >= backThreshold) {
-                    desiredYaw = targetYaw - Math.PI * 0.38 * 0.5;
-                    targetRoll = 0.14;
-                    targetPitch = Math.cos(relAngle) * 0.10;
+                if (this.behavior.enableBodyLean !== false) {
+                    const moveYaw = Math.atan2(vel.x, vel.z);
+                    const relAngle = Math.atan2(Math.sin(moveYaw - targetYaw), Math.cos(moveYaw - targetYaw));
+                    const backThreshold = Math.PI - (Math.PI / 6);
+                    let desiredYaw = targetYaw;
+                    let targetPitch = 0;
+                    let targetRoll = 0;
+                    if (Math.abs(relAngle) >= backThreshold) {
+                        desiredYaw = targetYaw - Math.PI * 0.38 * 0.5;
+                        targetRoll = 0.14;
+                        targetPitch = Math.cos(relAngle) * 0.10;
+                    } else {
+                        const clampedRel = Math.max(-Math.PI * 0.38, Math.min(Math.PI * 0.38, relAngle));
+                        desiredYaw = targetYaw + clampedRel * 0.5;
+                        targetRoll = -Math.sin(relAngle) * 0.14;
+                        targetPitch = Math.cos(relAngle) * 0.10;
+                    }
+                    this._rotateToward(desiredYaw, dt, null, targetPitch, targetRoll);
                 } else {
-                    const clampedRel = Math.max(-Math.PI * 0.38, Math.min(Math.PI * 0.38, relAngle));
-                    desiredYaw = targetYaw + clampedRel * 0.5;
-                    targetRoll = -Math.sin(relAngle) * 0.14;
-                    targetPitch = Math.cos(relAngle) * 0.10;
+                    this._rotateToward(targetYaw, dt, null, 0, 0);
                 }
-                this._rotateToward(desiredYaw, dt, null, targetPitch, targetRoll);
                 this.enemy.setState(STATES.WALK);
-                model.play(model.hasAnimation("Walk") ? "Walk" : "Jog", 0.16);
+                this._playWalk(0.16);
             } else {
                 this._rotateToward(targetYaw, dt, null, 0, 0);
                 this.enemy.setState(STATES.IDLE);
-                model.play("Idle", 0.18);
+                this._playIdle(0.18);
             }
 
             if (!this._needsStaminaRecovery()) {
-                if (dist <= this.aiCfg.attackRange && this.attackCooldownTimer <= 0) {
-                    this._startAttack(0);
+                if (dist <= this.maxAttackRange && this.attackCooldownTimer <= 0) {
+                    if (!this._startAttack(dist) && dist > this.aiCfg.attackRange) {
+                        this.aiState = AI_STATES.CHASE;
+                    }
                 } else if (this.attackCooldownTimer <= 0 || dist > this.aiCfg.strafeRange) {
                     this.aiState = AI_STATES.CHASE;
                 }
@@ -390,14 +490,16 @@ export default class EnemyAI {
                 return;
             }
 
-            if (dist <= this.aiCfg.attackRange && this.attackCooldownTimer <= 0) {
-                if (this._startAttack(0)) {
+            if (dist <= this.maxAttackRange && this.attackCooldownTimer <= 0) {
+                if (this._startAttack(dist)) {
                     this._applyPhysics(dt, vel);
                     return;
                 }
-                this._enterStrafe();
-                this._applyPhysics(dt, vel);
-                return;
+                if (dist <= this.aiCfg.attackRange) {
+                    this._enterStrafe();
+                    this._applyPhysics(dt, vel);
+                    return;
+                }
             }
 
             // Drain chase stamina
@@ -414,7 +516,7 @@ export default class EnemyAI {
             vel.z = toPlayerZ * invD * speed;
 
             this.enemy.setState(STATES.JOG);
-            model.play(model.hasAnimation("Jog") ? "Jog" : "Walk", 0.15);
+            this._playJog(0.15);
             this._applyPhysics(dt, vel);
         }
     }
@@ -458,16 +560,12 @@ export default class EnemyAI {
             this._setDebugBladeVisible(false);
         }
 
-        // Optional 2nd hit combo chain if player is still in range and stamina suffices
+        // Optional branching combo chain if player is still in range and stamina suffices
         const comboStart = move.comboWindowStart ?? move.stateDuration ?? 0.9;
-        if (this.attackTimer >= comboStart) {
-            const nextIdx = this.currentMoveIndex + 1;
-            if (
-                nextIdx < this.attacks.length &&
-                distToPlayer <= (this.aiCfg.attackRange + 0.6) &&
-                this.enemy.stamina >= (this.attacks[nextIdx].staminaCost ?? 26)
-            ) {
-                this._startAttack(nextIdx);
+        if (!this._comboChecked && this.attackTimer >= comboStart) {
+            this._comboChecked = true;
+            const nextMove = this._pickFollowupMove(move, distToPlayer);
+            if (nextMove && this._startAttackMove(nextMove)) {
                 return;
             }
         }
@@ -476,7 +574,7 @@ export default class EnemyAI {
             this._cancelAttack();
             this.attackCooldownTimer = this.aiCfg.attackCooldown ?? 1.0;
             this.aiState = AI_STATES.RECOVER;
-            this.stateTimer = 0.35;
+            this.stateTimer = this.behavior.recoverDuration ?? 0.35;
             this.enemy.setState(STATES.IDLE);
         }
     }
@@ -485,7 +583,7 @@ export default class EnemyAI {
         const model = this.enemy.model;
         if (!model?.root) return;
 
-        const wb = this.config.weapon ?? {};
+        const wb = move.hitbox ?? this.config.weapon ?? {};
         const boneName = wb.bone ?? "RightHand";
         const bone = model.getBone?.(boneName) ?? model.root.getObjectByName(boneName);
         if (!bone) return;
@@ -594,11 +692,13 @@ export default class EnemyAI {
 
     /** AIGEN: 240Hz-safe Head bone tracking toward the player during STRAFE (called post-mixer in renderCallbacks) */
     updateHeadLookAt(dt, player) {
+        if (this.behavior.enableHeadLookAt === false) return;
         const model = this.enemy.model;
         if (!model?.root) return;
 
         if (!this._headBone) {
-            this._headBone = model.getBone?.("Head") ?? model.root.getObjectByName("Head") ?? null;
+            const headBoneName = this.behavior.headBone ?? "Head";
+            this._headBone = model.getBone?.(headBoneName) ?? model.root.getObjectByName(headBoneName) ?? null;
         }
         if (!this._headBone) return;
 
