@@ -19,6 +19,8 @@ export default class CameraController {
         this.smoothedLookTarget = null;
         this.resetTargetYaw = null;
         this.prevTargetPos = null;
+        // Debug: when true the camera ignores world collision and may go below the floor
+        this.floorClip = false;
     }
 
     setTarget(target) {
@@ -144,11 +146,13 @@ export default class CameraController {
 
         const pos = this.smoothedPivot.clone().add(Vector3(offsetX, offsetY, offsetZ));
         const rayDir = pos.clone().sub(this.smoothedPivot).normalize();
-        const hit = game.Physics?.raycast(this.smoothedPivot, rayDir, this.zoom, this.target, ["enemy", "npc", "camera_ignore"]);
-        if (hit) {
-            pos.copy(this.smoothedPivot).addScaledVector(rayDir, Math.max(0.4, hit.distance - 0.2));
+        if (!this.floorClip) {
+            const hit = game.Physics?.raycast(this.smoothedPivot, rayDir, this.zoom, this.target, ["enemy", "npc", "camera_ignore"]);
+            if (hit) {
+                pos.copy(this.smoothedPivot).addScaledVector(rayDir, Math.max(0.4, hit.distance - 0.2));
+            }
+            pos.y = Math.max(pos.y, targetPos.y + 0.15);
         }
-        pos.y = Math.max(pos.y, targetPos.y + 0.15);
 
         const lockAimOffset = this.lockTarget?.lockHeightOffset ?? cfg.heightOffset;
         const desiredLookTarget = (this.lockTarget && !this.lockTarget.destroyed)

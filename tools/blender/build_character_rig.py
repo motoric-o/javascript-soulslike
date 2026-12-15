@@ -14,7 +14,13 @@ Run through tools/build-character.js (npm run build:character -- <Folder>), or d
   "alpha": "opaque",                        // "opaque" (default) | "clip" | "blend" | { "default": "opaque", "Helmet": "clip" }
   "partBones": {},                          // optional mesh-part name -> bone name override
   "height": 1.8,                            // metres, measured in the bind pose
-  "idle": { "from": "OrinAttack1", "frame": 2 } // held-pose "Idle" clip when there is no Idle FBX (null = skip)
+  "idle": { "from": "OrinAttack1", "frame": 2 }, // held-pose "Idle" clip when there is no Idle FBX (null = skip)
+  "boneFrames": { "from": "../Orin/Orin.glb", "bones": ["LeftFoot", "RightFoot"] }
+                                            // optional: give these bones the same rest orientation (axes/roll)
+                                            // as in another built character, so clips authored on that rig
+                                            // (retargeted by absolute orientation) turn the parts the same way
+  "removeParts": ["Head"]                   // optional: mesh parts to leave out (bones are kept), e.g. a
+                                            // body part that a helmet/accessory fully covers
 }
 """
 import bpy
@@ -388,6 +394,57 @@ def inspect_glb_json(glb_path):
     log(f"GLB_CHECK rigid_nodes={len(rigid_nodes)} {rigid_nodes} | blend_materials={len(blend_mats)} {blend_mats}")
 
 
+def read_glb_bone_rotations(glb_path):
+    """Bind-pose bone axes from a GLB's inverse bind matrices, in Blender world space (Z-up)."""
+    with open(glb_path, "rb") as f:
+        data = f.read()
+    json_len = struct.unpack_from("<I", data, 12)[0]
+    gltf = json.loads(data[20:20 + json_len].decode("utf-8"))
+    bin_start = 20 + json_len + 8
+    skin = gltf["skins"][0]
+    acc = gltf["accessors"][skin["inverseBindMatrices"]]
+    view = gltf["bufferViews"][acc["bufferView"]]
+    base = bin_start + view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    gl_to_blender = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))  # glTF (x, y, z) -> Blender (x, -z, y)
+    rots = {}
+    for k, node_index in enumerate(skin["joints"]):
+        m = struct.unpack_from("<16f", data, base + k * 64)
+        ibm = Matrix([[m[c * 4 + r] for c in range(4)] for r in range(4)])  # column-major -> rows
+        bone_to_world = ibm.inverted().to_3x3().normalized()
+        rots[gltf["nodes"][node_index]["name"]] = gl_to_blender @ bone_to_world
+    return rots
+
+
+def apply_reference_bone_frames(arm, cfg):
+    """Re-orient the listed bones' rest (head and length kept) to match a reference character's bind axes."""
+    spec = cfg.get("boneFrames")
+    if not spec:
+        return
+    ref_path = os.path.normpath(os.path.join(CHAR_DIR, spec["from"]))
+    if not os.path.exists(ref_path):
+        raise RuntimeError(f"boneFrames reference not found: {ref_path}")
+    ref = read_glb_bone_rotations(ref_path)
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    arm_rot = arm.matrix_world.to_3x3().normalized()
+    for name in spec["bones"]:
+        eb = arm.data.edit_bones.get(name)
+        if eb is None or name not in ref:
+            raise RuntimeError(f"boneFrames: bone {name!r} missing in {'base rig' if eb is None else ref_path}")
+        before = eb.matrix.to_3x3().normalized()
+        target = arm_rot.inverted() @ ref[name]  # world -> armature space
+        head, length = eb.head.copy(), eb.length
+        m = target.to_4x4()
+        m.translation = head
+        eb.matrix = m
+        eb.length = length
+        diff = (before.inverted() @ target).to_quaternion().angle
+        log(f"boneFrames: {name} re-oriented by {diff * 57.29578:.1f} deg to match {os.path.basename(ref_path)}")
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def rest_poses_match(arm, other, tol=1e-4):
     for b in arm.data.bones:
         ob = other.data.bones.get(b.name)
@@ -452,9 +509,20 @@ def build():
     bone_names = {b.name for b in arm.data.bones}
     base_action = arm.animation_data.action if arm.animation_data else None
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+    remove = set(cfg.get("removeParts", []))
+    if remove:
+        dropped = [o for o in meshes if clean_part_name(o.name) in remove]
+        missing = remove - {clean_part_name(o.name) for o in dropped}
+        if missing:
+            raise RuntimeError(f"removeParts: no mesh part named {sorted(missing)}; parts are {sorted(clean_part_name(o.name) for o in meshes)}")
+        for o in dropped:
+            log(f"removeParts: dropped mesh part {o.name!r}")
+            bpy.data.objects.remove(o, do_unlink=True)
+        meshes = [o for o in bpy.data.objects if o.type == 'MESH']
     if not meshes:
         raise RuntimeError(f"{cfg['base']} has no mesh")
 
+    apply_reference_bone_frames(arm, cfg)
     bind_rigid_parts(arm, meshes, cfg, base_action)
 
     # 2. Take only the armature action from every clip FBX

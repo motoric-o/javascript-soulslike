@@ -13,6 +13,7 @@ import { game } from "../scripts/Game.js";
 import { createEnemyConfig } from "../data/enemies/EnemyConfigSchema.js";
 import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
+import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
@@ -375,6 +376,7 @@ export default class Enemy extends Character {
         if (box.isEmpty()) box.setFromObject(root);
         const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
         root.scale.setScalar(height / rawHeight);
+        applyGroundOffset(root, config.groundOffset ?? 0);
 
         const tint = config.tint;
         root.traverse((child) => {

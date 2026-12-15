@@ -2,6 +2,7 @@
  * Hollow Knight enemy archetype config:
  * - Data-driven: imports reusable SWORD_KNIGHT_MOVESET and overrides stats/rewards/tint
  * - Uses Orin.glb scaled to 2.2m with dark weathered armor tint
+ * (The Remnant-model variant lives in remnant_knight.js)
  */
 import { createEnemyConfig } from "./EnemyConfigSchema.js";
 import SWORD_KNIGHT_MOVESET from "./movesets/sword_knight.js";
@@ -12,6 +13,7 @@ export default createEnemyConfig({
     modelUrl: "./models/Orin/Orin.glb",
     height: 2.2,
     colliderRadius: 0.48,
+    groundOffset: 0, // metres; + raises the mesh, - lowers it (collider unaffected)
     tint: { multiply: 0.48, hueShift: 0.02, saturationShift: -0.15, lightnessShift: -0.06 },
 
     stats: {

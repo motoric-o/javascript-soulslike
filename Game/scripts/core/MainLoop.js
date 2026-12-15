@@ -10,6 +10,7 @@ import Enemy from "../../entities/Enemy.js";
 import LootOrb from "../../entities/LootOrb.js";
 import EnemyGroupCoordinator from "../../entities/EnemyGroupCoordinator.js";
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
+import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
@@ -176,6 +177,18 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     const dummyPos = sceneName === "world" ? Vector3(-3.5, 0.2, -7.0) : Vector3(-2.8, 0.2, -4.5);
     const targetDummy = await createTargetDummy(scene, dummyPos);
+    // AIGEN: Guard Knight ("Remnant") dummy, same model/height/groundOffset as the Remnant Knight enemy, for testing
+    let remnantDummy = null;
+    if (sceneName !== "world") {
+        remnantDummy = await createTargetDummy(scene, Vector3(-5.6, 0.2, -6.5), {
+            name: "RemnantDummy",
+            url: remnantKnightConfig.modelUrl,
+            height: remnantKnightConfig.height,
+            colliderRadius: remnantKnightConfig.colliderRadius,
+            groundOffset: remnantKnightConfig.groundOffset,
+            tint: null,
+        });
+    }
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
@@ -203,6 +216,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     } else {
         const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -9.5), hollowKnightConfig);
         enemyCoordinator.register(hollowKnight);
+        // AIGEN: second greybox enemy using the Remnant model
+        const remnantKnight = await Enemy.spawn(scene, Vector3(5.6, 0.2, -6.5), remnantKnightConfig);
+        enemyCoordinator.register(remnantKnight);
     }
 
     playerHUD = new PlayerHUD(player);
@@ -220,6 +236,19 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (gen !== _loopGeneration) return;
         if (game.Input.isKeyPressed("]", "any")) {
             game.Debug.toggle();
+        }
+        // Debug: K toggles floor-clip camera (no collision, can go under the floor) + see-through ground
+        if (game.Input.isKeyPressed("k", "any")) {
+            const on = !cameraController.floorClip;
+            cameraController.floorClip = on;
+            const mat = scene.groundMesh?.material;
+            if (mat) {
+                mat.transparent = on;
+                mat.opacity = on ? 0.3 : 1;
+                mat.depthWrite = !on;
+                mat.needsUpdate = true;
+            }
+            console.log(`[Camera] Floor clip ${on ? "ON" : "OFF"}`);
         }
         if (game.Input.isKeyPressed("l", "any")) {
             game.Input.setCursorLocked(!game.Input.cursorLocked);
@@ -297,6 +326,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     _activeRenderCallback = (dt) => {
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
+        remnantDummy?.hurtAnimator?.update(dt);
         for (const enemy of scene.enemies ?? []) {
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);

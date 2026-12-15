@@ -86,3 +86,14 @@ export function screenToWorld(screenPos, camera, width, height) {
         screenPos.z ?? 0.5
     ).unproject(camera);
 }
+
+/** AIGEN
+ * Shift a model's visual mesh vertically without moving its root (physics/collider stay put).
+ * offset is in world metres: + raises the model, - lowers it. Call after scaling the root.
+ */
+export function applyGroundOffset(root, offset = 0) {
+    if (!offset) return;
+    const local = offset / (root.scale.y || 1);
+    for (const child of root.children) child.position.y += local;
+    root.updateMatrixWorld(true);
+}
