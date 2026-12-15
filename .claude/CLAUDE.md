@@ -41,10 +41,18 @@ Every plan contains:
 3. **Context:** the files to read first, the existing APIs to reuse, and the gotchas that apply.
 4. **Engine changes:** every edit needed in `Engine/`, with the file, function, exact change, reason and phase. Write "None" if there are none.
 5. **Phases:** each one is a reviewable, committable piece that leaves the game working. Give each a status (`TODO`, `IN REVIEW` or `DONE`), ordered tasks, and its own checks: the build, plus numbered in-game steps with expected results.
-6. **Tasks within a phase:** for each one, the exact file and function, the change, the reason, code for anything non-obvious, and how to check it.
+6. **Tasks within a phase:** for each one, the exact file and function, the change, the reason, and how to check it. See **Level of detail** for how much code to include.
 7. **Risks:** what is likely to break, and what to look at first.
 
 Refer to code by function name as well as line number, because line numbers shift. Mark anything you haven't verified as an assumption.
+
+### Level of detail
+
+- Do NOT write full verbatim file implementations or copy-paste code blocks in plan files. Short 3–5 line snippets are fine only for tricky formulas, interfaces, or data shapes.
+- Instead, specify exact file paths, function/method signatures, state and data flow, gotchas, edge cases, and per-phase verification checks. Leave the actual code writing to the execution session.
+- Keep each phase self-contained, with its own "Also read" list and review gate, so execution can either continue in the same session or resume cleanly in a fresh one.
+
+### Approval
 
 Set a new plan to `DRAFT`. Change it to `APPROVED` only when the user approves it.
 
@@ -80,6 +88,10 @@ There is no automated test suite. Don't add one unless the plan says so, and don
 2. Permission covers only the changes you described. Ask again for anything more.
 3. If the change isn't in the plan's **Engine changes** section, add it there before asking. After making it, mark it as applied so the user can copy it to the engine repository.
 4. If the user says no, don't work around it. Stop and ask how to proceed.
+
+## Deleting files
+
+Always ask the user before deleting any file or folder, even in auto mode and even if you created it. Name what you want to delete and why, then wait for a clear yes. This includes deletions made through a command or script.
 
 ## Debugging and escalation
 

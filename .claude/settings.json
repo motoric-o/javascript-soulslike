@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "ask": [
+      "Bash(rm *)",
+      "Bash(rmdir *)",
+      "Bash(unlink *)",
+      "Bash(shred *)",
+      "Bash(git rm *)",
+      "Bash(git clean *)",
+      "Bash(find * -delete*)",
+      "Bash(find * -exec rm *)",
+      "Bash(*xargs* rm *)",
+      "Bash(cmd* del *)",
+      "Bash(cmd* rmdir *)",
+      "Bash(cmd* rd *)",
+      "Bash(npx rimraf *)",
+      "PowerShell(*Remove-Item*)",
+      "PowerShell(rm *)",
+      "PowerShell(del *)",
+      "PowerShell(erase *)",
+      "PowerShell(ri *)",
+      "PowerShell(rd *)",
+      "PowerShell(rmdir *)",
+      "PowerShell(git rm *)",
+      "PowerShell(git clean *)",
+      "PowerShell(cmd* del *)",
+      "PowerShell(cmd* rmdir *)",
+      "PowerShell(cmd* rd *)",
+      "PowerShell(npx rimraf *)"
+    ]
+  }
+}
