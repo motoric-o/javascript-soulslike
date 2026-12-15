@@ -4,7 +4,7 @@
     "walkSpeed": 2,
     "jogSpeed": 4.3,
     "sprintSpeed": 6.7,
-    "blockSpeedMultiplier": 0.55,
+    "blockSpeedMultiplier": 0.85,
     "healSpeedMultiplier": 0.45,
     "turnSpeed": 12.0,
     "walkStickThreshold": 0.5,
