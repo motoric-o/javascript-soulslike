@@ -2,10 +2,12 @@
   "name": "Remnant",
   "base": "Remnant-rig.fbx",
   "clips": {
-    "Idle": "../../animations/Idle.fbx",
-    "Jog": "../../animations/Jog.fbx",
-    "Sprint": { "file": "../../animations/Sprint.fbx", "trimEnd": 1 },
-    "Walk": "../../animations/Walk.fbx",
+    "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" },
+    "Walk": { "file": "../../animations/BasicMovements.fbx", "action": "Walk" },
+    "Jog": { "file": "../../animations/BasicMovements.fbx", "action": "Jog" },
+    "Sprint": { "file": "../../animations/BasicMovements.fbx", "action": "Sprint" },
+    "Fall": { "file": "../../animations/BasicMovements.fbx", "action": "Fall" },
+    "Land": { "file": "../../animations/BasicMovements.fbx", "action": "Land" },
     "SwordSeq1": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq1" },
     "SwordSeq2": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq2" },
     "SwordHeavy": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordHeavy" }

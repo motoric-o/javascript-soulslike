@@ -21,6 +21,8 @@ export default class PlayerControls {
         this.config = config;
 
         this.verticalVelocity = 0;
+        this.airborneTime = 0;
+        this.landTimer = 0;
         this.rollTimer = 0;
         this.rollStateTimer = 0;
         this.rollElapsed = 0;
@@ -377,13 +379,23 @@ export default class PlayerControls {
      * prompt: resolve locomotion, 0.5s hold-to-sprint / tap-to-roll, block, heal, and combat states
      */
     updateStates(dt, moveDir, skipPressTriggers = false) {
-        if (this.player.state === PLAYER_STATES.CRITICAL) {
+        if (this.player.state === PLAYER_STATES.CRITICAL || this.player.state === STATES.FALL) {
             return;
         }
         const input = game.Input;
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
         const mag = moveDir.length();
         const isMoving = mag > 0;
+
+        if (this.player.state === STATES.LAND) {
+            this.landTimer -= dt;
+            if (this.landTimer <= 0 || isMoving) {
+                this.landTimer = 0;
+                this.player.setState(STATES.IDLE);
+            } else {
+                return;
+            }
+        }
 
         // 1. Concurrent upper-body actions (Block)
         if (input.isActionDown("block", ctx) && this.player.canBlock()) {
@@ -703,6 +715,16 @@ export default class PlayerControls {
         // 2. Vertical pass only when airborne or moving upward (snapToGround handles flat/slope grounding)
         if (cc.grounded && this.verticalVelocity <= 0) {
             this.verticalVelocity = 0;
+            this.airborneTime = 0;
+            if (this.player.state === STATES.FALL) {
+                this.player.setState(STATES.LAND);
+                this.landTimer = 0.28;
+                model.playOnce("Land", 0.08, () => {
+                    if (this.player.state === STATES.LAND) {
+                        this.player.setState(STATES.IDLE);
+                    }
+                });
+            }
         } else {
             this.verticalVelocity += this.config.movement.gravity * dt;
             cc.controller.computeColliderMovement(model.collider, {
@@ -713,6 +735,23 @@ export default class PlayerControls {
             dy += cc.controller.computedMovement().y;
             if (cc.grounded && this.verticalVelocity < 0) {
                 this.verticalVelocity = 0;
+                this.airborneTime = 0;
+                if (this.player.state === STATES.FALL) {
+                    this.player.setState(STATES.LAND);
+                    this.landTimer = 0.28;
+                    model.playOnce("Land", 0.08, () => {
+                        if (this.player.state === STATES.LAND) {
+                            this.player.setState(STATES.IDLE);
+                        }
+                    });
+                }
+            } else if (!cc.grounded) {
+                this.airborneTime += dt;
+                if (this.airborneTime >= 0.16 && this.player.canMove()) {
+                    this.player.setState(STATES.FALL);
+                    this.player.setActState(ACT_STATES.IDLE);
+                    model.stopAllOverlays(0.08);
+                }
             }
         }
 
@@ -727,7 +766,10 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL].includes(this.player.state)) {
+        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL].includes(this.player.state)) {
+            if (this.player.state === STATES.FALL) {
+                m.play("Fall", 0.12);
+            }
             return;
         }
 
