@@ -26,6 +26,7 @@ export default class PlayerControls {
         this.rollTimer = 0;
         this.rollStateTimer = 0;
         this.rollElapsed = 0;
+        this._recoveryBlendTimer = 0;
         this.rollDir = Vector3(0, 0, 1);
         this.rollTrail = Vector3(0, 0, 0);
         this.facingYaw = 0;
@@ -55,6 +56,7 @@ export default class PlayerControls {
         this._lastOutputLowerArmQuat = new THREE.Quaternion();
         this._hasLowerArmQuatHistory = false;
         this.sprintPivotTimer = 0;
+        this._sprintPivotPlaying = false;
         this.staggerTimer = 0;
         this.blockStunTimer = 0;
         this.knockback = Vector3(0, 0, 0);
@@ -348,6 +350,9 @@ export default class PlayerControls {
         if (this.blockStunTimer > 0) {
             this.blockStunTimer = Math.max(0, this.blockStunTimer - dt);
         }
+        if (this._recoveryBlendTimer > 0) {
+            this._recoveryBlendTimer = Math.max(0, this._recoveryBlendTimer - dt);
+        }
 
         if (this.player.state === STATES.STAGGER || this.player.state === STATES.STUNNED) {
             this.staggerTimer -= dt;
@@ -466,10 +471,21 @@ export default class PlayerControls {
                 || (this.player.state === STATES.ATTACK && this.combat.canRollCancel())
                 || (this.player.state === STATES.PARRY && this.combat.canParryRollCancel());
             if (this.rollPressedInGameplay && !this.wasSprinting && canRollNow && this.sprintButtonDownTime < holdThreshold) {
-                if (this.player.consumeStamina(this.config.stamina.rollCost, this.config.stamina.rollRegenDelay)) {
+                const isBackstep = moveDir.lengthSq() === 0;
+                const staminaCost = isBackstep
+                    ? (this.config.stamina.backstepCost ?? this.config.stamina.rollCost)
+                    : this.config.stamina.rollCost;
+                const regenDelay = isBackstep
+                    ? (this.config.stamina.backstepRegenDelay ?? this.config.stamina.rollRegenDelay)
+                    : this.config.stamina.rollRegenDelay;
+                if (this.player.consumeStamina(staminaCost, regenDelay)) {
                     if (this.player.state === STATES.ATTACK) this.combat.cancelAttack();
                     if (this.player.state === STATES.PARRY) this.combat.endParry();
-                    this.startRoll(moveDir);
+                    if (isBackstep) {
+                        this.startBackstep();
+                    } else {
+                        this.startRoll(moveDir);
+                    }
                 }
             }
             this.sprintButtonDownTime = 0;
@@ -517,6 +533,34 @@ export default class PlayerControls {
                 this.player.setState(STATES.IDLE);
             }
         });
+    }
+
+    /** AIGEN: neutral-input Souls-like backstep dodge (hops backward while keeping forward facing) */
+    startBackstep() {
+        const cfg = this.config.backstep ?? this.config.roll;
+        this.player.setState(STATES.BACKSTEP);
+        this.player.setActState(ACT_STATES.IDLE);
+        this.rollTimer = cfg.moveDuration ?? 0.34;
+        this.rollStateTimer = cfg.stateDuration ?? 0.62;
+        this.rollElapsed = 0;
+
+        // Hop directly opposite current facing direction without turning the character around
+        this.rollDir.set(-Math.sin(this.facingYaw), 0, -Math.cos(this.facingYaw)).normalize();
+        this.leanPitch = 0;
+        this.leanRoll = 0;
+        this.player.model.setRotation(0, this.facingYaw, 0);
+        this.player.model.stopAllOverlays(0.06);
+
+        const clip = this.player.model.hasAnimation("Backstep") ? "Backstep" : "Roll";
+        this.player.model.playOnce(clip, 0.05, () => {
+            this.player.invulnerable = false;
+            if (this.player.state === STATES.BACKSTEP) {
+                this.player.setState(STATES.IDLE);
+            }
+        });
+        if (clip === "Backstep" && this.player.model.currentAction) {
+            this.player.model.currentAction.timeScale = cfg.animSpeed ?? 1.45;
+        }
     }
 
     tryLightAttack() {
@@ -570,7 +614,52 @@ export default class PlayerControls {
     move(dt, moveDir) {
         const velocity = Vector3(0, 0, 0);
         if (this.sprintPivotTimer > 0) {
-            this.sprintPivotTimer = Math.max(0, this.sprintPivotTimer - dt);
+            if (!this.player.canMove()) {
+                this.sprintPivotTimer = 0;
+                this._sprintPivotPlaying = false;
+            } else {
+                this.sprintPivotTimer = Math.max(0, this.sprintPivotTimer - dt);
+            }
+        } else if (this._sprintPivotPlaying && !this.player.canMove()) {
+            this._sprintPivotPlaying = false;
+        }
+
+        if (this.player.state === STATES.BACKSTEP) {
+            const cfg = this.config.backstep ?? this.config.roll;
+            const startup = cfg.startupDelay ?? 0.05;
+            const moveDur = cfg.moveDuration ?? 0.34;
+            const stateDur = cfg.stateDuration ?? 0.62;
+            const speed = cfg.speed ?? 7.6;
+
+            this.rollElapsed += dt;
+            this.player.invulnerable = (
+                this.rollElapsed >= (cfg.iFrameStart ?? 0.06) &&
+                this.rollElapsed <= (cfg.iFrameEnd ?? 0.34)
+            );
+
+            if (this.rollElapsed < startup) {
+                // Brief grounded coil before push-off (f1-f2)
+                velocity.copy(this.rollDir).multiplyScalar(speed * 0.25);
+            } else if (this.rollTimer > 0) {
+                this.rollTimer -= dt;
+                velocity.copy(this.rollDir).multiplyScalar(speed);
+            } else if (this.rollStateTimer > 0) {
+                // Crisp quadratic braking deceleration during heavy landing catch (f12-f19)
+                const fadeWindow = Math.max(0.05, stateDur - startup - moveDur);
+                const t = Math.max(0, Math.min(1, this.rollStateTimer / fadeWindow));
+                velocity.copy(this.rollDir).multiplyScalar(speed * 0.35 * t * t);
+            }
+
+            if (this.rollStateTimer > 0) {
+                this.rollStateTimer -= dt;
+                if (this.rollStateTimer <= 0) {
+                    this.rollTrail.copy(this.rollDir).multiplyScalar(speed * (cfg.trailMultiplier ?? 0.12));
+                    this.player.invulnerable = false;
+                    this._recoveryBlendTimer = cfg.recoveryFade ?? 0.2;
+                    this._finishDodgeToLocomotion(moveDir);
+                }
+            }
+            return velocity;
         }
 
         if (this.player.state === STATES.ROLL) {
@@ -593,7 +682,8 @@ export default class PlayerControls {
                 if (this.rollStateTimer <= 0) {
                     this.rollTrail.copy(this.rollDir).multiplyScalar(this.config.roll.speed * 0.25);
                     this.player.invulnerable = false;
-                    this.player.setState(STATES.IDLE);
+                    this._recoveryBlendTimer = this.config.roll.recoveryFade ?? 0.3;
+                    this._finishDodgeToLocomotion(moveDir);
                 }
             }
             return velocity;
@@ -627,9 +717,17 @@ export default class PlayerControls {
             const dir = moveDir.clone().normalize();
             const dot = Math.sin(this.facingYaw) * dir.x + Math.cos(this.facingYaw) * dir.z;
             if (this.player.state === STATES.SPRINT && dot < -0.5 && this.sprintPivotTimer <= 0) {
-                this.sprintPivotTimer = 0.25;
+                const pivotDur = this.config.movement.sprintPivotDuration ?? 0.4;
+                this.sprintPivotTimer = pivotDur;
                 if (this.player.model.hasAnimation("SprintPivot")) {
-                    this.player.model.playOnce("SprintPivot", 0.06);
+                    this._sprintPivotPlaying = true;
+                    this.player.model.playOnce("SprintPivot", 0.06, () => {
+                        this._sprintPivotPlaying = false;
+                        this.sprintPivotTimer = 0;
+                    });
+                    if (this.player.model.currentAction) {
+                        this.player.model.currentAction.timeScale = 1.0;
+                    }
                 }
             }
             if (this.sprintPivotTimer > 0) {
@@ -777,11 +875,19 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL].includes(this.player.state)) {
+        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL].includes(this.player.state)) {
             if (this.player.state === STATES.FALL) {
                 m.play("Fall", 0.12);
             }
             return;
+        }
+
+        // Let SprintPivot play out in full when the player stops moving after the 0.4s movement lock
+        if (this._sprintPivotPlaying) {
+            if (this.player.state === STATES.IDLE && this.player.actState === ACT_STATES.IDLE && m.currentAnimation === "SprintPivot") {
+                return;
+            }
+            this._sprintPivotPlaying = false;
         }
 
         const blocking = this.player.actState === ACT_STATES.BLOCK;
@@ -790,9 +896,12 @@ export default class PlayerControls {
         const useLower = ((blocking && this.player.isTwoHanding) || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
         const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
         const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2" || m.currentAnimation === "SwordHeavy" || m.currentAnimation === "HeavyAttack";
-        const fromRecovery = m.currentAnimation === "Roll" || m.currentAnimation === "SprintPivot" || fromAttack;
-        const moveFade = fromAttack ? 0.28 : (fromRecovery ? 0.25 : 0.12);
-        const idleFade = fromAttack ? 0.28 : (fromRecovery ? 0.25 : 0.15);
+        const fromRecovery = this._recoveryBlendTimer > 0 || m.currentAnimation === "Roll" || m.currentAnimation === "Backstep" || m.currentAnimation === "SprintPivot" || fromAttack;
+        const recoveryFade = m.currentAnimation === "Backstep"
+            ? (this.config.backstep?.recoveryFade ?? 0.18)
+            : (this.config.roll?.recoveryFade ?? 0.3);
+        const moveFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12);
+        const idleFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.15);
 
         if (this.player.state === STATES.SPRINT) {
             m.play("Sprint", moveFade);
@@ -939,14 +1048,33 @@ export default class PlayerControls {
         this._hasLowerArmQuatHistory = true;
     }
 
+    /** AIGEN: exit ROLL/BACKSTEP straight into the active locomotion state so Roll -> Jog crossfades directly without a 1-frame Idle snap */
+    _finishDodgeToLocomotion(moveDir) {
+        const mag = moveDir.length();
+        if (mag <= 0) {
+            this.player.setState(STATES.IDLE);
+            return;
+        }
+        const input = game.Input;
+        const wantsWalk = (input.getInputMode() === "kbm")
+            ? input.isActionDown("walk", "any")
+            : mag < (this.config.movement.walkStickThreshold ?? 0.5);
+        this.player.setState(wantsWalk ? STATES.WALK : STATES.JOG);
+    }
+
     /** AIMOD
-     * prompt: support both KBM action bindings and Controller leftStick analog magnitude (allow reading during ATTACK for wind-up aim & move-cancel)
+     * prompt: support both KBM action bindings and Controller leftStick analog magnitude (allow reading during ATTACK, PARRY, ROLL, and BACKSTEP for seamless exit transitions)
      */
     getMoveDirection() {
         const input = game.Input;
         const moveDir = Vector3(0, 0, 0);
 
-        if ((!this.player.canMove() && this.player.state !== STATES.ATTACK && this.player.state !== STATES.PARRY) || !this.cameraController) {
+        const canReadInput = this.player.canMove()
+            || this.player.state === STATES.ATTACK
+            || this.player.state === STATES.PARRY
+            || this.player.state === STATES.ROLL
+            || this.player.state === STATES.BACKSTEP;
+        if (!canReadInput || !this.cameraController) {
             return moveDir;
         }
 

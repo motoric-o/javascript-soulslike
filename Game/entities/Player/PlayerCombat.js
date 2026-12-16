@@ -305,7 +305,7 @@ export default class PlayerCombat {
         this.criticalTimer = 0;
         this.criticalBeat1Done = false;
         this.criticalBeat2Done = false;
-        if (this.player.state !== STATES.ROLL) {
+        if (this.player.state !== STATES.ROLL && this.player.state !== STATES.BACKSTEP) {
             this.player.invulnerable = false;
         }
         const lh = this.player.inventory?.getEquipped?.("leftHand");

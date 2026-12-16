@@ -10,6 +10,7 @@
     "Land": { "file": "../../animations/BasicMovements.fbx", "action": "Land" },
     "SprintPivot": { "file": "../../animations/BasicMovements.fbx", "action": "SprintPivot" },
     "Roll": { "file": "../../animations/Actions.fbx", "action": "Roll" },
+    "Backstep": { "file": "../../animations/Actions.fbx", "action": "Backstep" },
     "Stagger": { "file": "../../animations/Actions.fbx", "action": "Stagger" },
     "GuardBreak": { "file": "../../animations/Actions.fbx", "action": "GuardBreak" },
     "Death": { "file": "../../animations/Actions.fbx", "action": "Death" },

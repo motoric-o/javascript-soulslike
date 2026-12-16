@@ -9,7 +9,7 @@
     "turnSpeed": 12.0,
     "walkStickThreshold": 0.5,
     "sprintHoldThreshold": 0.5,
-    "sprintPivotDuration": 0.25,
+    "sprintPivotDuration": 0.4,
     "knockbackDecay": 6.0,
     "gravity": -22.0
   },
@@ -18,6 +18,8 @@
     "sprintDrainPerSec": 18,
     "rollCost": 22,
     "rollRegenDelay": 0.8,
+    "backstepCost": 16,
+    "backstepRegenDelay": 0.65,
     "lightAttackCost": 18,
     "attackRegenDelay": 0.5,
     "heavyAttackCost": 32,
@@ -28,12 +30,24 @@
   "roll": {
     "speed": 7.0,
     "moveDuration": 0.6,
-    "stateDuration": 0.775,
+    "stateDuration": 0.7,
     "trailMultiplier": 0.25,
     "trailDecay": 10.0,
-    "recoveryFade": 0.25,
+    "recoveryFade": 0.3,
     "iFrameStart": 0.05,
-    "iFrameEnd": 0.55
+    "iFrameEnd": 0.6
+  },
+  "backstep": {
+    "speed": 7.4,
+    "animSpeed": 1.45,
+    "startupDelay": 0.03,
+    "moveDuration": 0.21,
+    "stateDuration": 0.44,
+    "trailMultiplier": 0.06,
+    "trailDecay": 16.0,
+    "recoveryFade": 0.16,
+    "iFrameStart": 0.04,
+    "iFrameEnd": 0.25
   },
   "heal": {
     "amount": 40,
