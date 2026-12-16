@@ -1,13 +1,13 @@
 # AI and Progression Plan
 
-- **Status:** APPROVED
+- **Status:** IN PROGRESS
 - **Target:** enemy AI, levelling up, and losing memories on death
 - **Written against:** `development` at `0ee057d`
 - **Issues file:** `.agents/issues/AI_AND_PROGRESSION_ISSUES.md` (create only when escalating)
 
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
-| 1 | Pathfinding, walking home without teleporting, upright after a posture break | No | TODO |
+| 1 | Pathfinding, walking home without teleporting, upright after a posture break | No | IN REVIEW |
 | 2 | Enemy combat behaviour: aggression, stamina, groups, no more twitching | No | TODO |
 | 3 | Levelling up at the Spirit | No | TODO |
 | 4 | Losing memories on death and recovering them | No | TODO |
@@ -86,12 +86,12 @@ None.
 
 ## Phase 1: Pathfinding, walking home and standing upright
 
-**Status:** TODO
+**Status:** IN REVIEW
 **Also read:** `Engine/Core/Navigation.js`
 
 ### Task 1.1: Load the navmeshes
 
-- [ ] Create `Game/scenes/WorldNavigation.js`:
+- [x] Create `Game/scenes/WorldNavigation.js`:
 
 ```js
 import Navigation from "../../Engine/Core/Navigation.js";
@@ -134,7 +134,7 @@ async function build() {
 }
 ```
 
-- [ ] In `MainLoop.js`, import `loadWorldNavigation`. In `startMainLoop()`, right after the `const scene = ...` line, add:
+- [x] In `MainLoop.js`, import `loadWorldNavigation`. In `startMainLoop()`, right after the `const scene = ...` line, add:
 
 ```js
     if (sceneName === "world") scene.nav = await loadWorldNavigation();
@@ -144,7 +144,7 @@ async function build() {
 
 ### Task 1.2: Add `EnemyNavigator`
 
-- [ ] Create `Game/entities/EnemyNavigator.js`:
+- [x] Create `Game/entities/EnemyNavigator.js`:
 
 ```js
 const WAYPOINT_RADIUS = 0.4;
@@ -246,7 +246,7 @@ export default class EnemyNavigator {
 }
 ```
 
-- [ ] In `MainLoop.js`, import `EnemyNavigator`. In the update loop, right after `enemyCoordinator?.update(dt, player);`, add:
+- [x] In `MainLoop.js`, import `EnemyNavigator`. In the update loop, right after `enemyCoordinator?.update(dt, player);`, add:
 
 ```js
         EnemyNavigator.budget = 1; // one path search per tick, shared by all enemies
@@ -258,8 +258,8 @@ export default class EnemyNavigator {
 
 All in `Game/entities/EnemyAI.js`.
 
-- [ ] Add `import EnemyNavigator from "./EnemyNavigator.js";`.
-- [ ] In the constructor, replace the `_homeBestDist` and `_homeStuckTimer` lines with:
+- [x] Add `import EnemyNavigator from "./EnemyNavigator.js";`.
+- [x] In the constructor, replace the `_homeBestDist` and `_homeStuckTimer` lines with:
 
 ```js
         this.navigator = new EnemyNavigator();
@@ -269,7 +269,7 @@ All in `Game/entities/EnemyAI.js`.
         this._viewSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
 ```
 
-- [ ] In `reset()`, and in the leash block of `update()` (where the state becomes `RETURN_HOME`), replace the same two lines with:
+- [x] In `reset()`, and in the leash block of `update()` (where the state becomes `RETURN_HOME`), replace the same two lines with:
 
 ```js
         this.navigator.reset();
@@ -277,7 +277,7 @@ All in `Game/entities/EnemyAI.js`.
         this.moveVel.z = 0;
 ```
 
-- [ ] Replace `_updateReturnHome()` with these three methods:
+- [x] Replace `_updateReturnHome()` with these three methods:
 
 ```js
     _updateReturnHome(dt, vel, dist, enemyPos, playerPos, player) {
@@ -325,13 +325,13 @@ All in `Game/entities/EnemyAI.js`.
     }
 ```
 
-- [ ] In `update()`, pass `player` instead of `player.model` as the last argument of `_updateReturnHome()`.
+- [x] In `update()`, pass `player` instead of `player.model` as the last argument of `_updateReturnHome()`.
 
 **About the one remaining `resetToSpawn()`:** it's only for an enemy that is truly stuck. It needs 8 seconds without progress, the player more than 35 m away, and both the enemy and its post outside the camera view. Nobody can see it. It never happened on the surface map in testing.
 
 ### Task 1.4: Stand upright after a posture break
 
-- [ ] In `update()`, add this line in three places:
+- [x] In `update()`, add this line in three places:
   1. the critical, stagger and stunned branch, just before its `_applyPhysics()`
   2. the `!playerAlive` branch, just before its `_applyPhysics()`
   3. the `IDLE` branch, right after `this._playIdle(0.2);`
@@ -1446,7 +1446,7 @@ None yet.
 
 ## Deviations
 
-None yet.
+- Phase 1: none in the design. Later animation commits had changed `EnemyAI.js` (stagger, stun and victim clips); the Phase 1 edits did not conflict with them.
 
 ## After the last phase
 

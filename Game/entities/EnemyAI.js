@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { HurtboxRegistry } from "../combat/HurtboxRig.js";
 import { game } from "../scripts/Game.js";
 import { STATES } from "./Character.js";
+import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
 
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
@@ -56,8 +57,14 @@ export default class EnemyAI {
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
         this.staminaResetTimer = 0;
-        this._homeBestDist = Infinity; // AIGEN: RETURN_HOME progress tracking
-        this._homeStuckTimer = 0;
+        /** AIMOD
+         * prompt: enemies walk home around walls with smoothed velocity and never visibly teleport
+         */
+        this.navigator = new EnemyNavigator();
+        this.moveVel = { x: 0, z: 0 }; // smoothed walking velocity
+        this._frustum = new THREE.Frustum();
+        this._viewMatrix = new THREE.Matrix4();
+        this._viewSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
         this.strafeDir = Math.random() < 0.5 ? 1 : -1;
         this.strafeSwitchTimer = this._nextStrafeInterval();
         this.strafeSpeedScale = 1.0;
@@ -134,8 +141,9 @@ export default class EnemyAI {
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
         this.staminaResetTimer = 0;
-        this._homeBestDist = Infinity; // AIGEN: clear RETURN_HOME progress tracking
-        this._homeStuckTimer = 0;
+        this.navigator.reset(); // AIGEN: clear path and walking velocity
+        this.moveVel.x = 0;
+        this.moveVel.z = 0;
         this.currentMoveIndex = 0;
         this.currentMove = null;
         this.attackTimer = 0;
@@ -356,45 +364,57 @@ export default class EnemyAI {
     }
 
     /** AIGEN
-     * prompt: after leashing, jog in a straight line back to spawnPos and heal; teleport home only when the player can't see it
+     * prompt 1: after leashing, jog in a straight line back to spawnPos and heal; teleport home only when the player can't see it
+     * prompt 2: walk home along the navmesh path; only reset to spawn when truly stuck, far away and out of view
      */
-    _updateReturnHome(dt, vel, dist, enemyPos, playerPos, playerModel) {
-        if (this._tryAggro(dist, enemyPos, playerPos, playerModel)) {
+    _updateReturnHome(dt, vel, dist, enemyPos, playerPos, player) {
+        if (this._tryAggro(dist, enemyPos, playerPos, player.model)) {
             this._applyPhysics(dt, vel);
             return;
         }
 
         const home = this.enemy.spawnPos;
-        const dx = home.x - enemyPos.x;
-        const dz = home.z - enemyPos.z;
-        const homeDist = Math.hypot(dx, dz);
-
-        if (homeDist <= 0.6) {
+        if (Math.hypot(home.x - enemyPos.x, home.z - enemyPos.z) <= 0.6 && Math.abs(home.y - enemyPos.y) < 2.5) {
             this._arriveHome();
             this._applyPhysics(dt, vel);
             return;
         }
 
-        if (homeDist < this._homeBestDist - 0.25) {
-            this._homeBestDist = homeDist;
-            this._homeStuckTimer = 0;
-        } else {
-            this._homeStuckTimer += dt;
-        }
-
-        const stuckAndUnseen = this._homeStuckTimer > 2.0 && dist > (this.aiCfg.aggroRange ?? 10.5) + 4;
-        if (dist > 40 || stuckAndUnseen) {
-            this.enemy.resetToSpawn(); // also resets this AI; don't apply movement afterwards
+        if (this.navigator.stuckTime > 8 && dist > 35 && !this._isInView(enemyPos, player) && !this._isInView(home, player)) {
+            this.enemy.resetToSpawn();
             return;
         }
 
-        const speed = this.aiCfg.returnSpeed ?? 3.1;
-        vel.x = (dx / homeDist) * speed;
-        vel.z = (dz / homeDist) * speed;
-        this._rotateToward(Math.atan2(dx, dz), dt);
+        this._walkTo(dt, vel, enemyPos, home, this.aiCfg.returnSpeed);
+        this._applyPhysics(dt, vel);
+    }
+
+    /** AIGEN
+     * prompt: check whether a position is inside the player camera's view, so a stuck enemy is never reset on screen
+     */
+    _isInView(position, player) {
+        const camera = player.controls?.cameraController?.camera?.root;
+        if (!camera?.isCamera) return true;
+        this._viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        this._frustum.setFromProjectionMatrix(this._viewMatrix);
+        this._viewSphere.center.set(position.x, position.y + 1.1, position.z);
+        return this._frustum.intersectsSphere(this._viewSphere);
+    }
+
+    /** AIMOD
+     * prompt: jog toward a target around walls using the navmesh, with smoothed velocity
+     */
+    _walkTo(dt, vel, enemyPos, target, speed, faceYaw = null) {
+        const nav = game?.Scene?.currentScene?.nav ?? null;
+        const dir = this.navigator.steer(dt, enemyPos, target, speed, nav?.navigation ?? null, nav?.zoneFor(enemyPos) ?? null);
+        const k = 1 - Math.exp(-10 * dt);
+        this.moveVel.x += (dir.x * speed - this.moveVel.x) * k;
+        this.moveVel.z += (dir.z * speed - this.moveVel.z) * k;
+        vel.x = this.moveVel.x;
+        vel.z = this.moveVel.z;
+        this._rotateToward(faceYaw ?? Math.atan2(dir.x, dir.z), dt, null, 0, 0);
         this.enemy.setState(STATES.JOG);
         this._playJog(0.18);
-        this._applyPhysics(dt, vel);
     }
 
     /** AIGEN
@@ -452,6 +472,7 @@ export default class EnemyAI {
                 this.stateTimer = 0.25;
                 this.enemy.setState(STATES.IDLE);
             }
+            this._rotateToward(this.facingYaw, dt, null, 0, 0); // AIMOD: keep facing the same way, but straighten up
             this._applyPhysics(dt, vel);
             return;
         }
@@ -461,6 +482,7 @@ export default class EnemyAI {
             this.aiState = AI_STATES.IDLE;
             this.enemy.setState(STATES.IDLE);
             this._playIdle(0.2);
+            this._rotateToward(this.facingYaw, dt, null, 0, 0); // AIMOD: keep facing the same way, but straighten up
             this._applyPhysics(dt, vel);
             return;
         }
@@ -505,12 +527,13 @@ export default class EnemyAI {
         ) {
             this.coordinator?.releaseToken(this.enemy, 0);
             this.aiState = AI_STATES.RETURN_HOME;
-            this._homeBestDist = Infinity;
-            this._homeStuckTimer = 0;
+            this.navigator.reset(); // AIGEN: start the walk home with a fresh path
+            this.moveVel.x = 0;
+            this.moveVel.z = 0;
         }
 
         if (this.aiState === AI_STATES.RETURN_HOME) {
-            this._updateReturnHome(dt, vel, dist, enemyPos, playerPos, player.model);
+            this._updateReturnHome(dt, vel, dist, enemyPos, playerPos, player);
             return;
         }
 
@@ -519,6 +542,7 @@ export default class EnemyAI {
             if (!this._tryAggro(dist, enemyPos, playerPos, player.model)) {
                 this.enemy.setState(STATES.IDLE);
                 this._playIdle(0.2);
+                this._rotateToward(this.facingYaw, dt, null, 0, 0); // AIMOD: keep facing the same way, but straighten up
             }
             this._applyPhysics(dt, vel);
             return;

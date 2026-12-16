@@ -9,6 +9,7 @@ import BlacksmithNPC from "../../entities/BlacksmithNPC.js";
 import Enemy from "../../entities/Enemy.js";
 import LootOrb from "../../entities/LootOrb.js";
 import EnemyGroupCoordinator from "../../entities/EnemyGroupCoordinator.js";
+import EnemyNavigator from "../../entities/EnemyNavigator.js"; // AIGEN: shared path-search budget
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
@@ -20,6 +21,7 @@ import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
+import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
@@ -100,6 +102,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     await loadAssets(preloadUrls);
 
     const scene = sceneName === "greybox" ? createGreyboxScene() : await createWorldScene();
+    if (sceneName === "world") scene.nav = await loadWorldNavigation(); // AIGEN: enemies path on the navmesh
     const previousScene = activeScene; // AIGEN: disposed after the new scene is entered (see SceneCleanup)
     activeScene = scene;
     game.Scene.addScene(scene);
@@ -274,6 +277,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             player.kill();
         }
         enemyCoordinator?.update(dt, player);
+        EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
         for (const enemy of scene.enemies ?? []) {
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
