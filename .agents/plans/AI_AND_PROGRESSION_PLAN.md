@@ -7,8 +7,8 @@
 
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
-| 1 | Pathfinding, walking home without teleporting, upright after a posture break | No | IN REVIEW |
-| 2 | Enemy combat behaviour: aggression, stamina, groups, no more twitching | No | TODO |
+| 1 | Pathfinding, walking home without teleporting, upright after a posture break | No | DONE |
+| 2 | Enemy combat behaviour: aggression, stamina, groups, no more twitching | No | DONE |
 | 3 | Levelling up at the Spirit | No | TODO |
 | 4 | Losing memories on death and recovering them | No | TODO |
 
@@ -86,7 +86,7 @@ None.
 
 ## Phase 1: Pathfinding, walking home and standing upright
 
-**Status:** IN REVIEW
+**Status:** DONE
 **Also read:** `Engine/Core/Navigation.js`
 
 ### Task 1.1: Load the navmeshes
@@ -357,7 +357,7 @@ All in `Game/entities/EnemyAI.js`.
 
 ## Phase 2: Enemy combat behaviour
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Game/data/enemies/EnemyConfigSchema.js`, `hollow_knight.js`, `remnant_knight.js`
 
 **How it works after this phase:**
@@ -370,7 +370,7 @@ All in `Game/entities/EnemyAI.js`.
 
 ### Task 2.1: Tuning values
 
-- [ ] In `EnemyConfigSchema.js`, set `stats.maxStamina` to `140` and replace the `ai` block with:
+- [x] In `EnemyConfigSchema.js`, set `stats.maxStamina` to `140` and replace the `ai` block with:
 
 ```js
     ai: {
@@ -409,13 +409,13 @@ All in `Game/entities/EnemyAI.js`.
 | `windedRecoverFraction` | How full stamina must be before it fights again. |
 | `backOffSpeed` | Walking speed while out of stamina. |
 
-- [ ] In `hollow_knight.js` and `remnant_knight.js`, set `maxStamina` to `140` and delete the whole `ai` block. Both were exact copies of the defaults, so tuning now happens in one place.
+- [x] In `hollow_knight.js` and `remnant_knight.js`, set `maxStamina` to `140` and delete the whole `ai` block. Both were exact copies of the defaults, so tuning now happens in one place.
 
 ### Task 2.2: Group rules
 
 In `Game/entities/EnemyGroupCoordinator.js`:
 
-- [ ] At the end of the constructor, add:
+- [x] At the end of the constructor, add:
 
 ```js
         this.swingGap = options.swingGap ?? 0.55; // seconds between swings of two different enemies
@@ -423,8 +423,8 @@ In `Game/entities/EnemyGroupCoordinator.js`:
         this.lastSwinger = null;
 ```
 
-- [ ] As the first line of `update()`, add `this.swingTimer = Math.max(0, this.swingTimer - dt);`.
-- [ ] Replace `getOuterRingSlot()` with:
+- [x] As the first line of `update()`, add `this.swingTimer = Math.max(0, this.swingTimer - dt);`.
+- [x] Replace `getOuterRingSlot()` with:
 
 ```js
     get ringRadius() {
@@ -465,16 +465,16 @@ In `Game/entities/EnemyGroupCoordinator.js`:
 
 In `Game/entities/EnemyAI.js`:
 
-- [ ] Import `ACT_STATES` together with `STATES`.
-- [ ] In the constructor, replace the `minMoveCost` line with:
+- [x] Import `ACT_STATES` together with `STATES`.
+- [x] In the constructor, replace the `minMoveCost` line with:
 
 ```js
         this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener ? Math.min(min, m.staminaCost ?? 20) : min), Infinity);
 ```
 
-- [ ] In the constructor, delete the `staminaResetTimer`, `strafeDir`, `strafeSwitchTimer`, `strafeSpeedScale` and `strafeIdealDist` lines. Call `this._resetBehaviour();` right after the `_viewSphere` line.
-- [ ] In `reset()`, replace the `staminaResetTimer` line and the three lines from Task 1.3 with `this._resetBehaviour();`. In `_arriveHome()`, replace the `staminaResetTimer` line with the same call.
-- [ ] Delete `_pickStrafeVariation()`. Replace `_needsStaminaRecovery()`, `_nextStrafeInterval()` and `_enterStrafe()`, and add the rest of this block:
+- [x] In the constructor, delete the `staminaResetTimer`, `strafeDir`, `strafeSwitchTimer`, `strafeSpeedScale` and `strafeIdealDist` lines. Call `this._resetBehaviour();` right after the `_viewSphere` line.
+- [x] In `reset()`, replace the `staminaResetTimer` line and the three lines from Task 1.3 with `this._resetBehaviour();`. In `_arriveHome()`, replace the `staminaResetTimer` line with the same call.
+- [x] Delete `_pickStrafeVariation()`. Replace `_needsStaminaRecovery()`, `_nextStrafeInterval()` and `_enterStrafe()`, and add the rest of this block:
 
 ```js
     _resetBehaviour() {
@@ -604,7 +604,7 @@ In `Game/entities/EnemyAI.js`:
     }
 ```
 
-- [ ] Replace `_tryAggro()` with:
+- [x] Replace `_tryAggro()` with:
 
 ```js
     _tryAggro(dist, enemyPos, playerPos, playerModel) {
@@ -620,13 +620,13 @@ In `Game/entities/EnemyAI.js`:
     }
 ```
 
-- [ ] In `_updateAttack()`, delete `this.coordinator?.releaseToken(this.enemy, 1.35);`. An enemy now only gives up its turn when it holds back and someone else is waiting.
+- [x] In `_updateAttack()`, delete `this.coordinator?.releaseToken(this.enemy, 1.35);`. An enemy now only gives up its turn when it holds back and someone else is waiting.
 
 **Why `_holdDistance()` stops the twitching:** it leans by how much of the movement is sideways, not by an angle. Walking straight back has no sideways part, so there's nothing to flip. It also always moves sideways a little, so enemies never stand still.
 
 ### Task 2.4: The state machine
 
-- [ ] Replace the whole `update()` method, and add `_steerToSlot()` and `_updateChase()` after it:
+- [x] Replace the whole `update()` method, and add `_steerToSlot()` and `_updateChase()` after it:
 
 ```js
     update(dt, player) {
@@ -834,7 +834,7 @@ In `Game/entities/EnemyAI.js`:
     }
 ```
 
-- [ ] In `_applyPhysics()`, just before `const pos = model.getPosition();`, add:
+- [x] In `_applyPhysics()`, just before `const pos = model.getPosition();`, add:
 
 ```js
         if (this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT) {
@@ -842,7 +842,7 @@ In `Game/entities/EnemyAI.js`:
         }
 ```
 
-- [ ] Search `Game/` for `staminaResetTimer`, `staminaResetDelay`, `minMoveCost`, `getOuterRingSlot`, `_pickStrafeVariation`, `_homeBestDist` and `_homeStuckTimer`. There must be no matches left.
+- [x] Search `Game/` for `staminaResetTimer`, `staminaResetDelay`, `minMoveCost`, `getOuterRingSlot`, `_pickStrafeVariation`, `_homeBestDist` and `_homeStuckTimer`. There must be no matches left.
 
 ### Phase 2 checks
 
@@ -1447,6 +1447,7 @@ None yet.
 ## Deviations
 
 - Phase 1: none in the design. Later animation commits had changed `EnemyAI.js` (stagger, stun and victim clips); the Phase 1 edits did not conflict with them.
+- Phase 2: the code blocks applied as written, with attribution tags added. After review, the user asked for varied openers: `_pickOpenerMove()` no longer checks `maxRange`, and `_updateChase()` keeps a `nextOpener` and closes to its range before swinging.
 
 ## After the last phase
 

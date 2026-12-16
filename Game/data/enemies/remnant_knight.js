@@ -1,7 +1,7 @@
 /** AIGEN
  * prompt: add a second enemy archetype using the Remnant model (from the development branch) alongside the Orin-based Hollow Knight
  * Remnant Knight enemy archetype config:
- * - Same stats, AI and SWORD_KNIGHT_MOVESET as the Hollow Knight
+ * - Same stats and SWORD_KNIGHT_MOVESET as the Hollow Knight
  * - Uses Remnant.glb scaled to 2.2m, untinted
  */
 import { createEnemyConfig } from "./EnemyConfigSchema.js";
@@ -18,7 +18,7 @@ export default createEnemyConfig({
 
     stats: {
         maxHealth: 450,
-        maxStamina: 90,
+        maxStamina: 140, // AIGEN: match the new default stamina pool
         maxPoise: 32,
         maxPosture: 95,
         postureRegenRate: 10,
@@ -32,17 +32,5 @@ export default createEnemyConfig({
     drops: [{ itemId: "memory_shard", qty: 1, chance: 1.0 }],
     respawnDelay: 0,
 
-    ai: {
-        aggroRange: 10.5,
-        leashRange: 22.0,
-        attackRange: 2.6,
-        strafeRange: 4.2,
-        walkSpeed: 2.1,
-        chaseSpeed: 3.9,
-        chaseStaminaDrain: 8,
-        staminaResetDelay: 2.5,
-        attackCooldown: 1.0,
-        turnSpeed: 8.5,
-        strafeSwitchInterval: 2.2,
-    },
+    // AIGEN: AI tuning now comes from DEFAULT_ENEMY_CONFIG
 }, SWORD_KNIGHT_MOVESET);

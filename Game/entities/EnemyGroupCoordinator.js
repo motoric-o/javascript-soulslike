@@ -37,6 +37,10 @@ export default class EnemyGroupCoordinator {
         this.tokenCooldowns = new Map();
         this.slotAngles = new Map();
         this.globalTransferCooldown = 0;
+        // AIGEN: gap between swings so grouped enemies never strike at the same instant
+        this.swingGap = options.swingGap ?? 0.55; // seconds between swings of two different enemies
+        this.swingTimer = 0;
+        this.lastSwinger = null;
     }
 
     register(enemy) {
@@ -83,20 +87,40 @@ export default class EnemyGroupCoordinator {
         }
     }
 
-    getOuterRingSlot(enemy, playerPos) {
-        const radius = (this.outerRingMin + this.outerRingMax) * 0.5;
-        let angle = this.slotAngles.get(enemy);
-        if (angle === undefined && enemy?.model && playerPos) {
-            const p = enemy.model.getPosition();
-            angle = Math.atan2(p.x - playerPos.x, p.z - playerPos.z);
+    /** AIMOD
+     * prompt: let grouped enemies be more careful: ring slots, engaged and waiting counts, and staggered swings
+     */
+    get ringRadius() {
+        return (this.outerRingMin + this.outerRingMax) * 0.5;
+    }
+
+    getSlotAngle(enemy) {
+        return this.slotAngles.get(enemy);
+    }
+
+    getEngagedCount(enemy) {
+        let count = 0;
+        for (const other of this.enemies) {
+            if (other !== enemy && !other.isDead && AGGRO_STATES.has(other.ai?.aiState)) count++;
         }
-        angle = angle ?? 0;
-        return {
-            x: (playerPos?.x ?? 0) + Math.sin(angle) * radius,
-            z: (playerPos?.z ?? 0) + Math.cos(angle) * radius,
-            radius,
-            angle,
-        };
+        return count;
+    }
+
+    hasWaiters(enemy) {
+        for (const other of this.enemies) {
+            if (other === enemy || other.isDead || this.activeTokens.has(other)) continue;
+            if (AGGRO_STATES.has(other.ai?.aiState) && !other.ai._needsStaminaRecovery()) return true;
+        }
+        return false;
+    }
+
+    canSwing(enemy) {
+        return this.swingTimer <= 0 || this.lastSwinger === enemy;
+    }
+
+    noteSwing(enemy) {
+        this.lastSwinger = enemy;
+        this.swingTimer = this.swingGap;
     }
 
     getSeparationVector(enemy) {
@@ -123,6 +147,7 @@ export default class EnemyGroupCoordinator {
     }
 
     update(dt, player) {
+        this.swingTimer = Math.max(0, this.swingTimer - dt); // AIGEN: tick the shared swing gap
         if (this.globalTransferCooldown > 0) {
             this.globalTransferCooldown = Math.max(0, this.globalTransferCooldown - dt);
         }
