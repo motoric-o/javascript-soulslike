@@ -278,7 +278,10 @@ export default class PlayerControls {
         return this;
     }
 
-    /** AIGEN: short flinch stagger (poise break) & long stunned (posture break) */
+    /** AIGEN
+     * prompt 1: short flinch stagger (poise break) & long stunned (posture break)
+     * prompt 2: play baked Stagger and GuardBreak clips when available
+     */
     triggerStagger(duration = 0.45) {
         if (this.player.state === STATES.DEAD || this.player.state === STATES.STUNNED) return;
         this.combat.cancelAttack();
@@ -287,10 +290,14 @@ export default class PlayerControls {
         this.player.setState(STATES.STAGGER);
         this.staggerTimer = Math.max(this.staggerTimer, duration);
         this.player.model?.stopAllOverlays(0.06);
-        this.player.model?.play("Idle", 0.1);
+        if (this.player.model?.hasAnimation("Stagger")) {
+            this.player.model.playOnce("Stagger", 0.08);
+        } else {
+            this.player.model?.play("Idle", 0.1);
+        }
     }
 
-    triggerStunned(duration = 1.5) {
+    triggerStunned(duration = 2.0) {
         if (this.player.state === STATES.DEAD) return;
         this.combat.cancelAttack();
         this.player.invulnerable = false;
@@ -298,7 +305,11 @@ export default class PlayerControls {
         this.player.setState(STATES.STUNNED);
         this.staggerTimer = Math.max(this.staggerTimer, duration);
         this.player.model?.stopAllOverlays(0.06);
-        this.player.model?.play("Idle", 0.15);
+        if (this.player.model?.hasAnimation("GuardBreak")) {
+            this.player.model.playOnce("GuardBreak", 0.1);
+        } else {
+            this.player.model?.play("Idle", 0.15);
+        }
     }
 
     /** AIMOD

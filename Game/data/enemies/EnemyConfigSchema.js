@@ -74,6 +74,8 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         stagger: null,
         stunned: null,
         death: null,
+        criticalVictim: null, // AIGEN: riposte victim reaction clip
+        backstabVictim: null, // AIGEN: backstab victim reaction clip
     },
 
     weapon: null,

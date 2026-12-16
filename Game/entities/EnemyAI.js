@@ -150,6 +150,9 @@ export default class EnemyAI {
         this._playIdle(0.1);
     }
 
+    /** AIGEN
+     * prompt: play one-shot Stagger, GuardBreak (clamped on longer stuns), and CriticalVictim/BackstabVictim clips
+     */
     triggerStagger(duration = 0.45) {
         if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED) return;
         this._cancelAttack();
@@ -157,7 +160,12 @@ export default class EnemyAI {
         this.aiState = AI_STATES.STAGGER;
         this.stateTimer = duration;
         this.enemy.setState(STATES.STAGGER);
-        this._playAnim(this.anims.stagger ?? this.anims.idle ?? "Idle", 0.12);
+        const clip = this.anims.stagger;
+        if (clip && this.enemy.model?.hasAnimation(clip)) {
+            this.enemy.model.playOnce(clip, 0.08);
+        } else {
+            this._playIdle(0.12);
+        }
     }
 
     triggerStunned(duration = 2.3) {
@@ -172,10 +180,15 @@ export default class EnemyAI {
             hitDirection: new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw)),
             severity: 2.0,
         });
-        this._playAnim(this.anims.stunned ?? this.anims.idle ?? "Idle", 0.18);
+        const clip = this.anims.stunned;
+        if (clip && this.enemy.model?.hasAnimation(clip)) {
+            this.enemy.model.playOnce(clip, 0.1);
+        } else {
+            this._playIdle(0.18);
+        }
     }
 
-    beginCriticalVictim(duration = 1.35, alignYaw = null) {
+    beginCriticalVictim(type = "riposte", duration = 1.35, alignYaw = null) {
         if (this.enemy.state === STATES.DEAD) return;
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 2.0);
@@ -189,7 +202,14 @@ export default class EnemyAI {
             this.leanRoll = 0;
             this.enemy.model?.setRotation(0, alignYaw, 0);
         }
-        this._playIdle(0.12);
+        const clip = type === "backstab"
+            ? (this.anims.backstabVictim ?? "BackstabVictim")
+            : (this.anims.criticalVictim ?? "CriticalVictim");
+        if (clip && this.enemy.model?.hasAnimation(clip)) {
+            this.enemy.model.playOnce(clip, 0.08);
+        } else {
+            this._playIdle(0.12);
+        }
     }
 
     _cancelAttack() {

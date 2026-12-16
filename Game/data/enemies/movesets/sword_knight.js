@@ -8,9 +8,11 @@ export const SWORD_KNIGHT_MOVESET = {
         idle: "Idle",
         walk: "Walk",
         jog: "Jog",
-        stagger: null,
-        stunned: null,
-        death: null,
+        stagger: "Stagger", // AIGEN: wire baked Action animations for sword knights
+        stunned: "GuardBreak",
+        death: "Death",
+        criticalVictim: "CriticalVictim",
+        backstabVictim: "BackstabVictim",
     },
 
     weapon: {

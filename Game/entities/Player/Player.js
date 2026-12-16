@@ -203,6 +203,14 @@ export default class Player extends Character {
             });
         }
 
+        // AIGEN: mask baked Heal clip to UPPER_BODY so lower-body locomotion stays animated while drinking
+        if (m.hasAnimation("Heal") && !m.hasAnimation("Heal_Upper")) {
+            m.createMaskedAnimation("Heal", "Heal_Upper", R15_MASKS.UPPER_BODY, {
+                exclude: false,
+                includeDescendants: true,
+            });
+        }
+
         const fallbacks = [];
         if (!m.hasAnimation("Block_Upper")) {
             fallbacks.push(makePoseClip("Block_Upper", {
@@ -665,13 +673,18 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: single shared death routine so both takeDamage death paths and kill() behave identically
+     * prompt 1: single shared death routine so both takeDamage death paths and kill() behave identically
+     * prompt 2: play baked Death clip once on player death
      */
     _enterDeath() {
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
         this.controls?.combat?.cancelAttack();
         if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+        this.model?.stopAllOverlays(0.08);
+        if (this.model?.hasAnimation("Death")) {
+            this.model.playOnce("Death", 0.1);
+        }
     }
 
     /** AIGEN
@@ -788,7 +801,7 @@ export default class Player extends Character {
                 // Guard break when stamina is exhausted; otherwise brief block-stun movement lock
                 if (guardBroken || this.stamina <= 0 || this.staminaExhausted) {
                     this.setActState(ACT_STATES.IDLE);
-                    this.controls?.triggerStunned(1.25);
+                    this.controls?.triggerStunned(2.0); // AIMOD: align guard-break stun duration with 2.0s GuardBreak clip
                 } else {
                     this.controls?.triggerBlockStun(0.5);
                 }
