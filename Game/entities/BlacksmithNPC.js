@@ -11,11 +11,13 @@ import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { STATES } from "./Character.js";
 
 export default class BlacksmithNPC {
-    constructor(scene, position, screenBanner, reinforceUI, options = {}) {
+    constructor(scene, position, screenBanner, menuUI, options = {}) {
         this.scene = scene;
         this.position = position.clone();
         this.screenBanner = screenBanner;
-        this.reinforceUI = reinforceUI;
+        this.menuUI = menuUI;
+        // AIGEN: lets subclasses change the prompt
+        this.promptText = options.promptText ?? "Reinforce Weapon";
         this.interactRadius = options.interactRadius ?? 2.6;
         this.baseYaw = options.yaw ?? 0;
 
@@ -49,6 +51,26 @@ export default class BlacksmithNPC {
         const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
         root.scale.setScalar(height / rawHeight);
 
+        this._applyMaterials(root);
+
+        const model = new ModelObject(root);
+        model.canCollide = false;
+        model.tags.push("npc", "camera_ignore");
+        model.collisionBlacklistTags.push("camera", "player", "enemy");
+        model.bodyType = "kinematicPosition";
+        model.setAnimations(await game.Assets.getAnimations(url));
+        model.setPosition(this.position.x, this.position.y, this.position.z);
+        model.setRotation(0, this.baseYaw, 0);
+
+        this.scene.addObject(model);
+        model.play("Idle");
+        this.model = model;
+    }
+
+    /** AIGEN
+     * prompt: move the material setup into its own method so the Spirit can override it
+     */
+    _applyMaterials(root) {
         // Warm weathered bronze/copper tint distinct from Player Orin and spectral Echo NPCs
         root.traverse((child) => {
             if (child.isMesh && child.material) {
@@ -65,35 +87,22 @@ export default class BlacksmithNPC {
                 child.receiveShadow = true;
             }
         });
-
-        const model = new ModelObject(root);
-        model.canCollide = false;
-        model.tags.push("npc", "camera_ignore");
-        model.collisionBlacklistTags.push("camera", "player", "enemy");
-        model.bodyType = "kinematicPosition";
-        model.setAnimations(await game.Assets.getAnimations(url));
-        model.setPosition(this.position.x, this.position.y, this.position.z);
-        model.setRotation(0, this.baseYaw, 0);
-
-        this.scene.addObject(model);
-        model.play("Idle");
-        this.model = model;
     }
 
-    static async spawn(scene, position, screenBanner, reinforceUI, options = {}) {
-        const npc = new BlacksmithNPC(scene, position, screenBanner, reinforceUI, options);
+    static async spawn(scene, position, screenBanner, menuUI, options = {}) {
+        const npc = new BlacksmithNPC(scene, position, screenBanner, menuUI, options);
         await npc._spawnModel();
         return npc;
     }
 
-    update(dt, player) {
+    update(dt, player, isTarget = true) {
         const pPos = player?.model ? player.model.getPosition() : null;
         const dx = pPos ? pPos.x - this.position.x : 0;
         const dz = pPos ? pPos.z - this.position.z : 0;
         const inRange = Boolean(pPos) && (dx * dx + dz * dz <= this.interactRadius * this.interactRadius);
         this._inRange = inRange;
 
-        if (!pPos || player.state === STATES.DEAD || this.reinforceUI?.isOpen || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
+        if (!pPos || player.state === STATES.DEAD || this.menuUI?.isOpen || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
             if (this._showingPrompt) {
                 this._showingPrompt = false;
                 this.screenBanner?.hideInteractionPrompt();
@@ -101,14 +110,14 @@ export default class BlacksmithNPC {
             return;
         }
 
-        if (inRange) {
+        if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
             const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
             this._showingPrompt = true;
-            this.screenBanner?.showInteractionPrompt(`${key} Reinforce Weapon`);
+            this.screenBanner?.showInteractionPrompt(`${key} ${this.promptText}`);
             if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {
                 this._showingPrompt = false;
                 this.screenBanner?.hideInteractionPrompt();
-                this.reinforceUI?.open(player);
+                this.menuUI?.open(player);
             }
         } else if (this._showingPrompt) {
             this._showingPrompt = false;

@@ -6,9 +6,11 @@ import Player from "../../entities/Player/Player.js";
 import { STATES } from "../../entities/Character.js";
 import MemoryEcho from "../../entities/MemoryEcho.js";
 import BlacksmithNPC from "../../entities/BlacksmithNPC.js";
+import SpiritNPC from "../../entities/SpiritNPC.js"; // AIGEN
 import Enemy from "../../entities/Enemy.js";
 import LootOrb from "../../entities/LootOrb.js";
 import EnemyGroupCoordinator from "../../entities/EnemyGroupCoordinator.js";
+import EnemyNavigator from "../../entities/EnemyNavigator.js"; // AIGEN: shared path-search budget
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
@@ -18,13 +20,17 @@ import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
+import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
+import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
+import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
+import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 
 export let player = null;
 export let playerHUD = null;
@@ -32,6 +38,7 @@ export let enemyHPBar = null;
 export let screenBanner = null;
 export let systemMenu = null;
 export let reinforceUI = null;
+export let levelUpUI = null; // AIGEN
 export let cameraController = null;
 export let activeScene = null;
 export let enemyCoordinator = null;
@@ -71,16 +78,19 @@ function cleanupActiveLoop() {
     screenBanner?.destroy?.();
     systemMenu?.destroy?.();
     reinforceUI?.destroy?.();
+    levelUpUI?.destroy?.(); // AIGEN
     playerHUD = null;
     enemyHPBar = null;
     screenBanner = null;
     systemMenu = null;
     reinforceUI = null;
+    levelUpUI = null;
 }
 
 export async function startMainLoop(sceneName = "greybox", options = {}) {
     const prevSnapshot = player ? {
         inventory: player.inventory?.toJSON?.() ?? null,
+        levels: { ...player.stats.levels }, // AIGEN: keep levels across fast travel
         releasedSouls: player.releasedSouls ?? 0,
         memories: player.memories ?? 250,
         isTwoHanding: Boolean(player.isTwoHanding),
@@ -100,6 +110,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     await loadAssets(preloadUrls);
 
     const scene = sceneName === "greybox" ? createGreyboxScene() : await createWorldScene();
+    if (sceneName === "world") scene.nav = await loadWorldNavigation(); // AIGEN: enemies path on the navmesh
     const previousScene = activeScene; // AIGEN: disposed after the new scene is entered (see SceneCleanup)
     activeScene = scene;
     game.Scene.addScene(scene);
@@ -117,6 +128,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     playerHUD = null;
     screenBanner = new ScreenBanner();
     reinforceUI = new WeaponReinforceUI();
+    levelUpUI = new LevelUpUI(); // AIGEN
+    let spiritNpc = null;
     let blacksmithNpc = null;
 
     if (sceneName === "world") {
@@ -124,7 +137,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_F05", Vector3(3.125, 0.0759, -8.75)),
             screenBanner,
-            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_f05")?.activated) }
+            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated) } // AIMOD: smaller so it doesn't overlap the Spirit's prompt
         );
         await MemoryEcho.spawn(
             scene,
@@ -145,6 +158,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             reinforceUI,
             { interactRadius: 2.6, yaw: -Math.PI * 0.25 }
         );
+        // AIGEN: the level-up Spirit in the forest camp
+        spiritNpc = await SpiritNPC.spawn(
+            scene,
+            markerPos("NPC_SPIRIT_LEVELUP", Vector3(6.875, 0.09, -8.75)),
+            screenBanner,
+            levelUpUI,
+            { yaw: 0 }
+        );
     } else {
         await MemoryEcho.spawn(
             scene,
@@ -152,6 +173,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             screenBanner,
             { id: "greybox_echo", name: "Training Grounds (Greybox)", activated: Boolean(echoEntry("greybox_echo")?.activated) }
         );
+        // AIGEN: a Spirit for testing in the greybox
+        spiritNpc = await SpiritNPC.spawn(scene, Vector3(-5, 0, 5.5), screenBanner, levelUpUI, { yaw: Math.PI * 0.75 });
     }
 
     const arrivalEcho = options.targetEchoId
@@ -170,6 +193,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
         player.releasedSouls = prevSnapshot.releasedSouls;
         player.memories = prevSnapshot.memories;
+        player.applyLevels(prevSnapshot.levels); // AIGEN
+        player.health = player.stats.maxHealth; // AIGEN: fast travel still arrives at full HP
         if (prevSnapshot.isTwoHanding) player.setTwoHanding(true);
     }
     const primaryEcho = arrivalEcho ?? scene.memoryEchoes?.[0] ?? null;
@@ -221,6 +246,10 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         enemyCoordinator.register(remnantKnight);
     }
 
+    // AIGEN: bring back unrecovered memories and track where the player last stood safely
+    placeLostMemories(scene, screenBanner);
+    const safeSpots = new SafeSpotTracker();
+
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
 
@@ -258,11 +287,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         screenBanner?.update(dt);
         systemMenu?.update(dt);
         reinforceUI?.update(dt);
+        levelUpUI?.update(dt); // AIGEN
         if (game.hitstopTimer > 0) {
             game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
             return;
         }
         player.controls.update(dt);
+        safeSpots.update(dt, player); // AIGEN
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
@@ -274,24 +305,30 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             player.kill();
         }
         enemyCoordinator?.update(dt, player);
+        EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
         for (const enemy of scene.enemies ?? []) {
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
                 enemy.die(null); // no attacker: no reward; returns at next rest or player death
             }
         }
+        // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
+        const playerPos = player.model.getPosition();
+        const nearestOrb = scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
+        const target = nearestOrb
+            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc], playerPos);
         for (const echo of scene.memoryEchoes ?? []) {
-            echo.update(dt, player);
+            echo.update(dt, player, echo === target);
         }
         // AIGEN
         // prompt: update loot orbs; only the nearest in-range orb shows a prompt and can be picked up
         if (scene.lootOrbs?.length) {
-            const nearestOrb = LootOrb.findNearest(scene.lootOrbs, player.model.getPosition());
             for (const orb of [...scene.lootOrbs]) {
                 orb.update(dt, player, screenBanner, orb === nearestOrb);
             }
         }
-        blacksmithNpc?.update(dt, player);
+        blacksmithNpc?.update(dt, player, blacksmithNpc === target);
+        spiritNpc?.update(dt, player, spiritNpc === target); // AIGEN
 
         // Souls-like "YOU DIED" -> fade to black -> Memory Echo respawn & full enemy reset
         if (player.state === STATES.DEAD) {
@@ -301,6 +338,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 cameraController.setLockTarget(null);
                 screenBanner.hideInteractionPrompt();
                 screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
+                reinforceUI?.close(); // AIGEN: no menu stays open over a dead player
+                levelUpUI?.close();
+                loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
                 screenBanner.showBanner("YOU DIED", "death", 2.5);
             } else {
                 deathTimer -= dt;
@@ -310,6 +350,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 if (deathTimer <= 0) {
                     deathFlowActive = false;
                     player.respawn();
+                    placeLostMemories(scene, screenBanner); // AIGEN
                     if (Array.isArray(scene.enemies)) {
                         for (const enemy of scene.enemies) {
                             enemy.resetToSpawn?.();
@@ -335,6 +376,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             echo.updateHeadLookAt(dt, player);
         }
         blacksmithNpc?.updateHeadLookAt(dt, player);
+        spiritNpc?.updateHeadLookAt(dt, player); // AIGEN
         player.controls.updateHeadLookAt(dt);
         player.controls.updateSwordCarryPose(dt);
         HurtboxRegistry.updateDebug(dt);

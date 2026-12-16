@@ -205,14 +205,19 @@ export default class Inventory {
         return true;
     }
 
+    /** AIMOD
+     * prompt: make Strength and Dexterity really change weapon damage
+     */
+    getAttackBonus({ strength = 10, dexterity = 10 } = {}) {
+        const scaling = this.equipment.rightHand?.scaling ?? { strength: 1.5, dexterity: 1.5 };
+        return Math.max(0, Math.round((strength - 10) * scaling.strength + (dexterity - 10) * scaling.dexterity));
+    }
+
     getCombatStats(levels = {}) {
         const rh = this.equipment.rightHand;
         const lh = this.equipment.leftHand;
-        const { strength = 10, dexterity = 10 } = levels;
-        const scaling = Math.max(0, (strength - 10) * 2 + (dexterity - 10));
-
         return {
-            attackPower: (rh?.getAttack?.() ?? 8) + scaling,
+            attackPower: (rh?.getAttack?.() ?? 8) + this.getAttackBonus(levels), // AIMOD: weapon-based scaling
             guardDefense: lh?.getDefense?.() ?? 0,
             stability: lh?.getStability?.() ?? lh?.stability ?? 0,
             equipWeight: Number(((rh?.weight ?? 0) + (lh?.weight ?? 0)).toFixed(1)),

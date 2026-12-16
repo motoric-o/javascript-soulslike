@@ -60,3 +60,13 @@ Read this before modifying rendering, animations, camera collision, input contex
 - `Enemy` needs `_setColliderEnabled()` on death (off) and on `resetToSpawn()` (on). `enemy.isDead` is true while the body is still visible during the 1.6s death animation.
 - Enemy drops are spawned as a `LootOrb` (`scene.lootOrbs`), removed in `resetToSpawn()`. The orb fires `loot:acquired` on pick-up. `ScreenBanner` shows the popup, pushes the `MENU` input context, and `ScreenBanner.destroy()` must unsubscribe from the event. `game.allowCameraInMenu` keeps camera look working while the popup is open.
 - Dispose an exited scene only **after** `enterScene()`, and skip resources owned by the asset cache (`SceneCleanup.js`), since cloned models share geometry and materials with it.
+
+---
+
+## 7. Enemy Navigation, Progression & Interaction
+- `scene.nav` is set in `MainLoop.js` for the world scene only; without it enemies walk straight. One path search per tick is shared through `EnemyNavigator.budget`. Don't use `NavAgent`.
+- Enemy AI tuning lives in `DEFAULT_ENEMY_CONFIG.ai` (`EnemyConfigSchema.js`), not in the per-enemy files.
+- `levels` travels in `prevSnapshot`; `applyLevels()` never heals. Replace `player.stats.levels`, never edit it in place.
+- Lost memories are module state in `scripts/core/LostMemories.js`, so they survive scene travel.
+- One interaction target is picked per tick in `MainLoop.js` (orb first, else nearest Echo/NPC). New interactables must take `isTarget` and join that selection.
+- While the pointer is locked, the software cursor (`UIManager`) only clicks elements with the `ui` class.

@@ -16,6 +16,7 @@ import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.j
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
+import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
 
 // USER
 export const PLAYER_STATES = Object.freeze({
@@ -80,6 +81,40 @@ export default class Player extends Character {
         if (this.memories < cost) return false;
         this.memories -= cost;
         game?.Event?.fire("player:memoriesChanged", this.memories);
+        return true;
+    }
+
+    /** AIMOD
+     * prompt: take every carried memory when the player dies
+     */
+    loseMemories() {
+        const amount = this.memories;
+        this.memories = 0;
+        if (amount > 0) game?.Event?.fire("player:memoriesChanged", this.memories);
+        return amount;
+    }
+
+    /** AIMOD
+     * prompt 1: let the player pay memories to raise attributes, updating max HP and stamina
+     * prompt 2: raising max HP must not raise current HP
+     * Set attributes and everything calculated from them. A new object is used so default_config.json is never changed.
+     */
+    applyLevels(levels) {
+        const next = { ...this.stats.levels, ...levels };
+        const { maxHealth, maxStamina } = this.getCalculatedStats(next);
+        const addedStamina = Math.max(0, maxStamina - this.stats.maxStamina);
+        this.stats.levels = next;
+        this.stats.maxHealth = maxHealth;
+        this.stats.maxStamina = maxStamina;
+        this.health = Math.min(maxHealth, this.health); // AIMOD: a higher max HP does not heal
+        this.stamina = Math.min(maxStamina, this.stamina + addedStamina);
+    }
+
+    /** Pay for and apply higher attributes. Returns false if there aren't enough memories. */
+    levelUp(levels) {
+        const cost = getTotalCost(this.stats.levels, levels);
+        if (cost <= 0 || !this.spendMemories(cost)) return false;
+        this.applyLevels(levels);
         return true;
     }
 
@@ -198,6 +233,14 @@ export default class Player extends Character {
         // If a baked ShieldBlock clip exists, mask it to LEFT_ARM so torso/right-arm/legs stay animated
         if (m.hasAnimation("ShieldBlock") && !m.hasAnimation("Block_Upper")) {
             m.createMaskedAnimation("ShieldBlock", "Block_Upper", R15_MASKS.LEFT_ARM, {
+                exclude: false,
+                includeDescendants: true,
+            });
+        }
+
+        // AIGEN: mask baked Heal clip to UPPER_BODY so lower-body locomotion stays animated while drinking
+        if (m.hasAnimation("Heal") && !m.hasAnimation("Heal_Upper")) {
+            m.createMaskedAnimation("Heal", "Heal_Upper", R15_MASKS.UPPER_BODY, {
                 exclude: false,
                 includeDescendants: true,
             });
@@ -665,13 +708,18 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: single shared death routine so both takeDamage death paths and kill() behave identically
+     * prompt 1: single shared death routine so both takeDamage death paths and kill() behave identically
+     * prompt 2: play baked Death clip once on player death
      */
     _enterDeath() {
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
         this.controls?.combat?.cancelAttack();
         if (this.hurtboxRig) this.hurtboxRig.enabled = false;
+        this.model?.stopAllOverlays(0.08);
+        if (this.model?.hasAnimation("Death")) {
+            this.model.playOnce("Death", 0.1);
+        }
     }
 
     /** AIGEN
@@ -788,7 +836,7 @@ export default class Player extends Character {
                 // Guard break when stamina is exhausted; otherwise brief block-stun movement lock
                 if (guardBroken || this.stamina <= 0 || this.staminaExhausted) {
                     this.setActState(ACT_STATES.IDLE);
-                    this.controls?.triggerStunned(1.25);
+                    this.controls?.triggerStunned(2.0); // AIMOD: align guard-break stun duration with 2.0s GuardBreak clip
                 } else {
                     this.controls?.triggerBlockStun(0.5);
                 }

@@ -19,7 +19,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
 
     stats: {
         maxHealth: 300,
-        maxStamina: 90,
+        maxStamina: 140, // AIGEN: longer stamina pool for more aggressive fights
         maxPoise: 30,
         maxPosture: 90,
         postureRegenRate: 10,
@@ -33,17 +33,30 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     drops: [],
     respawnDelay: 0,
 
+    /** AIMOD
+     * prompt: make enemies more aggressive with charge, hold-back, stamina and back-off tuning values
+     */
     ai: {
-        aggroRange: 10.5,
+        aggroRange: 13,
         leashRange: 22.0,
         attackRange: 2.6,
         strafeRange: 4.2,
         walkSpeed: 2.1,
-        chaseSpeed: 3.9,
-        returnSpeed: 3.1, // AIGEN: jog speed while walking back to spawn after leashing
-        chaseStaminaDrain: 8,
-        staminaResetDelay: 2.5,
-        attackCooldown: 1.0,
+        chaseSpeed: 4.4,
+        chargeSpeed: 5.2,
+        chargeDuration: 2.5,
+        returnSpeed: 3.1,
+        backOffSpeed: 2.6,
+        chaseStaminaDrain: 4,
+        staminaRegen: 32,
+        staminaRegenDelay: 0.6,
+        windedRecoverFraction: 0.7,
+        pressChance: 0.75,
+        groupPressPenalty: 0.18,
+        passiveMin: 0.8,
+        passiveMax: 1.9,
+        punishHealChance: 0.6,
+        attackCooldown: 0.6,
         turnSpeed: 8.5,
         strafeSwitchInterval: 2.2,
     },
@@ -74,6 +87,8 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         stagger: null,
         stunned: null,
         death: null,
+        criticalVictim: null, // AIGEN: riposte victim reaction clip
+        backstabVictim: null, // AIGEN: backstab victim reaction clip
     },
 
     weapon: null,

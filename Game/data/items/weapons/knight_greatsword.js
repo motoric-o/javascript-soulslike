@@ -17,6 +17,7 @@ export default () => new EquipableItem({
     stability: 32,
     maxLevel: 5,
     upgradeStep: 0.18,
+    scaling: { strength: 2.5, dexterity: 0.5 }, // AIGEN: damage per Strength / Dexterity point above 10
     hitbox: {
         bone: "RightHand",
         bladeBase: [0, 0.08, -0.06],

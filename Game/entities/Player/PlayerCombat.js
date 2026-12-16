@@ -251,7 +251,9 @@ export default class PlayerCombat {
 
         const critMult = weapon.getCriticalMultiplier?.() ?? 2.4;
         const typeScale = type === "backstab" ? 0.85 : 1.0;
-        this.criticalTotalDamage = Math.max(1, Math.round(weapon.getAttack() * critMult * typeScale));
+        // AIMOD: criticals include the Strength / Dexterity bonus
+        const attackBonus = this.player.inventory.getAttackBonus(this.player.stats.levels);
+        this.criticalTotalDamage = Math.max(1, Math.round((weapon.getAttack() + attackBonus) * critMult * typeScale));
 
         const pPos = pModel.getPosition();
         const ePos = eModel.getPosition();
@@ -305,7 +307,7 @@ export default class PlayerCombat {
         this.criticalTimer = 0;
         this.criticalBeat1Done = false;
         this.criticalBeat2Done = false;
-        if (this.player.state !== STATES.ROLL) {
+        if (this.player.state !== STATES.ROLL && this.player.state !== STATES.BACKSTEP) {
             this.player.invulnerable = false;
         }
         const lh = this.player.inventory?.getEquipped?.("leftHand");
@@ -710,7 +712,9 @@ export default class PlayerCombat {
             4
         );
 
-        const baseDmg = step.baseDamage ?? (weapon ? weapon.getAttack() : 14);
+        // AIMOD: swings include the Strength / Dexterity bonus
+        const baseDmg = (step.baseDamage ?? (weapon ? weapon.getAttack() : 14))
+            + this.player.inventory.getAttackBonus(this.player.stats.levels);
         const basePoiseDmg = step.basePoiseDamage ?? (weapon ? weapon.getPoiseDamage() : 8);
         for (const hit of hits) {
             const owner = hit.owner;

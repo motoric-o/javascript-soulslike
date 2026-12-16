@@ -34,6 +34,17 @@ export function createGreyboxScene() {
     scene.addStaticObject(new PhysicalObject(groundMesh));
     scene.groundMesh = groundMesh;
 
+    /** AIGEN
+     * prompt: add a ramp and elevated platform in GreyboxScene for testing Fall and Land animations
+     */
+    const rampMat = new THREE.MeshStandardMaterial({ color: 0x555b66, roughness: 0.8 });
+    const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.3, 8.0), rampMat);
+    rampMesh.position.set(6, 1.0, 2);
+    rampMesh.rotation.x = -Math.atan2(2.2, 8.0);
+    rampMesh.castShadow = true;
+    rampMesh.receiveShadow = true;
+    scene.addStaticObject(new PhysicalObject(rampMesh));
+
     scene.killPlaneY = -15; // AIGEN: falling off the greybox floor kills
 
     return scene;

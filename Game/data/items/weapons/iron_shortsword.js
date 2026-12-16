@@ -17,6 +17,7 @@ export default () => new EquipableItem({
     stability: 18,
     maxLevel: 5,
     upgradeStep: 0.15,
+    scaling: { strength: 1, dexterity: 2 }, // AIGEN: damage per Strength / Dexterity point above 10
     attachConfig: {
         boneName: "RightHand",
         offset: [0, 0, 0],

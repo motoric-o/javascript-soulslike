@@ -1,0 +1,27 @@
+/** AIGEN
+ * prompt: dropped memories lie in the world as a larger blue orb that can be recovered once
+ */
+import { game } from "../scripts/Game.js";
+import LootOrb from "./LootOrb.js";
+
+export default class MemoryDrop extends LootOrb {
+    constructor(scene, position, amount, onRecovered) {
+        super(scene, position, []); // no items: pickUp() is replaced below
+        this.amount = amount;
+        this.onRecovered = onRecovered;
+        this._coreMat.color.set(0x9cc4ff);
+        this._haloMat.color.set(0x5b8cff);
+        this.group.scale.setScalar(1.5);
+    }
+
+    _promptText() {
+        const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+        return `${key} Recover lost Memories`;
+    }
+
+    pickUp(player) {
+        player.addMemories(this.amount);
+        this.remove();
+        this.onRecovered?.();
+    }
+}

@@ -881,3 +881,65 @@
 .ds-cost-insufficient {
     color: #ef4444 !important;
 }
+
+/* AIGEN
+ * prompt: style the attribute rows of the level-up menu
+ */
+.ds-level-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.ds-level-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 84px;
+    justify-content: space-between;
+}
+
+.ds-level-step {
+    padding: 0 6px;
+    color: #a1a1aa;
+}
+
+.ds-level-step:hover { color: #ffffff; }
+
+/* AIGEN
+ * prompt: put Confirm at the very bottom of the level menu and add a confirmation prompt
+ */
+.ds-reinforce-panel { position: relative; }
+
+.ds-level-actions {
+    display: flex;
+    flex-direction: column;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #52525b;
+    text-align: center;
+}
+
+.ds-level-back {
+    margin-top: 8px;
+    font-size: 12px;
+    text-align: right;
+    color: #a1a1aa;
+}
+
+.ds-confirm {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    background: rgba(10, 10, 12, 0.97);
+}
+
+.ds-confirm-text { margin-bottom: 8px; text-align: center; }
+
+.ds-confirm .ds-rest-option { min-width: 200px; text-align: center; }

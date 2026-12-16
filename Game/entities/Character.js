@@ -10,6 +10,7 @@ export const STATES = Object.freeze({
     BREAK: "break",
     DEAD: "dead",
     ROLL: "roll",
+    BACKSTEP: "backstep",
     ATTACK: "attack",
     PARRY: "parry",
     CLIMB: "climb",
@@ -30,6 +31,7 @@ export const NON_SR_STATES = [
     STATES.STUNNED,
     STATES.DEAD,
     STATES.ROLL,
+    STATES.BACKSTEP,
 
     STATES.ATTACK,
     STATES.PARRY,

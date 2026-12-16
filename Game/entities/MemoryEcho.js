@@ -409,7 +409,7 @@ export default class MemoryEcho {
         });
     }
 
-    update(dt, player) {
+    update(dt, player, isTarget = true) {
         this._time += dt;
         if (this._activating) {
             this._activatingTimer -= dt;
@@ -475,7 +475,7 @@ export default class MemoryEcho {
             return;
         }
 
-        if (inRange) {
+        if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
             const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
             const action = this.activated ? "Rest at Memory Echo" : "Activate Memory Echo";
             this._showingPrompt = true;

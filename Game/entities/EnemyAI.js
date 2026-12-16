@@ -1,14 +1,15 @@
 /** AIGEN
  * Stamina-gated Souls-like Enemy AI controller:
  * - States: idle | chase | strafe | attack | recover | stagger | stunned | dead
- * - Timer-based full stamina reset during STRAFE (no per-tick regen)
+ * - Per-tick stamina regen; a winded enemy backs off until mostly recovered
  * - Swept RightHand blade hitbox querying HurtboxRegistry against the player
  * - 2-pass Rapier CharacterController movement + gravity + knockback
  */
 import * as THREE from "three";
 import { HurtboxRegistry } from "../combat/HurtboxRig.js";
 import { game } from "../scripts/Game.js";
-import { STATES } from "./Character.js";
+import { ACT_STATES, STATES } from "./Character.js";
+import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
 
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
@@ -33,11 +34,8 @@ export default class EnemyAI {
         this.anims = config.animations ?? { idle: "Idle", walk: "Walk", jog: "Jog" };
         this.attacks = config.attacks ?? [];
         this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
-        this.minMoveCost = this.attacks.reduce((min, m) => Math.min(min, m.staminaCost ?? 20), Infinity);
-        this.maxAttackRange = this.attacks.reduce(
-            (max, m) => Math.max(max, m.isOpener ? (m.maxRange ?? this.aiCfg.attackRange ?? 2.6) : 0),
-            this.aiCfg.attackRange ?? 2.6
-        );
+        // AIGEN: winded means it cannot afford its cheapest opening attack
+        this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener ? Math.min(min, m.staminaCost ?? 20) : min), Infinity);
 
         this.aiState = AI_STATES.IDLE;
         this.coordinator = null;
@@ -55,13 +53,15 @@ export default class EnemyAI {
 
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
-        this.staminaResetTimer = 0;
-        this._homeBestDist = Infinity; // AIGEN: RETURN_HOME progress tracking
-        this._homeStuckTimer = 0;
-        this.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        this.strafeSwitchTimer = this._nextStrafeInterval();
-        this.strafeSpeedScale = 1.0;
-        this.strafeIdealDist = 3.1;
+        /** AIMOD
+         * prompt: enemies walk home around walls with smoothed velocity and never visibly teleport
+         */
+        this.navigator = new EnemyNavigator();
+        this.moveVel = { x: 0, z: 0 }; // smoothed walking velocity
+        this._frustum = new THREE.Frustum();
+        this._viewMatrix = new THREE.Matrix4();
+        this._viewSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
+        this._resetBehaviour(); // AIGEN: stamina, stance and strafe state
 
         // Attack execution state
         this.currentMoveIndex = 0;
@@ -133,9 +133,7 @@ export default class EnemyAI {
         this.headYawOffset = 0;
         this.stateTimer = 0;
         this.attackCooldownTimer = 0;
-        this.staminaResetTimer = 0;
-        this._homeBestDist = Infinity; // AIGEN: clear RETURN_HOME progress tracking
-        this._homeStuckTimer = 0;
+        this._resetBehaviour(); // AIGEN: clear stamina, stance, path and walking velocity
         this.currentMoveIndex = 0;
         this.currentMove = null;
         this.attackTimer = 0;
@@ -150,6 +148,9 @@ export default class EnemyAI {
         this._playIdle(0.1);
     }
 
+    /** AIGEN
+     * prompt: play one-shot Stagger, GuardBreak (clamped on longer stuns), and CriticalVictim/BackstabVictim clips
+     */
     triggerStagger(duration = 0.45) {
         if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED) return;
         this._cancelAttack();
@@ -157,7 +158,12 @@ export default class EnemyAI {
         this.aiState = AI_STATES.STAGGER;
         this.stateTimer = duration;
         this.enemy.setState(STATES.STAGGER);
-        this._playAnim(this.anims.stagger ?? this.anims.idle ?? "Idle", 0.12);
+        const clip = this.anims.stagger;
+        if (clip && this.enemy.model?.hasAnimation(clip)) {
+            this.enemy.model.playOnce(clip, 0.08);
+        } else {
+            this._playIdle(0.12);
+        }
     }
 
     triggerStunned(duration = 2.3) {
@@ -172,10 +178,15 @@ export default class EnemyAI {
             hitDirection: new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw)),
             severity: 2.0,
         });
-        this._playAnim(this.anims.stunned ?? this.anims.idle ?? "Idle", 0.18);
+        const clip = this.anims.stunned;
+        if (clip && this.enemy.model?.hasAnimation(clip)) {
+            this.enemy.model.playOnce(clip, 0.1);
+        } else {
+            this._playIdle(0.18);
+        }
     }
 
-    beginCriticalVictim(duration = 1.35, alignYaw = null) {
+    beginCriticalVictim(type = "riposte", duration = 1.35, alignYaw = null) {
         if (this.enemy.state === STATES.DEAD) return;
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 2.0);
@@ -189,7 +200,14 @@ export default class EnemyAI {
             this.leanRoll = 0;
             this.enemy.model?.setRotation(0, alignYaw, 0);
         }
-        this._playIdle(0.12);
+        const clip = type === "backstab"
+            ? (this.anims.backstabVictim ?? "BackstabVictim")
+            : (this.anims.criticalVictim ?? "CriticalVictim");
+        if (clip && this.enemy.model?.hasAnimation(clip)) {
+            this.enemy.model.playOnce(clip, 0.08);
+        } else {
+            this._playIdle(0.12);
+        }
     }
 
     _cancelAttack() {
@@ -202,8 +220,74 @@ export default class EnemyAI {
         this._setDebugBladeVisible(false);
     }
 
+    /** AIMOD
+     * prompt: enemies sometimes hold back, always back off when out of stamina, keep moving, and never twitch or stand still
+     */
+    _resetBehaviour() {
+        this.winded = false;
+        this.regenDelay = 0;
+        this.stance = "press";
+        this.passiveTimer = 0;
+        this.chargeTimer = 0;
+        this.nextOpener = null; // AIMOD: the opener this enemy is closing in to use
+        this.sawHeal = false;
+        this.strafeDir = Math.random() < 0.5 ? 1 : -1;
+        this.strafeSwitchTimer = this._nextStrafeInterval();
+        this.strafeIdealDist = 3.1;
+        this.slotTimer = 0;
+        this.blockedTimer = 0;
+        this.hasSight = false;
+        this.sightTimer = 0;
+        this.moveVel.x = 0;
+        this.moveVel.z = 0;
+        this.navigator.reset();
+    }
+
     _needsStaminaRecovery() {
-        return this.enemy.staminaExhausted || this.enemy.stamina < this.minMoveCost;
+        return this.winded;
+    }
+
+    _updateStamina(dt) {
+        const enemy = this.enemy;
+        const max = enemy.stats.maxStamina;
+        if (this.aiState === AI_STATES.ATTACK) {
+            this.regenDelay = this.aiCfg.staminaRegenDelay;
+            return;
+        }
+        if (this.regenDelay > 0) this.regenDelay -= dt;
+        else if (this.aiState !== AI_STATES.CHASE) {
+            enemy.stamina = Math.min(max, enemy.stamina + this.aiCfg.staminaRegen * dt);
+        }
+
+        if (!this.winded && (enemy.staminaExhausted || enemy.stamina < this.minOpenerCost)) {
+            this.winded = true;
+            this.coordinator?.releaseToken(enemy, 1.0);
+        } else if (this.winded && enemy.stamina >= max * this.aiCfg.windedRecoverFraction) {
+            this.winded = false;
+            enemy.staminaExhausted = false;
+            this.stance = "press";
+        }
+    }
+
+    _decideStance(player) {
+        const cfg = this.aiCfg;
+        const enemy = this.enemy;
+        const others = Math.min(3, this.coordinator?.getEngagedCount(enemy) ?? 0);
+
+        let chance = cfg.pressChance * (this.behavior.aggressiveness ?? 1);
+        chance -= cfg.groupPressPenalty * others;
+        chance += 0.2 * (enemy.stamina / enemy.stats.maxStamina - 0.5);
+        if (enemy.health < enemy.stats.maxHealth * 0.35) chance -= 0.15;
+        if (player.staminaExhausted || player.state === STATES.STUNNED) chance += 0.3;
+
+        if (Math.random() < Math.max(0.08, Math.min(0.95, chance))) {
+            this.stance = "press";
+            return;
+        }
+        this.stance = "passive";
+        this.passiveTimer = (cfg.passiveMin + Math.random() * (cfg.passiveMax - cfg.passiveMin)) * (1 + 0.25 * others);
+        this.strafeIdealDist = 2.9 + Math.random() * 1.0;
+        if (this.coordinator?.hasWaiters(enemy)) this.coordinator.releaseToken(enemy, 1.0);
     }
 
     _nextStrafeInterval() {
@@ -211,25 +295,59 @@ export default class EnemyAI {
         return base * (0.55 + Math.random() * 1.1);
     }
 
-    _pickStrafeVariation() {
-        const roll = Math.random();
-        if (roll < 0.65) {
-            this.strafeDir = this.strafeDir === 0 ? (Math.random() < 0.5 ? 1 : -1) : -this.strafeDir;
-        } else if (roll < 0.82) {
-            this.strafeDir = 0; // brief cautious pause / spacing adjust
-        }
-        this.strafeSpeedScale = 0.78 + Math.random() * 0.37;
-        this.strafeIdealDist = 2.6 + Math.random() * 1.2;
+    _updateStrafeDir(dt) {
+        this.strafeSwitchTimer -= dt;
+        if (this.strafeSwitchTimer > 0) return;
         this.strafeSwitchTimer = this._nextStrafeInterval();
+        if (Math.random() < 0.6) this.strafeDir = -this.strafeDir;
     }
 
     _enterStrafe() {
         this.aiState = AI_STATES.STRAFE;
         this.enemy.setState(STATES.WALK);
-        this._pickStrafeVariation();
-        if (this._needsStaminaRecovery() && this.staminaResetTimer <= 0) {
-            this.staminaResetTimer = this.aiCfg.staminaResetDelay ?? 2.5;
-        }
+    }
+
+    _holdDistance(dt, vel, toX, toZ, dist, ideal, speed) {
+        const inv = dist > 0.001 ? 1 / dist : 0;
+        const fwdX = toX * inv;
+        const fwdZ = toZ * inv;
+        const radial = Math.max(-1, Math.min(1, (dist - ideal) * 0.9));
+        const side = this.strafeDir * (1 - 0.55 * Math.abs(radial));
+
+        const k = 1 - Math.exp(-7 * dt);
+        this.moveVel.x += ((fwdX * radial - fwdZ * side) * speed - this.moveVel.x) * k;
+        this.moveVel.z += ((fwdZ * radial + fwdX * side) * speed - this.moveVel.z) * k;
+        vel.x = this.moveVel.x;
+        vel.z = this.moveVel.z;
+
+        const forward = Math.max(-1, Math.min(1, (vel.x * fwdX + vel.z * fwdZ) / speed));
+        const lateral = Math.max(-1, Math.min(1, (vel.x * fwdZ - vel.z * fwdX) / speed));
+        const lean = this.behavior.enableBodyLean === false ? 0 : 1;
+        this._rotateToward(
+            Math.atan2(toX, toZ) + lateral * 0.6 * lean,
+            dt,
+            null,
+            forward * 0.1 * lean,
+            -lateral * 0.14 * lean
+        );
+        this.enemy.setState(STATES.WALK);
+        this._playWalk(0.18);
+    }
+
+    _flipIfBlocked(dt, wanted, moved) {
+        this.blockedTimer = wanted > 0.5 && moved < wanted * 0.35 ? this.blockedTimer + dt : 0;
+        if (this.blockedTimer < 0.35) return;
+        this.blockedTimer = 0;
+        this.slotTimer = 2.5; // keep this direction for a while instead of turning straight back to the slot
+        this.strafeDir = -this.strafeDir;
+        this.strafeSwitchTimer = this._nextStrafeInterval();
+    }
+
+    _updateSight(dt, enemyPos, playerPos, playerModel) {
+        this.sightTimer -= dt;
+        if (this.sightTimer > 0) return;
+        this.sightTimer = 0.2;
+        this.hasSight = this._hasLineOfSight(enemyPos, playerPos, playerModel);
     }
 
     _weightedPick(candidates) {
@@ -245,12 +363,14 @@ export default class EnemyAI {
         return candidates[candidates.length - 1];
     }
 
+    /** AIMOD
+     * prompt: choose between long and short range openers by weight, not by whichever range the player crosses first
+     */
     _pickOpenerMove(dist) {
         if (this.attacks.length === 0) return null;
         const openers = this.attacks.filter((m) =>
             m.isOpener &&
             dist >= (m.minRange ?? 0) &&
-            dist <= (m.maxRange ?? this.aiCfg.attackRange ?? 2.6) &&
             this.enemy.stamina >= (m.staminaCost ?? 20)
         );
         if (openers.length > 0) return this._weightedPick(openers);
@@ -318,63 +438,73 @@ export default class EnemyAI {
     }
 
     /** AIGEN
-     * prompt: share the IDLE aggro check so a returning enemy can re-engage with the same rules
-     * Returns true if the enemy aggroed (state set to CIRCLE_WAIT, STRAFE or CHASE).
+     * prompt 1: share the IDLE aggro check so a returning enemy can re-engage with the same rules
+     * prompt 2: rush the player on first sight with a charge that costs no stamina
      */
     _tryAggro(dist, enemyPos, playerPos, playerModel) {
         if (dist > this.aiCfg.aggroRange || !this._hasLineOfSight(enemyPos, playerPos, playerModel)) {
             return false;
         }
-        if (!this._hasAttackToken()) {
-            this.aiState = AI_STATES.CIRCLE_WAIT;
-        } else if (this._needsStaminaRecovery()) {
-            this._enterStrafe();
-        } else {
-            this.aiState = AI_STATES.CHASE;
-        }
+        this.hasSight = true;
+        this.stance = "press";
+        this.chargeTimer = this.aiCfg.chargeDuration;
+        this.navigator.reset();
+        this.aiState = this._hasAttackToken() && !this.winded ? AI_STATES.CHASE : AI_STATES.CIRCLE_WAIT;
         return true;
     }
 
     /** AIGEN
-     * prompt: after leashing, jog in a straight line back to spawnPos and heal; teleport home only when the player can't see it
+     * prompt 1: after leashing, jog in a straight line back to spawnPos and heal; teleport home only when the player can't see it
+     * prompt 2: walk home along the navmesh path; only reset to spawn when truly stuck, far away and out of view
      */
-    _updateReturnHome(dt, vel, dist, enemyPos, playerPos, playerModel) {
-        if (this._tryAggro(dist, enemyPos, playerPos, playerModel)) {
+    _updateReturnHome(dt, vel, dist, enemyPos, playerPos, player) {
+        if (this._tryAggro(dist, enemyPos, playerPos, player.model)) {
             this._applyPhysics(dt, vel);
             return;
         }
 
         const home = this.enemy.spawnPos;
-        const dx = home.x - enemyPos.x;
-        const dz = home.z - enemyPos.z;
-        const homeDist = Math.hypot(dx, dz);
-
-        if (homeDist <= 0.6) {
+        if (Math.hypot(home.x - enemyPos.x, home.z - enemyPos.z) <= 0.6 && Math.abs(home.y - enemyPos.y) < 2.5) {
             this._arriveHome();
             this._applyPhysics(dt, vel);
             return;
         }
 
-        if (homeDist < this._homeBestDist - 0.25) {
-            this._homeBestDist = homeDist;
-            this._homeStuckTimer = 0;
-        } else {
-            this._homeStuckTimer += dt;
-        }
-
-        const stuckAndUnseen = this._homeStuckTimer > 2.0 && dist > (this.aiCfg.aggroRange ?? 10.5) + 4;
-        if (dist > 40 || stuckAndUnseen) {
-            this.enemy.resetToSpawn(); // also resets this AI; don't apply movement afterwards
+        if (this.navigator.stuckTime > 8 && dist > 35 && !this._isInView(enemyPos, player) && !this._isInView(home, player)) {
+            this.enemy.resetToSpawn();
             return;
         }
 
-        const speed = this.aiCfg.returnSpeed ?? 3.1;
-        vel.x = (dx / homeDist) * speed;
-        vel.z = (dz / homeDist) * speed;
-        this._rotateToward(Math.atan2(dx, dz), dt);
+        this._walkTo(dt, vel, enemyPos, home, this.aiCfg.returnSpeed);
+        this._applyPhysics(dt, vel);
+    }
+
+    /** AIGEN
+     * prompt: check whether a position is inside the player camera's view, so a stuck enemy is never reset on screen
+     */
+    _isInView(position, player) {
+        const camera = player.controls?.cameraController?.camera?.root;
+        if (!camera?.isCamera) return true;
+        this._viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        this._frustum.setFromProjectionMatrix(this._viewMatrix);
+        this._viewSphere.center.set(position.x, position.y + 1.1, position.z);
+        return this._frustum.intersectsSphere(this._viewSphere);
+    }
+
+    /** AIMOD
+     * prompt: jog toward a target around walls using the navmesh, with smoothed velocity
+     */
+    _walkTo(dt, vel, enemyPos, target, speed, faceYaw = null) {
+        const nav = game?.Scene?.currentScene?.nav ?? null;
+        const dir = this.navigator.steer(dt, enemyPos, target, speed, nav?.navigation ?? null, nav?.zoneFor(enemyPos) ?? null);
+        const k = 1 - Math.exp(-10 * dt);
+        this.moveVel.x += (dir.x * speed - this.moveVel.x) * k;
+        this.moveVel.z += (dir.z * speed - this.moveVel.z) * k;
+        vel.x = this.moveVel.x;
+        vel.z = this.moveVel.z;
+        this._rotateToward(faceYaw ?? Math.atan2(dir.x, dir.z), dt, null, 0, 0);
         this.enemy.setState(STATES.JOG);
         this._playJog(0.18);
-        this._applyPhysics(dt, vel);
     }
 
     /** AIGEN
@@ -388,12 +518,15 @@ export default class EnemyAI {
         enemy.poise = enemy.stats.maxPoise ?? 32;
         enemy.posture = enemy.stats.maxPosture ?? 95;
         enemy.recentDamage = 0;
-        this.staminaResetTimer = 0;
+        this._resetBehaviour(); // AIGEN: start fresh at the post
         this.aiState = AI_STATES.IDLE;
         enemy.setState(STATES.IDLE);
         this._playIdle(0.2);
     }
 
+    /** AIMOD
+     * prompt: enemies charge, chase around corners without swinging through walls, decide when to press, and back off when winded
+     */
     update(dt, player) {
         const model = this.enemy.model;
         const cc = this.enemy.cc;
@@ -409,15 +542,7 @@ export default class EnemyAI {
             this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
         }
 
-        // Timer-based full stamina reset while strafing / recovering
-        if (this.staminaResetTimer > 0 && this.aiState !== AI_STATES.ATTACK) {
-            this.staminaResetTimer -= dt;
-            if (this.staminaResetTimer <= 0) {
-                this.staminaResetTimer = 0;
-                this.enemy.stamina = this.enemy.stats.maxStamina;
-                this.enemy.staminaExhausted = false;
-            }
-        }
+        this._updateStamina(dt);
 
         const vel = { x: 0, z: 0 };
 
@@ -432,6 +557,7 @@ export default class EnemyAI {
                 this.stateTimer = 0.25;
                 this.enemy.setState(STATES.IDLE);
             }
+            this._rotateToward(this.facingYaw, dt, null, 0, 0); // stand upright again
             this._applyPhysics(dt, vel);
             return;
         }
@@ -441,6 +567,7 @@ export default class EnemyAI {
             this.aiState = AI_STATES.IDLE;
             this.enemy.setState(STATES.IDLE);
             this._playIdle(0.2);
+            this._rotateToward(this.facingYaw, dt, null, 0, 0);
             this._applyPhysics(dt, vel);
             return;
         }
@@ -464,13 +591,11 @@ export default class EnemyAI {
             this.stateTimer -= dt;
             this._rotateToward(targetYaw, dt);
             if (this.stateTimer <= 0) {
-                if (!this._hasAttackToken()) {
-                    this.aiState = AI_STATES.CIRCLE_WAIT;
-                } else if (this._needsStaminaRecovery() || dist <= this.aiCfg.strafeRange) {
-                    this._enterStrafe();
-                } else {
-                    this.aiState = AI_STATES.CHASE;
-                }
+                this._decideStance(player);
+                this.moveVel.x = 0;
+                this.moveVel.z = 0;
+                if (this._hasAttackToken() && !this.winded) this._enterStrafe();
+                else this.aiState = AI_STATES.CIRCLE_WAIT;
             }
             this._playIdle(0.2);
             this._applyPhysics(dt, vel);
@@ -485,12 +610,11 @@ export default class EnemyAI {
         ) {
             this.coordinator?.releaseToken(this.enemy, 0);
             this.aiState = AI_STATES.RETURN_HOME;
-            this._homeBestDist = Infinity;
-            this._homeStuckTimer = 0;
+            this.navigator.reset();
         }
 
         if (this.aiState === AI_STATES.RETURN_HOME) {
-            this._updateReturnHome(dt, vel, dist, enemyPos, playerPos, player.model);
+            this._updateReturnHome(dt, vel, dist, enemyPos, playerPos, player);
             return;
         }
 
@@ -499,184 +623,125 @@ export default class EnemyAI {
             if (!this._tryAggro(dist, enemyPos, playerPos, player.model)) {
                 this.enemy.setState(STATES.IDLE);
                 this._playIdle(0.2);
+                this._rotateToward(this.facingYaw, dt, null, 0, 0);
             }
             this._applyPhysics(dt, vel);
             return;
         }
 
-        // CIRCLE_WAIT: non-token aggro'd enemy orbits assigned outer-ring slot until granted an attack token
+        this._updateSight(dt, enemyPos, playerPos, player.model);
+
+        // CIRCLE_WAIT: no attack token or out of stamina, so keep away and circle on the outer ring
         if (this.aiState === AI_STATES.CIRCLE_WAIT) {
-            if (this._needsStaminaRecovery() && this.staminaResetTimer <= 0) {
-                this.staminaResetTimer = this.aiCfg.staminaResetDelay ?? 2.5;
-            }
-            if (this._hasAttackToken() && !this._needsStaminaRecovery()) {
+            if (this._hasAttackToken() && !this.winded) {
                 this.aiState = AI_STATES.CHASE;
             } else {
-                const slot = this.coordinator?.getOuterRingSlot(this.enemy, playerPos);
-                const toSlotX = slot ? slot.x - enemyPos.x : 0;
-                const toSlotZ = slot ? slot.z - enemyPos.z : 0;
-                const slotDist = Math.hypot(toSlotX, toSlotZ);
-
-                const walkSpeed = (this.aiCfg.walkSpeed ?? 2.1) * 0.92;
-                if (slotDist > 0.65) {
-                    vel.x = (toSlotX / slotDist) * walkSpeed;
-                    vel.z = (toSlotZ / slotDist) * walkSpeed;
+                const ring = this.coordinator?.ringRadius ?? 5.4;
+                if (!this.winded && (!this.hasSight || dist > ring + 2.5)) {
+                    this._walkTo(dt, vel, enemyPos, playerPos, this.aiCfg.returnSpeed, this.hasSight ? targetYaw : null);
                 } else {
-                    // Gentle tangential orbit at outer ring
-                    const invD = dist > 0.001 ? 1 / dist : 0;
-                    const fwdX = toPlayerX * invD;
-                    const fwdZ = toPlayerZ * invD;
-                    vel.x = -fwdZ * this.strafeDir * walkSpeed * 0.55;
-                    vel.z = fwdX * this.strafeDir * walkSpeed * 0.55;
+                    this._updateStrafeDir(dt);
+                    this._steerToSlot(dt, toPlayerX, toPlayerZ);
+                    const speed = this.winded ? this.aiCfg.backOffSpeed : this.aiCfg.walkSpeed;
+                    this._holdDistance(dt, vel, toPlayerX, toPlayerZ, dist, ring, speed);
                 }
-
-                const hasVel = vel.x * vel.x + vel.z * vel.z > 0.02;
-                if (hasVel) {
-                    if (this.behavior.enableBodyLean !== false) {
-                        const moveYaw = Math.atan2(vel.x, vel.z);
-                        const relAngle = Math.atan2(Math.sin(moveYaw - targetYaw), Math.cos(moveYaw - targetYaw));
-                        const clampedRel = Math.max(-Math.PI * 0.35, Math.min(Math.PI * 0.35, relAngle));
-                        this._rotateToward(
-                            targetYaw + clampedRel * 0.45,
-                            dt,
-                            null,
-                            Math.cos(relAngle) * 0.08,
-                            -Math.sin(relAngle) * 0.12
-                        );
-                    } else {
-                        this._rotateToward(targetYaw, dt, null, 0, 0);
-                    }
-                    this.enemy.setState(STATES.WALK);
-                    this._playWalk(0.18);
-                } else {
-                    this._rotateToward(targetYaw, dt, null, 0, 0);
-                    this.enemy.setState(STATES.IDLE);
-                    this._playIdle(0.18);
-                }
-
                 this._applyPhysics(dt, vel);
                 return;
             }
         }
 
-        // STRAFE: orbit & wait for stamina reset or cooldown (with locked-on body lean)
+        // STRAFE: has a token; circles in close until it decides to attack again
         if (this.aiState === AI_STATES.STRAFE) {
-            this.strafeSwitchTimer -= dt;
-            if (this.strafeSwitchTimer <= 0) {
-                this._pickStrafeVariation();
-            }
-
-            if (this._needsStaminaRecovery() && this.staminaResetTimer <= 0) {
-                this.staminaResetTimer = this.aiCfg.staminaResetDelay ?? 2.5;
-            }
-
-            const invD = dist > 0.001 ? 1 / dist : 0;
-            const fwdX = toPlayerX * invD;
-            const fwdZ = toPlayerZ * invD;
-            const rightX = -fwdZ * this.strafeDir;
-            const rightZ = fwdX * this.strafeDir;
-
-            // Varied ideal spacing while strafing
-            const minComfort = Math.max(this.behavior.strafeMinDist ?? 2.1, this.strafeIdealDist - 0.55);
-            const maxComfort = Math.min(this.aiCfg.strafeRange, this.strafeIdealDist + 0.65);
-            const radialPush = dist < minComfort ? -0.5 : (dist > maxComfort ? 0.55 : 0);
-            const speed = (this.aiCfg.walkSpeed ?? 2.1) * this.strafeSpeedScale;
-            vel.x = (rightX + fwdX * radialPush) * speed;
-            vel.z = (rightZ + fwdZ * radialPush) * speed;
-
-            // Body lean toward strafe/walk direction while facing player (matching PlayerControls)
-            const hasVel = vel.x * vel.x + vel.z * vel.z > 0.01;
-            if (hasVel) {
-                if (this.behavior.enableBodyLean !== false) {
-                    const moveYaw = Math.atan2(vel.x, vel.z);
-                    const relAngle = Math.atan2(Math.sin(moveYaw - targetYaw), Math.cos(moveYaw - targetYaw));
-                    const backThreshold = Math.PI - (Math.PI / 6);
-                    let desiredYaw = targetYaw;
-                    let targetPitch = 0;
-                    let targetRoll = 0;
-                    if (Math.abs(relAngle) >= backThreshold) {
-                        desiredYaw = targetYaw - Math.PI * 0.38 * 0.5;
-                        targetRoll = 0.14;
-                        targetPitch = Math.cos(relAngle) * 0.10;
-                    } else {
-                        const clampedRel = Math.max(-Math.PI * 0.38, Math.min(Math.PI * 0.38, relAngle));
-                        desiredYaw = targetYaw + clampedRel * 0.5;
-                        targetRoll = -Math.sin(relAngle) * 0.14;
-                        targetPitch = Math.cos(relAngle) * 0.10;
-                    }
-                    this._rotateToward(desiredYaw, dt, null, targetPitch, targetRoll);
-                } else {
-                    this._rotateToward(targetYaw, dt, null, 0, 0);
-                }
-                this.enemy.setState(STATES.WALK);
-                this._playWalk(0.16);
-            } else {
-                this._rotateToward(targetYaw, dt, null, 0, 0);
-                this.enemy.setState(STATES.IDLE);
-                this._playIdle(0.18);
-            }
-
-            if (!this._hasAttackToken()) {
+            if (!this._hasAttackToken() || this.winded) {
                 this.aiState = AI_STATES.CIRCLE_WAIT;
-            } else if (!this._needsStaminaRecovery()) {
-                if (dist <= this.maxAttackRange && this.attackCooldownTimer <= 0) {
-                    if (!this._startAttack(dist) && dist > this.aiCfg.attackRange) {
-                        this.aiState = AI_STATES.CHASE;
-                    }
-                } else if (this.attackCooldownTimer <= 0 || dist > this.aiCfg.strafeRange) {
+            } else {
+                const healing = player.actState === ACT_STATES.HEALING;
+                if (healing && !this.sawHeal && dist < 7 && Math.random() < this.aiCfg.punishHealChance) {
+                    this.stance = "press";
+                    this.attackCooldownTimer = 0;
+                }
+                this.sawHeal = healing;
+
+                if (this.stance === "passive") {
+                    this.passiveTimer -= dt;
+                    if (this.passiveTimer <= 0) this._decideStance(player);
+                }
+                const tooFar = dist > this.aiCfg.strafeRange + 2;
+                if (!this.hasSight || tooFar || (this.stance === "press" && this.attackCooldownTimer <= 0)) {
                     this.aiState = AI_STATES.CHASE;
                 }
             }
+            if (this.aiState !== AI_STATES.CHASE) {
+                this._updateStrafeDir(dt);
+                this._holdDistance(dt, vel, toPlayerX, toPlayerZ, dist, this.strafeIdealDist, this.aiCfg.walkSpeed);
+                this._applyPhysics(dt, vel);
+                return;
+            }
+        }
 
+        if (this.aiState === AI_STATES.CHASE) {
+            this._updateChase(dt, vel, dist, targetYaw, enemyPos, playerPos);
             this._applyPhysics(dt, vel);
+        }
+    }
+
+    /** AIGEN
+     * prompt: circle toward the ring slot assigned by the group coordinator
+     */
+    _steerToSlot(dt, toPlayerX, toPlayerZ) {
+        this.slotTimer -= dt;
+        if (this.slotTimer > 0) return;
+        this.slotTimer = 0.8;
+        const slotAngle = this.coordinator?.getSlotAngle(this.enemy);
+        if (slotAngle === undefined) return;
+        const diff = slotAngle - Math.atan2(-toPlayerX, -toPlayerZ);
+        const error = Math.atan2(Math.sin(diff), Math.cos(diff));
+        if (Math.abs(error) > 0.35) this.strafeDir = error > 0 ? 1 : -1;
+    }
+
+    /** AIMOD
+     * prompt: charge and chase the player along the navmesh, swinging only with line of sight and when the group allows
+     */
+    _updateChase(dt, vel, dist, targetYaw, enemyPos, playerPos) {
+        if (!this._hasAttackToken() || this.winded) {
+            this.aiState = AI_STATES.CIRCLE_WAIT;
             return;
         }
 
-        // CHASE: face player directly & return upright
-        this._rotateToward(targetYaw, dt, null, 0, 0);
+        const canSwing = this.hasSight && this.attackCooldownTimer <= 0 && (this.coordinator?.canSwing(this.enemy) ?? true);
+        // AIMOD: commit to an opener first, then close to its own range; repick if it no longer fits
+        const planned = this.nextOpener;
+        if (!planned || dist < (planned.minRange ?? 0) || this.enemy.stamina < (planned.staminaCost ?? 20)) {
+            this.nextOpener = this._pickOpenerMove(dist);
+        }
+        const opener = this.nextOpener;
+        const inRange = opener && dist <= (opener.maxRange ?? this.aiCfg.attackRange);
+        if (canSwing && inRange && this._startAttack(opener)) {
+            this.nextOpener = null;
+            this.chargeTimer = 0;
+            this.coordinator?.noteSwing(this.enemy);
+            return;
+        }
+        if (this.hasSight && dist <= this.aiCfg.attackRange * 0.75) {
+            this._enterStrafe(); // close enough but can't swing yet
+            return;
+        }
 
-        // CHASE: advance while stamina allows
-        if (this.aiState === AI_STATES.CHASE) {
-            if (!this._hasAttackToken()) {
-                this.aiState = AI_STATES.CIRCLE_WAIT;
-                this._applyPhysics(dt, vel);
-                return;
-            }
-            if (this._needsStaminaRecovery()) {
-                this.coordinator?.releaseToken(this.enemy, 1.4);
-                this._enterStrafe();
-                this._applyPhysics(dt, vel);
-                return;
-            }
+        const charging = this.chargeTimer > 0;
+        if (charging) this.chargeTimer -= dt;
+        else this.enemy.consumeStamina(this.aiCfg.chaseStaminaDrain * dt, 0);
 
-            if (dist <= this.maxAttackRange && this.attackCooldownTimer <= 0) {
-                if (this._startAttack(dist)) {
-                    this._applyPhysics(dt, vel);
-                    return;
-                }
-                if (dist <= this.aiCfg.attackRange) {
-                    this._enterStrafe();
-                    this._applyPhysics(dt, vel);
-                    return;
-                }
-            }
-
-            // Drain chase stamina
-            this.enemy.consumeStamina((this.aiCfg.chaseStaminaDrain ?? 8) * dt, 0);
-            if (this._needsStaminaRecovery()) {
-                this._enterStrafe();
-                this._applyPhysics(dt, vel);
-                return;
-            }
-
-            const invD = dist > 0.001 ? 1 / dist : 0;
-            const speed = this.aiCfg.chaseSpeed ?? 3.9;
-            vel.x = toPlayerX * invD * speed;
-            vel.z = toPlayerZ * invD * speed;
-
+        const speed = charging ? this.aiCfg.chargeSpeed : this.aiCfg.chaseSpeed;
+        if (this.hasSight && dist < 4) {
+            this.moveVel.x = (playerPos.x - enemyPos.x) / dist * speed;
+            this.moveVel.z = (playerPos.z - enemyPos.z) / dist * speed;
+            vel.x = this.moveVel.x;
+            vel.z = this.moveVel.z;
+            this._rotateToward(targetYaw, dt, null, 0, 0);
             this.enemy.setState(STATES.JOG);
             this._playJog(0.15);
-            this._applyPhysics(dt, vel);
+        } else {
+            this._walkTo(dt, vel, enemyPos, playerPos, speed, this.hasSight ? targetYaw : null);
         }
     }
 
@@ -731,7 +796,6 @@ export default class EnemyAI {
 
         if (this.attackTimer >= (move.stateDuration ?? 1.0)) {
             this._cancelAttack();
-            this.coordinator?.releaseToken(this.enemy, 1.35);
             this.attackCooldownTimer = this.aiCfg.attackCooldown ?? 1.0;
             this.aiState = AI_STATES.RECOVER;
             this.stateTimer = this.behavior.recoverDuration ?? 0.35;
@@ -953,6 +1017,11 @@ export default class EnemyAI {
             if (cc.grounded && this.verticalVelocity < 0) {
                 this.verticalVelocity = 0;
             }
+        }
+
+        // AIGEN: turn around when circling is blocked by a wall or another body
+        if (this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT) {
+            this._flipIfBlocked(dt, Math.hypot(velocity.x, velocity.z), Math.hypot(hMove.x, hMove.z) / dt);
         }
 
         const pos = model.getPosition();

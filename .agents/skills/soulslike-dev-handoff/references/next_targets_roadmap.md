@@ -9,7 +9,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 
 ---
 
-## Milestone 2 — Level-Up System & Spirit NPC (`NPC_SPIRIT_LEVELUP`)
+## Milestone 2 — Level-Up System & Spirit NPC (`NPC_SPIRIT_LEVELUP`) (COMPLETE)
 - **Map Marker:** `NPC_SPIRIT_LEVELUP` (Area A1 — Forest).
 - **Scope:**
   - Spawn a Spirit NPC (similar to `BlacksmithNPC.js` / Echo NPC) at `NPC_SPIRIT_LEVELUP`.
@@ -57,11 +57,8 @@ Leverage Phase 4 (`createEnemyConfig()`) and Phase 5 (`EnemyGroupCoordinator`):
 
 ---
 
-## Milestone 6 — NavMesh Pathfinding
-- **Existing Assets & Engine Code:**
-  - `public/models/map/navmesh_surface.glb` and `public/models/map/navmesh_lower.glb` are already exported.
-  - `Engine/Core/Navigation.js` and `Engine/GameObjects/AI/NavAgent.js` (`three-pathfinding`) already exist.
-- **Scope:** Load both navmeshes in `WorldScene.js` and route `EnemyAI` (`CHASE`, `CIRCLE_WAIT`, `RETURN_HOME`) through waypoints so enemies navigate around stalls, walls, and stairs.
+## Milestone 6 — NavMesh Pathfinding (enemy part COMPLETE)
+Enemies path on both navmeshes through `EnemyNavigator.js`. Still open: enemy spawns in the castle and Lower Kingdom (Milestone 3), and doors or gates that the navmesh doesn't know about.
 
 ---
 

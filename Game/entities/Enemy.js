@@ -17,7 +17,7 @@ import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
-const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, angle: 1.4, lift: 0.18 });
+const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18 });
 
 export default class Enemy extends Character {
     constructor(config, model, cc, spawnPos) {
@@ -154,10 +154,13 @@ export default class Enemy extends Character {
         this.ai.triggerStunned(this.behavior.parriedStunDuration ?? 2.4);
     }
 
-    /** AIGEN: lock enemy in CRITICAL_VICTIM state for Riposte / Backstab sequence */
+    /** AIGEN
+     * prompt 1: lock enemy in CRITICAL_VICTIM state for Riposte / Backstab sequence
+     * prompt 2: pass critical type (riposte vs backstab) to EnemyAI so it plays CriticalVictim or BackstabVictim
+     */
     beginCriticalVictim(type, duration = 1.35, alignYaw = null) {
         if (this.state === STATES.DEAD || this.isDead) return;
-        this.ai.beginCriticalVictim(duration, alignYaw);
+        this.ai.beginCriticalVictim(type, duration, alignYaw);
     }
 
     /** AIGEN: apply critical beat damage (Beat 1 keeps alive >= 1 HP; Beat 2 delivers kill/launch) */
@@ -229,16 +232,24 @@ export default class Enemy extends Character {
     }
 
     /** AIGEN
-     * prompt: start the code-driven (or clip-driven) enemy death animation, falling away from the attacker
+     * prompt 1: start the code-driven (or clip-driven) enemy death animation, falling away from the attacker
+     * prompt 2: preserve active CriticalVictim / BackstabVictim collapse clip when killed by a critical hit
      */
     _beginDeath(attacker) {
         const model = this.model;
         if (!model?.root) return;
 
+        const critClip = this.config.animations?.criticalVictim ?? "CriticalVictim";
+        const bsClip = this.config.animations?.backstabVictim ?? "BackstabVictim";
+        const keepCriticalFall = this.ai.aiState === "critical_victim" &&
+            (model.currentAnimation === critClip || model.currentAnimation === bsClip);
+
         const clip = this.config.animations?.death;
-        const useClip = Boolean(clip && model.hasAnimation(clip));
-        if (useClip) model.playOnce(clip, 0.1);
-        else this.ai._playIdle(0.15);
+        const useClip = keepCriticalFall || Boolean(clip && model.hasAnimation(clip));
+        if (!keepCriticalFall) {
+            if (useClip) model.playOnce(clip, 0.1);
+            else this.ai._playIdle(0.15);
+        }
 
         // Fall away from the attacker: backward if they're in front, forward if they're behind
         const pos = model.getPosition();
@@ -250,11 +261,14 @@ export default class Enemy extends Character {
             if (facing < 0) direction = 1;
         }
         model.root.rotation.order = "YXZ";
-        this._death = { time: 0, yaw, direction, useClip, x: pos.x, y: pos.y, z: pos.z, fading: false };
+        const fadeStart = useClip ? DEATH.clipFadeStart : DEATH.fadeStart;
+        const end = useClip ? DEATH.clipEnd : DEATH.end;
+        this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false };
     }
 
     /** AIGEN
-     * prompt: advance the enemy death animation (fall, lie still, fade out, hide)
+     * prompt 1: advance the enemy death animation (fall, lie still, fade out, hide)
+     * prompt 2: respect per-death fadeStart/end so full baked Death and critical collapses finish before fading
      */
     _updateDeath(dt) {
         const d = this._death;
@@ -268,16 +282,18 @@ export default class Enemy extends Character {
             this.model.setPosition(d.x, d.y + DEATH.lift * eased, d.z); // keeps the body above the ground
         }
 
-        if (d.time >= DEATH.fadeStart) {
+        const fadeStart = d.fadeStart ?? DEATH.fadeStart;
+        const end = d.end ?? DEATH.end;
+        if (d.time >= fadeStart) {
             if (!d.fading) {
                 d.fading = true;
                 this._setFading(true);
             }
-            const k = Math.min(1, (d.time - DEATH.fadeStart) / (DEATH.end - DEATH.fadeStart));
+            const k = Math.min(1, (d.time - fadeStart) / Math.max(0.05, end - fadeStart));
             for (const f of this._fadeMaterials) f.material.opacity = f.opacity * (1 - k);
         }
 
-        if (d.time >= DEATH.end) {
+        if (d.time >= end) {
             this.model.root.visible = false;
             this._death = null;
         }
