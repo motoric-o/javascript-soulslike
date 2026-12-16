@@ -2,6 +2,7 @@
  * prompt: create StatusPanel showing Orin's character sheet (Souls Released, HP, Stamina, Attributes, Combat Stats)
  */
 import MenuNavigator from "./MenuNavigator.js";
+import { getPlayerLevel } from "../../data/progression.js";
 
 export default class StatusPanel {
     constructor(player, onBack) {
@@ -14,7 +15,7 @@ export default class StatusPanel {
     render() {
         const p = this.player;
         const lv = p.stats?.levels ?? {};
-        const totalLevel = (lv.vigor ?? 10) + (lv.vitality ?? 10) + (lv.strength ?? 10) + (lv.dexterity ?? 10) - 39;
+        const totalLevel = getPlayerLevel(lv); // AIGEN: shared level formula
         const combat = p.getCombatStats();
 
         this.root.innerHTML = `

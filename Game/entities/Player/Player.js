@@ -16,6 +16,7 @@ import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.j
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
+import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
 
 // USER
 export const PLAYER_STATES = Object.freeze({
@@ -80,6 +81,30 @@ export default class Player extends Character {
         if (this.memories < cost) return false;
         this.memories -= cost;
         game?.Event?.fire("player:memoriesChanged", this.memories);
+        return true;
+    }
+
+    /** AIMOD
+     * prompt 1: let the player pay memories to raise attributes, updating max HP and stamina
+     * prompt 2: raising max HP must not raise current HP
+     * Set attributes and everything calculated from them. A new object is used so default_config.json is never changed.
+     */
+    applyLevels(levels) {
+        const next = { ...this.stats.levels, ...levels };
+        const { maxHealth, maxStamina } = this.getCalculatedStats(next);
+        const addedStamina = Math.max(0, maxStamina - this.stats.maxStamina);
+        this.stats.levels = next;
+        this.stats.maxHealth = maxHealth;
+        this.stats.maxStamina = maxStamina;
+        this.health = Math.min(maxHealth, this.health); // AIMOD: a higher max HP does not heal
+        this.stamina = Math.min(maxStamina, this.stamina + addedStamina);
+    }
+
+    /** Pay for and apply higher attributes. Returns false if there aren't enough memories. */
+    levelUp(levels) {
+        const cost = getTotalCost(this.stats.levels, levels);
+        if (cost <= 0 || !this.spendMemories(cost)) return false;
+        this.applyLevels(levels);
         return true;
     }
 

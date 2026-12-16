@@ -9,7 +9,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | Pathfinding, walking home without teleporting, upright after a posture break | No | DONE |
 | 2 | Enemy combat behaviour: aggression, stamina, groups, no more twitching | No | DONE |
-| 3 | Levelling up at the Spirit | No | TODO |
+| 3 | Levelling up at the Spirit | No | DONE |
 | 4 | Losing memories on death and recovering them | No | TODO |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase.
@@ -865,12 +865,12 @@ If fights feel too hard or too easy, report it with the enemy count. Change only
 
 ## Phase 3: Levelling up
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Game/entities/Character.js`, `Game/entities/Player/Player.js`, `Game/entities/BlacksmithNPC.js`, `Game/items/Inventory.js`, `Game/ui/menu/WeaponReinforceUI.js`, `Game/ui/menu/MenuNavigator.js`
 
 ### Task 3.1: Costs and levels
 
-- [ ] Create `Game/data/progression.js`:
+- [x] Create `Game/data/progression.js`:
 
 ```js
 export const MAX_ATTRIBUTE = 40;
@@ -901,20 +901,20 @@ export function getTotalCost(fromLevels, toLevels) {
 }
 ```
 
-- [ ] In `StatusPanel.js`, replace the `totalLevel` formula with `getPlayerLevel(lv)`.
+- [x] In `StatusPanel.js`, replace the `totalLevel` formula with `getPlayerLevel(lv)`.
 
 A knight gives 150 Memories. Level 2 costs 100, level 6 costs 1,000 in total and level 10 costs 3,180 in total. Clearing the six forest knights once, plus the starting 250, reaches level 6 if nothing is spent on weapons.
 
 ### Task 3.2: Make Strength and Dexterity count
 
-- [ ] `EquipableItem.js` constructor, after `upgradeStep`:
+- [x] `EquipableItem.js` constructor, after `upgradeStep`:
 
 ```js
         this.scaling = data.scaling ?? null; // { strength, dexterity }: damage per attribute point above 10
 ```
 
-- [ ] After `upgradeStep` in `iron_shortsword.js`, add `scaling: { strength: 1, dexterity: 2 },`. In `knight_greatsword.js`, add `scaling: { strength: 2.5, dexterity: 0.5 },`.
-- [ ] In `Inventory.js`, add this method. In `getCombatStats()`, delete the `strength`/`dexterity` and `scaling` lines and use `+ this.getAttackBonus(levels)` instead:
+- [x] After `upgradeStep` in `iron_shortsword.js`, add `scaling: { strength: 1, dexterity: 2 },`. In `knight_greatsword.js`, add `scaling: { strength: 2.5, dexterity: 0.5 },`.
+- [x] In `Inventory.js`, add this method. In `getCombatStats()`, delete the `strength`/`dexterity` and `scaling` lines and use `+ this.getAttackBonus(levels)` instead:
 
 ```js
     /** Damage added by Strength and Dexterity for the weapon in the right hand. */
@@ -924,14 +924,14 @@ A knight gives 150 Memories. Level 2 costs 100, level 6 costs 1,000 in total and
     }
 ```
 
-- [ ] In `PlayerCombat.js`, where `criticalTotalDamage` is set:
+- [x] In `PlayerCombat.js`, where `criticalTotalDamage` is set:
 
 ```js
         const attackBonus = this.player.inventory.getAttackBonus(this.player.stats.levels);
         this.criticalTotalDamage = Math.max(1, Math.round((weapon.getAttack() + attackBonus) * critMult * typeScale));
 ```
 
-- [ ] In `PlayerCombat.js`, where `baseDmg` is set:
+- [x] In `PlayerCombat.js`, where `baseDmg` is set:
 
 ```js
         const baseDmg = (step.baseDamage ?? (weapon ? weapon.getAttack() : 14))
@@ -942,7 +942,7 @@ Damage at the starting attributes doesn't change. Today's display gives 2 per St
 
 ### Task 3.3: Player methods
 
-- [ ] In `Player.js`, import `getTotalCost` from `../../data/progression.js` and add:
+- [x] In `Player.js`, import `getTotalCost` from `../../data/progression.js` and add:
 
 ```js
     /** Set attributes and everything calculated from them. A new object is used so default_config.json is never changed. */
@@ -969,7 +969,7 @@ Damage at the starting attributes doesn't change. Today's display gives 2 per St
 
 ### Task 3.4: The menu
 
-- [ ] Create `Game/ui/menu/LevelUpUI.js`:
+- [x] Create `Game/ui/menu/LevelUpUI.js`:
 
 ```js
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
@@ -1149,7 +1149,7 @@ export default class LevelUpUI {
 }
 ```
 
-- [ ] Append to `Game/ui/styles/ui.css`:
+- [x] Append to `Game/ui/styles/ui.css`:
 
 ```css
 .ds-level-row {
@@ -1176,14 +1176,14 @@ export default class LevelUpUI {
 
 ### Task 3.5: The Spirit
 
-- [ ] In `BlacksmithNPC.js`, rename the `reinforceUI` constructor parameter and property to `menuUI` (it's used three times in the class). Add this line after it, and use `this.promptText` in the prompt:
+- [x] In `BlacksmithNPC.js`, rename the `reinforceUI` constructor parameter and property to `menuUI` (it's used three times in the class). Add this line after it, and use `this.promptText` in the prompt:
 
 ```js
         this.promptText = options.promptText ?? "Reinforce Weapon";
 ```
 
-- [ ] In the same file, move the material block of `_spawnModel()` (the `root.traverse` under the "Warm weathered bronze" comment) into a new method `_applyMaterials(root)`. Call it at the old place.
-- [ ] Create `Game/entities/SpiritNPC.js`:
+- [x] In the same file, move the material block of `_spawnModel()` (the `root.traverse` under the "Warm weathered bronze" comment) into a new method `_applyMaterials(root)`. Call it at the old place.
+- [x] Create `Game/entities/SpiritNPC.js`:
 
 ```js
 import * as THREE from "three";
@@ -1232,11 +1232,11 @@ export default class SpiritNPC extends BlacksmithNPC {
 
 ### Task 3.6: Wire it into `MainLoop.js`
 
-- [ ] Import `SpiritNPC` and `LevelUpUI`. Add `export let levelUpUI = null;`, then destroy it and set it to `null` in `cleanupActiveLoop()`, like `reinforceUI`.
-- [ ] Add `levels: { ...player.stats.levels },` to `prevSnapshot`. Where the snapshot is restored, add `player.applyLevels(prevSnapshot.levels);`.
-- [ ] After `reinforceUI = new WeaponReinforceUI();`, add `levelUpUI = new LevelUpUI();` and `let spiritNpc = null;`.
-- [ ] Change the `interactRadius` of `rest_f05` from `2.5` to `1.9`. The Echo and the Spirit are 3.75 m apart, so their prompts would otherwise overlap.
-- [ ] After the blacksmith in the world branch:
+- [x] Import `SpiritNPC` and `LevelUpUI`. Add `export let levelUpUI = null;`, then destroy it and set it to `null` in `cleanupActiveLoop()`, like `reinforceUI`.
+- [x] Add `levels: { ...player.stats.levels },` to `prevSnapshot`. Where the snapshot is restored, add `player.applyLevels(prevSnapshot.levels);`.
+- [x] After `reinforceUI = new WeaponReinforceUI();`, add `levelUpUI = new LevelUpUI();` and `let spiritNpc = null;`.
+- [x] Change the `interactRadius` of `rest_f05` from `2.5` to `1.9`. The Echo and the Spirit are 3.75 m apart, so their prompts would otherwise overlap.
+- [x] After the blacksmith in the world branch:
 
 ```js
         spiritNpc = await SpiritNPC.spawn(
@@ -1248,14 +1248,14 @@ export default class SpiritNPC extends BlacksmithNPC {
         );
 ```
 
-- [ ] After the Echo in the greybox branch:
+- [x] After the Echo in the greybox branch:
 
 ```js
         spiritNpc = await SpiritNPC.spawn(scene, Vector3(5, 0, 5.5), screenBanner, levelUpUI, { yaw: -Math.PI * 0.75 });
 ```
 
-- [ ] Update it next to the others: `levelUpUI?.update(dt)` after `reinforceUI?.update(dt)`, and both `spiritNpc?.update(dt, player)` and `spiritNpc?.updateHeadLookAt(dt, player)` after the blacksmith's.
-- [ ] At the start of the death flow, just before the "YOU DIED" banner, add `reinforceUI?.close();` and `levelUpUI?.close();`, so a menu never stays open over a dead player.
+- [x] Update it next to the others: `levelUpUI?.update(dt)` after `reinforceUI?.update(dt)`, and both `spiritNpc?.update(dt, player)` and `spiritNpc?.updateHeadLookAt(dt, player)` after the blacksmith's.
+- [x] At the start of the death flow, just before the "YOU DIED" banner, add `reinforceUI?.close();` and `levelUpUI?.close();`, so a menu never stays open over a dead player.
 
 ### Phase 3 checks
 
@@ -1447,6 +1447,8 @@ None yet.
 ## Deviations
 
 - Phase 1: none in the design. Later animation commits had changed `EnemyAI.js` (stagger, stun and victim clips); the Phase 1 edits did not conflict with them.
+- Phase 3 review changes (user request): raising max HP no longer raises current HP (fast travel still arrives at full HP); the level menu has no Leave button (Q or B closes it) and Confirm sits at the bottom; levelling and reinforcing ask for confirmation (`ui/menu/ConfirmPrompt.js`); the −/+ spans need the `ui` class so the pointer-locked cursor can click them.
+- Phase 3: the greybox Spirit is at (-5, 0, 5.5) instead of (5, 0, 5.5), because a test ramp added after the plan was written covers the original spot.
 - Phase 2: the code blocks applied as written, with attribution tags added. After review, the user asked for varied openers: `_pickOpenerMove()` no longer checks `maxRange`, and `_updateChase()` keeps a `nextOpener` and closes to its range before swinging.
 
 ## After the last phase

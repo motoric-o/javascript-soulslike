@@ -22,6 +22,8 @@ export default class EquipableItem extends Item {
         this.level = data.level ?? 0;
         this.maxLevel = data.maxLevel ?? 5;
         this.upgradeStep = data.upgradeStep ?? 0;
+        // AIMOD: per-weapon attribute scaling so Strength and Dexterity change damage
+        this.scaling = data.scaling ?? null; // { strength, dexterity }: damage per attribute point above 10
         this.upgradeCosts = data.upgradeCosts ?? null;
 
         this.hitbox = data.hitbox ?? null;

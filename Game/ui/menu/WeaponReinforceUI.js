@@ -5,6 +5,7 @@
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
 import MenuNavigator from "./MenuNavigator.js";
+import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN
 import "../styles/ui.css";
 
 export default class WeaponReinforceUI {
@@ -14,6 +15,7 @@ export default class WeaponReinforceUI {
         this._onClose = null;
         this._prevCursorLocked = false;
         this._selectedIndex = 0;
+        this._dismissConfirm = null; // AIGEN
 
         this.rootEl = new UIElement("weapon-reinforce-ui", {
             tag: "div",
@@ -34,6 +36,7 @@ export default class WeaponReinforceUI {
 
         const el = this.rootEl.getElement();
         this.refs = {
+            panel: el.querySelector(".ds-panel"),
             list: el.querySelector('[data-ref="list"]'),
             detail: el.querySelector('[data-ref="detail"]'),
             status: el.querySelector('[data-ref="status"]'),
@@ -74,6 +77,8 @@ export default class WeaponReinforceUI {
         this.isOpen = false;
         this.player = null;
         this._onClose = null;
+        this._dismissConfirm?.(); // AIGEN
+        this._dismissConfirm = null;
         this.navigator.clearListeners();
         this.rootEl.hide();
         popInputContext();
@@ -152,9 +157,23 @@ export default class WeaponReinforceUI {
                         this.refs.status.textContent = check.reason;
                         return;
                     }
-                    if (inv.upgradeItem(item.id)) {
-                        this.render(`Reinforced ${item.getDisplayName()}!`);
-                    }
+                    // AIGEN: ask before spending materials
+                    const { nextLevel, cost } = item.getNextLevelPreview();
+                    const price = [`${cost.memories ?? 0} Memories`];
+                    if (cost.materialId) price.push(`${cost.materialQty ?? 0} Memory Shard(s)`);
+                    this._dismissConfirm = showConfirm(
+                        this.refs.panel,
+                        this.navigator,
+                        `Reinforce ${item.name} to +${nextLevel} for ${price.join(" and ")}?`,
+                        () => {
+                            if (inv.upgradeItem(item.id)) {
+                                this.render(`Reinforced ${item.getDisplayName()}!`);
+                            } else {
+                                this.render("");
+                            }
+                        },
+                        () => this.render("")
+                    );
                 },
             };
         });
