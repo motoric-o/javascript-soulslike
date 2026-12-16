@@ -34,7 +34,7 @@
     "trailMultiplier": 0.25,
     "trailDecay": 10.0,
     "recoveryFade": 0.3,
-    "iFrameStart": 0.05,
+    "iFrameStart": 0.1,
     "iFrameEnd": 0.6
   },
   "backstep": {
