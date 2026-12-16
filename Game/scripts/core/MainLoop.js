@@ -29,6 +29,7 @@ import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
+import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 
 export let player = null;
 export let playerHUD = null;
@@ -244,6 +245,10 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         enemyCoordinator.register(remnantKnight);
     }
 
+    // AIGEN: bring back unrecovered memories and track where the player last stood safely
+    placeLostMemories(scene, screenBanner);
+    const safeSpots = new SafeSpotTracker();
+
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
 
@@ -287,6 +292,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             return;
         }
         player.controls.update(dt);
+        safeSpots.update(dt, player); // AIGEN
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
@@ -329,6 +335,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
                 reinforceUI?.close(); // AIGEN: no menu stays open over a dead player
                 levelUpUI?.close();
+                loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
                 screenBanner.showBanner("YOU DIED", "death", 2.5);
             } else {
                 deathTimer -= dt;
@@ -338,6 +345,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 if (deathTimer <= 0) {
                     deathFlowActive = false;
                     player.respawn();
+                    placeLostMemories(scene, screenBanner); // AIGEN
                     if (Array.isArray(scene.enemies)) {
                         for (const enemy of scene.enemies) {
                             enemy.resetToSpawn?.();

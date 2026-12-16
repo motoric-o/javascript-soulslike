@@ -10,7 +10,7 @@
 | 1 | Pathfinding, walking home without teleporting, upright after a posture break | No | DONE |
 | 2 | Enemy combat behaviour: aggression, stamina, groups, no more twitching | No | DONE |
 | 3 | Levelling up at the Spirit | No | DONE |
-| 4 | Losing memories on death and recovering them | No | TODO |
+| 4 | Losing memories on death and recovering them | No | IN REVIEW |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase.
 
@@ -1275,14 +1275,14 @@ export default class SpiritNPC extends BlacksmithNPC {
 
 ## Phase 4: Losing memories on death
 
-**Status:** TODO
+**Status:** IN REVIEW
 **Also read:** `Game/entities/LootOrb.js`
 
 **Rules:** dying drops every carried Memory. Boss souls, items, levels and upgrades are kept. Only one drop exists at a time: dying again removes the old one, even if the player carries nothing. Resting and fast travel don't affect it.
 
 ### Task 4.1: Take the memories
 
-- [ ] In `Player.js`, after `spendMemories()`, add:
+- [x] In `Player.js`, after `spendMemories()`, add:
 
 ```js
     /** Take every carried memory; returns how many there were. */
@@ -1296,7 +1296,7 @@ export default class SpiritNPC extends BlacksmithNPC {
 
 ### Task 4.2: The drop
 
-- [ ] Create `Game/entities/MemoryDrop.js`:
+- [x] Create `Game/entities/MemoryDrop.js`:
 
 ```js
 import { game } from "../scripts/Game.js";
@@ -1329,7 +1329,7 @@ It adds itself to `scene.lootOrbs` through `LootOrb`, so the existing loop in `M
 
 ### Task 4.3: The safe spot and the lost memories
 
-- [ ] Create `Game/scripts/core/LostMemories.js`:
+- [x] Create `Game/scripts/core/LostMemories.js`:
 
 ```js
 import { Vector3 } from "../../../Engine/Util/Math.js";
@@ -1396,17 +1396,17 @@ export function placeLostMemories(scene, screenBanner) {
 
 ### Task 4.4: Wire it into `MainLoop.js`
 
-- [ ] Import `SafeSpotTracker`, `loseMemories` and `placeLostMemories`.
-- [ ] Just before `playerHUD = new PlayerHUD(player);`:
+- [x] Import `SafeSpotTracker`, `loseMemories` and `placeLostMemories`.
+- [x] Just before `playerHUD = new PlayerHUD(player);`:
 
 ```js
     placeLostMemories(scene, screenBanner);
     const safeSpots = new SafeSpotTracker();
 ```
 
-- [ ] After `player.controls.update(dt);`, add `safeSpots.update(dt, player);`.
-- [ ] In the death flow, just before the "YOU DIED" banner, add `loseMemories(scene, player, safeSpots);`.
-- [ ] Right after `player.respawn();`, add `placeLostMemories(scene, screenBanner);`.
+- [x] After `player.controls.update(dt);`, add `safeSpots.update(dt, player);`.
+- [x] In the death flow, just before the "YOU DIED" banner, add `loseMemories(scene, player, safeSpots);`.
+- [x] Right after `player.respawn();`, add `placeLostMemories(scene, screenBanner);`.
 
 ### Phase 4 checks
 

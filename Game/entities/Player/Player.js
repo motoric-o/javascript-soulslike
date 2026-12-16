@@ -85,6 +85,16 @@ export default class Player extends Character {
     }
 
     /** AIMOD
+     * prompt: take every carried memory when the player dies
+     */
+    loseMemories() {
+        const amount = this.memories;
+        this.memories = 0;
+        if (amount > 0) game?.Event?.fire("player:memoriesChanged", this.memories);
+        return amount;
+    }
+
+    /** AIMOD
      * prompt 1: let the player pay memories to raise attributes, updating max HP and stamina
      * prompt 2: raising max HP must not raise current HP
      * Set attributes and everything calculated from them. A new object is used so default_config.json is never changed.
