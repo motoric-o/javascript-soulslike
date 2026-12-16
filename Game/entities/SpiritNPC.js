@@ -36,8 +36,8 @@ export default class SpiritNPC extends BlacksmithNPC {
         return npc;
     }
 
-    update(dt, player) {
-        super.update(dt, player);
+    update(dt, player, isTarget = true) {
+        super.update(dt, player, isTarget);
         this._time += dt;
         const y = this.position.y + HOVER_HEIGHT + Math.sin(this._time * 1.4) * 0.07;
         this.model?.setPosition(this.position.x, y, this.position.z);

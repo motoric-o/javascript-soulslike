@@ -29,6 +29,7 @@ import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
+import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 
 export let player = null;
@@ -311,19 +312,23 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 enemy.die(null); // no attacker: no reward; returns at next rest or player death
             }
         }
+        // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
+        const playerPos = player.model.getPosition();
+        const nearestOrb = scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
+        const target = nearestOrb
+            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc], playerPos);
         for (const echo of scene.memoryEchoes ?? []) {
-            echo.update(dt, player);
+            echo.update(dt, player, echo === target);
         }
         // AIGEN
         // prompt: update loot orbs; only the nearest in-range orb shows a prompt and can be picked up
         if (scene.lootOrbs?.length) {
-            const nearestOrb = LootOrb.findNearest(scene.lootOrbs, player.model.getPosition());
             for (const orb of [...scene.lootOrbs]) {
                 orb.update(dt, player, screenBanner, orb === nearestOrb);
             }
         }
-        blacksmithNpc?.update(dt, player);
-        spiritNpc?.update(dt, player); // AIGEN
+        blacksmithNpc?.update(dt, player, blacksmithNpc === target);
+        spiritNpc?.update(dt, player, spiritNpc === target); // AIGEN
 
         // Souls-like "YOU DIED" -> fade to black -> Memory Echo respawn & full enemy reset
         if (player.state === STATES.DEAD) {

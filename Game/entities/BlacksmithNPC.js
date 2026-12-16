@@ -95,7 +95,7 @@ export default class BlacksmithNPC {
         return npc;
     }
 
-    update(dt, player) {
+    update(dt, player, isTarget = true) {
         const pPos = player?.model ? player.model.getPosition() : null;
         const dx = pPos ? pPos.x - this.position.x : 0;
         const dz = pPos ? pPos.z - this.position.z : 0;
@@ -110,7 +110,7 @@ export default class BlacksmithNPC {
             return;
         }
 
-        if (inRange) {
+        if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
             const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
             this._showingPrompt = true;
             this.screenBanner?.showInteractionPrompt(`${key} ${this.promptText}`);
