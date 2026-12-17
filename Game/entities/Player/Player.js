@@ -179,6 +179,41 @@ export default class Player extends Character {
         }
     }
 
+    /** AIGEN
+     * prompt: fold WeaponBlock's waist turn into UpperTorso so a two-handed block on the move turns the whole upper body
+     */
+    _addWaistTurnToGuard() {
+        const m = this.model;
+        const clipOf = (name) => m.actions.get(name)?.getClip();
+        const guard = clipOf("WeaponBlock");
+        const idle = clipOf("Idle");
+        const masked = clipOf("WeaponBlock_Upper");
+        const bones = ["HumanoidRootPart", "LowerTorso", "UpperTorso"];
+        const trackOf = (clip, bone) => clip?.tracks.find((t) => t.name === `${bone}.quaternion`);
+        const guardTracks = bones.map((bone) => trackOf(guard, bone));
+        const idleTracks = bones.slice(0, 2).map((bone) => trackOf(idle, bone));
+        if (!masked || [...guardTracks, ...idleTracks].some((t) => !t)) return;
+
+        const idleHips = new THREE.Quaternion().fromArray(idleTracks[0].values)
+            .multiply(new THREE.Quaternion().fromArray(idleTracks[1].values))
+            .invert();
+        const interpolants = guardTracks.map((t) => t.createInterpolant());
+        const times = [...new Set(guardTracks.flatMap((t) => Array.from(t.times)))].sort((a, b) => a - b);
+        const values = [];
+        const q = new THREE.Quaternion();
+        for (const time of times) {
+            const upper = idleHips.clone();
+            for (const interpolant of interpolants) upper.multiply(q.fromArray(interpolant.evaluate(time)));
+            values.push(upper.x, upper.y, upper.z, upper.w);
+        }
+
+        // A new clip: the masked one shares its tracks with WeaponBlock
+        const turned = new THREE.QuaternionKeyframeTrack(guardTracks[2].name, times, values);
+        const tracks = masked.tracks.map((t) => (t.name === turned.name ? turned : t));
+        m.mixer.uncacheClip(masked);
+        m.addAnimation(new THREE.AnimationClip(masked.name, masked.duration, tracks));
+    }
+
     registerFallbackAnimations() {
         const m = this.model;
         if (!m || !m.root) return;
@@ -229,6 +264,7 @@ export default class Player extends Character {
                 exclude: false,
                 includeDescendants: true,
             });
+            this._addWaistTurnToGuard(); // AIGEN: the clip's turn is in the waist, which the mask drops
         }
 
         // If a baked ShieldBlock clip exists, mask it to LEFT_ARM so torso/right-arm/legs stay animated

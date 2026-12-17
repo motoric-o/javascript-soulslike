@@ -874,7 +874,8 @@ export default class PlayerControls {
     }
 
     /** AIGEN
-     * prompt: sync base locomotion clips and upper-body Block_Upper overlay
+     * prompt 1: sync base locomotion clips and upper-body Block_Upper overlay
+     * prompt 2: block with the whole body while standing still, and only overlay the guard while moving
      */
     syncAnimation() {
         const m = this.player.model;
@@ -908,6 +909,10 @@ export default class PlayerControls {
         const moveFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12);
         const idleFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.15);
 
+        // AIGEN: a blocker standing still takes the guard stance with the whole body
+        const guardClip = this.player.isTwoHanding ? "WeaponBlock" : "ShieldBlock";
+        const fullBlockClip = blocking && this.player.state === STATES.IDLE && m.hasAnimation(guardClip) ? guardClip : null;
+
         if (this.player.state === STATES.SPRINT) {
             m.play("Sprint", moveFade);
         } else if (this.player.state === STATES.JOG) {
@@ -925,17 +930,19 @@ export default class PlayerControls {
                     : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
             m.play(clip, moveFade);
         } else {
-            const clip = useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : "Idle");
+            const clip = fullBlockClip ?? (useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : "Idle"));
             m.play(clip, idleFade);
         }
 
+        // AIMOD: the overlay is only for blocking on the move, and fades together with the base clip
         const blockClip = this.player.isTwoHanding ? "WeaponBlock_Upper" : "Block_Upper";
-        if (blocking && m.hasAnimation(blockClip)) {
+        const fade = this.player.state === STATES.IDLE ? idleFade : moveFade;
+        if (blocking && !fullBlockClip && m.hasAnimation(blockClip)) {
             if (!m.hasOverlay("upper")) {
-                m.playOverlay("upper", blockClip, { fadeTime: 0.12, loop: true });
+                m.playOverlay("upper", blockClip, { fadeTime: fade, loop: true });
             }
         } else if (!healing && m.hasOverlay("upper")) {
-            m.stopOverlay("upper", 0.12);
+            m.stopOverlay("upper", fade);
         }
     }
 
