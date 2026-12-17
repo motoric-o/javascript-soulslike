@@ -1,6 +1,6 @@
 # Core Mechanics Polish Plan
 
-- **Status:** IN PROGRESS
+- **Status:** DONE
 - **Target:** movement and ledges, hit reliability, blocking animation, punching, two-handed stance
 - **Written against:** `development` at `1c246fd`
 - **Suggested branch:** `feat/core-mechanics-polish`
@@ -13,7 +13,7 @@
 | 2 | Attack timing and a close-range hitbox, for the player and enemies | No | DONE |
 | 3 | Full-body blocking | No | DONE |
 | 4 | Punching with an empty hand | No | DONE |
-| 5 | Two-handed stance | No | TODO |
+| 5 | Two-handed stance | No | CANCELED |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase.
 
@@ -116,6 +116,7 @@ Don't add an "unstick" nudge for the last stuck spot. It was tested, and it lets
 
 ## Deviations
 
+- Phase 5: canceled by the user and the IK code reverted. The two-handed stance will be animated instead.
 - Phase 4: punches (including heavy) give no attack i-frames (user request).
 - Climb and slide limits are 65°/60°, not 55°/50°. The player was hard stuck at (46.2, -15.4, 38.6), a crease between 61° and 63° faces, which only frees at 64° or more. An offline reachability run at 65° showed no growth in the reachable bounds.
 - Greybox ground is now 64x64 and both knights spawn further from the Memory Echo (user request, for testing).
@@ -236,7 +237,7 @@ upper(t) = inverse(idleRoot * idleLower) * blockRoot(t) * blockLower(t) * blockU
 
 ## Phase 5: Two-handed stance
 
-**Status:** TODO
+**Status:** CANCELED
 **Also read:** `PlayerControls.updateSwordCarryPose` and `updateHeadLookAt`, the render callback in `MainLoop.js`, `Player.setTwoHanding`, `EquipableItem._createPlaceholderBladeMesh`
 
 **IK or new animation? Both, for different parts.** The one-handed clips hold the sword too far from the left shoulder, so left-hand IK alone can't reach it. This phase poses both arms in code for standing, walking and jogging. Two-handed **attacks** need real clips. When those exist, the same IK keeps the left hand on the grip.

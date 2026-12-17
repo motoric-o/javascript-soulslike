@@ -2,7 +2,7 @@
 
 - **Status:** APPROVED
 - **Target:** the enemy side of world population: group and guard AI, two elite types, area difficulty, and handling many enemies at once
-- **Start after:** `CORE_MECHANICS_POLISH_PLAN.md` is `DONE`. This plan builds on its attack `windup`, close-range hitbox, ledge checks and blocking animation.
+- **Start after:** the Core Mechanics Polish work (finished; its plan has been removed). This plan builds on its attack `windup`, close-range hitbox, ledge checks and blocking animation.
 - **Written against:** `development` at `1c246fd`. The polish plan changes some of the same functions, so re-read them before starting.
 - **Suggested branch:** `feat/enemy-elites-and-groups`
 - **Issues file:** `.agents/issues/WORLD_POPULATION_ISSUES.md` (create only when escalating)
