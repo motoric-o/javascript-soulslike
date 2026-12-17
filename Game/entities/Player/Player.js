@@ -180,6 +180,20 @@ export default class Player extends Character {
     }
 
     /** AIGEN
+     * prompt: fill every bone a temporary clip is missing from the first frame of Idle
+     */
+    _fillFromIdle(clip) {
+        const idle = this.model.actions.get("Idle")?.getClip();
+        if (!idle) return;
+        const posed = new Set(clip.tracks.map((t) => t.name));
+        for (const track of idle.tracks) {
+            if (posed.has(track.name)) continue;
+            const firstFrame = Array.from(track.values.slice(0, track.getValueSize()));
+            clip.tracks.push(new track.constructor(track.name, [0], firstFrame));
+        }
+    }
+
+    /** AIGEN
      * prompt: fold WeaponBlock's waist turn into UpperTorso so a two-handed block on the move turns the whole upper body
      */
     _addWaistTurnToGuard() {
@@ -336,6 +350,10 @@ export default class Player extends Character {
                     { time: 0.42, rot: [0, 0, 0] },
                 ],
             }, { referenceRoot: m.root, degrees: true }));
+        }
+        // AIGEN: temporary punches only pose the torso and one arm, so hold the other bones in Idle
+        for (const clip of fallbacks) {
+            if (clip.name.startsWith("Punch_")) this._fillFromIdle(clip);
         }
         if (!m.hasAnimation("Riposte")) {
             fallbacks.push(makePoseClip("Riposte", {

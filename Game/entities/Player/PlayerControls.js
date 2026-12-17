@@ -438,7 +438,7 @@ export default class PlayerControls {
                 if (input.isActionPressed("lightAttack", ctx) && this.tryLightAttack()) return;
                 if (input.isActionPressed("heavyAttack", ctx) && this.tryHeavyAttack()) return;
                 if (!this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand") && input.isActionPressed("block", ctx)) {
-                    if (this.combat.requestPunch("left")) return;
+                    if (this.tryPunch("left")) return; // AIMOD: the left punch needs the ATTACK state too
                 }
             }
             if (this.player.canAct() || this.player.state === STATES.PARRY) {
@@ -567,6 +567,17 @@ export default class PlayerControls {
     tryLightAttack() {
         if (!this.combat.requestLightAttack()) return false;
         if (this.combat.isCritical) return true;
+        this.player.setState(STATES.ATTACK);
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.model?.stopAllOverlays(0.08);
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: give every punch the ATTACK state, a reset act state and no overlays
+     */
+    tryPunch(hand) {
+        if (!this.combat.requestPunch(hand)) return false;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.08);
