@@ -18,16 +18,19 @@ export default () => new EquipableItem({
     maxLevel: 5,
     upgradeStep: 0.15,
     scaling: { strength: 1, dexterity: 2 }, // AIGEN: damage per Strength / Dexterity point above 10
+    // AIMOD: use the new straight sword model; its guard sits at the model's origin and the grip runs through the fist
+    modelUrl: "/models/Items/Straightsword/Sword543.glb",
     attachConfig: {
-        boneName: "RightHand",
-        offset: [0, 0, 0],
-        rotation: [0, 0, 0],
-        scale: [1, 1, 1],
+        bone: "RightHand",
+        position: [-0.01, 0.18, -0.15],
+        rotation: [-Math.PI / 2, Math.PI / 2, 0],
+        scale: 0.8,
+        stretch: { from: 0.11, by: 1.4 }, // lengthens the blade only; 0.11 is the top of the guard
     },
     hitbox: {
         bone: "RightHand",
-        bladeBase: [0, 0.08, -0.05],
-        bladeTip: [0, 0.08, -0.95],
+        bladeBase: [0, 0.18, -0.15], // AIMOD: moved with the blade into the fist
+        bladeTip: [0, 0.18, -1.23], // AIMOD: reaches as far as the longer blade
         radius: 0.11,
     },
     combo: [

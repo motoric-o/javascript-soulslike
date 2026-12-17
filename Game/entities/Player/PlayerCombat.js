@@ -268,10 +268,7 @@ export default class PlayerCombat {
         this.player.setActState(ACT_STATES.IDLE);
         this.player.setState(PLAYER_STATES.CRITICAL);
         pModel.stopAllOverlays(0.08);
-        const lh = this.player.inventory?.getEquipped?.("leftHand");
-        if (lh?._attachedObject) {
-            lh._attachedObject.visible = false;
-        }
+        this.player.syncHandProps(); // AIMOD: stows the shield
 
         const enemyAlignYaw = type === "riposte"
             ? Math.atan2(snapX - ePos.x, snapZ - ePos.z)
@@ -299,13 +296,10 @@ export default class PlayerCombat {
         if (this.player.state !== STATES.ROLL && this.player.state !== STATES.BACKSTEP) {
             this.player.invulnerable = false;
         }
-        const lh = this.player.inventory?.getEquipped?.("leftHand");
-        if (lh?._attachedObject) {
-            lh._attachedObject.visible = !this.player.isTwoHanding;
-        }
         if (this.player.state === PLAYER_STATES.CRITICAL) {
             this.player.setState(STATES.IDLE);
         }
+        this.player.syncHandProps(); // AIMOD: brings the shield back
     }
 
     /** AIMOD
@@ -366,6 +360,16 @@ export default class PlayerCombat {
         this.parryData = parry;
         this.parryCooldown = parry.stateDuration ?? 0.52;
         this.parryBufferedAction = null;
+        return true;
+    }
+
+    /** AIMOD
+     * prompt: give one kite shield a bash on the parry button
+     */
+    requestBash() {
+        if (this.isAttacking || this.isCritical || this.isParrying || this.player.isTwoHanding) return false;
+        if (!this.startStep(this.getLeftShield()?.bash, true)) return false;
+        this.comboIndex = 0;
         return true;
     }
 
@@ -659,8 +663,8 @@ export default class PlayerCombat {
                     return vel;
                 }
             } else if (Array.isArray(weapon.combo) && weapon.combo.length > 0) {
-                // AIMOD: a light attack buffered during a punch starts the sword combo from the beginning
-                const nextIndex = !step.punch && this.stateTimer <= comboWindowEnd
+                // AIMOD: a light attack buffered during a punch or bash starts the sword combo from the beginning
+                const nextIndex = !step.punch && !step.bash && this.stateTimer <= comboWindowEnd
                     ? (this.comboIndex + 1) % weapon.combo.length
                     : 0;
                 const nextStep = weapon.getComboStep(nextIndex);
@@ -675,6 +679,12 @@ export default class PlayerCombat {
         const moveCancelStart = step.moveCancelStart ?? comboWindowStart;
         const hasMoveInput = moveDir && (moveDir.x !== 0 || moveDir.z !== 0);
         if (hasMoveInput && this.stateTimer >= moveCancelStart) {
+            this.endAttack();
+            return vel;
+        }
+
+        // AIMOD: end a move whose clip runs on long after it's over
+        if (step.endsAtDuration && this.stateTimer >= step.stateDuration) {
             this.endAttack();
             return vel;
         }
@@ -752,7 +762,7 @@ export default class PlayerCombat {
     _applyHits(hits, step, weapon) {
         // AIMOD: swings include the Strength / Dexterity bonus
         const baseDmg = (step.baseDamage ?? (weapon ? weapon.getAttack() : 14))
-            + this.player.inventory.getAttackBonus(this.player.stats.levels);
+            + (step.flatDamage ? 0 : this.player.inventory.getAttackBonus(this.player.stats.levels)); // AIMOD: flat bash damage
         const basePoiseDmg = step.basePoiseDamage ?? (weapon ? weapon.getPoiseDamage() : 8);
         for (const hit of hits) {
             const owner = hit.owner;

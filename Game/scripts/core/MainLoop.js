@@ -380,6 +380,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         spiritNpc?.updateHeadLookAt(dt, player); // AIGEN
         player.controls.updateHeadLookAt(dt);
         player.controls.updateSwordCarryPose(dt);
+        player.updateFlaskPose(); // AIGEN
         HurtboxRegistry.updateDebug(dt);
         if (game.Debug.enabled) {
             const parryActive = Boolean(player.controls?.combat?.isParryActive?.());

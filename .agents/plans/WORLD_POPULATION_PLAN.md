@@ -158,6 +158,8 @@ None. If a task seems to need one, stop and ask.
 ## Phase 3: Shield guard elite
 
 **Status:** TODO
+**Changed since this was written:** the real shield models are wired in, and `_createPlaceholderShieldMesh` no longer exists. In Tasks 3.1 and 3.4, use `/models/Items/Shield/Kite Shield.glb` with the `attachConfig` in `Game/data/items/shields/kite_shield.js`, and take the bash `hitbox` and timings from `kite_shield_bash` there.
+
 **Also read:** `Player.registerFallbackAnimations`, `Player.takeDamage` (its block branch is the model to follow), `PlayerControls.syncAnimation` (blocking, as changed by the polish plan), `EquipableItem._createPlaceholderShieldMesh`, `ModelObject.playOverlay` and `stopOverlay`, `PlayerCombat.findCriticalTarget`
 
 ### Task 3.1: Share the shield visuals

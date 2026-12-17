@@ -18,11 +18,19 @@ export default () => new EquipableItem({
     maxLevel: 5,
     upgradeStep: 0.18,
     scaling: { strength: 2.5, dexterity: 0.5 }, // AIGEN: damage per Strength / Dexterity point above 10
+    // AIMOD: use the new greatsword model, about 15.6 m long as authored, drawn oversized so it reads as a greatsword
+    modelUrl: "/models/Items/Greatsword/Greatsword.glb",
+    attachConfig: {
+        bone: "RightHand",
+        position: [-0.01, 0.18, 0.064], // guard just beyond the fist
+        rotation: [-Math.PI / 2, 0, 0],
+        scale: 0.135, // about 2.1 m, taller than Orin
+    },
     hitbox: {
         bone: "RightHand",
-        bladeBase: [0, 0.08, -0.06],
-        bladeTip: [0, 0.08, -1.40],
-        radius: 0.14,
+        bladeBase: [0, 0.18, -0.13], // AIMOD: moved with the blade into the fist
+        bladeTip: [0, 0.18, -1.82], // AIMOD: reaches as far as the bigger blade
+        radius: 0.16,
     },
     combo: [
         {

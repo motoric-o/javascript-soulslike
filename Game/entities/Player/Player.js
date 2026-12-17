@@ -19,6 +19,16 @@ import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
 
+// AIGEN: scratch objects for updateFlaskPose()
+const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
+const _up = new THREE.Vector3(0, 1, 0);
+const _handPos = new THREE.Vector3();
+const _headPos = new THREE.Vector3();
+const _drinkDir = new THREE.Vector3();
+const _turn = new THREE.Quaternion();
+const _aim = new THREE.Quaternion();
+const _handQuat = new THREE.Quaternion();
+
 // USER
 export const PLAYER_STATES = Object.freeze({
     ...STATES,
@@ -45,14 +55,16 @@ export default class Player extends Character {
         this.inventory = new Inventory(this);
         this.inventory.addItem("iron_shortsword", 1);
         this.inventory.addItem("knight_greatsword", 1);
-        this.inventory.addItem("wooden_buckler", 1);
-        this.inventory.addItem("heater_shield", 1);
+        // AIMOD: the buckler is gone; all three shields are carried so they can be compared
+        this.inventory.addItem("kite_shield_parry", 1);
+        this.inventory.addItem("kite_shield_bash", 1);
+        this.inventory.addItem("tower_shield", 1);
         this.inventory.addItem("eucalyptus_flask", 5);
         this.inventory.addItem("memory_shard", 3);
         this.inventory.addItem("ashen_emblem", 1);
 
         this.inventory.equip("rightHand", "iron_shortsword");
-        this.inventory.equip("leftHand", "wooden_buckler");
+        this.inventory.equip("leftHand", "kite_shield_parry"); // AIMOD
         this.inventory.equip("consumable", "eucalyptus_flask");
         this.respawnPoint = Vector3(0, 0.2, 0);
 
@@ -130,10 +142,7 @@ export default class Player extends Character {
         if (this.isTwoHanding === next) return this.isTwoHanding;
         this.isTwoHanding = next;
 
-        const leftItem = this.inventory?.getEquipped?.("leftHand");
-        if (leftItem?._attachedObject) {
-            leftItem._attachedObject.visible = !this.isTwoHanding;
-        }
+        this.syncHandProps(); // AIMOD
         if (this.actState === ACT_STATES.BLOCK) {
             this.model?.stopOverlay("upper", 0.08);
         }
@@ -143,6 +152,45 @@ export default class Player extends Character {
 
     toggleTwoHand() {
         return this.setTwoHanding(!this.isTwoHanding);
+    }
+
+    /** AIGEN
+     * prompt: hold the flask upright at the waist and tip it to the mouth while drinking
+     * Call after the animation mixer has updated. The wrist turns too much for one fixed rotation.
+     */
+    updateFlaskPose() {
+        const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
+        if (!flask?.visible) return;
+        const hand = flask.parent;
+        const head = this.model.getBone("Head");
+        if (!hand || !head) return;
+
+        // 0 with the hand low (bottle upright), 1 with the hand up at head height (bottle tipped to drink)
+        const rise = hand.getWorldPosition(_handPos).y - head.getWorldPosition(_headPos).y;
+        const tip = THREE.MathUtils.smoothstep(rise, -0.3, 0);
+
+        const yaw = this.controls.facingYaw;
+        _drinkDir.set(-Math.sin(yaw), -0.5, -Math.cos(yaw)).normalize(); // neck into the face, base raised
+        _turn.setFromUnitVectors(_up, _drinkDir);
+        _aim.identity().slerp(_turn, tip).multiply(_turn.setFromAxisAngle(_up, yaw));
+        flask.quaternion.copy(hand.getWorldQuaternion(_handQuat).invert()).multiply(_aim);
+
+        // Put the lower middle of the bottle in the fist
+        flask.position.set(0, -0.09 * flask.scale.y, 0).applyQuaternion(flask.quaternion).add(_fist);
+    }
+
+    /** AIGEN
+     * prompt: show the flask in the left hand only while drinking, and put the shield away for it
+     * The one place that decides what's visible in the hands; also covers two-handing and criticals.
+     */
+    syncHandProps() {
+        const drinking = this.actState === ACT_STATES.HEALING;
+        const shield = this.inventory?.getEquipped?.("leftHand")?._attachedObject;
+        if (shield) {
+            shield.visible = !drinking && !this.isTwoHanding && this.state !== PLAYER_STATES.CRITICAL;
+        }
+        const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
+        if (flask) flask.visible = drinking;
     }
 
     /** AIGEN

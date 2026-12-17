@@ -3,6 +3,7 @@
  * prompt: fix AssetManager review issues (addon imports, clone gltf.scene, cache promises, getAnimations, error handling)
  */
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 // USER
@@ -11,6 +12,11 @@ export default class AssetManager {
         this.assets = new Map();
         // AIMOD: one shared loader instead of one per load()
         this.loader = new GLTFLoader();
+        /** AIGEN
+         * prompt: let the game load Draco-compressed models such as the new swords
+         * The decoder files are served from public/draco/, copied from three/examples/jsm/libs/draco/gltf/.
+         */
+        this.loader.setDRACOLoader(new DRACOLoader().setDecoderPath("/draco/"));
     }
 
     /** AIMOD
