@@ -24,9 +24,9 @@ export function createGreyboxScene() {
 
     const scene = new GameScene("greybox", camera, env);
 
-    // Expanded 32x32 static ground
+    // AIMOD: 64x64 static ground (was 32x32) so there is room to stay out of the knights' aggro range
     const groundMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(32, 0.5, 32),
+        new THREE.BoxGeometry(64, 0.5, 64),
         new THREE.MeshStandardMaterial({ color: 0x2b2d42 })
     );
     groundMesh.position.set(0, -0.25, 0);

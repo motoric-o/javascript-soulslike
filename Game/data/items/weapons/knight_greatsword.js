@@ -31,8 +31,9 @@ export default () => new EquipableItem({
             lungeStart: 0.32,
             lungeDuration: 0.30,
             lungeSpeed: 8.0,
-            activeStart: 0.38,
-            activeEnd: 0.66,
+            activeStart: 0.38, // AIMOD: damage only while the blade visibly swings
+            activeEnd: 0.54,
+            windup: { clipTime: 0.20, duration: 0.38 }, // AIGEN: slower wind-up
             bufferWindowStart: 0.82,
             comboWindowStart: 1.15,
             comboWindowEnd: 1.95,
@@ -49,8 +50,9 @@ export default () => new EquipableItem({
             lungeStart: 0.24,
             lungeDuration: 0.28,
             lungeSpeed: 7.8,
-            activeStart: 0.38,
-            activeEnd: 0.66,
+            activeStart: 0.38, // AIMOD: damage only while the blade visibly swings
+            activeEnd: 0.58,
+            windup: { clipTime: 0.20, duration: 0.38 }, // AIGEN: slower wind-up
             bufferWindowStart: 0.82,
             comboWindowStart: 1.15,
             comboWindowEnd: 1.95,
@@ -68,8 +70,8 @@ export default () => new EquipableItem({
         lungeStart: 0.50,
         lungeDuration: 0.32,
         lungeSpeed: 9.2,
-        activeStart: 0.56,
-        activeEnd: 0.86,
+        activeStart: 0.56, // AIMOD: damage only while the blade visibly swings
+        activeEnd: 0.79,
         bufferWindowStart: 1.08,
         comboWindowStart: 1.35,
         comboWindowEnd: 2.15,

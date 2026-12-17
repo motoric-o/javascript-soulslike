@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
+import { getLedgePush } from "../groundChecks.js"; // AIGEN: slide off ledge corners
 import { Vector3 } from "../../../Engine/Util/Math.js";
 /** AIMOD
  * prompt: switch Game.js to named imports (game, settings, INPUT_CONTEXTS)
@@ -437,7 +438,7 @@ export default class PlayerControls {
                 if (input.isActionPressed("lightAttack", ctx) && this.tryLightAttack()) return;
                 if (input.isActionPressed("heavyAttack", ctx) && this.tryHeavyAttack()) return;
                 if (!this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand") && input.isActionPressed("block", ctx)) {
-                    if (this.combat.requestPunch("left")) return;
+                    if (this.tryPunch("left")) return; // AIMOD: the left punch needs the ATTACK state too
                 }
             }
             if (this.player.canAct() || this.player.state === STATES.PARRY) {
@@ -566,6 +567,17 @@ export default class PlayerControls {
     tryLightAttack() {
         if (!this.combat.requestLightAttack()) return false;
         if (this.combat.isCritical) return true;
+        this.player.setState(STATES.ATTACK);
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.model?.stopAllOverlays(0.08);
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: give every punch the ATTACK state, a reset act state and no overlays
+     */
+    tryPunch(hand) {
+        if (!this.combat.requestPunch(hand)) return false;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.08);
@@ -800,14 +812,18 @@ export default class PlayerControls {
     }
 
     /** AIGEN
-     * prompt: apply Rapier CharacterController movement with 2-pass horizontal/vertical split (prevents Rapier GJK/EPA flat-floor freeze), gravity, knockback decay, and EXCLUDE_SENSORS (8)
+     * prompt 1: apply Rapier CharacterController movement with 2-pass horizontal/vertical split (prevents Rapier GJK/EPA flat-floor freeze), gravity, knockback decay, and EXCLUDE_SENSORS (8)
+     * prompt 2: push the player off a ledge instead of letting them stand in the air beside it
      */
     applyPhysics(dt, velocity) {
         const model = this.player.model;
         const cc = this.player.cc;
 
-        const totalX = velocity.x + this.knockback.x;
-        const totalZ = velocity.z + this.knockback.z;
+        const anchored = this.player.state === PLAYER_STATES.CRITICAL || this.player.state === PLAYER_STATES.BONFIRE_REST;
+        const push = anchored ? null : getLedgePush(model, cc);
+
+        const totalX = velocity.x + this.knockback.x + (push?.x ?? 0) * 3;
+        const totalZ = velocity.z + this.knockback.z + (push?.z ?? 0) * 3;
         const decay = Math.exp(-(this.config.movement.knockbackDecay ?? 10.0) * dt);
         this.knockback.multiplyScalar(decay);
 
@@ -869,7 +885,8 @@ export default class PlayerControls {
     }
 
     /** AIGEN
-     * prompt: sync base locomotion clips and upper-body Block_Upper overlay
+     * prompt 1: sync base locomotion clips and upper-body Block_Upper overlay
+     * prompt 2: block with the whole body while standing still, and only overlay the guard while moving
      */
     syncAnimation() {
         const m = this.player.model;
@@ -903,6 +920,10 @@ export default class PlayerControls {
         const moveFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12);
         const idleFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.15);
 
+        // AIGEN: a blocker standing still takes the guard stance with the whole body
+        const guardClip = this.player.isTwoHanding ? "WeaponBlock" : "ShieldBlock";
+        const fullBlockClip = blocking && this.player.state === STATES.IDLE && m.hasAnimation(guardClip) ? guardClip : null;
+
         if (this.player.state === STATES.SPRINT) {
             m.play("Sprint", moveFade);
         } else if (this.player.state === STATES.JOG) {
@@ -920,17 +941,19 @@ export default class PlayerControls {
                     : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
             m.play(clip, moveFade);
         } else {
-            const clip = useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : "Idle");
+            const clip = fullBlockClip ?? (useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : "Idle"));
             m.play(clip, idleFade);
         }
 
+        // AIMOD: the overlay is only for blocking on the move, and fades together with the base clip
         const blockClip = this.player.isTwoHanding ? "WeaponBlock_Upper" : "Block_Upper";
-        if (blocking && m.hasAnimation(blockClip)) {
+        const fade = this.player.state === STATES.IDLE ? idleFade : moveFade;
+        if (blocking && !fullBlockClip && m.hasAnimation(blockClip)) {
             if (!m.hasOverlay("upper")) {
-                m.playOverlay("upper", blockClip, { fadeTime: 0.12, loop: true });
+                m.playOverlay("upper", blockClip, { fadeTime: fade, loop: true });
             }
         } else if (!healing && m.hasOverlay("upper")) {
-            m.stopOverlay("upper", 0.12);
+            m.stopOverlay("upper", fade);
         }
     }
 

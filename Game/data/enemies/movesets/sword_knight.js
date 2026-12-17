@@ -42,8 +42,9 @@ export const SWORD_KNIGHT_MOVESET = {
             lungeStart: 0.30,
             lungeDuration: 0.28,
             lungeSpeed: 6.5,
-            activeStart: 0.36,
-            activeEnd: 0.62,
+            activeStart: 0.36, // AIMOD: damage only while the blade visibly swings
+            activeEnd: 0.52,
+            windup: { clipTime: 0.20, duration: 0.36 }, // AIGEN: slower wind-up
             comboWindowStart: 0.80,
             fadeIn: 0.14,
             severity: 1.0,
@@ -65,8 +66,9 @@ export const SWORD_KNIGHT_MOVESET = {
             lungeStart: 0.20,
             lungeDuration: 0.26,
             lungeSpeed: 6.5,
-            activeStart: 0.30,
-            activeEnd: 0.54,
+            activeStart: 0.30, // AIMOD: damage only while the blade visibly swings
+            activeEnd: 0.50,
+            windup: { clipTime: 0.20, duration: 0.30 }, // AIGEN: slower wind-up
             comboWindowStart: 0.68,
             fadeIn: 0.12,
             severity: 1.15,
@@ -88,8 +90,8 @@ export const SWORD_KNIGHT_MOVESET = {
             lungeStart: 0.48,
             lungeDuration: 0.30,
             lungeSpeed: 7.2,
-            activeStart: 0.54,
-            activeEnd: 0.82,
+            activeStart: 0.55, // AIMOD: damage only while the blade visibly swings
+            activeEnd: 0.77,
             comboWindowStart: 1.15,
             fadeIn: 0.16,
             severity: 1.35,

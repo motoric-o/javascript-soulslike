@@ -68,6 +68,6 @@ Enemies path on both navmeshes through `EnemyNavigator.js`. Still open: enemy sp
 - **Audio (SFX & BGM):** Wire `Engine/Core/AudioManager.js` for footsteps, weapon swings, hit impacts, parry clang, shield block thud, guard break, Memory Echo chime, UI navigation, and area/boss BGM.
 - **Remaining Blender Animations (`public/models/Orin/character.json`):**
   - Currently baked: `Idle`, `Walk`, `Jog`, `Sprint`, `Roll`, `SwordSeq1`, `SwordSeq2`, `WeaponBlock`, `SwordHeavy`, `Riposte`, `ShieldBlock`, `ShieldBash`, `Parry`.
-  - Still using procedural fallbacks in `Player.js`: `Heal`, `Punch_Right`, `Punch_Left`, `SprintPivot`, `Stagger`, `Stunned`, `Death` (plus optional `Backstab` if distinct from `Riposte`).
+  - Still using procedural fallbacks in `Player.js`: `Heal`, `Punch_Right`, `Punch_Left`, `SprintPivot`, `TwoHand_Idle`/`TwoHand_Walk`/`TwoHand_Jog` (no code hook yet), `Stagger`, `Stunned`, `Death` (plus optional `Backstab` if distinct from `Riposte`).
   - Note: `Pray` and `Rest_Down`/`Rest_Loop`/`Rest_Up` procedural clips were already approved by the user.
 - **3D Models:** Replace procedural placeholder sword/shield meshes in `EquipableItem.js` and `Enemy.js`, and replace bronze `Orin.glb` placeholder for `BlacksmithNPC` / `NPC_SPIRIT_LEVELUP` when final models are ready.

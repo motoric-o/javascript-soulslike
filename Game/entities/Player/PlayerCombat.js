@@ -11,6 +11,8 @@ import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import { game } from "../../scripts/Game.js";
 import { ACT_STATES, STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
+import CloseRangeHitbox from "../../combat/closeRange.js"; // AIGEN: point-blank hits
+import { UNARMED_ATTACKS } from "../../data/unarmed.js"; // AIGEN: punch steps
 
 const DEFAULT_BLADE_HITBOX = {
     bone: "RightHand",
@@ -28,10 +30,12 @@ export default class PlayerCombat {
         this.isAttacking = false;
         this.isHeavy = false;
         this.comboIndex = 0;
+        this._closeRange = new CloseRangeHitbox(); // AIGEN
+        this._windupAction = null; // AIGEN
         this.currentStep = null;
         this.stateTimer = 0;
         this.comboBuffered = false;
-        this.bufferedHeavy = false;
+        this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
         this.hitTargets = new Set();
         this._attackToken = 0;
 
@@ -96,7 +100,7 @@ export default class PlayerCombat {
         }
         const weapon = this.getRightWeapon();
         if (!weapon || !Array.isArray(weapon.combo) || weapon.combo.length === 0) {
-            return this.requestPunch("right");
+            return this._requestUnarmed("light"); // AIMOD: empty right hand punches
         }
 
         if (!this.isAttacking) {
@@ -106,15 +110,7 @@ export default class PlayerCombat {
             }
         }
 
-        if (this.isAttacking) {
-            const comboStart = this.currentStep?.comboWindowStart ?? 1.0;
-            const bufferStart = this.currentStep?.bufferWindowStart ?? (comboStart * 0.72);
-            if (this.stateTimer >= bufferStart) {
-                this.comboBuffered = true;
-                this.bufferedHeavy = false;
-            }
-            return true;
-        }
+        if (this.isAttacking) return this._bufferInput("light");
 
         this.comboIndex = 0;
         const step = weapon.getComboStep(this.comboIndex);
@@ -131,17 +127,10 @@ export default class PlayerCombat {
             return false;
         }
         const weapon = this.getRightWeapon();
-        if (!weapon || !weapon.heavyAttack) return false;
+        if (!weapon) return this._requestUnarmed("heavy"); // AIGEN: heavy punch
+        if (!weapon.heavyAttack) return false;
 
-        if (this.isAttacking) {
-            const comboStart = this.currentStep?.comboWindowStart ?? 1.0;
-            const bufferStart = this.currentStep?.bufferWindowStart ?? (comboStart * 0.72);
-            if (this.stateTimer >= bufferStart) {
-                this.comboBuffered = true;
-                this.bufferedHeavy = true;
-            }
-            return true;
-        }
+        if (this.isAttacking) return this._bufferInput("heavy");
 
         return this.startStep(weapon.heavyAttack, true);
     }
@@ -319,35 +308,38 @@ export default class PlayerCombat {
         }
     }
 
-    requestPunch(hand = "right") {
-        if (this.isParrying || this.isAttacking) return false;
-        const isLeft = hand === "left";
-        const step = {
-            clip: isLeft ? "Punch_Left" : "Punch_Right",
-            stateDuration: 0.44,
-            lungeStart: 0.04,
-            lungeDuration: 0.14,
-            lungeSpeed: 4.2,
-            activeStart: 0.09,
-            activeEnd: 0.24,
-            bufferWindowStart: 0.30,
-            comboWindowStart: 0.38,
-            moveCancelStart: 0.34,
-            cancelWindowStart: 0.32,
-            staminaCost: 10,
-            baseDamage: 14,
-            basePoiseDamage: 8,
-            damageMultiplier: 1.0,
-            poiseDamageMultiplier: 1.0,
-            fadeIn: 0.08,
-            hitbox: {
-                bone: isLeft ? "LeftHand" : "RightHand",
-                bladeBase: [0, 0, 0],
-                bladeTip: [0, 0.04, -0.22],
-                radius: 0.14,
-            },
-        };
-        return this.startStep(step, false);
+    /** AIMOD
+     * prompt: let punches set up, buffer and chain like other attacks, with the left hand on the block button
+     */
+    requestPunch(hand = "left") {
+        return this._requestUnarmed(hand === "left" ? "left" : "light");
+    }
+
+    _requestUnarmed(input) {
+        if (this.isCritical || this.isParrying) return false;
+        if (this.isAttacking) return this._bufferInput(input);
+        return this._startUnarmed(input);
+    }
+
+    // Light punches alternate right and left while both hands are empty and the presses chain
+    _startUnarmed(input) {
+        let step = UNARMED_ATTACKS.right;
+        if (input === "heavy") step = UNARMED_ATTACKS.heavy;
+        else if (input === "left" || (!this.getLeftShield() && this.currentStep?.punch === "right")) step = UNARMED_ATTACKS.left;
+        return this.startStep(step, input === "heavy");
+    }
+
+    /** AIGEN
+     * prompt: remember which attack was buffered (light, heavy or left punch)
+     */
+    _bufferInput(input) {
+        const comboStart = this.currentStep?.comboWindowStart ?? 1.0;
+        const bufferStart = this.currentStep?.bufferWindowStart ?? (comboStart * 0.72);
+        if (this.stateTimer >= bufferStart) {
+            this.comboBuffered = true;
+            this.bufferedInput = input;
+        }
+        return true;
     }
 
     requestParry() {
@@ -403,11 +395,13 @@ export default class PlayerCombat {
         this.currentStep = stepData;
         this.stateTimer = 0;
         this.comboBuffered = false;
-        this.bufferedHeavy = false;
+        this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
+
+        this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
 
         // Play full weapon animation clip; only auto-end when clip finishes if no input cancelled/chained it
         const token = ++this._attackToken;
@@ -418,9 +412,24 @@ export default class PlayerCombat {
                     this.endAttack();
                 }
             });
+            this._startWindup(model.currentAction, stepData.windup); // AIGEN
         }
 
         return true;
+    }
+
+    /** AIGEN
+     * prompt: play the first part of an attack clip slowly, then continue at normal speed
+     */
+    _startWindup(action, windup) {
+        if (!action) return;
+        action.timeScale = windup ? windup.clipTime / windup.duration : 1;
+        this._windupAction = action;
+    }
+
+    _endWindup() {
+        if (this._windupAction) this._windupAction.timeScale = 1;
+        this._windupAction = null;
     }
 
     canRollCancel() {
@@ -429,12 +438,13 @@ export default class PlayerCombat {
     }
 
     cancelAttack() {
+        this._endWindup(); // AIGEN
         this.isAttacking = false;
         this.isHeavy = false;
         this.currentStep = null;
         this.stateTimer = 0;
         this.comboBuffered = false;
-        this.bufferedHeavy = false;
+        this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         this.attackTrail.x = 0;
@@ -446,12 +456,13 @@ export default class PlayerCombat {
     }
 
     endAttack() {
+        this._endWindup(); // AIGEN
         this.isAttacking = false;
         this.isHeavy = false;
         this.currentStep = null;
         this.stateTimer = 0;
         this.comboBuffered = false;
-        this.bufferedHeavy = false;
+        this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         if (this.player.state !== "roll") {
@@ -570,6 +581,7 @@ export default class PlayerCombat {
 
         this.stateTimer += dt;
         const step = this.currentStep;
+        if (step.windup && this.stateTimer >= step.windup.duration) this._endWindup(); // AIGEN
 
         // Aim tracking during wind-up (face lock-on target if locked, else movement input)
         const lungeStart = step.lungeStart ?? 0.06;
@@ -613,6 +625,7 @@ export default class PlayerCombat {
         const attackIFrameStart = step.iFrameStart ?? activeStart;
         const attackIFrameEnd = step.iFrameEnd ?? Math.max(activeEnd, comboWindowStart - 0.08);
         this.player.invulnerable =
+            !step.punch && // AIMOD: punches give no i-frames
             this.stateTimer >= attackIFrameStart &&
             this.stateTimer <= attackIFrameEnd;
 
@@ -630,17 +643,24 @@ export default class PlayerCombat {
         // Combo chain window
         const comboWindowEnd = step.comboWindowEnd ?? 1.45;
         if (this.comboBuffered && this.stateTimer >= comboWindowStart) {
-            const wantHeavy = this.bufferedHeavy;
+            const input = this.bufferedInput;
             this.comboBuffered = false;
-            this.bufferedHeavy = false;
+            this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
 
             const weapon = this.getRightWeapon();
-            if (wantHeavy && weapon?.heavyAttack) {
+            if (input === "left" || !weapon) {
+                // AIGEN: buffered punches
+                const leftBusy = input === "left" && (this.player.isTwoHanding || this.getLeftShield());
+                if (!leftBusy && this._startUnarmed(input)) {
+                    return vel;
+                }
+            } else if (input === "heavy" && weapon.heavyAttack) {
                 if (this.startStep(weapon.heavyAttack, true)) {
                     return vel;
                 }
-            } else if (weapon && Array.isArray(weapon.combo) && weapon.combo.length > 0) {
-                const nextIndex = this.stateTimer <= comboWindowEnd
+            } else if (Array.isArray(weapon.combo) && weapon.combo.length > 0) {
+                // AIMOD: a light attack buffered during a punch starts the sword combo from the beginning
+                const nextIndex = !step.punch && this.stateTimer <= comboWindowEnd
                     ? (this.comboIndex + 1) % weapon.combo.length
                     : 0;
                 const nextStep = weapon.getComboStep(nextIndex);
@@ -712,6 +732,24 @@ export default class PlayerCombat {
             4
         );
 
+        this._applyHits(hits, step, weapon);
+
+        // AIGEN: the blade goes first; from mid-swing, also cover the space it passes over at point-blank range
+        const midSwing = ((step.activeStart ?? 0.16) + (step.activeEnd ?? 0.36)) / 2;
+        if (this.stateTimer >= midSwing) {
+            const height = this.controls.config?.model?.height ?? 1.8;
+            const yaw = this.controls.facingYaw ?? model.root.rotation.y ?? 0;
+            this._applyHits(this._closeRange.query(model.getPosition(), yaw, height, this.player), step, weapon);
+        }
+
+        this._prevBase.copy(this._currBase);
+        this._prevTip.copy(this._currTip);
+    }
+
+    /** AIGEN
+     * prompt: share one damage path between the blade and close-range queries so a target is hit once per swing
+     */
+    _applyHits(hits, step, weapon) {
         // AIMOD: swings include the Strength / Dexterity bonus
         const baseDmg = (step.baseDamage ?? (weapon ? weapon.getAttack() : 14))
             + this.player.inventory.getAttackBonus(this.player.stats.levels);
@@ -736,9 +774,6 @@ export default class PlayerCombat {
                 });
             }
         }
-
-        this._prevBase.copy(this._currBase);
-        this._prevTip.copy(this._currTip);
     }
 
     _updateDebugBladeBox(base, tip, radius) {
@@ -779,6 +814,7 @@ export default class PlayerCombat {
     }
 
     _setDebugBoxVisible(visible) {
+        if (!visible) this._closeRange.hide(); // AIGEN
         if (this._debugBoxMesh) {
             this._debugBoxMesh.visible = visible;
         }

@@ -63,7 +63,16 @@ Read this before modifying rendering, animations, camera collision, input contex
 
 ---
 
-## 7. Enemy Navigation, Progression & Interaction
+## 7. Attacks, Ledges & Menus
+- Attack steps and enemy moves can take a `windup` (`{ clipTime, duration }`); active windows are timed against the visible swing.
+- `Game/combat/closeRange.js` adds a point-blank hit volume so attacks don't pass through a target that is touching the attacker.
+- Ledge checks live in `Game/entities/groundChecks.js`: `getLedgePush` slides the player off an edge, `limitToGround` stops enemies walking off. The player climbs up to 65 degrees and slides above 60.
+- Walking while a menu is open is intentional. Menus only block actions.
+- Two-handing has no dedicated stance yet. An arm-IK version was tried and dropped; it is to be animated instead.
+
+---
+
+## 8. Enemy Navigation, Progression & Interaction
 - `scene.nav` is set in `MainLoop.js` for the world scene only; without it enemies walk straight. One path search per tick is shared through `EnemyNavigator.budget`. Don't use `NavAgent`.
 - Enemy AI tuning lives in `DEFAULT_ENEMY_CONFIG.ai` (`EnemyConfigSchema.js`), not in the per-enemy files.
 - `levels` travels in `prevSnapshot`; `applyLevels()` never heals. Replace `player.stats.levels`, never edit it in place.

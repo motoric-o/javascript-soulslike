@@ -239,10 +239,11 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             enemyCoordinator.register(fallbackEnemy);
         }
     } else {
-        const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -9.5), hollowKnightConfig);
+        // AIMOD: greybox knights moved far from the Memory Echo so resting there never draws aggro
+        const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -24), hollowKnightConfig);
         enemyCoordinator.register(hollowKnight);
         // AIGEN: second greybox enemy using the Remnant model
-        const remnantKnight = await Enemy.spawn(scene, Vector3(5.6, 0.2, -6.5), remnantKnightConfig);
+        const remnantKnight = await Enemy.spawn(scene, Vector3(9, 0.2, -22), remnantKnightConfig);
         enemyCoordinator.register(remnantKnight);
     }
 

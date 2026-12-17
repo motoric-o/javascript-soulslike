@@ -17,6 +17,7 @@ import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
+import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
 
 // USER
 export const PLAYER_STATES = Object.freeze({
@@ -178,6 +179,55 @@ export default class Player extends Character {
         }
     }
 
+    /** AIGEN
+     * prompt: fill every bone a temporary clip is missing from the first frame of Idle
+     */
+    _fillFromIdle(clip) {
+        const idle = this.model.actions.get("Idle")?.getClip();
+        if (!idle) return;
+        const posed = new Set(clip.tracks.map((t) => t.name));
+        for (const track of idle.tracks) {
+            if (posed.has(track.name)) continue;
+            const firstFrame = Array.from(track.values.slice(0, track.getValueSize()));
+            clip.tracks.push(new track.constructor(track.name, [0], firstFrame));
+        }
+    }
+
+    /** AIGEN
+     * prompt: fold WeaponBlock's waist turn into UpperTorso so a two-handed block on the move turns the whole upper body
+     */
+    _addWaistTurnToGuard() {
+        const m = this.model;
+        const clipOf = (name) => m.actions.get(name)?.getClip();
+        const guard = clipOf("WeaponBlock");
+        const idle = clipOf("Idle");
+        const masked = clipOf("WeaponBlock_Upper");
+        const bones = ["HumanoidRootPart", "LowerTorso", "UpperTorso"];
+        const trackOf = (clip, bone) => clip?.tracks.find((t) => t.name === `${bone}.quaternion`);
+        const guardTracks = bones.map((bone) => trackOf(guard, bone));
+        const idleTracks = bones.slice(0, 2).map((bone) => trackOf(idle, bone));
+        if (!masked || [...guardTracks, ...idleTracks].some((t) => !t)) return;
+
+        const idleHips = new THREE.Quaternion().fromArray(idleTracks[0].values)
+            .multiply(new THREE.Quaternion().fromArray(idleTracks[1].values))
+            .invert();
+        const interpolants = guardTracks.map((t) => t.createInterpolant());
+        const times = [...new Set(guardTracks.flatMap((t) => Array.from(t.times)))].sort((a, b) => a - b);
+        const values = [];
+        const q = new THREE.Quaternion();
+        for (const time of times) {
+            const upper = idleHips.clone();
+            for (const interpolant of interpolants) upper.multiply(q.fromArray(interpolant.evaluate(time)));
+            values.push(upper.x, upper.y, upper.z, upper.w);
+        }
+
+        // A new clip: the masked one shares its tracks with WeaponBlock
+        const turned = new THREE.QuaternionKeyframeTrack(guardTracks[2].name, times, values);
+        const tracks = masked.tracks.map((t) => (t.name === turned.name ? turned : t));
+        m.mixer.uncacheClip(masked);
+        m.addAnimation(new THREE.AnimationClip(masked.name, masked.duration, tracks));
+    }
+
     registerFallbackAnimations() {
         const m = this.model;
         if (!m || !m.root) return;
@@ -228,6 +278,7 @@ export default class Player extends Character {
                 exclude: false,
                 includeDescendants: true,
             });
+            this._addWaistTurnToGuard(); // AIGEN: the clip's turn is in the waist, which the mask drops
         }
 
         // If a baked ShieldBlock clip exists, mask it to LEFT_ARM so torso/right-arm/legs stay animated
@@ -299,6 +350,10 @@ export default class Player extends Character {
                     { time: 0.42, rot: [0, 0, 0] },
                 ],
             }, { referenceRoot: m.root, degrees: true }));
+        }
+        // AIGEN: temporary punches only pose the torso and one arm, so hold the other bones in Idle
+        for (const clip of fallbacks) {
+            if (clip.name.startsWith("Punch_")) this._fillFromIdle(clip);
         }
         if (!m.hasAnimation("Riposte")) {
             fallbacks.push(makePoseClip("Riposte", {
@@ -953,8 +1008,8 @@ export default class Player extends Character {
 
         const cc = new CharacterController("PlayerCC")
             .setOffset(0.02)
-            .setMaxSlopeClimbAngle((45 * Math.PI) / 180)
-            .setMinSlopeSlideAngle((30 * Math.PI) / 180)
+            .setMaxSlopeClimbAngle(MAX_SLOPE_CLIMB_ANGLE) // AIGEN: steeper Forest ground is climbable
+            .setMinSlopeSlideAngle(MIN_SLOPE_SLIDE_ANGLE)
             .setAutoStep(0.4, 0.25, true)
             .setSnapToGround(0.35)
             .setApplyImpulsesToDynamicBodies(true);
