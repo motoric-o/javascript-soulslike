@@ -11,6 +11,7 @@ import { game } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
 import { getLedgePush, limitToGround } from "./groundChecks.js"; // AIGEN: ledge checks
+import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
@@ -60,6 +61,8 @@ export default class EnemyAI {
         this.navigator = new EnemyNavigator();
         this.moveVel = { x: 0, z: 0 }; // smoothed walking velocity
         this.edgeBlocked = false; // AIGEN: a ledge stopped last tick's movement completely
+        this._closeRange = new CloseRangeHitbox(); // AIGEN
+        this._windupAction = null; // AIGEN
         this._frustum = new THREE.Frustum();
         this._viewMatrix = new THREE.Matrix4();
         this._viewSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
@@ -218,7 +221,16 @@ export default class EnemyAI {
         }
     }
 
+    /** AIGEN
+     * prompt: return a slowed attack clip to normal speed
+     */
+    _endWindup() {
+        if (this._windupAction) this._windupAction.timeScale = 1;
+        this._windupAction = null;
+    }
+
     _cancelAttack() {
+        this._endWindup(); // AIGEN
         this.currentMove = null;
         this.attackTimer = 0;
         this.attackTrail.x = 0;
@@ -418,9 +430,16 @@ export default class EnemyAI {
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         this._comboChecked = false;
+        this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
 
         if (this.enemy.model?.hasAnimation(move.clip)) {
             this.enemy.model.playOnce(move.clip, move.fadeIn ?? 0.14);
+            // AIGEN: slow start of the clip
+            const action = this.enemy.model.currentAction;
+            if (action) {
+                action.timeScale = move.windup ? move.windup.clipTime / move.windup.duration : 1;
+                this._windupAction = action;
+            }
         }
         return true;
     }
@@ -771,6 +790,7 @@ export default class EnemyAI {
     _updateAttack(dt, vel, distToPlayer, targetYaw) {
         const move = this.currentMove;
         this.attackTimer += dt;
+        if (move.windup && this.attackTimer >= move.windup.duration) this._endWindup(); // AIGEN
 
         // Track player during wind-up before lunge starts
         const lungeStart = move.lungeStart ?? 0.25;
@@ -869,6 +889,23 @@ export default class EnemyAI {
             4
         );
 
+        this._applyHits(hits, move);
+
+        // AIGEN: the blade goes first; from mid-swing, also cover the space it passes over at point-blank range
+        const midSwing = ((move.activeStart ?? 0.34) + (move.activeEnd ?? 0.60)) / 2;
+        if (this.attackTimer >= midSwing) {
+            const height = this.config.height ?? 2.2;
+            this._applyHits(this._closeRange.query(model.getPosition(), this.facingYaw, height, this.enemy), move);
+        }
+
+        this._prevBase.copy(this._currBase);
+        this._prevTip.copy(this._currTip);
+    }
+
+    /** AIGEN
+     * prompt: share one damage path between the blade and close-range queries so a target is hit once per swing
+     */
+    _applyHits(hits, move) {
         for (const hit of hits) {
             const owner = hit.owner;
             if (!owner || this.hitTargets.has(owner)) continue;
@@ -889,9 +926,6 @@ export default class EnemyAI {
                 });
             }
         }
-
-        this._prevBase.copy(this._currBase);
-        this._prevTip.copy(this._currTip);
     }
 
     _updateDebugBlade(base, tip, radius) {
@@ -932,6 +966,7 @@ export default class EnemyAI {
     }
 
     _setDebugBladeVisible(visible) {
+        if (!visible) this._closeRange.hide(); // AIGEN
         if (this._debugBladeMesh) {
             this._debugBladeMesh.visible = visible;
         }

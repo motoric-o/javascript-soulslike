@@ -175,6 +175,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         lungeSpeed: move.lungeSpeed ?? 6.0,
         activeStart: move.activeStart ?? 0.34,
         activeEnd: move.activeEnd ?? 0.60,
+        windup: move.windup ? { ...move.windup } : null, // AIGEN: slowed start of the clip
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
         fadeIn: move.fadeIn ?? 0.14,
         severity: move.severity ?? 1.0,

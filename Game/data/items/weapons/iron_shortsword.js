@@ -37,8 +37,8 @@ export default () => new EquipableItem({
             lungeStart: 0.16,
             lungeDuration: 0.28,
             lungeSpeed: 8.6,
-            activeStart: 0.20,
-            activeEnd: 0.47,
+            activeStart: 0.20, // AIMOD: damage only while the blade visibly swings
+            activeEnd: 0.36,
             bufferWindowStart: 0.36,
             comboWindowStart: 0.62,
             comboWindowEnd: 1.55,
@@ -55,8 +55,8 @@ export default () => new EquipableItem({
             lungeStart: 0.16,
             lungeDuration: 0.28,
             lungeSpeed: 8.4,
-            activeStart: 0.20,
-            activeEnd: 0.47,
+            activeStart: 0.20, // AIMOD: damage only while the blade visibly swings
+            activeEnd: 0.40,
             bufferWindowStart: 0.36,
             comboWindowStart: 0.62,
             comboWindowEnd: 1.55,
@@ -74,8 +74,8 @@ export default () => new EquipableItem({
         lungeStart: 0.48,
         lungeDuration: 0.26,
         lungeSpeed: 10.2,
-        activeStart: 0.53,
-        activeEnd: 0.82,
+        activeStart: 0.55, // AIMOD: damage only while the blade visibly swings
+        activeEnd: 0.76,
         bufferWindowStart: 0.95,
         comboWindowStart: 1.30,
         comboWindowEnd: 2.05,
