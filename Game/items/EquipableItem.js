@@ -17,7 +17,6 @@ export default class EquipableItem extends Item {
         this.criticalMultiplier = data.criticalMultiplier ?? 2.4;
         this.stability = data.stability ?? 0;
         this.stabilityUpgradeStep = data.stabilityUpgradeStep ?? 2;
-        this.visual = data.visual ?? null;
 
         this.level = data.level ?? 0;
         this.maxLevel = data.maxLevel ?? 5;
@@ -28,13 +27,10 @@ export default class EquipableItem extends Item {
 
         this.hitbox = data.hitbox ?? null;
         this.parry = data.parry ?? null;
+        this.bash = data.bash ?? null; // AIMOD: shield bash attack step, used instead of a parry
         /** AIMOD: weapon-driven combo & heavy attack data */
         this.combo = data.combo ?? null;
         this.heavyAttack = data.heavyAttack ?? null;
-
-        this.modelUrl = data.modelUrl ?? null;
-        this.attachConfig = data.attachConfig ?? null;
-        this._attachedObject = null;
     }
 
     /** AIGEN: return combo step by index (wraps around) */
@@ -113,75 +109,16 @@ export default class EquipableItem extends Item {
         return true;
     }
 
+    /** AIGEN
+     * prompt: wire the new item models into the game
+     */
     async onEquip(owner) {
-        if (!owner?.model) return;
-
-        let mesh = null;
-        if (this.modelUrl && game?.Assets) {
-            mesh = await game.Assets.instantiate(this.modelUrl);
-        } else if (this.slot === "rightHand" && this.hitbox?.bladeBase && this.hitbox?.bladeTip) {
-            mesh = this._createPlaceholderBladeMesh(this.hitbox);
-        } else if (this.slot === "leftHand") {
-            mesh = this._createPlaceholderShieldMesh(this.visual);
-        }
-        if (!mesh) return;
-
-        const cfg = this.attachConfig ?? {};
-        const bone = cfg.bone ?? cfg.boneName ?? (this.slot === "leftHand" ? BONE_ALIASES.leftHand : BONE_ALIASES.rightHand);
-        this._attachedObject = owner.model.attachToBone(bone, mesh, {
-            position: cfg.position ?? cfg.offset ?? [0, 0, 0],
-            rotation: cfg.rotation ?? [0, 0, 0],
-            scale: cfg.scale ?? 1,
-        });
-        if (this.slot === "leftHand" && owner.isTwoHanding) {
-            this._attachedObject.visible = false;
-        }
-    }
-
-    _createPlaceholderShieldMesh(visual = null) {
-        const shapeType = visual?.shape ?? "kite";
-        const group = new THREE.Group();
-
-        if (shapeType === "buckler") {
-            const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4c32, metalness: 0.15, roughness: 0.78 });
-            const ironMat = new THREE.MeshStandardMaterial({ color: 0x8a9099, metalness: 0.72, roughness: 0.35 });
-
-            const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 16), woodMat);
-            disc.rotation.z = Math.PI / 2;
-            const boss = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), ironMat);
-            boss.scale.set(0.55, 1, 1);
-            boss.position.x = 0.02;
-
-            group.add(disc, boss);
-            group.position.set(0.08, 0.04, 0.0);
-        } else {
-            // Classic Heater / Kite Shield silhouette
-            const faceMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, metalness: 0.65, roughness: 0.4 });
-            const rimMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, metalness: 0.8, roughness: 0.3 });
-
-            const s = new THREE.Shape();
-            s.moveTo(-0.24, 0.30);
-            s.lineTo(0.24, 0.30);
-            s.lineTo(0.23, 0.02);
-            s.quadraticCurveTo(0.18, -0.24, 0, -0.36);
-            s.quadraticCurveTo(-0.18, -0.24, -0.23, 0.02);
-            s.closePath();
-
-            const extrude = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 });
-            extrude.center();
-            const shieldMesh = new THREE.Mesh(extrude, faceMat);
-            shieldMesh.rotation.y = Math.PI / 2;
-
-            const boss = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.34, 0.04), rimMat);
-            boss.position.set(0.015, 0.02, 0);
-            const cross = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.04, 0.28), rimMat);
-            cross.position.set(0.015, 0.08, 0);
-
-            group.add(shieldMesh, boss, cross);
-            group.position.set(0.10, 0.02, 0.0);
-        }
-
-        return group;
+        // A weapon with no model yet still gets a plain blade built from its hitbox
+        const fallback = !this.modelUrl && this.hitbox?.bladeBase && this.hitbox?.bladeTip
+            ? this._createPlaceholderBladeMesh(this.hitbox)
+            : null;
+        const bone = this.slot === "leftHand" ? BONE_ALIASES.leftHand : BONE_ALIASES.rightHand;
+        await this._attachModel(owner, bone, fallback);
     }
 
     _createPlaceholderBladeMesh(hitbox) {
@@ -212,13 +149,6 @@ export default class EquipableItem extends Item {
         return group;
     }
 
-    onUnequip(owner) {
-        if (this._attachedObject && owner?.model) {
-            owner.model.detachFromBone(this._attachedObject);
-            this._attachedObject = null;
-        }
-    }
-
     getStatSummary() {
         const rows = [];
         const atk = this.getAttack();
@@ -230,6 +160,10 @@ export default class EquipableItem extends Item {
         if (red > 0) rows.push({ label: "Guard Negation", value: `${red}%` });
         if (stab > 0) rows.push({ label: "Stability", value: stab });
         if (this.weight > 0) rows.push({ label: "Weight", value: this.weight });
+        // AIMOD: show which ability a shield has
+        if (this.category === "shield") {
+            rows.push({ label: "Skill", value: this.parry ? "Parry" : this.bash ? "Shield Bash" : "None" });
+        }
         return rows;
     }
 }

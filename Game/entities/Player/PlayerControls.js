@@ -389,6 +389,7 @@ export default class PlayerControls {
 
         this.player.updateStamina(dt, this.config.stamina.regenRate);
         this.player.updatePostureAndPoise(dt);
+        this.player.syncHandProps(); // AIGEN
         this.syncAnimation();
     }
 
@@ -442,7 +443,7 @@ export default class PlayerControls {
                 }
             }
             if (this.player.canAct() || this.player.state === STATES.PARRY) {
-                if (input.isActionPressed("parry", ctx) && this.tryParry()) return;
+                if (input.isActionPressed("parry", ctx) && this.tryShieldSkill()) return; // AIMOD: parry or bash
             }
             if (this.player.canHeal() && input.isActionPressed("heal", ctx)) {
                 this.tryHeal();
@@ -592,6 +593,22 @@ export default class PlayerControls {
         return true;
     }
 
+    /** AIMOD
+     * prompt: the parry button does whatever the held shield does, parry or bash
+     */
+    tryShieldSkill() {
+        return this.player.inventory?.getEquipped?.("leftHand")?.bash ? this.tryBash() : this.tryParry();
+    }
+
+    tryBash() {
+        if (!this.combat.requestBash()) return false;
+        this.player.setState(STATES.ATTACK);
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.model?.stopAllOverlays(0.08);
+        return true;
+    }
+
+    // AIGEN
     tryParry() {
         if (!this.combat.requestParry()) return false;
         this.player.setState(STATES.PARRY);
@@ -912,7 +929,7 @@ export default class PlayerControls {
         const healing = this.player.actState === ACT_STATES.HEALING;
         const useLower = ((blocking && this.player.isTwoHanding) || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
         const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
-        const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2" || m.currentAnimation === "SwordHeavy" || m.currentAnimation === "HeavyAttack";
+        const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2" || m.currentAnimation === "SwordHeavy" || m.currentAnimation === "HeavyAttack" || m.currentAnimation === "ShieldBash"; // AIMOD: bash blends out like a swing
         const fromRecovery = this._recoveryBlendTimer > 0 || m.currentAnimation === "Roll" || m.currentAnimation === "Backstep" || m.currentAnimation === "SprintPivot" || fromAttack;
         const recoveryFade = m.currentAnimation === "Backstep"
             ? (this.config.backstep?.recoveryFade ?? 0.18)

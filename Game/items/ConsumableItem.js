@@ -2,6 +2,7 @@
  * prompt: create ConsumableItem extending Item with healAmount, maxCharges, and refillAtBonfire
  */
 import Item from "./Item.js";
+import { BONE_ALIASES } from "../../Engine/Util/AnimationBuilder.js";
 
 export default class ConsumableItem extends Item {
     constructor(data = {}) {
@@ -16,6 +17,14 @@ export default class ConsumableItem extends Item {
 
     isEquipable() {
         return true;
+    }
+
+    /** AIGEN
+     * prompt: show the flask in the left hand while drinking
+     * Player.syncHandProps() keeps it hidden the rest of the time.
+     */
+    async onEquip(owner) {
+        if (this.modelUrl) await this._attachModel(owner, BONE_ALIASES.leftHand);
     }
 
     canUse(owner) {
