@@ -11,7 +11,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | Steep slopes, standing off ledges, enemies walking off edges, two small bugs | No | DONE |
 | 2 | Attack timing and a close-range hitbox, for the player and enemies | No | DONE |
-| 3 | Full-body blocking | No | TODO |
+| 3 | Full-body blocking | No | DONE |
 | 4 | Punching with an empty hand | No | TODO |
 | 5 | Two-handed stance | No | TODO |
 
@@ -172,23 +172,23 @@ The player's attack i-frames end at `comboWindowStart - 0.08`, so shorter window
 
 ## Phase 3: Full-body blocking
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `PlayerControls.syncAnimation`, `Player.registerFallbackAnimations`, `setTwoHanding`, `ModelObject` `play`, `playOverlay` and `stopOverlay`, `filterClipByBones`
 
 ### Task 3.1: Standing still
-- [ ] In `syncAnimation()`, when blocking in `IDLE` and not healing, play the whole clip as the base animation: `ShieldBlock`, or `WeaponBlock` when two-handing. Stop the `upper` overlay at the same time, with the same fade of 0.12 to 0.15 s.
-- [ ] When moving, go back to today's overlay and masked walk or jog. Start the overlay and the base fade on the same tick.
-- [ ] If a baked clip is missing, keep today's behaviour.
+- [x] In `syncAnimation()`, when blocking in `IDLE` and not healing, play the whole clip as the base animation: `ShieldBlock`, or `WeaponBlock` when two-handing. Stop the `upper` overlay at the same time, with the same fade of 0.12 to 0.15 s.
+- [x] When moving, go back to today's overlay and masked walk or jog. Start the overlay and the base fade on the same tick.
+- [x] If a baked clip is missing, keep today's behaviour.
 
 ### Task 3.2: Two-handed block while moving
-- [ ] `WeaponBlock_Upper` already covers the torso, head and both arms, but the clip's turn is in the waist (`LowerTorso`), which also moves the legs and so is left out. When building the clip in `registerFallbackAnimations()`, add that turn to the `UpperTorso` rotation, for every key:
+- [x] `WeaponBlock_Upper` already covers the torso, head and both arms, but the clip's turn is in the waist (`LowerTorso`), which also moves the legs and so is left out. When building the clip in `registerFallbackAnimations()`, add that turn to the `UpperTorso` rotation, for every key:
 
 ```js
 // idle = first frame of Idle, block = WeaponBlock at time t, root = HumanoidRootPart
 upper(t) = inverse(idleRoot * idleLower) * blockRoot(t) * blockLower(t) * blockUpper(t)
 ```
 
-- [ ] Read the tracks through their interpolants, because the key times can differ. Build a new clip and never edit the source clip. The bone order is `HumanoidRootPart` > `LowerTorso` > `UpperTorso`.
+- [x] Read the tracks through their interpolants, because the key times can differ. Build a new clip and never edit the source clip. The bone order is `HumanoidRootPart` > `LowerTorso` > `UpperTorso`.
 
 ### Checks
 1. Hold block while standing: legs, torso and arms take the guard stance, with a shield and with a two-handed weapon.
