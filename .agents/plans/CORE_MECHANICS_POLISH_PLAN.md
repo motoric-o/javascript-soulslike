@@ -10,7 +10,7 @@
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Steep slopes, standing off ledges, enemies walking off edges, two small bugs | No | DONE |
-| 2 | Attack timing and a close-range hitbox, for the player and enemies | No | TODO |
+| 2 | Attack timing and a close-range hitbox, for the player and enemies | No | DONE |
 | 3 | Full-body blocking | No | TODO |
 | 4 | Punching with an empty hand | No | TODO |
 | 5 | Two-handed stance | No | TODO |
@@ -121,18 +121,18 @@ Don't add an "unstick" nudge for the last stuck spot. It was tested, and it lets
 
 ## Phase 2: Hit timing and close range
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `PlayerCombat.startStep`, `update` and `_checkBladeHitbox`, `EnemyAI._startAttackMove`, `_updateAttack`, `_cancelAttack` and `_checkBladeHitbox`, `HurtboxRegistry.querySweptBlade`, `EnemyConfigSchema.js`
 
 ### Task 2.1: Wind-up field
-- [ ] New optional attack field `windup: { clipTime, duration }`: the first `clipTime` seconds of the clip play over `duration` seconds, then the clip continues at normal speed. Add it to the `attacks` mapping in `createEnemyConfig()`.
-- [ ] Player: set `currentAction.timeScale` in `startStep()` after `playOnce()`, to `clipTime / duration` or 1. Set it back to 1 in `update()` once the timer passes `duration`, and in `cancelAttack()` and `endAttack()`.
-- [ ] Enemy: the same in `_startAttackMove()`, `_updateAttack()` and `_cancelAttack()`.
+- [x] New optional attack field `windup: { clipTime, duration }`: the first `clipTime` seconds of the clip play over `duration` seconds, then the clip continues at normal speed. Add it to the `attacks` mapping in `createEnemyConfig()`.
+- [x] Player: set `currentAction.timeScale` in `startStep()` after `playOnce()`, to `clipTime / duration` or 1. Set it back to 1 in `update()` once the timer passes `duration`, and in `cancelAttack()` and `endAttack()`.
+- [x] Enemy: the same in `_startAttackMove()`, `_updateAttack()` and `_cancelAttack()`.
 
 **Why:** this moves the visible swing to where the damage already is. Moving the damage earlier instead would make the greatsword as fast as the shortsword.
 
 ### Task 2.2: New timings
-- [ ] Change only these values. Combo, cancel, lunge and damage numbers stay.
+- [x] Change only these values. Combo, cancel, lunge and damage numbers stay.
 
 | File | Attack | `activeStart` to `activeEnd`, old | New | `windup` (clip to duration) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -149,12 +149,12 @@ Don't add an "unstick" nudge for the last stuck spot. It was tested, and it lets
 The player's attack i-frames end at `comboWindowStart - 0.08`, so shorter windows don't change them.
 
 ### Task 2.3: Close-range hitbox
-- [ ] Create `Game/combat/closeRange.js` with one shared query. It tests a short capsule in front of the attacker's chest, through `HurtboxRegistry.querySweptBlade()` with the same start and end and 0 substeps:
+- [x] Create `Game/combat/closeRange.js` with one shared query. It tests a short capsule in front of the attacker's chest, through `HurtboxRegistry.querySweptBlade()` with the same start and end and 0 substeps:
   - height: 0.55 × the character's height
   - from 0.15 m to 0.75 m ahead along `facingYaw`, radius 0.3
-- [ ] In both `_checkBladeHitbox()` functions, run it after the blade query, from the **middle** of the active window until its end. Only add targets that aren't in `hitTargets`.
-- [ ] Use the same damage code for both queries, so a target is hit once per swing and parry, block and i-frames keep working. Enemies must still ignore other enemies.
-- [ ] Draw it with the debug hitboxes (`]`) in a different colour.
+- [x] In both `_checkBladeHitbox()` functions, run it after the blade query, from the **middle** of the active window until its end. Only add targets that aren't in `hitTargets`.
+- [x] Use the same damage code for both queries, so a target is hit once per swing and parry, block and i-frames keep working. Enemies must still ignore other enemies.
+- [x] Draw it with the debug hitboxes (`]`) in a different colour.
 
 **Why this shape:** the blade gets the first chance, so normal hits keep their exact contact point. The extra volume only covers the space the sword passes over at point-blank range. It doesn't reach behind or beside the attacker. Making the blade thicker instead would also cause hits from too far away.
 
