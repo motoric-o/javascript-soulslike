@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
+import { getLedgePush } from "../groundChecks.js"; // AIGEN: slide off ledge corners
 import { Vector3 } from "../../../Engine/Util/Math.js";
 /** AIMOD
  * prompt: switch Game.js to named imports (game, settings, INPUT_CONTEXTS)
@@ -800,14 +801,18 @@ export default class PlayerControls {
     }
 
     /** AIGEN
-     * prompt: apply Rapier CharacterController movement with 2-pass horizontal/vertical split (prevents Rapier GJK/EPA flat-floor freeze), gravity, knockback decay, and EXCLUDE_SENSORS (8)
+     * prompt 1: apply Rapier CharacterController movement with 2-pass horizontal/vertical split (prevents Rapier GJK/EPA flat-floor freeze), gravity, knockback decay, and EXCLUDE_SENSORS (8)
+     * prompt 2: push the player off a ledge instead of letting them stand in the air beside it
      */
     applyPhysics(dt, velocity) {
         const model = this.player.model;
         const cc = this.player.cc;
 
-        const totalX = velocity.x + this.knockback.x;
-        const totalZ = velocity.z + this.knockback.z;
+        const anchored = this.player.state === PLAYER_STATES.CRITICAL || this.player.state === PLAYER_STATES.BONFIRE_REST;
+        const push = anchored ? null : getLedgePush(model, cc);
+
+        const totalX = velocity.x + this.knockback.x + (push?.x ?? 0) * 3;
+        const totalZ = velocity.z + this.knockback.z + (push?.z ?? 0) * 3;
         const decay = Math.exp(-(this.config.movement.knockbackDecay ?? 10.0) * dt);
         this.knockback.multiplyScalar(decay);
 

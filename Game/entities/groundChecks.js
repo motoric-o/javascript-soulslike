@@ -1,0 +1,62 @@
+/** AIGEN
+ * prompt 1: allow steeper slopes, stop characters standing in the air beside a ledge, and stop enemies walking off edges
+ * prompt 2: let the player climb back out of the steep Forest pocket behind the rocks
+ * prompt 3: free the player from the spot at (46.2, -15.4, 38.6), where the ground is 61-63 degrees
+ */
+import * as THREE from "three";
+import { game } from "../scripts/Game.js";
+
+export const MAX_SLOPE_CLIMB_ANGLE = (65 * Math.PI) / 180;
+export const MIN_SLOPE_SLIDE_ANGLE = (60 * Math.PI) / 180;
+
+const DOWN = new THREE.Vector3(0, -1, 0);
+const IGNORED_TAGS = ["enemy"];
+const FOOT_OFFSETS = [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]];
+const RING = Array.from({ length: 8 }, (_, i) => [
+    Math.cos((i * Math.PI) / 4),
+    Math.sin((i * Math.PI) / 4),
+]);
+const _origin = new THREE.Vector3();
+
+function hasGround(model, x, y, z, length) {
+    _origin.set(x, y, z);
+    return game.Physics.raycast(_origin, DOWN, length, model, IGNORED_TAGS) !== null;
+}
+
+// Horizontal unit direction that slides a character off a corner its feet are no longer over, or null
+export function getLedgePush(model, cc) {
+    if (!cc?.grounded || !game?.Physics) return null;
+    const pos = model.getPosition();
+    const y = pos.y + 0.4;
+
+    if (FOOT_OFFSETS.some(([x, z]) => hasGround(model, pos.x + x, y, pos.z + z, 1.0))) return null;
+
+    let sumX = 0;
+    let sumZ = 0;
+    for (const [x, z] of RING) {
+        if (hasGround(model, pos.x + x * 0.55, y, pos.z + z * 0.55, 1.0)) {
+            sumX += x;
+            sumZ += z;
+        }
+    }
+    const length = Math.hypot(sumX, sumZ);
+    if (length < 0.3) return null; // ground on both sides
+    return { x: -sumX / length, z: -sumZ / length };
+}
+
+// Trims a horizontal velocity so it never leads over a drop deeper than 1.5 m
+export function limitToGround(model, vel, dt) {
+    if (!game?.Physics) return vel;
+    const pos = model.getPosition();
+    const safe = (x, z) => {
+        const speed = Math.hypot(x, z);
+        if (speed < 0.01) return true;
+        const reach = (0.3 + speed * dt) / speed;
+        return hasGround(model, pos.x + x * reach, pos.y + 0.5, pos.z + z * reach, 2.0);
+    };
+
+    if (safe(vel.x, vel.z)) return vel;
+    if (Math.abs(vel.x) >= 0.01 && safe(vel.x, 0)) return { x: vel.x, z: 0 };
+    if (Math.abs(vel.z) >= 0.01 && safe(0, vel.z)) return { x: 0, z: vel.z };
+    return { x: 0, z: 0 };
+}

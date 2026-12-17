@@ -15,6 +15,7 @@ import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
+import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18 });
@@ -425,8 +426,8 @@ export default class Enemy extends Character {
 
         const cc = new CharacterController(`${config.id}_CC`)
             .setOffset(0.02)
-            .setMaxSlopeClimbAngle((45 * Math.PI) / 180)
-            .setMinSlopeSlideAngle((30 * Math.PI) / 180)
+            .setMaxSlopeClimbAngle(MAX_SLOPE_CLIMB_ANGLE) // AIGEN: steeper Forest ground is climbable
+            .setMinSlopeSlideAngle(MIN_SLOPE_SLIDE_ANGLE)
             .setAutoStep(0.4, 0.25, true)
             .setSnapToGround(0.35)
             .setApplyImpulsesToDynamicBodies(false);

@@ -10,6 +10,7 @@ import { HurtboxRegistry } from "../combat/HurtboxRig.js";
 import { game } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
+import { getLedgePush, limitToGround } from "./groundChecks.js"; // AIGEN: ledge checks
 
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
@@ -58,6 +59,7 @@ export default class EnemyAI {
          */
         this.navigator = new EnemyNavigator();
         this.moveVel = { x: 0, z: 0 }; // smoothed walking velocity
+        this.edgeBlocked = false; // AIGEN: a ledge stopped last tick's movement completely
         this._frustum = new THREE.Frustum();
         this._viewMatrix = new THREE.Matrix4();
         this._viewSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
@@ -106,6 +108,12 @@ export default class EnemyAI {
     }
 
     _playJog(fadeIn = 0.15) {
+        // AIGEN: don't jog on the spot when a ledge stops the chase
+        if (this.edgeBlocked && this.aiState === AI_STATES.CHASE) {
+            this.enemy.setState(STATES.IDLE);
+            this._playIdle(0.2);
+            return;
+        }
         const model = this.enemy.model;
         const jogClip = this.anims.jog ?? "Jog";
         const walkClip = this.anims.walk ?? "Walk";
@@ -456,9 +464,11 @@ export default class EnemyAI {
     /** AIGEN
      * prompt 1: after leashing, jog in a straight line back to spawnPos and heal; teleport home only when the player can't see it
      * prompt 2: walk home along the navmesh path; only reset to spawn when truly stuck, far away and out of view
+     * prompt 3: don't check for aggro while the player is dead
      */
     _updateReturnHome(dt, vel, dist, enemyPos, playerPos, player) {
-        if (this._tryAggro(dist, enemyPos, playerPos, player.model)) {
+        // playerPos is null while the player is dead
+        if (playerPos && this._tryAggro(dist, enemyPos, playerPos, player.model)) {
             this._applyPhysics(dt, vel);
             return;
         }
@@ -483,7 +493,7 @@ export default class EnemyAI {
      * prompt: check whether a position is inside the player camera's view, so a stuck enemy is never reset on screen
      */
     _isInView(position, player) {
-        const camera = player.controls?.cameraController?.camera?.root;
+        const camera = player?.controls?.cameraController?.camera?.root;
         if (!camera?.isCamera) return true;
         this._viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         this._frustum.setFromProjectionMatrix(this._viewMatrix);
@@ -563,12 +573,25 @@ export default class EnemyAI {
         }
 
         const playerAlive = player && player.state !== STATES.DEAD && player.model;
+        // AIMOD: after the player dies, engaged enemies walk home instead of freezing where they stand
         if (!playerAlive) {
-            this.aiState = AI_STATES.IDLE;
-            this.enemy.setState(STATES.IDLE);
-            this._playIdle(0.2);
-            this._rotateToward(this.facingYaw, dt, null, 0, 0);
-            this._applyPhysics(dt, vel);
+            if (this.aiState === AI_STATES.IDLE) {
+                this.enemy.setState(STATES.IDLE);
+                this._playIdle(0.2);
+                this._rotateToward(this.facingYaw, dt, null, 0, 0);
+                this._applyPhysics(dt, vel);
+                return;
+            }
+            if (this.aiState !== AI_STATES.RETURN_HOME) {
+                this._cancelAttack();
+                this.coordinator?.releaseToken(this.enemy, 0);
+                this.aiState = AI_STATES.RETURN_HOME;
+                this.navigator.reset();
+            }
+            const pos = model.getPosition();
+            const body = player?.model?.getPosition();
+            const bodyDist = body ? Math.hypot(body.x - pos.x, body.z - pos.z) : 0;
+            this._updateReturnHome(dt, vel, bodyDist, pos, null, player);
             return;
         }
 
@@ -991,8 +1014,14 @@ export default class EnemyAI {
             sepZ = sep.z;
         }
 
-        const totalX = velocity.x + this.knockback.x + sepX;
-        const totalZ = velocity.z + this.knockback.z + sepZ;
+        // AIGEN: own movement stops at edges; knockback doesn't, so the player can still knock enemies off
+        const wanted = { x: velocity.x + sepX, z: velocity.z + sepZ };
+        const own = limitToGround(model, wanted, dt);
+        this.edgeBlocked = own.x === 0 && own.z === 0 && Math.hypot(wanted.x, wanted.z) > 0.5;
+        const push = this.aiState === AI_STATES.CRITICAL_VICTIM ? null : getLedgePush(model, cc);
+
+        const totalX = own.x + this.knockback.x + (push?.x ?? 0) * 3;
+        const totalZ = own.z + this.knockback.z + (push?.z ?? 0) * 3;
         const decay = Math.exp(-6.0 * dt);
         this.knockback.multiplyScalar(decay);
 

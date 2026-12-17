@@ -17,6 +17,7 @@ import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
+import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
 
 // USER
 export const PLAYER_STATES = Object.freeze({
@@ -953,8 +954,8 @@ export default class Player extends Character {
 
         const cc = new CharacterController("PlayerCC")
             .setOffset(0.02)
-            .setMaxSlopeClimbAngle((45 * Math.PI) / 180)
-            .setMinSlopeSlideAngle((30 * Math.PI) / 180)
+            .setMaxSlopeClimbAngle(MAX_SLOPE_CLIMB_ANGLE) // AIGEN: steeper Forest ground is climbable
+            .setMinSlopeSlideAngle(MIN_SLOPE_SLIDE_ANGLE)
             .setAutoStep(0.4, 0.25, true)
             .setSnapToGround(0.35)
             .setApplyImpulsesToDynamicBodies(true);
