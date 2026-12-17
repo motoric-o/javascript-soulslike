@@ -12,7 +12,7 @@
 | 1 | Steep slopes, standing off ledges, enemies walking off edges, two small bugs | No | DONE |
 | 2 | Attack timing and a close-range hitbox, for the player and enemies | No | DONE |
 | 3 | Full-body blocking | No | DONE |
-| 4 | Punching with an empty hand | No | TODO |
+| 4 | Punching with an empty hand | No | DONE |
 | 5 | Two-handed stance | No | TODO |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase.
@@ -116,6 +116,7 @@ Don't add an "unstick" nudge for the last stuck spot. It was tested, and it lets
 
 ## Deviations
 
+- Phase 4: punches (including heavy) give no attack i-frames (user request).
 - Climb and slide limits are 65°/60°, not 55°/50°. The player was hard stuck at (46.2, -15.4, 38.6), a crease between 61° and 63° faces, which only frees at 64° or more. An offline reachability run at 65° showed no growth in the reachable bounds.
 - Greybox ground is now 64x64 and both knights spawn further from the Memory Echo (user request, for testing).
 
@@ -201,7 +202,7 @@ upper(t) = inverse(idleRoot * idleLower) * blockRoot(t) * blockLower(t) * blockU
 
 ## Phase 4: Punching
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `PlayerCombat.requestPunch`, `requestLightAttack`, `requestHeavyAttack`, `startStep` and the combo part of `update`, `PlayerControls.updateStates` and `tryLightAttack`, the `Punch_*` clips in `Player.registerFallbackAnimations`
 
 **What exists:** `requestPunch()` and temporary `Punch_Right` and `Punch_Left` clips are already there, but unfinished:
@@ -210,19 +211,19 @@ upper(t) = inverse(idleRoot * idleLower) * blockRoot(t) * blockLower(t) * blockU
 - Punches don't chain, and a heavy attack with an empty right hand does nothing.
 
 ### Task 4.1: Punch data
-- [ ] Create `Game/data/unarmed.js` with `right`, `left` and `heavy` attack steps. Move the numbers out of `requestPunch()`. `heavy` is a slower right punch: 1.8 × damage and poise damage, 18 stamina.
+- [x] Create `Game/data/unarmed.js` with `right`, `left` and `heavy` attack steps. Move the numbers out of `requestPunch()`. `heavy` is a slower right punch: 1.8 × damage and poise damage, 18 stamina.
 
 ### Task 4.2: Input rules
-- [ ] Light attack with an empty right hand: punch right. If the left hand is also empty, repeated presses alternate right and left.
-- [ ] Block button with an empty left hand, not two-handing: punch left. This also works with a weapon in the right hand.
-- [ ] Heavy attack with an empty right hand: heavy punch.
-- [ ] Add `tryPunch(hand)` in `PlayerControls`, next to `tryLightAttack()`, so every punch sets `ATTACK`, resets the act state and stops overlays.
-- [ ] Let punches use the existing buffer and combo windows. Remember what was buffered (light, heavy or left), so a buffered light after a left punch starts the sword combo if a sword is equipped.
-- [ ] Punches can't riposte or backstab.
+- [x] Light attack with an empty right hand: punch right. If the left hand is also empty, repeated presses alternate right and left.
+- [x] Block button with an empty left hand, not two-handing: punch left. This also works with a weapon in the right hand.
+- [x] Heavy attack with an empty right hand: heavy punch.
+- [x] Add `tryPunch(hand)` in `PlayerControls`, next to `tryLightAttack()`, so every punch sets `ATTACK`, resets the act state and stops overlays.
+- [x] Let punches use the existing buffer and combo windows. Remember what was buffered (light, heavy or left), so a buffered light after a left punch starts the sword combo if a sword is equipped.
+- [x] Punches can't riposte or backstab.
 
 ### Task 4.3: Temporary clips
-- [ ] When creating the temporary punch clips, fill in every missing bone from the first frame of `Idle`.
-- [ ] Keep the names `Punch_Right` and `Punch_Left`. Baked clips with those names in `Orin.glb` replace them without code changes, and then only the timings in `unarmed.js` need tuning.
+- [x] When creating the temporary punch clips, fill in every missing bone from the first frame of `Idle`.
+- [x] Keep the names `Punch_Right` and `Punch_Left`. Baked clips with those names in `Orin.glb` replace them without code changes, and then only the timings in `unarmed.js` need tuning.
 
 ### Checks
 1. Unequip both hands: light attacks alternate right and left, heavy is slower and stronger, and the block button punches left.
