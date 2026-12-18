@@ -38,7 +38,12 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
      */
     ai: {
         aggroRange: 13,
+        rearAggroRange: 6, // AIGEN: notices a player behind it only this close
+        sneakAggroRange: 2.5, // AIGEN: ...or this close while the player walks (holds Alt)
+        aggroHeight: 4, // AIGEN: ignores a player further above or below than this
         leashRange: 22.0,
+        leashHeight: 8, // AIGEN: gives up when the player is further above or below than this
+        patrolSpeed: 1.5, // AIGEN: walking speed along a patrol route
         attackRange: 2.6,
         strafeRange: 4.2,
         walkSpeed: 2.1,

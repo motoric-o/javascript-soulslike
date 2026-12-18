@@ -21,12 +21,18 @@ import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18 });
 
 export default class Enemy extends Character {
-    constructor(config, model, cc, spawnPos) {
+    /** AIMOD
+     * prompt: store the spawn options (facing, pack, patrol route) before the AI is created
+     */
+    constructor(config, model, cc, spawnPos, options = {}) {
         const normalized = createEnemyConfig(config);
         super(normalized.name, normalized.stats, model, cc);
         this.config = normalized;
         this.behavior = normalized.behavior;
         this.spawnPos = spawnPos.clone();
+        this.spawnYaw = options.yaw ?? 0; // AIGEN: facing at the post (0 faces +z)
+        this.pack = options.pack ?? null; // AIGEN: enemies sharing a pack name alert each other
+        this.patrol = Array.isArray(options.patrol) ? options.patrol : []; // AIGEN: [x, z] points walked back and forth from the post
         this.isDead = false;
         this.respawnTimer = 0;
         this.lastDamagedTime = -Infinity;
@@ -95,6 +101,9 @@ export default class Enemy extends Character {
         this.model.attachToBone(boneName, group);
     }
 
+    /** AIMOD
+     * prompt: a hit alerts the enemy's pack and makes an idle or returning enemy fight, even if the hit kills it
+     */
     takeDamage(amount, attacker, hitInfo = {}) {
         if (this.state === STATES.DEAD || this.isDead) return 0;
 
@@ -112,6 +121,8 @@ export default class Enemy extends Character {
             hitDirection: hitInfo.hitDirection ?? null,
             severity: hitInfo.severity ?? 1.0,
         });
+
+        if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
         if (this.health <= 0) {
             this.die(attacker);
@@ -183,6 +194,8 @@ export default class Enemy extends Character {
             hitDirection: hitInfo.hitDirection ?? null,
             severity: hitInfo.severity ?? 1.4,
         });
+
+        if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 
         if (hitInfo.knockback && hitInfo.hitDirection) {
             const push = new THREE.Vector3(hitInfo.hitDirection.x, 0, hitInfo.hitDirection.z);
@@ -375,7 +388,10 @@ export default class Enemy extends Character {
         this.ai.update(dt, player);
     }
 
-    static async spawn(scene, spawnPos, rawConfig) {
+    /** AIMOD
+     * prompt: spawn takes optional yaw, pack and patrol so teammates can place guards, patrols and groups
+     */
+    static async spawn(scene, spawnPos, rawConfig, options = {}) {
         const config = createEnemyConfig(rawConfig);
         const url = config.modelUrl;
         const height = config.height ?? 2.2;
@@ -438,7 +454,7 @@ export default class Enemy extends Character {
         const idleClip = config.animations?.idle ?? "Idle";
         if (model.hasAnimation(idleClip)) model.play(idleClip);
 
-        const enemy = new Enemy(config, model, cc, spawnPos);
+        const enemy = new Enemy(config, model, cc, spawnPos, options);
         model.lockHeightOffset = height * 0.62;
         model.getBone = model.getBone.bind(model);
 

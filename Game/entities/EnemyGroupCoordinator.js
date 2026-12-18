@@ -114,6 +114,21 @@ export default class EnemyGroupCoordinator {
         return false;
     }
 
+    /** AIGEN
+     * prompt: when one enemy notices the player or is hit, bring the rest of its pack a moment later
+     */
+    alertPack(source) {
+        const pack = source?.pack;
+        if (!pack) return;
+        for (const other of this.enemies) {
+            if (other === source || other.pack !== pack || other.isDead || other.state === STATES.DEAD || !other.ai) continue;
+            const aiState = other.ai.aiState;
+            if (aiState === AI_STATES.IDLE || aiState === AI_STATES.RETURN_HOME) {
+                other.ai.receiveAlert(0.2 + Math.random() * 0.5);
+            }
+        }
+    }
+
     canSwing(enemy) {
         return this.swingTimer <= 0 || this.lastSwinger === enemy;
     }

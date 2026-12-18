@@ -13,6 +13,8 @@ import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path followi
 import { getLedgePush, limitToGround } from "./groundChecks.js"; // AIGEN: ledge checks
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 
+const REAR_ANGLE = (100 * Math.PI) / 180; // AIGEN: a player more than this far from the facing direction is "behind"
+
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
     CHASE: "chase",
@@ -41,7 +43,15 @@ export default class EnemyAI {
 
         this.aiState = AI_STATES.IDLE;
         this.coordinator = null;
-        this.facingYaw = 0;
+        /** AIGEN
+         * prompt: guards face a set direction, patrols walk [post, ...points] back and forth, and the post leash can be set per enemy
+         */
+        this.idleYaw = enemy.spawnYaw ?? 0;
+        this.facingYaw = this.idleYaw;
+        enemy.model?.setRotation(0, this.idleYaw, 0);
+        const post = enemy.spawnPos;
+        this.route = [{ x: post.x, y: post.y, z: post.z }];
+        for (const point of enemy.patrol ?? []) this.route.push({ x: point[0], y: post.y, z: point[1] });
         this.leanPitch = 0;
         this.leanRoll = 0;
         this.headYawOffset = 0;
@@ -138,7 +148,7 @@ export default class EnemyAI {
     reset() {
         this.coordinator?.releaseToken(this.enemy, 0);
         this.aiState = AI_STATES.IDLE;
-        this.facingYaw = 0;
+        this.facingYaw = this.idleYaw; // AIMOD: face the set direction instead of +z
         this.leanPitch = 0;
         this.leanRoll = 0;
         this.headYawOffset = 0;
@@ -155,7 +165,7 @@ export default class EnemyAI {
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         this._setDebugBladeVisible(false);
-        this.enemy.model?.setRotation(0, 0, 0);
+        this.enemy.model?.setRotation(0, this.idleYaw, 0); // AIMOD: face the set direction instead of +z
         this._playIdle(0.1);
     }
 
@@ -261,6 +271,12 @@ export default class EnemyAI {
         this.moveVel.x = 0;
         this.moveVel.z = 0;
         this.navigator.reset();
+        // AIGEN: group alert and patrol route start fresh at the post
+        this.alertTimer = 0;
+        this.patrolIndex = 0;
+        this.patrolDir = 1;
+        this.patrolWalking = false;
+        this.patrolWait = 2 + Math.random() * 2;
     }
 
     _needsStaminaRecovery() {
@@ -467,32 +483,90 @@ export default class EnemyAI {
     /** AIGEN
      * prompt 1: share the IDLE aggro check so a returning enemy can re-engage with the same rules
      * prompt 2: rush the player on first sight with a charge that costs no stamina
+     * prompt 3: a guard notices a player behind it only up close (closer while walking), ignores other floors, and alerts its pack
      */
-    _tryAggro(dist, enemyPos, playerPos, playerModel) {
-        if (dist > this.aiCfg.aggroRange || !this._hasLineOfSight(enemyPos, playerPos, playerModel)) {
-            return false;
+    _tryAggro(dist, enemyPos, playerPos, playerModel, player) {
+        const cfg = this.aiCfg;
+        if (Math.abs(playerPos.y - enemyPos.y) > (cfg.aggroHeight ?? 4)) return false;
+
+        let range = cfg.aggroRange;
+        if (this.aiState === AI_STATES.IDLE) {
+            const toYaw = Math.atan2(playerPos.x - enemyPos.x, playerPos.z - enemyPos.z);
+            const off = Math.abs(Math.atan2(Math.sin(toYaw - this.facingYaw), Math.cos(toYaw - this.facingYaw)));
+            if (off > REAR_ANGLE) {
+                const limit = player?.state === STATES.WALK ? cfg.sneakAggroRange : cfg.rearAggroRange;
+                range = Math.min(range, limit ?? range);
+            }
         }
-        this.hasSight = true;
+        if (dist > range || !this._hasLineOfSight(enemyPos, playerPos, playerModel)) return false;
+
+        this._engage(true);
+        this.coordinator?.alertPack(this.enemy); // alerted members call _engage() directly, so they never alert others
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: start fighting, shared by sight, pack alerts and being hit; an alert has no sight yet, so it is checked next tick
+     */
+    _engage(seen = true) {
+        this.hasSight = seen;
+        if (!seen) this.sightTimer = 0;
         this.stance = "press";
         this.chargeTimer = this.aiCfg.chargeDuration;
+        this.alertTimer = 0;
         this.navigator.reset();
         this.aiState = this._hasAttackToken() && !this.winded ? AI_STATES.CHASE : AI_STATES.CIRCLE_WAIT;
+    }
+
+    /** AIGEN
+     * prompt: join a fight after a short delay when a pack member notices the player, without needing sight
+     */
+    receiveAlert(delay) {
+        if (this.alertTimer > 0) return;
+        if (this.aiState !== AI_STATES.IDLE && this.aiState !== AI_STATES.RETURN_HOME) return;
+        this.alertTimer = Math.max(0.01, delay);
+    }
+
+    /** AIGEN
+     * prompt: tick a pending pack alert in IDLE and RETURN_HOME; returns true when the enemy joined the fight
+     */
+    _tickAlert(dt, dist, enemyPos, playerPos) {
+        if (this.alertTimer <= 0) return false;
+        this.alertTimer -= dt;
+        if (this.alertTimer > 0) return false;
+        this.alertTimer = 0;
+        if (dist > this.aiCfg.leashRange - 2 || Math.abs(playerPos.y - enemyPos.y) > (this.aiCfg.leashHeight ?? 8)) return false;
+        this._engage(false);
         return true;
+    }
+
+    /** AIGEN
+     * prompt: being hit alerts the pack and makes an idle or returning enemy fight; a critical victim only alerts
+     */
+    onAttacked(alertOnly = false) {
+        const wasPassive = this.aiState === AI_STATES.IDLE || this.aiState === AI_STATES.RETURN_HOME;
+        this.coordinator?.alertPack(this.enemy);
+        if (wasPassive && !alertOnly && this.enemy.health > 0) this._engage(false);
     }
 
     /** AIGEN
      * prompt 1: after leashing, jog in a straight line back to spawnPos and heal; teleport home only when the player can't see it
      * prompt 2: walk home along the navmesh path; only reset to spawn when truly stuck, far away and out of view
      * prompt 3: don't check for aggro while the player is dead
+     * prompt 4: a pending pack alert also pulls a returning enemy back into the fight
      */
     _updateReturnHome(dt, vel, dist, enemyPos, playerPos, player) {
+        const home = this.enemy.spawnPos;
+
         // playerPos is null while the player is dead
-        if (playerPos && this._tryAggro(dist, enemyPos, playerPos, player.model)) {
+        if (
+            playerPos &&
+            (this._tickAlert(dt, dist, enemyPos, playerPos) || this._tryAggro(dist, enemyPos, playerPos, player.model, player))
+        ) {
             this._applyPhysics(dt, vel);
             return;
         }
 
-        const home = this.enemy.spawnPos;
         if (Math.hypot(home.x - enemyPos.x, home.z - enemyPos.z) <= 0.6 && Math.abs(home.y - enemyPos.y) < 2.5) {
             this._arriveHome();
             this._applyPhysics(dt, vel);
@@ -523,7 +597,7 @@ export default class EnemyAI {
     /** AIMOD
      * prompt: jog toward a target around walls using the navmesh, with smoothed velocity
      */
-    _walkTo(dt, vel, enemyPos, target, speed, faceYaw = null) {
+    _walkTo(dt, vel, enemyPos, target, speed, faceYaw = null, walking = false) {
         const nav = game?.Scene?.currentScene?.nav ?? null;
         const dir = this.navigator.steer(dt, enemyPos, target, speed, nav?.navigation ?? null, nav?.zoneFor(enemyPos) ?? null);
         const k = 1 - Math.exp(-10 * dt);
@@ -532,8 +606,66 @@ export default class EnemyAI {
         vel.x = this.moveVel.x;
         vel.z = this.moveVel.z;
         this._rotateToward(faceYaw ?? Math.atan2(dir.x, dir.z), dt, null, 0, 0);
-        this.enemy.setState(STATES.JOG);
-        this._playJog(0.18);
+        // AIMOD: patrols pass walking = true to use the Walk clip and WALK state instead of jogging
+        if (walking) {
+            this.enemy.setState(STATES.WALK);
+            this._playWalk(0.18);
+        } else {
+            this.enemy.setState(STATES.JOG);
+            this._playJog(0.18);
+        }
+    }
+
+    /** AIGEN
+     * prompt: walk the route [post, ...patrol] back and forth, waiting 2 to 4 s at each point, skipping a point when stuck
+     */
+    _updatePatrol(dt, vel, enemyPos) {
+        const route = this.route;
+        if (this.patrolWalking) {
+            const target = route[this.patrolIndex];
+            const reached = Math.hypot(target.x - enemyPos.x, target.z - enemyPos.z) <= 0.6 || this.navigator.stuckTime > 3;
+            if (!reached) {
+                this._walkTo(dt, vel, enemyPos, target, this.aiCfg.patrolSpeed ?? 1.5, null, true);
+                return;
+            }
+            this.patrolWalking = false;
+            this.patrolWait = 2 + Math.random() * 2;
+            this.navigator.reset();
+        }
+
+        // standing at a point: slow to a stop, face the set direction at the post, then pick the next point
+        const k = Math.exp(-10 * dt);
+        this.moveVel.x *= k;
+        this.moveVel.z *= k;
+        vel.x = this.moveVel.x;
+        vel.z = this.moveVel.z;
+        this.enemy.setState(STATES.IDLE);
+        this._playIdle(0.2);
+        this._rotateToward(this.patrolIndex === 0 ? this.idleYaw : this.facingYaw, dt, null, 0, 0);
+
+        this.patrolWait -= dt;
+        if (this.patrolWait > 0) return;
+        let next = this.patrolIndex + this.patrolDir;
+        if (next < 0 || next >= route.length) {
+            this.patrolDir = -this.patrolDir;
+            next = this.patrolIndex + this.patrolDir;
+        }
+        this.patrolIndex = next;
+        this.patrolWalking = true;
+        this.navigator.reset();
+    }
+
+    /** AIGEN
+     * prompt: idle guards face their set direction; guards with a route walk it instead
+     */
+    _idleOrPatrol(dt, vel, enemyPos) {
+        if (this.route.length > 1) {
+            this._updatePatrol(dt, vel, enemyPos);
+            return;
+        }
+        this.enemy.setState(STATES.IDLE);
+        this._playIdle(0.2);
+        this._rotateToward(this.idleYaw, dt, null, 0, 0);
     }
 
     /** AIGEN
@@ -595,9 +727,7 @@ export default class EnemyAI {
         // AIMOD: after the player dies, engaged enemies walk home instead of freezing where they stand
         if (!playerAlive) {
             if (this.aiState === AI_STATES.IDLE) {
-                this.enemy.setState(STATES.IDLE);
-                this._playIdle(0.2);
-                this._rotateToward(this.facingYaw, dt, null, 0, 0);
+                this._idleOrPatrol(dt, vel, model.getPosition()); // AIMOD: guards keep facing their post and patrols keep walking
                 this._applyPhysics(dt, vel);
                 return;
             }
@@ -645,14 +775,13 @@ export default class EnemyAI {
         }
 
         // AIMOD: leash now sends the enemy walking home (RETURN_HOME) instead of freezing in IDLE
-        if (
-            this.aiState !== AI_STATES.IDLE &&
-            this.aiState !== AI_STATES.RETURN_HOME &&
-            dist > this.aiCfg.leashRange
-        ) {
-            this.coordinator?.releaseToken(this.enemy, 0);
-            this.aiState = AI_STATES.RETURN_HOME;
-            this.navigator.reset();
+        // AIMOD: also give up when the player is on another floor
+        if (this.aiState !== AI_STATES.IDLE && this.aiState !== AI_STATES.RETURN_HOME) {
+            if (dist > this.aiCfg.leashRange || Math.abs(playerPos.y - enemyPos.y) > (this.aiCfg.leashHeight ?? 8)) {
+                this.coordinator?.releaseToken(this.enemy, 0);
+                this.aiState = AI_STATES.RETURN_HOME;
+                this.navigator.reset();
+            }
         }
 
         if (this.aiState === AI_STATES.RETURN_HOME) {
@@ -662,10 +791,8 @@ export default class EnemyAI {
 
         // IDLE -> aggro check
         if (this.aiState === AI_STATES.IDLE) {
-            if (!this._tryAggro(dist, enemyPos, playerPos, player.model)) {
-                this.enemy.setState(STATES.IDLE);
-                this._playIdle(0.2);
-                this._rotateToward(this.facingYaw, dt, null, 0, 0);
+            if (!this._tickAlert(dt, dist, enemyPos, playerPos) && !this._tryAggro(dist, enemyPos, playerPos, player.model, player)) {
+                this._idleOrPatrol(dt, vel, enemyPos); // AIMOD: face the set direction, or walk the patrol route
             }
             this._applyPhysics(dt, vel);
             return;
