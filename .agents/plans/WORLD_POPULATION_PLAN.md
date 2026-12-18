@@ -10,7 +10,7 @@
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Group alerts, guard facing, senses, patrols | No | DONE |
-| 2 | Greatsword elite, area difficulty, drop rates | No | TODO |
+| 2 | Greatsword elite, area difficulty, drop rates | No | IN REVIEW |
 | 3 | Shield guard elite | No | TODO |
 | 4 | Far enemies sleep, cheaper hit checks | No | PENDING (the user measures FPS first) |
 
@@ -117,14 +117,14 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 2: Greatsword elite and area difficulty
 
-**Status:** TODO
+**Status:** IN REVIEW
 **Also read:** `EnemyConfigSchema.js`, `movesets/sword_knight.js`, `hollow_knight.js`, `remnant_knight.js`, `Enemy._attachWeapon`, `Item._attachModel` and `stretchAlongY` in `Game/items/Item.js`, `iron_shortsword.js` and `knight_greatsword.js` (their `attachConfig` and `hitbox`), and in `EnemyAI.js`: `_startAttackMove`, `_updateAttack`, `_cancelAttack`, `_getWeaponHitbox` area around line 853 (`move.hitbox ?? this.config.weapon`)
 
 ### Task 2.0: Real sword models on enemies
-- [ ] `Enemy._attachWeapon()` already loads `wb.modelUrl`, but only with `offset / rotation / scale` and no blade stretch. Give the enemy `weapon` block an optional `attachConfig` in the player's shape (`{ bone, position, rotation, scale, stretch }`) and attach it through `model.attachToBone(bone, mesh, { position, rotation, scale })`, the same way `Item._attachModel()` does. Export `stretchAlongY` from `Item.js` and call it when `stretch` is set. Keep the old fields and the box blade as the fallback.
-- [ ] The `weapon` block's `bladeBase / bladeTip / radius` stay the enemy's hitbox (`EnemyAI` reads them). When a model is used, copy the matching item's `hitbox` values so the hitbox follows the visible blade.
-- [ ] Hollow Knight (`hollow_knight.js`, or a sword moveset copy if the moveset owns `weapon`): use `/models/Items/Straightsword/Sword543.glb` with `iron_shortsword.js`'s `attachConfig` (including its `stretch`) and its hitbox `(0, 0.18, -0.15)` to `(0, 0.18, -1.23)`, radius 0.11.
-- [ ] Remnant Knight keeps its box blade. `RemnantWeapon/Sword138.glb` has no fitting yet, and fitting it is the teammates' job.
+- [x] `Enemy._attachWeapon()` already loads `wb.modelUrl`, but only with `offset / rotation / scale` and no blade stretch. Give the enemy `weapon` block an optional `attachConfig` in the player's shape (`{ bone, position, rotation, scale, stretch }`) and attach it through `model.attachToBone(bone, mesh, { position, rotation, scale })`, the same way `Item._attachModel()` does. Export `stretchAlongY` from `Item.js` and call it when `stretch` is set. Keep the old fields and the box blade as the fallback.
+- [x] The `weapon` block's `bladeBase / bladeTip / radius` stay the enemy's hitbox (`EnemyAI` reads them). When a model is used, copy the matching item's `hitbox` values so the hitbox follows the visible blade.
+- [x] Hollow Knight (`hollow_knight.js`, or a sword moveset copy if the moveset owns `weapon`): use `/models/Items/Straightsword/Sword543.glb` with `iron_shortsword.js`'s `attachConfig` (including its `stretch`) and its hitbox `(0, 0.18, -0.15)` to `(0, 0.18, -1.23)`, radius 0.11.
+- [x] Remnant Knight keeps its box blade. `RemnantWeapon/Sword138.glb` has no fitting yet, and fitting it is the teammates' job.
 
 **Why:** the knights still hold grey boxes while the player has real models. The longer hitbox reaches about 0.3 m further than the old box blade, so the polish plan's close-range rule still applies.
 
@@ -133,11 +133,11 @@ None. If a task seems to need one, stop and ask.
 
 
 ### Task 2.1: Telegraph glow
-- [ ] New optional attack field `telegraph: boolean`. Add it to the mapping in `createEnemyConfig()`, next to `windup`.
-- [ ] In `_attachWeapon()`, keep the loaded weapon root on the enemy and clone its meshes' materials (see the gotcha). Add `setWeaponGlow(amount)`, which drives a red `emissive` on every mesh under that root, reading `mesh.material` each time. For `telegraph` moves, ramp it up until `activeStart` and turn it off at `activeEnd`. Always turn it off in `_cancelAttack()` and `reset()`.
+- [x] New optional attack field `telegraph: boolean`. Add it to the mapping in `createEnemyConfig()`, next to `windup`.
+- [x] In `_attachWeapon()`, keep the loaded weapon root on the enemy and clone its meshes' materials (see the gotcha). Add `setWeaponGlow(amount)`, which drives a red `emissive` on every mesh under that root, reading `mesh.material` each time. For `telegraph` moves, ramp it up until `activeStart` and turn it off at `activeEnd`. Always turn it off in `_cancelAttack()` and `reset()`.
 
 ### Task 2.2: Moveset and config
-- [ ] Create `movesets/greatsword_knight.js`, with the same animations as the sword moveset. Its `weapon` uses `/models/Items/Greatsword/Greatsword.glb` with `knight_greatsword.js`'s `attachConfig` (about 2.1 m long) and its hitbox `(0, 0.18, -0.13)` to `(0, 0.18, -1.82)`, radius 0.16. Use the existing `windup` field. Times are seconds from the start of the attack:
+- [x] Create `movesets/greatsword_knight.js`, with the same animations as the sword moveset. Its `weapon` uses `/models/Items/Greatsword/Greatsword.glb` with `knight_greatsword.js`'s `attachConfig` (about 2.1 m long) and its hitbox `(0, 0.18, -0.13)` to `(0, 0.18, -1.82)`, radius 0.16. Use the existing `windup` field. Times are seconds from the start of the attack:
 
 | Move | Clip | `windup` (clip to duration) | Active | Lunge start / length / speed | Ends | Damage / poise | Stamina | Range | Weight |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -147,13 +147,13 @@ None. If a task seems to need one, stop and ask.
 | `leap` | `SwordHeavy` | 0.53 to 0.80 | 0.83 to 1.08 | 0.76 / 0.38 / 12 | 1.90 | 52 / 48 | 44 | 3.4 to 6.0 | 0.35 |
 
   `sweep_1` checks its combo at 1.0 s. Only `sweep_1`, `overhead` and `leap` are openers.
-- [ ] Create `elite_greatsword.js`: Orin model, height 2.4, collider radius 0.48, a darker and slightly red tint, 850 HP, 170 stamina, 75 poise, 170 posture, `knockbackResistance: 0.5`, walk / chase / charge speed 1.8 / 3.9 / 4.8, `attackCooldown: 0.9`, 450 Memories, 2 guaranteed Memory Shards.
-- [ ] Create `Game/data/enemies/index.js` with `ENEMY_CONFIGS`, holding both knights and this elite. Spawn one elite in the greybox at `(-12, 0.2, -12)`, without a pack.
+- [x] Create `elite_greatsword.js`: Orin model, height 2.4, collider radius 0.48, a darker and slightly red tint, 850 HP, 170 stamina, 75 poise, 170 posture, `knockbackResistance: 0.5`, walk / chase / charge speed 1.8 / 3.9 / 4.8, `attackCooldown: 0.9`, 450 Memories, 2 guaranteed Memory Shards.
+- [x] Create `Game/data/enemies/index.js` with `ENEMY_CONFIGS`, holding both knights and this elite. Spawn one elite in the greybox at `(-12, 0.2, -12)`, without a pack.
 
 ### Task 2.3: Area difficulty and drops
-- [ ] Add `scaleEnemyConfig(config, { health, damage, memories })` to `EnemyConfigSchema.js`. It returns a new config with rounded `maxHealth`, attack `damage` and `memoriesReward`, and copies `stats` and `attacks` instead of editing them.
-- [ ] Export `AREA_SCALING` from `Game/data/enemies/index.js`, as `health / damage / memories`: `forest` `1 / 1 / 1`, `town` `1.2 / 1.15 / 1.3`, `lower` `1.45 / 1.3 / 1.7`. Nothing uses the last two until teammates place enemies there.
-- [ ] Lower the Memory Shard chance on both normal knights from 1.0 to 0.4. **Why:** a weapon needs 16 shards to reach +5, and the map has markers for 27 enemies. At 100%, one lap would max it out.
+- [x] Add `scaleEnemyConfig(config, { health, damage, memories })` to `EnemyConfigSchema.js`. It returns a new config with rounded `maxHealth`, attack `damage` and `memoriesReward`, and copies `stats` and `attacks` instead of editing them.
+- [x] Export `AREA_SCALING` from `Game/data/enemies/index.js`, as `health / damage / memories`: `forest` `1 / 1 / 1`, `town` `1.2 / 1.15 / 1.3`, `lower` `1.45 / 1.3 / 1.7`. Nothing uses the last two until teammates place enemies there.
+- [x] Lower the Memory Shard chance on both normal knights from 1.0 to 0.4. **Why:** a weapon needs 16 shards to reach +5, and the map has markers for 27 enemies. At 100%, one lap would max it out.
 
 ### Checks
 1. The elite's overhead glows and can't be parried, but can be rolled or blocked. Its other moves can be parried.
@@ -241,6 +241,9 @@ Sleeping is safe for physics: a `CharacterController` makes the body kinematic, 
 - **Phase 1, Task 1.2:** `_tryAggro()` takes the player as a 5th argument (for `player.state`). The rear check caps the range with `Math.min`, so a config with a smaller `aggroRange` is never widened.
 - **Phase 1, Task 1.1/1.5:** added `idleYaw` and `_idleOrPatrol()`. The idle branch now turns toward `idleYaw` (the spawn yaw) instead of the current facing, which is what lets a returning guard face its post again. The same helper runs while the player is dead, so patrols keep walking then.
 - **Phase 1, Task 1.3:** alerts and hits call `_engage(false)`, which sets `hasSight = false` and forces a sight check on the next tick, so a pack member that can't see the player doesn't run straight through a wall for the first 0.2 s.
+
+- **Phase 2, Task 2.2:** `elite_greatsword.js` sets `ai.attackRange: 3.3` (default 2.6) so the elite doesn't drop into strafing before its 3.3 m sweeps can swing. The greatsword weapon block lives in the moveset, the Hollow Knight's sword block in `hollow_knight.js`.
+- **Phase 2, Task 2.1:** the glow is only prepared (materials cloned) for enemies that have a `telegraph` move, so other enemies pay nothing. The ramp is `attackTimer / activeStart`.
 
 ## Risks
 
