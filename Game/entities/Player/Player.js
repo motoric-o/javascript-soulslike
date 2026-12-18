@@ -13,6 +13,7 @@ import Inventory from "../../items/Inventory.js";
 import ModelObject from "../../../Engine/GameObjects/3D/ModelObject.js";
 import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
 import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.js";
+import { registerShieldClips } from "../../combat/shieldClips.js"; // AIMOD: shared masked shield clips
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
@@ -300,25 +301,7 @@ export default class Player extends Character {
             });
         }
 
-        // Masked locomotion excluding only LeftArm for 1H shield blocking (keeps torso, head, right arm animated)
-        if (m.hasAnimation("Jog") && !m.hasAnimation("Jog_NoLeftArm")) {
-            m.createMaskedAnimation("Jog", "Jog_NoLeftArm", R15_MASKS.LEFT_ARM, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
-        if (m.hasAnimation("Walk") && !m.hasAnimation("Walk_NoLeftArm")) {
-            m.createMaskedAnimation("Walk", "Walk_NoLeftArm", R15_MASKS.LEFT_ARM, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
-        if (m.hasAnimation("Idle") && !m.hasAnimation("Idle_NoLeftArm")) {
-            m.createMaskedAnimation("Idle", "Idle_NoLeftArm", R15_MASKS.LEFT_ARM, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
+        registerShieldClips(m); // AIMOD: the masked shield-arm clips are shared with shield-carrying enemies
 
         // If a baked WeaponBlock clip exists, mask it to UPPER_BODY so lower-body locomotion stays animated
         if (m.hasAnimation("WeaponBlock") && !m.hasAnimation("WeaponBlock_Upper")) {
@@ -329,9 +312,15 @@ export default class Player extends Character {
             this._addWaistTurnToGuard(); // AIGEN: the clip's turn is in the waist, which the mask drops
         }
 
-        // If a baked ShieldBlock clip exists, mask it to LEFT_ARM so torso/right-arm/legs stay animated
-        if (m.hasAnimation("ShieldBlock") && !m.hasAnimation("Block_Upper")) {
-            m.createMaskedAnimation("ShieldBlock", "Block_Upper", R15_MASKS.LEFT_ARM, {
+        // AIMOD: mask baked SwordIdle and SwordIdle_2H to UPPER_BODY so walking/jogging keeps the weapon stance
+        if (m.hasAnimation("SwordIdle") && !m.hasAnimation("SwordIdle_Upper")) {
+            m.createMaskedAnimation("SwordIdle", "SwordIdle_Upper", R15_MASKS.UPPER_BODY, {
+                exclude: false,
+                includeDescendants: true,
+            });
+        }
+        if (m.hasAnimation("SwordIdle_2H") && !m.hasAnimation("SwordIdle_2H_Upper")) {
+            m.createMaskedAnimation("SwordIdle_2H", "SwordIdle_2H_Upper", R15_MASKS.UPPER_BODY, {
                 exclude: false,
                 includeDescendants: true,
             });

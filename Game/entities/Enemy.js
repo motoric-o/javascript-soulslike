@@ -14,6 +14,8 @@ import { createEnemyConfig } from "../data/enemies/EnemyConfigSchema.js";
 import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
+import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
+import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked shield-arm clips for guarding enemies
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 
@@ -21,12 +23,18 @@ import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18 });
 
 export default class Enemy extends Character {
-    constructor(config, model, cc, spawnPos) {
+    /** AIMOD
+     * prompt: store the spawn options (facing, pack, patrol route) before the AI is created
+     */
+    constructor(config, model, cc, spawnPos, options = {}) {
         const normalized = createEnemyConfig(config);
         super(normalized.name, normalized.stats, model, cc);
         this.config = normalized;
         this.behavior = normalized.behavior;
         this.spawnPos = spawnPos.clone();
+        this.spawnYaw = options.yaw ?? 0; // AIGEN: facing at the post (0 faces +z)
+        this.pack = options.pack ?? null; // AIGEN: enemies sharing a pack name alert each other
+        this.patrol = Array.isArray(options.patrol) ? options.patrol : []; // AIGEN: [x, z] points walked back and forth from the post
         this.isDead = false;
         this.respawnTimer = 0;
         this.lastDamagedTime = -Infinity;
@@ -42,8 +50,12 @@ export default class Enemy extends Character {
         this.ai = new EnemyAI(this, normalized);
 
         this._attachWeapon();
+        this._attachShield();
     }
 
+    /** AIMOD
+     * prompt: attach enemy weapon models the way the player's items are (attachConfig with blade stretch), and keep the weapon for the telegraph glow
+     */
     _attachWeapon() {
         const wb = this.config.weapon;
         if (!wb || !this.model) return;
@@ -52,10 +64,22 @@ export default class Enemy extends Character {
         if (wb.modelUrl) {
             game.Assets.instantiate(wb.modelUrl).then((meshRoot) => {
                 if (!meshRoot || !this.model) return;
-                if (wb.scale) meshRoot.scale.setScalar(wb.scale);
-                if (Array.isArray(wb.offset)) meshRoot.position.set(...wb.offset);
-                if (Array.isArray(wb.rotation)) meshRoot.rotation.set(...wb.rotation);
-                this.model.attachToBone(boneName, meshRoot);
+                const cfg = wb.attachConfig;
+                if (cfg) {
+                    if (cfg.stretch) stretchAlongY(meshRoot, cfg.stretch);
+                    this._prepareWeaponGlow(meshRoot);
+                    this.model.attachToBone(cfg.bone ?? boneName, meshRoot, {
+                        position: cfg.position ?? [0, 0, 0],
+                        rotation: cfg.rotation ?? [0, 0, 0],
+                        scale: cfg.scale ?? 1,
+                    });
+                } else {
+                    if (wb.scale) meshRoot.scale.setScalar(wb.scale);
+                    if (Array.isArray(wb.offset)) meshRoot.position.set(...wb.offset);
+                    if (Array.isArray(wb.rotation)) meshRoot.rotation.set(...wb.rotation);
+                    this._prepareWeaponGlow(meshRoot);
+                    this.model.attachToBone(boneName, meshRoot);
+                }
             }).catch((err) => {
                 console.warn(`[Enemy] Failed to load weapon model ${wb.modelUrl}:`, err);
             });
@@ -92,11 +116,101 @@ export default class Enemy extends Character {
         guard.quaternion.copy(quat);
 
         group.add(blade, guard);
+        this._prepareWeaponGlow(group);
         this.model.attachToBone(boneName, group);
     }
 
+    /** AIGEN
+     * prompt: hold a shield in the left hand for configs with a shield field, attached like the weapon (not as an EquipableItem, which tracks one owner)
+     */
+    _attachShield() {
+        const sh = this.config.shield;
+        if (!sh?.modelUrl || !this.model) return;
+        game.Assets.instantiate(sh.modelUrl).then((meshRoot) => {
+            if (!meshRoot || !this.model) return;
+            const cfg = sh.attachConfig ?? {};
+            this.model.attachToBone(cfg.bone ?? "LeftHand", meshRoot, {
+                position: cfg.position ?? [0, 0, 0],
+                rotation: cfg.rotation ?? [0, 0, 0],
+                scale: cfg.scale ?? 1,
+            });
+        }).catch((err) => {
+            console.warn(`[Enemy] Failed to load shield model ${sh.modelUrl}:`, err);
+        });
+    }
+
+    /** AIGEN
+     * prompt: is this attacker inside the guard's frontal arc (dot product of facing and the direction to the attacker)
+     */
+    _isInGuardArc(attacker) {
+        if (!attacker?.model || !this.model) return false;
+        const pos = this.model.getPosition();
+        const aPos = attacker.model.getPosition();
+        const dx = aPos.x - pos.x;
+        const dz = aPos.z - pos.z;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.001) return true;
+        const yaw = this.ai.facingYaw;
+        return (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / len >= (this.config.guard?.arc ?? 0.35);
+    }
+
+    /** AIGEN
+     * prompt: absorb a frontal hit with the shield: no damage, no poise stagger, only posture drain; at 0 posture the guard breaks into the riposte stun
+     */
+    _blockHit(attacker, hitInfo) {
+        const guard = this.config.guard;
+        this.lastDamagedTime = performance.now() * 0.001;
+        this.posture = Math.max(0, this.posture - (hitInfo.poiseDamage ?? 0) * (guard.postureMultiplier ?? 0.9));
+        this.postureRegenDelay = this.stats.postureRegenDelay ?? 3.5;
+        this.hurtAnimator.triggerHit({ region: "leftArm", hitDirection: hitInfo.hitDirection ?? null, severity: 0.5 });
+        game.hitstopTimer = 0.035;
+
+        if (this.posture <= 0) {
+            this.poise = this.stats.maxPoise ?? 30;
+            this.ai._setGuardUp(false);
+            this.ai.triggerStunned(this.behavior.stunnedDuration ?? 2.3);
+        } else {
+            this.ai.onBlocked();
+        }
+        this.ai.onAttacked(false);
+        return 0;
+    }
+
+    /** AIGEN
+     * prompt: remember the weapon's meshes and clone their materials (instances of a loaded model share them), so only this enemy's weapon glows
+     */
+    _prepareWeaponGlow(weaponRoot) {
+        if (!this.config.attacks?.some((move) => move.telegraph)) return;
+        this._weaponMeshes = [];
+        weaponRoot.traverse((child) => {
+            if (!child.isMesh || !child.material) return;
+            child.material = Array.isArray(child.material)
+                ? child.material.map((m) => m.clone())
+                : child.material.clone();
+            this._weaponMeshes.push(child);
+        });
+    }
+
+    /** AIGEN
+     * prompt: drive a red emissive glow on the weapon for telegraphed attacks (0 = off); reads mesh.material each time because the death fade replaces materials
+     */
+    setWeaponGlow(amount) {
+        if (!this._weaponMeshes || amount === this._weaponGlow) return;
+        this._weaponGlow = amount;
+        for (const mesh of this._weaponMeshes) {
+            const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const material of list) material.emissive?.setRGB(0.95 * amount, 0.08 * amount, 0.03 * amount);
+        }
+    }
+
+    /** AIMOD
+     * prompt: a hit alerts the enemy's pack and makes an idle or returning enemy fight, even if the hit kills it
+     */
     takeDamage(amount, attacker, hitInfo = {}) {
         if (this.state === STATES.DEAD || this.isDead) return 0;
+
+        // AIGEN: a raised shield blocks hits from the front; hits from behind, criticals and hits with the guard down go through
+        if (this.ai.guardUp && this._isInGuardArc(attacker)) return this._blockHit(attacker, hitInfo);
 
         const counterMult = this.state === STATES.STUNNED
             ? (this.behavior.counterDamageMultiplier ?? 1.35)
@@ -112,6 +226,8 @@ export default class Enemy extends Character {
             hitDirection: hitInfo.hitDirection ?? null,
             severity: hitInfo.severity ?? 1.0,
         });
+
+        if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
         if (this.health <= 0) {
             this.die(attacker);
@@ -183,6 +299,8 @@ export default class Enemy extends Character {
             hitDirection: hitInfo.hitDirection ?? null,
             severity: hitInfo.severity ?? 1.4,
         });
+
+        if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 
         if (hitInfo.knockback && hitInfo.hitDirection) {
             const push = new THREE.Vector3(hitInfo.hitDirection.x, 0, hitInfo.hitDirection.z);
@@ -375,7 +493,10 @@ export default class Enemy extends Character {
         this.ai.update(dt, player);
     }
 
-    static async spawn(scene, spawnPos, rawConfig) {
+    /** AIMOD
+     * prompt: spawn takes optional yaw, pack and patrol so teammates can place guards, patrols and groups
+     */
+    static async spawn(scene, spawnPos, rawConfig, options = {}) {
         const config = createEnemyConfig(rawConfig);
         const url = config.modelUrl;
         const height = config.height ?? 2.2;
@@ -423,6 +544,7 @@ export default class Enemy extends Character {
             offset: { x: 0, y: height / 2, z: 0 },
         });
         model.setAnimations(await game.Assets.getAnimations(url));
+        if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper
 
         const cc = new CharacterController(`${config.id}_CC`)
             .setOffset(0.02)
@@ -438,7 +560,7 @@ export default class Enemy extends Character {
         const idleClip = config.animations?.idle ?? "Idle";
         if (model.hasAnimation(idleClip)) model.play(idleClip);
 
-        const enemy = new Enemy(config, model, cc, spawnPos);
+        const enemy = new Enemy(config, model, cc, spawnPos, options);
         model.lockHeightOffset = height * 0.62;
         model.getBone = model.getBone.bind(model);
 

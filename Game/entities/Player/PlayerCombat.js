@@ -99,7 +99,8 @@ export default class PlayerCombat {
             return false;
         }
         const weapon = this.getRightWeapon();
-        if (!weapon || !Array.isArray(weapon.combo) || weapon.combo.length === 0) {
+        const combo = weapon?.getCombo?.(this.player.isTwoHanding) ?? weapon?.combo;
+        if (!weapon || !Array.isArray(combo) || combo.length === 0) {
             return this._requestUnarmed("light"); // AIMOD: empty right hand punches
         }
 
@@ -113,7 +114,7 @@ export default class PlayerCombat {
         if (this.isAttacking) return this._bufferInput("light");
 
         this.comboIndex = 0;
-        const step = weapon.getComboStep(this.comboIndex);
+        const step = weapon.getComboStep(this.comboIndex, this.player.isTwoHanding);
         return this.startStep(step, false);
     }
 
@@ -128,11 +129,12 @@ export default class PlayerCombat {
         }
         const weapon = this.getRightWeapon();
         if (!weapon) return this._requestUnarmed("heavy"); // AIGEN: heavy punch
-        if (!weapon.heavyAttack) return false;
+        const heavy = weapon.getHeavyAttack?.(this.player.isTwoHanding) ?? weapon.heavyAttack;
+        if (!heavy) return false;
 
         if (this.isAttacking) return this._bufferInput("heavy");
 
-        return this.startStep(weapon.heavyAttack, true);
+        return this.startStep(heavy, true);
     }
 
     findCriticalTarget() {
@@ -411,6 +413,7 @@ export default class PlayerCombat {
         const token = ++this._attackToken;
         const model = this.player.model;
         if (model && stepData.clip && model.hasAnimation?.(stepData.clip)) {
+            model.stopAllOverlays(0.06); // AIMOD: clear any upper-body idle/guard overlay before full-body attack
             model.playOnce(stepData.clip, stepData.fadeIn ?? 0.12, () => {
                 if (this._attackToken === token && this.isAttacking) {
                     this.endAttack();
@@ -652,22 +655,24 @@ export default class PlayerCombat {
             this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
 
             const weapon = this.getRightWeapon();
+            const heavy = weapon?.getHeavyAttack?.(this.player.isTwoHanding) ?? weapon?.heavyAttack;
+            const combo = weapon?.getCombo?.(this.player.isTwoHanding) ?? weapon?.combo;
             if (input === "left" || !weapon) {
                 // AIGEN: buffered punches
                 const leftBusy = input === "left" && (this.player.isTwoHanding || this.getLeftShield());
                 if (!leftBusy && this._startUnarmed(input)) {
                     return vel;
                 }
-            } else if (input === "heavy" && weapon.heavyAttack) {
-                if (this.startStep(weapon.heavyAttack, true)) {
+            } else if (input === "heavy" && heavy) {
+                if (this.startStep(heavy, true)) {
                     return vel;
                 }
-            } else if (Array.isArray(weapon.combo) && weapon.combo.length > 0) {
-                // AIMOD: a light attack buffered during a punch or bash starts the sword combo from the beginning
+            } else if (Array.isArray(combo) && combo.length > 0) {
+                // AIMOD: a light attack buffered during a punch or bash starts the sword combo from the beginning (1H or 2H)
                 const nextIndex = !step.punch && !step.bash && this.stateTimer <= comboWindowEnd
-                    ? (this.comboIndex + 1) % weapon.combo.length
+                    ? (this.comboIndex + 1) % combo.length
                     : 0;
-                const nextStep = weapon.getComboStep(nextIndex);
+                const nextStep = weapon.getComboStep(nextIndex, this.player.isTwoHanding);
                 if (this.startStep(nextStep, false)) {
                     this.comboIndex = nextIndex;
                     return vel;

@@ -1,0 +1,25 @@
+/** AIGEN
+ * prompt: list every enemy type by id and the per-area stat multipliers, so teammates can place enemies without touching AI code
+ * Usage: Enemy.spawn(scene, pos, ENEMY_CONFIGS.elite_greatsword, { yaw, pack, patrol })
+ *        Enemy.spawn(scene, pos, scaleEnemyConfig(ENEMY_CONFIGS.hollow_knight, AREA_SCALING.town))
+ */
+import hollowKnight from "./hollow_knight.js";
+import remnantKnight from "./remnant_knight.js";
+import eliteGreatsword from "./elite_greatsword.js";
+import eliteShield from "./elite_shield.js";
+
+export const ENEMY_CONFIGS = Object.freeze({
+    hollow_knight: hollowKnight,
+    remnant_knight: remnantKnight,
+    elite_greatsword: eliteGreatsword,
+    elite_shield: eliteShield,
+});
+
+// health / damage / memories multipliers. Nothing uses town or lower until teammates place enemies there.
+export const AREA_SCALING = Object.freeze({
+    forest: Object.freeze({ health: 1, damage: 1, memories: 1 }),
+    town: Object.freeze({ health: 1.2, damage: 1.15, memories: 1.3 }),
+    lower: Object.freeze({ health: 1.45, damage: 1.3, memories: 1.7 }),
+});
+
+export { scaleEnemyConfig } from "./EnemyConfigSchema.js";

@@ -38,7 +38,12 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
      */
     ai: {
         aggroRange: 13,
+        rearAggroRange: 6, // AIGEN: notices a player behind it only this close
+        sneakAggroRange: 2.5, // AIGEN: ...or this close while the player walks (holds Alt)
+        aggroHeight: 4, // AIGEN: ignores a player further above or below than this
         leashRange: 22.0,
+        leashHeight: 8, // AIGEN: gives up when the player is further above or below than this
+        patrolSpeed: 1.5, // AIGEN: walking speed along a patrol route
         attackRange: 2.6,
         strafeRange: 4.2,
         walkSpeed: 2.1,
@@ -176,6 +181,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         activeStart: move.activeStart ?? 0.34,
         activeEnd: move.activeEnd ?? 0.60,
         windup: move.windup ? { ...move.windup } : null, // AIGEN: slowed start of the clip
+        telegraph: move.telegraph ?? false, // AIGEN: the weapon glows red until the active frames
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
         fadeIn: move.fadeIn ?? 0.14,
         severity: move.severity ?? 1.0,
@@ -195,5 +201,20 @@ export function createEnemyConfig(data = {}, moveset = null) {
         drops: Array.isArray(data.drops) ? data.drops : (Array.isArray(ms.drops) ? ms.drops : []),
         attacks,
         __normalized: true,
+    };
+}
+
+/** AIGEN
+ * prompt: make a tougher or weaker copy of a normalized enemy config for an area, without editing the shared original
+ * @param {object} config A normalized enemy config
+ * @param {{health?: number, damage?: number, memories?: number}} scale Multipliers (default 1)
+ */
+export function scaleEnemyConfig(config, { health = 1, damage = 1, memories = 1 } = {}) {
+    const normalized = createEnemyConfig(config);
+    return {
+        ...normalized,
+        stats: { ...normalized.stats, maxHealth: Math.round(normalized.stats.maxHealth * health) },
+        attacks: normalized.attacks.map((move) => ({ ...move, damage: Math.round(move.damage * damage) })),
+        memoriesReward: Math.round(normalized.memoriesReward * memories),
     };
 }

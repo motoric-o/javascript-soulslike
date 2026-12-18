@@ -5,7 +5,7 @@
  * (The Remnant-model variant lives in remnant_knight.js)
  */
 import { createEnemyConfig } from "./EnemyConfigSchema.js";
-import SWORD_KNIGHT_MOVESET from "./movesets/sword_knight.js";
+import SWORD_KNIGHT_MOVESET, { STRAIGHT_SWORD_WEAPON } from "./movesets/sword_knight.js";
 
 export default createEnemyConfig({
     id: "hollow_knight",
@@ -26,10 +26,15 @@ export default createEnemyConfig({
         poiseRegenDelay: 2.5,
     },
 
+    /** AIMOD
+     * prompt: give the Hollow Knight the straight sword model in its fist, with the item's attach fit and hitbox
+     */
+    weapon: STRAIGHT_SWORD_WEAPON,
+
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 150,
-    drops: [{ itemId: "memory_shard", qty: 1, chance: 1.0 }],
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.4 }], // AIMOD: a weapon needs 16 shards for +5, so not every enemy drops one,
     respawnDelay: 0,
 
     // AIGEN: AI tuning now comes from DEFAULT_ENEMY_CONFIG

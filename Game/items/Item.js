@@ -9,7 +9,8 @@ import { game } from "../scripts/Game.js";
  * Scales everything above `from` (model units, along +Y) by `by`. Geometry is cloned first
  * because instances of a loaded model share it.
  */
-function stretchAlongY(model, { from, by }) {
+// AIMOD: exported so enemy weapons can use the same blade stretch as the player's
+export function stretchAlongY(model, { from, by }) {
     model.updateMatrixWorld(true);
     model.traverse((mesh) => {
         if (!mesh.isMesh) return;
