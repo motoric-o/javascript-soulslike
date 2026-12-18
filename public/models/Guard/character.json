@@ -1,0 +1,10 @@
+{
+  "name": "Guard",
+  "base": "Guard-rig.fbx",
+  "clips": {
+    "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" }
+  },
+  "height": 1.8,
+  "idle": null,
+  "alpha": "opaque"
+}
