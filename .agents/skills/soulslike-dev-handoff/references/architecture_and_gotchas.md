@@ -68,7 +68,7 @@ Read this before modifying rendering, animations, camera collision, input contex
 - `Game/combat/closeRange.js` adds a point-blank hit volume so attacks don't pass through a target that is touching the attacker.
 - Ledge checks live in `Game/entities/groundChecks.js`: `getLedgePush` slides the player off an edge, `limitToGround` stops enemies walking off. The player climbs up to 65 degrees and slides above 60.
 - Walking while a menu is open is intentional. Menus only block actions.
-- Two-handing has no dedicated stance yet. An arm-IK version was tried and dropped; it is to be animated instead.
+- Two-handing uses dedicated baked Blender clips in `Straightsword.fbx`: `SwordIdle` (1H idle), `SwordIdle_2H` (2H idle, masked to `SwordIdle_2H_Upper` in `Player.js` for 2H walk/jog over `Walk_Lower`/`Jog_Lower`), `WeaponBlock` / `WeaponBlock_Upper`, and `SwordSeq1_2H` / `SwordSeq2_2H` / `SwordHeavy_2H` selected via `EquipableItem.getCombo(isTwoHanding)` / `getHeavyAttack(isTwoHanding)` / `getIdleClip(isTwoHanding)`. `updateSwordCarryPose()` skips procedural right-arm twisting whenever an `"upper"` overlay is active so 2H carry/guard/heal hand alignment stays intact.
 
 ---
 

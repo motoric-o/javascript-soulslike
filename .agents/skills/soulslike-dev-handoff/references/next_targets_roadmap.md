@@ -67,7 +67,7 @@ Enemies path on both navmeshes through `EnemyNavigator.js`. Still open: enemy sp
 - **Save / Load System:** Wire `Engine/Core/SaveManager.js` to persist full player progress (levels, `memories`, `releasedSouls`, `inventory.toJSON()`, activated `MEMORY_ECHO_DESTINATIONS`, defeated bosses, opened gates/levers, collected pickups).
 - **Audio (SFX & BGM):** Wire `Engine/Core/AudioManager.js` for footsteps, weapon swings, hit impacts, parry clang, shield block thud, guard break, Memory Echo chime, UI navigation, and area/boss BGM.
 - **Remaining Blender Animations (`public/models/Orin/character.json`):**
-  - Currently baked: `Idle`, `Walk`, `Jog`, `Sprint`, `Roll`, `SwordSeq1`, `SwordSeq2`, `WeaponBlock`, `SwordHeavy`, `Riposte`, `ShieldBlock`, `ShieldBash`, `Parry`.
-  - Still using procedural fallbacks in `Player.js`: `Heal`, `Punch_Right`, `Punch_Left`, `SprintPivot`, `TwoHand_Idle`/`TwoHand_Walk`/`TwoHand_Jog` (no code hook yet), `Stagger`, `Stunned`, `Death` (plus optional `Backstab` if distinct from `Riposte`).
+  - Currently baked: `Idle`, `Walk`, `Jog`, `Sprint`, `Fall`, `Land`, `SprintPivot`, `Roll`, `Backstep`, `Stagger`, `GuardBreak`, `Death`, `Heal`, `CriticalVictim`, `BackstabVictim`, `SwordSeq1`, `SwordSeq2`, `SwordSeq1_2H`, `SwordSeq2_2H`, `WeaponBlock`, `SwordHeavy`, `SwordHeavy_2H`, `SwordIdle`, `SwordIdle_2H`, `Riposte`, `ShieldBlock`, `ShieldBash`, `Parry`.
+  - Still using procedural fallbacks or shared clips in `Player.js`: `Punch_Right`, `Punch_Left`, dedicated `Greatsword` moveset (currently shares straight sword 1H/2H clips with slower windup), optional `Backstab` if distinct from `Riposte`.
   - Note: `Pray` and `Rest_Down`/`Rest_Loop`/`Rest_Up` procedural clips were already approved by the user.
 - **3D Models:** Replace procedural placeholder sword/shield meshes in `EquipableItem.js` and `Enemy.js`, and replace bronze `Orin.glb` placeholder for `BlacksmithNPC` / `NPC_SPIRIT_LEVELUP` when final models are ready.
