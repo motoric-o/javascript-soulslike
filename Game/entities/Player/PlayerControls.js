@@ -935,14 +935,10 @@ export default class PlayerControls {
         const weaponCarryOverlay = !blocking && !healing && movingSlow && weaponIdleUpper && m.hasAnimation(weaponIdleUpper) ? weaponIdleUpper : null;
         const useLower = ((blocking && this.player.isTwoHanding) || healing || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
         const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
-        const fromAttack = m.currentAnimation === "SwordSeq1"
-            || m.currentAnimation === "SwordSeq2"
-            || m.currentAnimation === "SwordSeq1_2H"
-            || m.currentAnimation === "SwordSeq2_2H"
-            || m.currentAnimation === "SwordHeavy"
-            || m.currentAnimation === "SwordHeavy_2H"
+        // AIMOD: the greatsword clips share the straight sword's recovery fade
+        const fromAttack = /^(Sword|Greatsword)(Seq[12]|Heavy)(_2H)?$/.test(m.currentAnimation ?? "")
             || m.currentAnimation === "HeavyAttack"
-            || m.currentAnimation === "ShieldBash"; // AIMOD: include 2H straight sword clips in attack recovery fade
+            || m.currentAnimation === "ShieldBash";
         const fromRecovery = this._recoveryBlendTimer > 0 || m.currentAnimation === "Roll" || m.currentAnimation === "Backstep" || m.currentAnimation === "SprintPivot" || fromAttack;
         const recoveryFade = m.currentAnimation === "Backstep"
             ? (this.config.backstep?.recoveryFade ?? 0.18)

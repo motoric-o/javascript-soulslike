@@ -312,18 +312,16 @@ export default class Player extends Character {
             this._addWaistTurnToGuard(); // AIGEN: the clip's turn is in the waist, which the mask drops
         }
 
-        // AIMOD: mask baked SwordIdle and SwordIdle_2H to UPPER_BODY so walking/jogging keeps the weapon stance
-        if (m.hasAnimation("SwordIdle") && !m.hasAnimation("SwordIdle_Upper")) {
-            m.createMaskedAnimation("SwordIdle", "SwordIdle_Upper", R15_MASKS.UPPER_BODY, {
-                exclude: false,
-                includeDescendants: true,
-            });
-        }
-        if (m.hasAnimation("SwordIdle_2H") && !m.hasAnimation("SwordIdle_2H_Upper")) {
-            m.createMaskedAnimation("SwordIdle_2H", "SwordIdle_2H_Upper", R15_MASKS.UPPER_BODY, {
-                exclude: false,
-                includeDescendants: true,
-            });
+        /** AIMOD
+         * prompt: mask the greatsword idle clips to UPPER_BODY like the straight sword ones so walking/jogging keeps the weapon stance
+         */
+        for (const idleName of ["SwordIdle", "SwordIdle_2H", "GreatswordIdle", "GreatswordIdle_2H"]) {
+            if (m.hasAnimation(idleName) && !m.hasAnimation(`${idleName}_Upper`)) {
+                m.createMaskedAnimation(idleName, `${idleName}_Upper`, R15_MASKS.UPPER_BODY, {
+                    exclude: false,
+                    includeDescendants: true,
+                });
+            }
         }
 
         // AIGEN: mask baked Heal clip to UPPER_BODY so lower-body locomotion stays animated while drinking
