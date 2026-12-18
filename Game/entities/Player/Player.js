@@ -329,6 +329,20 @@ export default class Player extends Character {
             this._addWaistTurnToGuard(); // AIGEN: the clip's turn is in the waist, which the mask drops
         }
 
+        // AIMOD: mask baked SwordIdle and SwordIdle_2H to UPPER_BODY so walking/jogging keeps the weapon stance
+        if (m.hasAnimation("SwordIdle") && !m.hasAnimation("SwordIdle_Upper")) {
+            m.createMaskedAnimation("SwordIdle", "SwordIdle_Upper", R15_MASKS.UPPER_BODY, {
+                exclude: false,
+                includeDescendants: true,
+            });
+        }
+        if (m.hasAnimation("SwordIdle_2H") && !m.hasAnimation("SwordIdle_2H_Upper")) {
+            m.createMaskedAnimation("SwordIdle_2H", "SwordIdle_2H_Upper", R15_MASKS.UPPER_BODY, {
+                exclude: false,
+                includeDescendants: true,
+            });
+        }
+
         // If a baked ShieldBlock clip exists, mask it to LEFT_ARM so torso/right-arm/legs stay animated
         if (m.hasAnimation("ShieldBlock") && !m.hasAnimation("Block_Upper")) {
             m.createMaskedAnimation("ShieldBlock", "Block_Upper", R15_MASKS.LEFT_ARM, {

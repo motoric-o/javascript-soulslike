@@ -28,15 +28,41 @@ export default class EquipableItem extends Item {
         this.hitbox = data.hitbox ?? null;
         this.parry = data.parry ?? null;
         this.bash = data.bash ?? null; // AIMOD: shield bash attack step, used instead of a parry
-        /** AIMOD: weapon-driven combo & heavy attack data */
+        /** AIMOD
+         * prompt: support 2-handed combo, heavy attack, and 1H/2H weapon idle clips
+         */
         this.combo = data.combo ?? null;
         this.heavyAttack = data.heavyAttack ?? null;
+        this.twoHandCombo = data.twoHandCombo ?? null;
+        this.twoHandHeavyAttack = data.twoHandHeavyAttack ?? null;
+        this.idleClip = data.idleClip ?? null;
+        this.twoHandIdleClip = data.twoHandIdleClip ?? null;
     }
 
-    /** AIGEN: return combo step by index (wraps around) */
-    getComboStep(index) {
-        if (!Array.isArray(this.combo) || this.combo.length === 0) return null;
-        return this.combo[index % this.combo.length];
+    /** AIMOD
+     * prompt: return active 1H or 2H combo list, combo step, heavy attack, and idle clip
+     */
+    getCombo(isTwoHanding = false) {
+        if (isTwoHanding && Array.isArray(this.twoHandCombo) && this.twoHandCombo.length > 0) {
+            return this.twoHandCombo;
+        }
+        return Array.isArray(this.combo) && this.combo.length > 0 ? this.combo : null;
+    }
+
+    getComboStep(index, isTwoHanding = false) {
+        const list = this.getCombo(isTwoHanding);
+        if (!list) return null;
+        return list[index % list.length];
+    }
+
+    getHeavyAttack(isTwoHanding = false) {
+        if (isTwoHanding && this.twoHandHeavyAttack) return this.twoHandHeavyAttack;
+        return this.heavyAttack ?? null;
+    }
+
+    getIdleClip(isTwoHanding = false) {
+        if (isTwoHanding) return this.twoHandIdleClip ?? this.idleClip ?? null;
+        return this.idleClip ?? null;
     }
 
     isEquipable() {

@@ -924,12 +924,25 @@ export default class PlayerControls {
             this._sprintPivotPlaying = false;
         }
 
+        const weapon = this.combat?.getRightWeapon?.() ?? this.player.inventory?.getEquipped?.("rightHand");
+        const weaponIdleClip = weapon?.getIdleClip?.(this.player.isTwoHanding) ?? null;
+        const weaponIdleUpper = weaponIdleClip ? `${weaponIdleClip}_Upper` : null;
         const blocking = this.player.actState === ACT_STATES.BLOCK;
         const shieldBlocking = blocking && !this.player.isTwoHanding;
         const healing = this.player.actState === ACT_STATES.HEALING;
-        const useLower = ((blocking && this.player.isTwoHanding) || healing) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        const movingSlow = this.player.state === STATES.WALK || this.player.state === STATES.JOG;
+        // AIMOD: keep 1H and 2H weapon idle stances overlaid on upper body while walking or jogging
+        const weaponCarryOverlay = !blocking && !healing && movingSlow && weaponIdleUpper && m.hasAnimation(weaponIdleUpper) ? weaponIdleUpper : null;
+        const useLower = ((blocking && this.player.isTwoHanding) || healing || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
         const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
-        const fromAttack = m.currentAnimation === "SwordSeq1" || m.currentAnimation === "SwordSeq2" || m.currentAnimation === "SwordHeavy" || m.currentAnimation === "HeavyAttack" || m.currentAnimation === "ShieldBash"; // AIMOD: bash blends out like a swing
+        const fromAttack = m.currentAnimation === "SwordSeq1"
+            || m.currentAnimation === "SwordSeq2"
+            || m.currentAnimation === "SwordSeq1_2H"
+            || m.currentAnimation === "SwordSeq2_2H"
+            || m.currentAnimation === "SwordHeavy"
+            || m.currentAnimation === "SwordHeavy_2H"
+            || m.currentAnimation === "HeavyAttack"
+            || m.currentAnimation === "ShieldBash"; // AIMOD: include 2H straight sword clips in attack recovery fade
         const fromRecovery = this._recoveryBlendTimer > 0 || m.currentAnimation === "Roll" || m.currentAnimation === "Backstep" || m.currentAnimation === "SprintPivot" || fromAttack;
         const recoveryFade = m.currentAnimation === "Backstep"
             ? (this.config.backstep?.recoveryFade ?? 0.18)
@@ -940,6 +953,7 @@ export default class PlayerControls {
         // AIGEN: a blocker standing still takes the guard stance with the whole body
         const guardClip = this.player.isTwoHanding ? "WeaponBlock" : "ShieldBlock";
         const fullBlockClip = blocking && this.player.state === STATES.IDLE && m.hasAnimation(guardClip) ? guardClip : null;
+        const baseIdleClip = weaponIdleClip && m.hasAnimation(weaponIdleClip) ? weaponIdleClip : "Idle";
 
         if (this.player.state === STATES.SPRINT) {
             m.play("Sprint", moveFade);
@@ -958,19 +972,24 @@ export default class PlayerControls {
                     : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
             m.play(clip, moveFade);
         } else {
-            const clip = fullBlockClip ?? (useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : "Idle"));
+            const clip = fullBlockClip ?? (useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : baseIdleClip));
             m.play(clip, idleFade);
         }
 
-        // AIMOD: the overlay is only for blocking on the move, and fades together with the base clip
+        // AIMOD: crossfade upper-body overlays cleanly between moving block and 1H/2H walk/jog carry
         const blockClip = this.player.isTwoHanding ? "WeaponBlock_Upper" : "Block_Upper";
+        const desiredOverlay = (blocking && !fullBlockClip && m.hasAnimation(blockClip))
+            ? blockClip
+            : weaponCarryOverlay;
         const fade = this.player.state === STATES.IDLE ? idleFade : moveFade;
-        if (blocking && !fullBlockClip && m.hasAnimation(blockClip)) {
-            if (!m.hasOverlay("upper")) {
-                m.playOverlay("upper", blockClip, { fadeTime: fade, loop: true });
+        if (!healing) {
+            if (desiredOverlay) {
+                if (m.overlays.get("upper")?.name !== desiredOverlay) {
+                    m.playOverlay("upper", desiredOverlay, { fadeTime: fade, loop: true });
+                }
+            } else if (m.hasOverlay("upper")) {
+                m.stopOverlay("upper", fade);
             }
-        } else if (!healing && m.hasOverlay("upper")) {
-            m.stopOverlay("upper", fade);
         }
     }
 
@@ -1049,7 +1068,8 @@ export default class PlayerControls {
 
         const hasRightHandWeapon = Boolean(this.player.inventory?.equipment?.rightHand);
         const isLocomotion = [STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.player.state);
-        const active = hasRightHandWeapon && isLocomotion && this.player.actState === ACT_STATES.IDLE;
+        // AIMOD: skip procedural 1H right-arm offset while an upper-body overlay (1H/2H carry/block/heal) is active
+        const active = hasRightHandWeapon && isLocomotion && this.player.actState === ACT_STATES.IDLE && !model.hasOverlay("upper");
         const target = active ? 1 : 0;
         const targetUpperDeg = this.player.state === STATES.JOG ? 6 : 4;
         const targetUpperYDeg = this.player.state === STATES.JOG ? -8 : -5;
