@@ -165,6 +165,7 @@ export default class EnemyAI {
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         this._setDebugBladeVisible(false);
+        this.enemy.setWeaponGlow?.(0); // AIGEN
         this.enemy.model?.setRotation(0, this.idleYaw, 0); // AIMOD: face the set direction instead of +z
         this._playIdle(0.1);
     }
@@ -241,6 +242,7 @@ export default class EnemyAI {
 
     _cancelAttack() {
         this._endWindup(); // AIGEN
+        this.enemy.setWeaponGlow?.(0); // AIGEN: a cancelled telegraphed swing stops glowing
         this.currentMove = null;
         this.attackTimer = 0;
         this.attackTrail.x = 0;
@@ -447,6 +449,7 @@ export default class EnemyAI {
         this._hasPrevBlade = false;
         this._comboChecked = false;
         this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
+        this.enemy.setWeaponGlow?.(0); // AIGEN: a combo follow-up never inherits the last move's glow
 
         if (this.enemy.model?.hasAnimation(move.clip)) {
             this.enemy.model.playOnce(move.clip, move.fadeIn ?? 0.14);
@@ -918,6 +921,11 @@ export default class EnemyAI {
         const move = this.currentMove;
         this.attackTimer += dt;
         if (move.windup && this.attackTimer >= move.windup.duration) this._endWindup(); // AIGEN
+        // AIGEN: telegraphed moves glow brighter until the active frames, and stop when they end
+        if (move.telegraph) {
+            const activeStart = move.activeStart ?? 0.34;
+            this.enemy.setWeaponGlow?.(this.attackTimer < (move.activeEnd ?? 0.6) ? Math.min(1, this.attackTimer / activeStart) : 0);
+        }
 
         // Track player during wind-up before lunge starts
         const lungeStart = move.lungeStart ?? 0.25;

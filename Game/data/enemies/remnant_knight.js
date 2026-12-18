@@ -29,7 +29,7 @@ export default createEnemyConfig({
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 150,
-    drops: [{ itemId: "memory_shard", qty: 1, chance: 1.0 }],
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.4 }], // AIMOD: a weapon needs 16 shards for +5, so not every enemy drops one,
     respawnDelay: 0,
 
     // AIGEN: AI tuning now comes from DEFAULT_ENEMY_CONFIG

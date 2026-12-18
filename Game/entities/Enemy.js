@@ -14,6 +14,7 @@ import { createEnemyConfig } from "../data/enemies/EnemyConfigSchema.js";
 import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
+import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 
@@ -50,6 +51,9 @@ export default class Enemy extends Character {
         this._attachWeapon();
     }
 
+    /** AIMOD
+     * prompt: attach enemy weapon models the way the player's items are (attachConfig with blade stretch), and keep the weapon for the telegraph glow
+     */
     _attachWeapon() {
         const wb = this.config.weapon;
         if (!wb || !this.model) return;
@@ -58,10 +62,22 @@ export default class Enemy extends Character {
         if (wb.modelUrl) {
             game.Assets.instantiate(wb.modelUrl).then((meshRoot) => {
                 if (!meshRoot || !this.model) return;
-                if (wb.scale) meshRoot.scale.setScalar(wb.scale);
-                if (Array.isArray(wb.offset)) meshRoot.position.set(...wb.offset);
-                if (Array.isArray(wb.rotation)) meshRoot.rotation.set(...wb.rotation);
-                this.model.attachToBone(boneName, meshRoot);
+                const cfg = wb.attachConfig;
+                if (cfg) {
+                    if (cfg.stretch) stretchAlongY(meshRoot, cfg.stretch);
+                    this._prepareWeaponGlow(meshRoot);
+                    this.model.attachToBone(cfg.bone ?? boneName, meshRoot, {
+                        position: cfg.position ?? [0, 0, 0],
+                        rotation: cfg.rotation ?? [0, 0, 0],
+                        scale: cfg.scale ?? 1,
+                    });
+                } else {
+                    if (wb.scale) meshRoot.scale.setScalar(wb.scale);
+                    if (Array.isArray(wb.offset)) meshRoot.position.set(...wb.offset);
+                    if (Array.isArray(wb.rotation)) meshRoot.rotation.set(...wb.rotation);
+                    this._prepareWeaponGlow(meshRoot);
+                    this.model.attachToBone(boneName, meshRoot);
+                }
             }).catch((err) => {
                 console.warn(`[Enemy] Failed to load weapon model ${wb.modelUrl}:`, err);
             });
@@ -98,7 +114,35 @@ export default class Enemy extends Character {
         guard.quaternion.copy(quat);
 
         group.add(blade, guard);
+        this._prepareWeaponGlow(group);
         this.model.attachToBone(boneName, group);
+    }
+
+    /** AIGEN
+     * prompt: remember the weapon's meshes and clone their materials (instances of a loaded model share them), so only this enemy's weapon glows
+     */
+    _prepareWeaponGlow(weaponRoot) {
+        if (!this.config.attacks?.some((move) => move.telegraph)) return;
+        this._weaponMeshes = [];
+        weaponRoot.traverse((child) => {
+            if (!child.isMesh || !child.material) return;
+            child.material = Array.isArray(child.material)
+                ? child.material.map((m) => m.clone())
+                : child.material.clone();
+            this._weaponMeshes.push(child);
+        });
+    }
+
+    /** AIGEN
+     * prompt: drive a red emissive glow on the weapon for telegraphed attacks (0 = off); reads mesh.material each time because the death fade replaces materials
+     */
+    setWeaponGlow(amount) {
+        if (!this._weaponMeshes || amount === this._weaponGlow) return;
+        this._weaponGlow = amount;
+        for (const mesh of this._weaponMeshes) {
+            const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const material of list) material.emissive?.setRGB(0.95 * amount, 0.08 * amount, 0.03 * amount);
+        }
     }
 
     /** AIMOD
