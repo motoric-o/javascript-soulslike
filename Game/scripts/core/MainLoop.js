@@ -240,6 +240,19 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             }));
         }
     }
+    // AIGEN
+    // prompt: add a translucent white textureless dummy for each Ghost model (Ghost1-3), like the Spirit NPC look
+    if (sceneName !== "world") {
+        for (const [i, x] of [[1, -8.4], [2, -11.2], [3, -14.0]]) {
+            extraDummies.push(await createTargetDummy(scene, Vector3(x, 0.2, -9.5), {
+                name: `Ghost${i}Dummy`,
+                url: `./models/Ghost${i}/Ghost${i}.glb`,
+                height: 1.8,
+                colliderRadius: 0.45,
+                ghost: true,
+            }));
+        }
+    }
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {

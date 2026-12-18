@@ -1,0 +1,10 @@
+{
+  "name": "Ghost3",
+  "base": "Ghost3-rig.fbx",
+  "clips": {
+    "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" }
+  },
+  "height": 1.8,
+  "idle": null,
+  "alpha": "opaque"
+}
