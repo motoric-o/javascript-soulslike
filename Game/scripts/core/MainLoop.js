@@ -253,6 +253,17 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             }));
         }
     }
+    // AIGEN
+    // prompt: add a Blacksmith dummy (Orin rig with the Blacksmith's bronze tint) to the greybox scene
+    if (sceneName !== "world") {
+        extraDummies.push(await createTargetDummy(scene, Vector3(-16.8, 0.2, -6.5), {
+            name: "BlacksmithDummy",
+            url: "./models/Blacksmith/Blacksmith.glb", // AIMOD: its own model instead of the tinted Orin rig
+            height: 1.85,
+            colliderRadius: 0.45,
+            tint: null,
+        }));
+    }
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
