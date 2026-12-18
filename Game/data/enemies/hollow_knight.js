@@ -5,7 +5,7 @@
  * (The Remnant-model variant lives in remnant_knight.js)
  */
 import { createEnemyConfig } from "./EnemyConfigSchema.js";
-import SWORD_KNIGHT_MOVESET from "./movesets/sword_knight.js";
+import SWORD_KNIGHT_MOVESET, { STRAIGHT_SWORD_WEAPON } from "./movesets/sword_knight.js";
 
 export default createEnemyConfig({
     id: "hollow_knight",
@@ -29,20 +29,7 @@ export default createEnemyConfig({
     /** AIMOD
      * prompt: give the Hollow Knight the straight sword model in its fist, with the item's attach fit and hitbox
      */
-    weapon: {
-        bone: "RightHand",
-        modelUrl: "/models/Items/Straightsword/Sword543.glb",
-        attachConfig: {
-            bone: "RightHand",
-            position: [-0.01, 0.18, -0.15],
-            rotation: [-Math.PI / 2, Math.PI / 2, 0],
-            scale: 0.8,
-            stretch: { from: 0.11, by: 1.4 },
-        },
-        bladeBase: [0, 0.18, -0.15], // same hitbox as iron_shortsword.js
-        bladeTip: [0, 0.18, -1.23],
-        radius: 0.11,
-    },
+    weapon: STRAIGHT_SWORD_WEAPON,
 
     isBoss: false,
     soulsReward: 0,

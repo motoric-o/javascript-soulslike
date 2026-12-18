@@ -15,6 +15,7 @@ import Character, { STATES } from "./Character.js";
 import EnemyAI from "./EnemyAI.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
+import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked shield-arm clips for guarding enemies
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 
@@ -49,6 +50,7 @@ export default class Enemy extends Character {
         this.ai = new EnemyAI(this, normalized);
 
         this._attachWeapon();
+        this._attachShield();
     }
 
     /** AIMOD
@@ -119,6 +121,62 @@ export default class Enemy extends Character {
     }
 
     /** AIGEN
+     * prompt: hold a shield in the left hand for configs with a shield field, attached like the weapon (not as an EquipableItem, which tracks one owner)
+     */
+    _attachShield() {
+        const sh = this.config.shield;
+        if (!sh?.modelUrl || !this.model) return;
+        game.Assets.instantiate(sh.modelUrl).then((meshRoot) => {
+            if (!meshRoot || !this.model) return;
+            const cfg = sh.attachConfig ?? {};
+            this.model.attachToBone(cfg.bone ?? "LeftHand", meshRoot, {
+                position: cfg.position ?? [0, 0, 0],
+                rotation: cfg.rotation ?? [0, 0, 0],
+                scale: cfg.scale ?? 1,
+            });
+        }).catch((err) => {
+            console.warn(`[Enemy] Failed to load shield model ${sh.modelUrl}:`, err);
+        });
+    }
+
+    /** AIGEN
+     * prompt: is this attacker inside the guard's frontal arc (dot product of facing and the direction to the attacker)
+     */
+    _isInGuardArc(attacker) {
+        if (!attacker?.model || !this.model) return false;
+        const pos = this.model.getPosition();
+        const aPos = attacker.model.getPosition();
+        const dx = aPos.x - pos.x;
+        const dz = aPos.z - pos.z;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.001) return true;
+        const yaw = this.ai.facingYaw;
+        return (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / len >= (this.config.guard?.arc ?? 0.35);
+    }
+
+    /** AIGEN
+     * prompt: absorb a frontal hit with the shield: no damage, no poise stagger, only posture drain; at 0 posture the guard breaks into the riposte stun
+     */
+    _blockHit(attacker, hitInfo) {
+        const guard = this.config.guard;
+        this.lastDamagedTime = performance.now() * 0.001;
+        this.posture = Math.max(0, this.posture - (hitInfo.poiseDamage ?? 0) * (guard.postureMultiplier ?? 0.9));
+        this.postureRegenDelay = this.stats.postureRegenDelay ?? 3.5;
+        this.hurtAnimator.triggerHit({ region: "leftArm", hitDirection: hitInfo.hitDirection ?? null, severity: 0.5 });
+        game.hitstopTimer = 0.035;
+
+        if (this.posture <= 0) {
+            this.poise = this.stats.maxPoise ?? 30;
+            this.ai._setGuardUp(false);
+            this.ai.triggerStunned(this.behavior.stunnedDuration ?? 2.3);
+        } else {
+            this.ai.onBlocked();
+        }
+        this.ai.onAttacked(false);
+        return 0;
+    }
+
+    /** AIGEN
      * prompt: remember the weapon's meshes and clone their materials (instances of a loaded model share them), so only this enemy's weapon glows
      */
     _prepareWeaponGlow(weaponRoot) {
@@ -150,6 +208,9 @@ export default class Enemy extends Character {
      */
     takeDamage(amount, attacker, hitInfo = {}) {
         if (this.state === STATES.DEAD || this.isDead) return 0;
+
+        // AIGEN: a raised shield blocks hits from the front; hits from behind, criticals and hits with the guard down go through
+        if (this.ai.guardUp && this._isInGuardArc(attacker)) return this._blockHit(attacker, hitInfo);
 
         const counterMult = this.state === STATES.STUNNED
             ? (this.behavior.counterDamageMultiplier ?? 1.35)
@@ -483,6 +544,7 @@ export default class Enemy extends Character {
             offset: { x: 0, y: height / 2, z: 0 },
         });
         model.setAnimations(await game.Assets.getAnimations(url));
+        if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper
 
         const cc = new CharacterController(`${config.id}_CC`)
             .setOffset(0.02)

@@ -3,6 +3,24 @@
  * - Can be imported by any humanoid sword-wielding enemy config via createEnemyConfig(data, SWORD_KNIGHT_MOVESET)
  * - Supports range-gated, weighted opener selection and branching combo chains
  */
+/** AIGEN
+ * prompt: share the straight sword model, fit and hitbox (same as iron_shortsword.js) between the Hollow Knight and the shield elite
+ */
+export const STRAIGHT_SWORD_WEAPON = {
+    bone: "RightHand",
+    modelUrl: "/models/Items/Straightsword/Sword543.glb",
+    attachConfig: {
+        bone: "RightHand",
+        position: [-0.01, 0.18, -0.15],
+        rotation: [-Math.PI / 2, Math.PI / 2, 0],
+        scale: 0.8,
+        stretch: { from: 0.11, by: 1.4 },
+    },
+    bladeBase: [0, 0.18, -0.15],
+    bladeTip: [0, 0.18, -1.23],
+    radius: 0.11,
+};
+
 export const SWORD_KNIGHT_MOVESET = {
     animations: {
         idle: "Idle",

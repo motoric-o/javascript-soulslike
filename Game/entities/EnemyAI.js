@@ -73,6 +73,10 @@ export default class EnemyAI {
         this.edgeBlocked = false; // AIGEN: a ledge stopped last tick's movement completely
         this._closeRange = new CloseRangeHitbox(); // AIGEN
         this._windupAction = null; // AIGEN
+        this.guard = config.guard ?? null; // AIGEN: shield guard settings; enemies without it behave exactly as before
+        this.guardUp = false;
+        this._blockTimes = [];
+        this.bashPending = false;
         this._frustum = new THREE.Frustum();
         this._viewMatrix = new THREE.Matrix4();
         this._viewSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
@@ -107,7 +111,40 @@ export default class EnemyAI {
         }
     }
 
+    /** AIGEN
+     * prompt: raise or lower the shield guard; lowering stops the Block_Upper overlay so it never plays over an attack or stagger clip
+     */
+    _setGuardUp(up) {
+        if (!this.guard || this.guardUp === up) return;
+        this.guardUp = up;
+        if (!up) this.enemy.model?.stopOverlay?.("upper", 0.1);
+    }
+
+    /** AIGEN
+     * prompt: guard stance follows the player's rule: the whole ShieldBlock clip when standing still, Block_Upper over _NoLeftArm locomotion when moving
+     */
+    _updateGuard() {
+        if (!this.guard) return;
+        const chasing = this.aiState === AI_STATES.CHASE && this.chargeTimer <= 0;
+        const stance = chasing || this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT;
+        this._setGuardUp(stance && !this.winded && this.enemy.state !== STATES.DEAD);
+    }
+
+    _guardedMove(baseClip) {
+        const model = this.enemy.model;
+        const masked = `${baseClip}_NoLeftArm`;
+        if (!this.guardUp || !model?.hasAnimation(masked) || !model.hasAnimation("Block_Upper")) return baseClip;
+        if (model.overlays.get("upper")?.name !== "Block_Upper") model.playOverlay("upper", "Block_Upper", { fadeTime: 0.15, loop: true });
+        return masked;
+    }
+
     _playIdle(fadeIn = 0.18) {
+        const model = this.enemy.model;
+        if (this.guardUp && model?.hasAnimation("ShieldBlock")) {
+            model.stopOverlay("upper", fadeIn);
+            model.play("ShieldBlock", fadeIn);
+            return;
+        }
         this._playAnim(this.anims.idle ?? "Idle", fadeIn);
     }
 
@@ -115,8 +152,8 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const walkClip = this.anims.walk ?? "Walk";
         const jogClip = this.anims.jog ?? "Jog";
-        if (model?.hasAnimation(walkClip)) model.play(walkClip, fadeIn);
-        else if (model?.hasAnimation(jogClip)) model.play(jogClip, fadeIn);
+        if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
+        else if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
         else this._playIdle(fadeIn);
     }
 
@@ -130,8 +167,8 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const jogClip = this.anims.jog ?? "Jog";
         const walkClip = this.anims.walk ?? "Walk";
-        if (model?.hasAnimation(jogClip)) model.play(jogClip, fadeIn);
-        else if (model?.hasAnimation(walkClip)) model.play(walkClip, fadeIn);
+        if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
+        else if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
         else this._playIdle(fadeIn);
     }
 
@@ -166,6 +203,9 @@ export default class EnemyAI {
         this._hasPrevBlade = false;
         this._setDebugBladeVisible(false);
         this.enemy.setWeaponGlow?.(0); // AIGEN
+        this._setGuardUp(false); // AIGEN
+        this._blockTimes.length = 0;
+        this.bashPending = false;
         this.enemy.model?.setRotation(0, this.idleYaw, 0); // AIMOD: face the set direction instead of +z
         this._playIdle(0.1);
     }
@@ -243,6 +283,7 @@ export default class EnemyAI {
     _cancelAttack() {
         this._endWindup(); // AIGEN
         this.enemy.setWeaponGlow?.(0); // AIGEN: a cancelled telegraphed swing stops glowing
+        this._setGuardUp(false); // AIGEN: stagger, stun, critical victim and death all cancel the attack first
         this.currentMove = null;
         this.attackTimer = 0;
         this.attackTrail.x = 0;
@@ -450,6 +491,7 @@ export default class EnemyAI {
         this._comboChecked = false;
         this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
         this.enemy.setWeaponGlow?.(0); // AIGEN: a combo follow-up never inherits the last move's glow
+        this._setGuardUp(false); // AIGEN
 
         if (this.enemy.model?.hasAnimation(move.clip)) {
             this.enemy.model.playOnce(move.clip, move.fadeIn ?? 0.14);
@@ -550,6 +592,33 @@ export default class EnemyAI {
         const wasPassive = this.aiState === AI_STATES.IDLE || this.aiState === AI_STATES.RETURN_HOME;
         this.coordinator?.alertPack(this.enemy);
         if (wasPassive && !alertOnly && this.enemy.health > 0) this._engage(false);
+    }
+
+    /** AIGEN
+     * prompt: count blocked hits within 2.5 s; at bashAfterBlocks, roll bashChance and queue a shield bash for the next update() tick
+     */
+    onBlocked() {
+        const now = performance.now() * 0.001;
+        this._blockTimes = this._blockTimes.filter((t) => now - t <= 2.5);
+        this._blockTimes.push(now);
+        if (this._blockTimes.length < (this.guard?.bashAfterBlocks ?? 2)) return;
+        this._blockTimes.length = 0;
+        if (Math.random() < (this.guard?.bashChance ?? 0.6)) this.bashPending = true;
+    }
+
+    /** AIGEN
+     * prompt: start the queued shield bash if the enemy has an attack token, enough stamina and the player is close; the flag is spent either way
+     */
+    _tryPendingBash(dist) {
+        this.bashPending = false;
+        const bash = this.attackMap.get("shield_bash");
+        if (!bash || dist > 2.2 || this.winded || this.enemy.stamina < (bash.staminaCost ?? 28)) return;
+        if (this.aiState !== AI_STATES.CHASE && this.aiState !== AI_STATES.STRAFE) return;
+        if (!this._hasAttackToken() || !(this.coordinator?.canSwing(this.enemy) ?? true)) return;
+        if (this._startAttackMove(bash)) {
+            this.chargeTimer = 0;
+            this.coordinator?.noteSwing(this.enemy);
+        }
     }
 
     /** AIGEN
@@ -707,6 +776,7 @@ export default class EnemyAI {
         }
 
         this._updateStamina(dt);
+        this._updateGuard(); // AIGEN
 
         const vel = { x: 0, z: 0 };
 
@@ -753,6 +823,8 @@ export default class EnemyAI {
         const toPlayerZ = playerPos.z - enemyPos.z;
         const dist = Math.hypot(toPlayerX, toPlayerZ);
         const targetYaw = Math.atan2(toPlayerX, toPlayerZ);
+
+        if (this.bashPending) this._tryPendingBash(dist); // AIGEN: queued by onBlocked() on an earlier tick
 
         // Execute active attack swing
         if (this.aiState === AI_STATES.ATTACK && this.currentMove) {

@@ -252,6 +252,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: greatsword elite for testing, alone (no pack) on the far left
         const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), ENEMY_CONFIGS.elite_greatsword);
         enemyCoordinator.register(greatswordElite);
+        // AIGEN: shield elite for testing, alone (no pack) on the far right
+        const shieldElite = await Enemy.spawn(scene, Vector3(12, 0.2, -12), ENEMY_CONFIGS.elite_shield);
+        enemyCoordinator.register(shieldElite);
     }
 
     // AIGEN: bring back unrecovered memories and track where the player last stood safely
