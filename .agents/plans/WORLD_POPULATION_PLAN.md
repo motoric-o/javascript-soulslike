@@ -10,8 +10,8 @@
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Group alerts, guard facing, senses, patrols | No | DONE |
-| 2 | Greatsword elite, area difficulty, drop rates | No | IN REVIEW |
-| 3 | Shield guard elite | No | TODO |
+| 2 | Greatsword elite, area difficulty, drop rates | No | DONE |
+| 3 | Shield guard elite | No | DONE |
 | 4 | Far enemies sleep, cheaper hit checks | No | PENDING (the user measures FPS first) |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase. **Don't start Phase 4** until the user sets it to `TODO`: they're measuring FPS themselves first.
@@ -117,7 +117,7 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 2: Greatsword elite and area difficulty
 
-**Status:** IN REVIEW
+**Status:** DONE
 **Also read:** `EnemyConfigSchema.js`, `movesets/sword_knight.js`, `hollow_knight.js`, `remnant_knight.js`, `Enemy._attachWeapon`, `Item._attachModel` and `stretchAlongY` in `Game/items/Item.js`, `iron_shortsword.js` and `knight_greatsword.js` (their `attachConfig` and `hitbox`), and in `EnemyAI.js`: `_startAttackMove`, `_updateAttack`, `_cancelAttack`, `_getWeaponHitbox` area around line 853 (`move.hitbox ?? this.config.weapon`)
 
 ### Task 2.0: Real sword models on enemies
@@ -168,32 +168,32 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 3: Shield guard elite
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Player.registerFallbackAnimations`, `Player.takeDamage` (its block branch is the model to follow), `PlayerControls.syncAnimation` (blocking), `Game/data/items/shields/kite_shield.js` (`attachConfig` and `kite_shield_bash.bash`), `PlayerCombat.requestBash`, `Item._attachModel`, `ModelObject.playOverlay` and `stopOverlay`, `PlayerCombat.findCriticalTarget`
 
 ### Task 3.1: Share the shield visuals
-- [ ] Create `Game/combat/shieldClips.js` with `registerShieldClips(model)`. Move the four masked clips there from `Player.registerFallbackAnimations()` (`Jog_NoLeftArm`, `Walk_NoLeftArm`, `Idle_NoLeftArm`, and `Block_Upper` from `ShieldBlock`) and call it from the same place, so the player doesn't change.
-- [ ] In `Enemy.js`, add `_attachShield()` for configs with a `shield` field shaped like the weapon's: `{ modelUrl, attachConfig }`. Use `/models/Items/Shield/Kite Shield.glb` and copy the `attachConfig` from `kite_shield.js` (bone `LeftHand`, position `[0.14, 0.084, 0.105]`, rotation `[-π/2, π/2, 0]`, scale 0.3). Attach it the same way as the weapon in Task 2.0. Don't import the item itself: an `EquipableItem` instance tracks one owner.
+- [x] Create `Game/combat/shieldClips.js` with `registerShieldClips(model)`. Move the four masked clips there from `Player.registerFallbackAnimations()` (`Jog_NoLeftArm`, `Walk_NoLeftArm`, `Idle_NoLeftArm`, and `Block_Upper` from `ShieldBlock`) and call it from the same place, so the player doesn't change.
+- [x] In `Enemy.js`, add `_attachShield()` for configs with a `shield` field shaped like the weapon's: `{ modelUrl, attachConfig }`. Use `/models/Items/Shield/Kite Shield.glb` and copy the `attachConfig` from `kite_shield.js` (bone `LeftHand`, position `[0.14, 0.084, 0.105]`, rotation `[-π/2, π/2, 0]`, scale 0.3). Attach it the same way as the weapon in Task 2.0. Don't import the item itself: an `EquipableItem` instance tracks one owner.
 
 ### Task 3.2: Guarding
-- [ ] New top-level config field `guard: { arc: 0.35, postureMultiplier: 0.9, bashAfterBlocks: 2, bashChance: 0.6 }`. Enemies without it must behave exactly as before.
-- [ ] Add `guardUp` to `EnemyAI`. It's true only in `CHASE` (once the first charge is over), `STRAFE` and `CIRCLE_WAIT` while not `winded`. Recalculate it at the start of `update()`, and force it off in `_cancelAttack()`, `triggerStagger()`, `triggerStunned()`, `beginCriticalVictim()`, `_startAttackMove()`, `reset()` and on death.
-- [ ] Follow the player's blocking rule: the whole `ShieldBlock` clip when standing still, and the `Block_Upper` overlay with `_NoLeftArm` clips when moving. Two clips driving the same arm would average into a half-raised shield.
+- [x] New top-level config field `guard: { arc: 0.35, postureMultiplier: 0.9, bashAfterBlocks: 2, bashChance: 0.6 }`. Enemies without it must behave exactly as before.
+- [x] Add `guardUp` to `EnemyAI`. It's true only in `CHASE` (once the first charge is over), `STRAFE` and `CIRCLE_WAIT` while not `winded`. Recalculate it at the start of `update()`, and force it off in `_cancelAttack()`, `triggerStagger()`, `triggerStunned()`, `beginCriticalVictim()`, `_startAttackMove()`, `reset()` and on death.
+- [x] Follow the player's blocking rule: the whole `ShieldBlock` clip when standing still, and the `Block_Upper` overlay with `_NoLeftArm` clips when moving. Two clips driving the same arm would average into a half-raised shield.
 
 ### Task 3.3: Blocking a hit
-- [ ] At the top of `Enemy.takeDamage()`, if the guard is up and the attacker is inside `arc` (same dot-product test as the player's), then:
+- [x] At the top of `Enemy.takeDamage()`, if the guard is up and the attacker is inside `arc` (same dot-product test as the player's), then:
   - take no health damage, and skip `applyPoiseAndPostureDamage()`, because its poise part would stagger the guard
   - reduce `posture` by `poiseDamage * postureMultiplier` and restart the posture regen delay
   - set `lastDamagedTime` so the HP bar shows, trigger a light `leftArm` recoil, and set a 0.035 s hitstop
   - at 0 posture, drop the guard and call `ai.triggerStunned()`, which opens the existing riposte
   - call `ai.onBlocked()` and `ai.onAttacked()`, then return 0
-- [ ] Hits from behind, criticals and hits with the guard down work as normal.
+- [x] Hits from behind, criticals and hits with the guard down work as normal.
 
 ### Task 3.4: Shield bash and config
-- [ ] `ai.onBlocked()` counts blocks within 2.5 s. At `bashAfterBlocks`, roll `bashChance` and set a flag that `update()` uses on the next tick: if it has an attack token, enough stamina and the player within 2.2 m, start the bash. Don't start an attack from inside `takeDamage()`.
-- [ ] Create `movesets/shield_knight.js`: the Hollow Knight's sword attacks (with the Task 2.0 sword) plus `shield_bash`, matching the player's `kite_shield_bash` so both look the same: clip `ShieldBash`, active 0.32 to 0.52, lunge 0.28 / 0.20 / 6, ends at 1.15, damage 14, poise damage 40, stamina 28, range 0 to 2.0, opener weight 0.25, parryable, with its own `hitbox` on `LeftHand` from `(0.15, 0.1, 0.42)` to `(0.15, 0.1, -0.2)`, radius 0.25. Skip the player's i-frames: an enemy bash that ignores hits during the thrust would feel unfair.
-- [ ] Create `elite_shield.js`: **Orin model only**, because `Remnant.glb` has no shield clips. Height 2.3, collider radius 0.48, a cold steel tint, 650 HP, 150 stamina, 45 poise, 130 posture, `knockbackResistance: 0.3`, kite shield, 400 Memories, 2 guaranteed Memory Shards.
-- [ ] Add it to `ENEMY_CONFIGS`, and spawn one in the greybox at `(12, 0.2, -12)`, without a pack.
+- [x] `ai.onBlocked()` counts blocks within 2.5 s. At `bashAfterBlocks`, roll `bashChance` and set a flag that `update()` uses on the next tick: if it has an attack token, enough stamina and the player within 2.2 m, start the bash. Don't start an attack from inside `takeDamage()`.
+- [x] Create `movesets/shield_knight.js`: the Hollow Knight's sword attacks (with the Task 2.0 sword) plus `shield_bash`, matching the player's `kite_shield_bash` so both look the same: clip `ShieldBash`, active 0.32 to 0.52, lunge 0.28 / 0.20 / 6, ends at 1.15, damage 14, poise damage 40, stamina 28, range 0 to 2.0, opener weight 0.25, parryable, with its own `hitbox` on `LeftHand` from `(0.15, 0.1, 0.42)` to `(0.15, 0.1, -0.2)`, radius 0.25. Skip the player's i-frames: an enemy bash that ignores hits during the thrust would feel unfair.
+- [x] Create `elite_shield.js`: **Orin model only**, because `Remnant.glb` has no shield clips. Height 2.3, collider radius 0.48, a cold steel tint, 650 HP, 150 stamina, 45 poise, 130 posture, `knockbackResistance: 0.3`, kite shield, 400 Memories, 2 guaranteed Memory Shards.
+- [x] Add it to `ENEMY_CONFIGS`, and spawn one in the greybox at `(12, 0.2, -12)`, without a pack.
 
 ### Checks
 1. Front hits do no damage and drain the posture bar. About 8 light shortsword hits without a pause break the guard, and a riposte works.
@@ -244,6 +244,9 @@ Sleeping is safe for physics: a `CharacterController` makes the body kinematic, 
 
 - **Phase 2, Task 2.2:** `elite_greatsword.js` sets `ai.attackRange: 3.3` (default 2.6) so the elite doesn't drop into strafing before its 3.3 m sweeps can swing. The greatsword weapon block lives in the moveset, the Hollow Knight's sword block in `hollow_knight.js`.
 - **Phase 2, Task 2.1:** the glow is only prepared (materials cloned) for enemies that have a `telegraph` move, so other enemies pay nothing. The ramp is `attackTimer / activeStart`.
+
+- **Phase 3, Task 3.4:** the straight sword weapon block now lives once in `movesets/sword_knight.js` as `STRAIGHT_SWORD_WEAPON`, used by `hollow_knight.js` and `shield_knight.js`. The elite's tint (`multiply 0.7, saturation -0.3, lightness +0.05`) is a guess at "cold steel".
+- **Phase 3, Task 3.3:** a hit that breaks the guard (posture 0) does not call `onBlocked()`, only `onAttacked()`, since the enemy is stunned and can't bash.
 
 ## Risks
 
