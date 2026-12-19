@@ -1,0 +1,10 @@
+{
+  "name": "Blacksmith",
+  "base": "Blacksmith.fbx",
+  "clips": {
+    "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" }
+  },
+  "height": 1.85,
+  "idle": null,
+  "alpha": "opaque"
+}

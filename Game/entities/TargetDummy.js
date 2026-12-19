@@ -38,7 +38,21 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
 
     // Clone materials for subtle weathered tint distinct from Player Orin
     root.traverse((child) => {
-        if (child.isMesh && child.material) {
+        if (child.isMesh && options.ghost) {
+            // AIGEN: ghost look, translucent flat white with no textures (like the Spirit NPC)
+            child.material = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                emissive: 0xffffff,
+                emissiveIntensity: 0.6,
+                roughness: 0.4,
+                metalness: 0,
+                transparent: true,
+                opacity: 0.55,
+                depthWrite: false,
+            });
+            child.castShadow = false;
+            child.receiveShadow = false;
+        } else if (child.isMesh && child.material) {
             const mats = Array.isArray(child.material) ? child.material : [child.material];
             const cloned = mats.map((m) => {
                 const c = m.clone();

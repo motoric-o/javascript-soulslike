@@ -1,0 +1,10 @@
+{
+  "name": "Geron",
+  "base": "Geron-rig.fbx",
+  "clips": {
+    "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" }
+  },
+  "height": 2.8,
+  "idle": null,
+  "alpha": "opaque"
+}

@@ -215,6 +215,56 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             tint: null,
         });
     }
+    // AIGEN
+    // prompt: place the new Bandit character in the greybox scene standing idle like the other dummies
+    let banditDummy = null;
+    if (sceneName !== "world") {
+        banditDummy = await createTargetDummy(scene, Vector3(-8.4, 0.2, -6.5), {
+            name: "BanditDummy",
+            url: "./models/Bandit/Bandit.glb",
+            height: 1.8,
+            colliderRadius: 0.45,
+            tint: null,
+        });
+    }
+    // AIGEN
+    // prompt: add Geron and Guard idle dummies to the greybox scene next to the Bandit
+    const extraDummies = [];
+    if (sceneName !== "world") {
+        for (const [name, x, height] of [["GeronDummy", -11.2, 2.8], ["GuardDummy", -14.0, 1.8]]) {
+            extraDummies.push(await createTargetDummy(scene, Vector3(x, 0.2, -6.5), {
+                name,
+                url: `./models/${name.replace("Dummy", "")}/${name.replace("Dummy", "")}.glb`,
+                height, // AIMOD: per-model height (Geron 2.8m)
+                colliderRadius: height > 2 ? 0.6 : 0.45,
+                tint: null,
+            }));
+        }
+    }
+    // AIGEN
+    // prompt: add a translucent white textureless dummy for each Ghost model (Ghost1-3), like the Spirit NPC look
+    if (sceneName !== "world") {
+        for (const [i, x] of [[1, -8.4], [2, -11.2], [3, -14.0]]) {
+            extraDummies.push(await createTargetDummy(scene, Vector3(x, 0.2, -9.5), {
+                name: `Ghost${i}Dummy`,
+                url: `./models/Ghost${i}/Ghost${i}.glb`,
+                height: 1.8,
+                colliderRadius: 0.45,
+                ghost: true,
+            }));
+        }
+    }
+    // AIGEN
+    // prompt: add a Blacksmith dummy (Orin rig with the Blacksmith's bronze tint) to the greybox scene
+    if (sceneName !== "world") {
+        extraDummies.push(await createTargetDummy(scene, Vector3(-16.8, 0.2, -6.5), {
+            name: "BlacksmithDummy",
+            url: "./models/Blacksmith/Blacksmith.glb", // AIMOD: its own model instead of the tinted Orin rig
+            height: 1.85,
+            colliderRadius: 0.45,
+            tint: null,
+        }));
+    }
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
@@ -379,6 +429,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
         remnantDummy?.hurtAnimator?.update(dt);
+        for (const d of extraDummies) d.hurtAnimator?.update(dt); // AIGEN
+        banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);
