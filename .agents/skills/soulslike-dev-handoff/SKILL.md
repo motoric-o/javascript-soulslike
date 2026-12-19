@@ -24,10 +24,17 @@ Use this skill to resume development quickly without re-discovering completed sy
   - **Item Models & Shields:** straight sword, greatsword and flask models wired in (`public/models/Items/`); kite shield (parry), kite shield (bash) and tower shield replace the buckler and heater shield. `parry` or `bash` on a shield decides what C / LT does; `Player.syncHandProps()` owns hand visibility. Draco models load through `public/draco/`. The Geron and Remnant swords are not wired (boss weapons).
   - **Progression & Economy (Phase 3):** Weapon-only reinforcement (`EquipableItem`, `Inventory`, `WeaponReinforceUI`), `Memory Shard` upgrade material, separate `memories` currency + bottom-right animated HUD counter (`releasedSouls` reserved for boss souls), placeholder bronze `Orin.glb` `BlacksmithNPC` at `INTERACT_UPGRADE_BOOTH`.
   - **World & Checkpoints:** `WorldScene.js` loading `surface`/`lower` visual + trimesh collider bundles and `markers.json`, `50m` chunk-merged static geometry, height-based surface/lower visibility culling, `MemoryEcho` checkpoints (pray activation with i-frames, kneel rest menu, cross-scene fast travel `greybox <-> world`, Echo NPC head look-at).
-  - **Enemy AI & Group Combat (Phases 4–5):** Data-driven `EnemyConfigSchema.js` + reusable `movesets/sword_knight.js` + refactored `hollow_knight.js`; `EnemyGroupCoordinator.js` (`maxActiveAttackers = 2`, outer-ring `CIRCLE_WAIT` slots, fair token rotation, separation steering) wired to Forest F05 enemies (`ENEMY_STD_F05_1..5` + `ENEMY_ELITE_F05_1`).
+  - **Enemy AI & Group Combat (Phases 4–5):** Data-driven `EnemyConfigSchema.js` + reusable `movesets/sword_knight.js` + refactored `hollow_knight.js`; `EnemyGroupCoordinator.js` (`maxActiveAttackers = 2`, outer-ring `CIRCLE_WAIT` slots, fair token rotation, separation steering) wired to Forest F05 enemies (`ENEMY_STD_F05_1..5` + `ENEMY_ELITE_F05_1`, all still spawned as Hollow Knights).
+  - **Enemy Variety:** enemy types by id in `data/enemies/index.js` (`ENEMY_CONFIGS`): `hollow_knight`, `remnant_knight`, `elite_greatsword` (telegraph glow, unparryable overhead), `elite_shield` (frontal guard, shield bash). `AREA_SCALING` + `scaleEnemyConfig()` make tougher copies per area (only Forest is populated, so nothing uses them yet). Both elites spawn in the greybox for testing.
+  - **Groups, Guards & Patrols:** `Enemy.spawn(scene, pos, config, { yaw, pack, patrol })`. A pack member that notices the player alerts the rest, guards face `yaw`, patrols walk `[post, ...points]` back and forth.
   - **Enemy Pathfinding & Behaviour:** navmesh chasing and walking home (`EnemyNavigator.js`, `scenes/WorldNavigation.js`); charge on first sight, press-or-hold-back decisions, winded back-off, weighted long/short openers, shared swing gap between grouped enemies.
   - **Levelling & Death:** `SpiritNPC` + `LevelUpUI` (`data/progression.js`, per-weapon Strength/Dexterity scaling), confirmation prompt for levelling and reinforcing (`ConfirmPrompt.js`); death drops all memories as a recoverable orb (`scripts/core/LostMemories.js`).
   - **Stability & Polish (Bugfix plan):** `player.kill()` kill plane (`killPlaneY` per scene), `RETURN_HOME` enemy leash return with healing, enemy death animation (fall, fade, hide over 1.6s), `LootOrb` pick-up orbs plus closable "Item acquired" popup (input paused, camera still free), forest foliage cutout materials (about 515 surface draw calls), sun shadows that follow the player with underground ambient/sun dimming (`createShadowFollower`, `createUndergroundDimmer`), `SceneCleanup.disposeExitedScene()` after fast travel, and `vite.config.mjs` splitting rapier/three/game chunks.
+
+  - **Stealth, Equip Load & Get-up:** idle enemies hear the player outside their view by how loud they are and react after a delay, so a walking backstab works; enemies turn at a capped rate and stand still in a short `PIVOT` state to turn around; equip load above half of 20 gives a slow, short, tiring heavy roll; an enemy that survives a riposte or backstab lies down and gets up (`GET_UP`). The player has no posture break (guard break stays). Values and gotchas: `references/architecture_and_gotchas.md` Section 9.
+  - **Greatsword clips:** `Greatsword.fbx` is baked into `Orin.glb` (`GreatswordSeq1/2`, `_2H`, `GreatswordHeavy(_2H)`, `GreatswordIdle(_2H)`) and wired in `knight_greatsword.js`.
+
+- **Open plans:** `.agents/plans/WORLD_POPULATION_PLAN.md` has only Phase 4 left (far enemies sleep, cheaper hit checks). The user is keeping it in case FPS needs it, so don't start it until they say so.
 
 ---
 
@@ -48,11 +55,12 @@ Load only the reference file relevant to the current task:
 
 - **Plan Approval:** Whenever proposing a plan or multi-step implementation, wait for the user's explicit `"proceed"` before editing files.
 - **Verification:** Always run `npx vite build` after code changes and confirm exit code `0`.
+- **Ownership:** the user does core mechanics (movement, combat, enemy AI). Teammates do the map, spawn placement, pickups, map scripting, audio, models, VFX and menus. Don't plan teammates' work without asking.
 - **Attribution Comments:** Keep existing tags and tag all new or changed code. `AIGEN` (fully the AI's idea and code) and `AIMOD` (the user's idea or code, modified by the AI) both need a ` * prompt: <request>` line. `// USER` (fully the user's) has none. See "Attribution tags" in `.claude/CLAUDE.md`.
 - **Git & Commits:**
   - Use **Conventional Commits** (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `perf(scope): ...`).
-  - The user stages and commits locally (sandbox blocks `.git/index.lock`); provide detailed commit messages only.
-  - `.agents/` is gitignored — never mention or include `.agents/` files in commit messages.
+  - The user stages and commits. Write a commit message only when asked (see "Git" in `.claude/CLAUDE.md`).
+  - `.agents/` is tracked, so describe its changes in commit messages like any others.
 
 ---
 
