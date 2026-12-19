@@ -4,6 +4,7 @@
 import { game } from "../scripts/Game.js";
 import Item from "./Item.js";
 import { createItem } from "./ItemFactory.js";
+import { getEquipLoad } from "../data/equipLoad.js"; // AIGEN: equip load limit for the roll
 
 export default class Inventory {
     constructor(owner = null) {
@@ -213,14 +214,21 @@ export default class Inventory {
         return Math.max(0, Math.round((strength - 10) * scaling.strength + (dexterity - 10) * scaling.dexterity));
     }
 
+    /** AIMOD
+     * prompt: report the equip load limit and whether the equipped weight makes the roll heavy
+     */
     getCombatStats(levels = {}) {
         const rh = this.equipment.rightHand;
         const lh = this.equipment.leftHand;
+        const equipWeight = Number(((rh?.weight ?? 0) + (lh?.weight ?? 0)).toFixed(1));
+        const load = getEquipLoad(equipWeight);
         return {
             attackPower: (rh?.getAttack?.() ?? 8) + this.getAttackBonus(levels), // AIMOD: weapon-based scaling
             guardDefense: lh?.getDefense?.() ?? 0,
             stability: lh?.getStability?.() ?? lh?.stability ?? 0,
-            equipWeight: Number(((rh?.weight ?? 0) + (lh?.weight ?? 0)).toFixed(1)),
+            equipWeight,
+            maxEquipLoad: load.max,
+            heavyLoad: load.heavy,
         };
     }
 

@@ -27,6 +27,7 @@ export default class PlayerControls {
         this.rollTimer = 0;
         this.rollStateTimer = 0;
         this.rollElapsed = 0;
+        this.rollCfg = config.roll; // AIGEN: the roll block chosen when the current roll started (normal or heavy)
         this._recoveryBlendTimer = 0;
         this.rollDir = Vector3(0, 0, 1);
         this.rollTrail = Vector3(0, 0, 0);
@@ -359,9 +360,6 @@ export default class PlayerControls {
             this.staggerTimer -= dt;
             if (this.staggerTimer <= 0) {
                 this.staggerTimer = 0;
-                if (this.player.state === STATES.STUNNED) {
-                    this.player.posture = this.player.stats.maxPosture ?? 100;
-                }
                 this.player.setState(STATES.IDLE);
             }
         }
@@ -474,12 +472,14 @@ export default class PlayerControls {
                 || (this.player.state === STATES.PARRY && this.combat.canParryRollCancel());
             if (this.rollPressedInGameplay && !this.wasSprinting && canRollNow && this.sprintButtonDownTime < holdThreshold) {
                 const isBackstep = moveDir.lengthSq() === 0;
+                // AIMOD: a roll picks its normal or heavy block once, from the equip load, and keeps it until it ends
+                if (!isBackstep) this.rollCfg = this.player.getCombatStats().heavyLoad ? (this.config.rollHeavy ?? this.config.roll) : this.config.roll;
                 const staminaCost = isBackstep
-                    ? (this.config.stamina.backstepCost ?? this.config.stamina.rollCost)
-                    : this.config.stamina.rollCost;
+                    ? (this.config.stamina.backstepCost ?? this.config.roll.staminaCost)
+                    : this.rollCfg.staminaCost;
                 const regenDelay = isBackstep
-                    ? (this.config.stamina.backstepRegenDelay ?? this.config.stamina.rollRegenDelay)
-                    : this.config.stamina.rollRegenDelay;
+                    ? (this.config.stamina.backstepRegenDelay ?? this.config.roll.regenDelay)
+                    : this.rollCfg.regenDelay;
                 if (this.player.consumeStamina(staminaCost, regenDelay)) {
                     if (this.player.state === STATES.ATTACK) this.combat.cancelAttack();
                     if (this.player.state === STATES.PARRY) this.combat.endParry();
@@ -512,10 +512,11 @@ export default class PlayerControls {
      * prompt: startRoll, tryLightAttack, tryHeavyAttack, tryParry, and tryHeal state transitions with animations
      */
     startRoll(moveDir) {
+        const cfg = this.rollCfg;
         this.player.setState(STATES.ROLL);
         this.player.setActState(ACT_STATES.IDLE);
-        this.rollTimer = this.config.roll.moveDuration;
-        this.rollStateTimer = this.config.roll.stateDuration;
+        this.rollTimer = cfg.moveDuration;
+        this.rollStateTimer = cfg.stateDuration;
         this.rollElapsed = 0;
 
         if (moveDir.lengthSq() > 0) {
@@ -529,12 +530,17 @@ export default class PlayerControls {
         this.leanRoll = 0;
         this.player.model.setRotation(0, this.facingYaw, 0);
         this.player.model.stopAllOverlays(0.08);
-        this.player.model.playOnce("Roll", 0.08, () => {
+        // AIMOD: play the roll's own clip; until a Roll_Heavy clip exists, the normal Roll plays slower instead
+        const hasOwnClip = this.player.model.hasAnimation(cfg.clip);
+        this.player.model.playOnce(hasOwnClip ? cfg.clip : "Roll", 0.08, () => {
             this.player.invulnerable = false;
             if (this.player.state === STATES.ROLL) {
                 this.player.setState(STATES.IDLE);
             }
         });
+        // playOnce() keeps the action's timeScale and the Roll clip is shared, so set it on every roll
+        const action = this.player.model.currentAction;
+        if (action) action.timeScale = hasOwnClip ? 1 : (cfg.fallbackSpeed ?? 1);
     }
 
     /** AIGEN: neutral-input Souls-like backstep dodge (hops backward while keeping forward facing) */
@@ -692,26 +698,30 @@ export default class PlayerControls {
         }
 
         if (this.player.state === STATES.ROLL) {
+            const cfg = this.rollCfg; // AIMOD: the block this roll started with, so changing equipment mid-roll changes nothing
             this.rollElapsed += dt;
             this.player.invulnerable = (
-                this.rollElapsed >= this.config.roll.iFrameStart &&
-                this.rollElapsed <= this.config.roll.iFrameEnd
+                this.rollElapsed >= cfg.iFrameStart &&
+                this.rollElapsed <= cfg.iFrameEnd
             );
 
             if (this.rollTimer > 0) {
                 this.rollTimer -= dt;
-                velocity.copy(this.rollDir).multiplyScalar(this.config.roll.speed);
+                velocity.copy(this.rollDir).multiplyScalar(cfg.speed);
             } else if (this.rollStateTimer > 0) {
-                const fadeWindow = Math.max(0.05, (this.config.roll.stateDuration ?? 0.55) - this.config.roll.moveDuration);
+                const fadeWindow = Math.max(0.05, (cfg.stateDuration ?? 0.55) - cfg.moveDuration);
                 const t = Math.max(0, Math.min(1, this.rollStateTimer / fadeWindow));
-                velocity.copy(this.rollDir).multiplyScalar(this.config.roll.speed * (0.2 + 0.35 * t));
+                const tailEnd = cfg.tailEnd ?? 0.2;
+                velocity.copy(this.rollDir).multiplyScalar(cfg.speed * (tailEnd + ((cfg.tailStart ?? 0.55) - tailEnd) * t));
             }
             if (this.rollStateTimer > 0) {
                 this.rollStateTimer -= dt;
                 if (this.rollStateTimer <= 0) {
-                    this.rollTrail.copy(this.rollDir).multiplyScalar(this.config.roll.speed * 0.25);
+                    // a roll that ends at a standstill (tailEnd 0) leaves no slide behind
+                    if ((cfg.tailEnd ?? 0.2) === 0) this.rollTrail.set(0, 0, 0);
+                    else this.rollTrail.copy(this.rollDir).multiplyScalar(cfg.speed * 0.25);
                     this.player.invulnerable = false;
-                    this._recoveryBlendTimer = this.config.roll.recoveryFade ?? 0.3;
+                    this._recoveryBlendTimer = cfg.recoveryFade ?? 0.3;
                     this._finishDodgeToLocomotion(moveDir);
                 }
             }
@@ -935,18 +945,14 @@ export default class PlayerControls {
         const weaponCarryOverlay = !blocking && !healing && movingSlow && weaponIdleUpper && m.hasAnimation(weaponIdleUpper) ? weaponIdleUpper : null;
         const useLower = ((blocking && this.player.isTwoHanding) || healing || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
         const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
-        const fromAttack = m.currentAnimation === "SwordSeq1"
-            || m.currentAnimation === "SwordSeq2"
-            || m.currentAnimation === "SwordSeq1_2H"
-            || m.currentAnimation === "SwordSeq2_2H"
-            || m.currentAnimation === "SwordHeavy"
-            || m.currentAnimation === "SwordHeavy_2H"
+        // AIMOD: the greatsword clips share the straight sword's recovery fade
+        const fromAttack = /^(Sword|Greatsword)(Seq[12]|Heavy)(_2H)?$/.test(m.currentAnimation ?? "")
             || m.currentAnimation === "HeavyAttack"
-            || m.currentAnimation === "ShieldBash"; // AIMOD: include 2H straight sword clips in attack recovery fade
-        const fromRecovery = this._recoveryBlendTimer > 0 || m.currentAnimation === "Roll" || m.currentAnimation === "Backstep" || m.currentAnimation === "SprintPivot" || fromAttack;
+            || m.currentAnimation === "ShieldBash";
+        const fromRecovery = this._recoveryBlendTimer > 0 || m.currentAnimation === "Roll" || m.currentAnimation === "Roll_Heavy" || m.currentAnimation === "Backstep" || m.currentAnimation === "SprintPivot" || fromAttack;
         const recoveryFade = m.currentAnimation === "Backstep"
             ? (this.config.backstep?.recoveryFade ?? 0.18)
-            : (this.config.roll?.recoveryFade ?? 0.3);
+            : (this.rollCfg?.recoveryFade ?? this.config.roll?.recoveryFade ?? 0.3); // AIMOD: the heavy roll's own fade
         const moveFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12);
         const idleFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.15);
 

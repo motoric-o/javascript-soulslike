@@ -16,6 +16,7 @@ import EnemyAI from "./EnemyAI.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
 import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked shield-arm clips for guarding enemies
+import { registerGetUpClips } from "../combat/getUpClips.js"; // AIGEN: temporary get-up clips after a critical hit
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 
@@ -233,6 +234,9 @@ export default class Enemy extends Character {
             this.die(attacker);
             return finalDmg;
         }
+
+        // AIGEN: damage in the last second of a get-up lands, but poise and posture are skipped so a stagger can't snap the enemy upright
+        if (this.ai.aiState === "get_up") return finalDmg;
 
         const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
         const allowStagger = this.behavior.canBeStaggered !== false;
@@ -545,6 +549,7 @@ export default class Enemy extends Character {
         });
         model.setAnimations(await game.Assets.getAnimations(url));
         if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper
+        registerGetUpClips(model); // AIGEN: GetUp_Back and GetUp_Front, unless the model has the real ones
 
         const cc = new CharacterController(`${config.id}_CC`)
             .setOffset(0.02)

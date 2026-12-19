@@ -276,12 +276,16 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             "ENEMY_STD_F05_5",
             "ENEMY_ELITE_F05_1",
         ];
+        /** AIGEN
+         * prompt: face the six Forest enemies toward the path the player arrives on, so the narrower view cone doesn't let the player walk past them unnoticed
+         */
+        const worldEnemyYaws = { ENEMY_STD_F05_1: -1.77, ENEMY_STD_F05_2: -1.74, ENEMY_STD_F05_3: -0.95, ENEMY_STD_F05_4: -1.52, ENEMY_STD_F05_5: -1.77, ENEMY_ELITE_F05_1: -1.71 };
         let spawnedCount = 0;
         for (const mName of worldEnemyMarkers) {
             const m = scene.getMarker?.(mName);
             if (!m?.position) continue;
             const pos = Vector3(m.position[0], m.position[1] + 0.35, m.position[2]);
-            const enemy = await Enemy.spawn(scene, pos, hollowKnightConfig);
+            const enemy = await Enemy.spawn(scene, pos, hollowKnightConfig, { yaw: worldEnemyYaws[mName] ?? 0 });
             enemyCoordinator.register(enemy);
             spawnedCount++;
         }
@@ -300,7 +304,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const remnantKnight = await Enemy.spawn(scene, Vector3(9, 0.2, -22), remnantKnightConfig, { yaw: 0, pack: "greybox", patrol: [[9, -16]] });
         enemyCoordinator.register(remnantKnight);
         // AIGEN: greatsword elite for testing, alone (no pack) on the far left
-        const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), ENEMY_CONFIGS.elite_greatsword);
+        const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), ENEMY_CONFIGS.elite_greatsword, { yaw: Math.PI }); // AIMOD: back to the player's spawn so a backstab can be tested
         enemyCoordinator.register(greatswordElite);
         // AIGEN: shield elite for testing, alone (no pack) on the far right
         const shieldElite = await Enemy.spawn(scene, Vector3(12, 0.2, -12), ENEMY_CONFIGS.elite_shield);

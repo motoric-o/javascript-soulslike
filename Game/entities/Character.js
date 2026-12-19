@@ -7,6 +7,7 @@ export const STATES = Object.freeze({
     SPRINT: "sprint",
     STAGGER: "stagger",
     STUNNED: "stunned",
+    GET_UP: "get_up", // AIGEN: an enemy rising after a critical hit
     BREAK: "break",
     DEAD: "dead",
     ROLL: "roll",
@@ -29,6 +30,7 @@ export const NON_SR_STATES = [
     STATES.SPRINT,
     STATES.STAGGER,
     STATES.STUNNED,
+    STATES.GET_UP,
     STATES.DEAD,
     STATES.ROLL,
     STATES.BACKSTEP,
