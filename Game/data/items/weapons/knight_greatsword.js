@@ -38,6 +38,8 @@ export default () => new EquipableItem({
      */
     idleClip: "GreatswordIdle",
     twoHandIdleClip: "GreatswordIdle_2H",
+    blockClip: "GreatswordBlock", // AIGEN: two-handed guard from Greatsword.fbx
+    riposteClip: "GreatswordRiposte", // AIGEN: critical hit clip from Greatsword.fbx
     combo: [
         {
             clip: "GreatswordSeq1",

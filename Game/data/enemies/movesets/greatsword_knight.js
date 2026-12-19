@@ -1,7 +1,8 @@
 /** AIGEN
  * prompt: add a greatsword moveset for the slow, hard-hitting elite: two sweeps, an unparryable glowing overhead and a leap
  * Reusable Greatsword Knight moveset:
- * - Same animations as the sword moveset, with the greatsword model, fit and hitbox of knight_greatsword.js
+ * - Same locomotion animations as the sword moveset, with the greatsword model, fit and hitbox of knight_greatsword.js
+ * - prompt: the sweeps and the overhead use the dedicated Greatsword.fbx clips (GreatswordSeq1/2, GreatswordHeavy); the timings below were written for the straight sword clips and kept, so check that the hits still line up with the swing
  * - Times are seconds from the start of the attack; windup slows the clip's start (clipTime over duration)
  */
 import { SWORD_KNIGHT_MOVESET } from "./sword_knight.js";
@@ -26,7 +27,7 @@ export const GREATSWORD_KNIGHT_MOVESET = {
     attacks: [
         {
             id: "sweep_1",
-            clip: "SwordSeq1",
+            clip: "GreatswordSeq1",
             isOpener: true,
             minRange: 0,
             maxRange: 3.3,
@@ -50,7 +51,7 @@ export const GREATSWORD_KNIGHT_MOVESET = {
         },
         {
             id: "sweep_2",
-            clip: "SwordSeq2",
+            clip: "GreatswordSeq2",
             isOpener: false,
             minRange: 0,
             maxRange: 3.5,
@@ -73,7 +74,7 @@ export const GREATSWORD_KNIGHT_MOVESET = {
         },
         {
             id: "overhead",
-            clip: "SwordHeavy",
+            clip: "GreatswordHeavy",
             isOpener: true,
             minRange: 1.4,
             maxRange: 3.6,
@@ -97,7 +98,7 @@ export const GREATSWORD_KNIGHT_MOVESET = {
         },
         {
             id: "leap",
-            clip: "SwordHeavy",
+            clip: "GreatswordHeavy",
             isOpener: true,
             minRange: 3.4,
             maxRange: 6.0,

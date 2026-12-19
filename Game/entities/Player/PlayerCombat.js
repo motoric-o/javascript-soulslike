@@ -232,7 +232,11 @@ export default class PlayerCombat {
         this.criticalType = type;
         this.criticalTarget = enemy;
         this.criticalTimer = 0;
-        const clipName = pModel.hasAnimation?.("Riposte") ? "Riposte" : (type === "riposte" ? "Riposte" : "Backstab");
+        // AIMOD: the weapon's own critical clip (GreatswordRiposte) when it has one
+        const weaponClip = weapon.getRiposteClip?.() ?? "Riposte";
+        const clipName = pModel.hasAnimation?.(weaponClip)
+            ? weaponClip
+            : (pModel.hasAnimation?.("Riposte") ? "Riposte" : (type === "riposte" ? "Riposte" : "Backstab"));
         const clipDuration = pModel.actions?.get?.(clipName)?.getClip?.()?.duration;
         this.criticalDuration = (clipDuration && clipDuration > 0.2)
             ? clipDuration

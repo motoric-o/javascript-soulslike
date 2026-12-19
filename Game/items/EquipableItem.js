@@ -37,6 +37,8 @@ export default class EquipableItem extends Item {
         this.twoHandHeavyAttack = data.twoHandHeavyAttack ?? null;
         this.idleClip = data.idleClip ?? null;
         this.twoHandIdleClip = data.twoHandIdleClip ?? null;
+        this.blockClip = data.blockClip ?? null; // AIGEN: two-handed guard clip; null uses WeaponBlock
+        this.riposteClip = data.riposteClip ?? null; // AIGEN: critical hit clip; null uses Riposte
     }
 
     /** AIMOD
@@ -63,6 +65,17 @@ export default class EquipableItem extends Item {
     getIdleClip(isTwoHanding = false) {
         if (isTwoHanding) return this.twoHandIdleClip ?? this.idleClip ?? null;
         return this.idleClip ?? null;
+    }
+
+    /** AIGEN
+     * prompt: let a weapon bring its own two-handed block and critical (riposte / backstab) clips, falling back to the shared ones
+     */
+    getBlockClip() {
+        return this.blockClip ?? "WeaponBlock";
+    }
+
+    getRiposteClip() {
+        return this.riposteClip ?? "Riposte";
     }
 
     isEquipable() {

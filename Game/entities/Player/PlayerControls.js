@@ -957,7 +957,9 @@ export default class PlayerControls {
         const idleFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.15);
 
         // AIGEN: a blocker standing still takes the guard stance with the whole body
-        const guardClip = this.player.isTwoHanding ? "WeaponBlock" : "ShieldBlock";
+        // AIMOD: a weapon can bring its own two-handed guard clip; the shared WeaponBlock covers weapons without one
+        const weaponGuard = weapon?.getBlockClip?.() ?? "WeaponBlock";
+        const guardClip = this.player.isTwoHanding ? (m.hasAnimation(weaponGuard) ? weaponGuard : "WeaponBlock") : "ShieldBlock";
         const fullBlockClip = blocking && this.player.state === STATES.IDLE && m.hasAnimation(guardClip) ? guardClip : null;
         const baseIdleClip = weaponIdleClip && m.hasAnimation(weaponIdleClip) ? weaponIdleClip : "Idle";
 
@@ -983,7 +985,9 @@ export default class PlayerControls {
         }
 
         // AIMOD: crossfade upper-body overlays cleanly between moving block and 1H/2H walk/jog carry
-        const blockClip = this.player.isTwoHanding ? "WeaponBlock_Upper" : "Block_Upper";
+        const blockClip = this.player.isTwoHanding
+            ? (m.hasAnimation(`${guardClip}_Upper`) ? `${guardClip}_Upper` : "WeaponBlock_Upper")
+            : "Block_Upper";
         const desiredOverlay = (blocking && !fullBlockClip && m.hasAnimation(blockClip))
             ? blockClip
             : weaponCarryOverlay;

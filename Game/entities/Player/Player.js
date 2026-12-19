@@ -243,14 +243,15 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: fold WeaponBlock's waist turn into UpperTorso so a two-handed block on the move turns the whole upper body
+     * prompt 1: fold WeaponBlock's waist turn into UpperTorso so a two-handed block on the move turns the whole upper body
+     * prompt 2: do it for any two-handed guard clip, so a weapon's own block (GreatswordBlock) gets the same fix
      */
-    _addWaistTurnToGuard() {
+    _addWaistTurnToGuard(guardName = "WeaponBlock") {
         const m = this.model;
         const clipOf = (name) => m.actions.get(name)?.getClip();
-        const guard = clipOf("WeaponBlock");
+        const guard = clipOf(guardName);
         const idle = clipOf("Idle");
-        const masked = clipOf("WeaponBlock_Upper");
+        const masked = clipOf(`${guardName}_Upper`);
         const bones = ["HumanoidRootPart", "LowerTorso", "UpperTorso"];
         const trackOf = (clip, bone) => clip?.tracks.find((t) => t.name === `${bone}.quaternion`);
         const guardTracks = bones.map((bone) => trackOf(guard, bone));
@@ -304,12 +305,15 @@ export default class Player extends Character {
         registerShieldClips(m); // AIMOD: the masked shield-arm clips are shared with shield-carrying enemies
 
         // If a baked WeaponBlock clip exists, mask it to UPPER_BODY so lower-body locomotion stays animated
-        if (m.hasAnimation("WeaponBlock") && !m.hasAnimation("WeaponBlock_Upper")) {
-            m.createMaskedAnimation("WeaponBlock", "WeaponBlock_Upper", R15_MASKS.UPPER_BODY, {
-                exclude: false,
-                includeDescendants: true,
-            });
-            this._addWaistTurnToGuard(); // AIGEN: the clip's turn is in the waist, which the mask drops
+        // AIMOD: weapons with their own guard clip (GreatswordBlock) get the same masked version
+        for (const guardName of ["WeaponBlock", "GreatswordBlock"]) {
+            if (m.hasAnimation(guardName) && !m.hasAnimation(`${guardName}_Upper`)) {
+                m.createMaskedAnimation(guardName, `${guardName}_Upper`, R15_MASKS.UPPER_BODY, {
+                    exclude: false,
+                    includeDescendants: true,
+                });
+                this._addWaistTurnToGuard(guardName); // AIGEN: the clip's turn is in the waist, which the mask drops
+            }
         }
 
         /** AIMOD
