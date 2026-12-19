@@ -822,7 +822,33 @@ export default class Player extends Character {
         this._enterDeath();
     }
 
-    /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise/posture */
+    /** AIGEN
+     * prompt: the player has no posture break: hits only wear down poise and return "stagger" or "none", never "stunned"
+     */
+    applyPoiseAndPostureDamage(poiseDamage = 0) {
+        if (poiseDamage <= 0 || this.state === STATES.DEAD) return "none";
+
+        this.poise = Math.max(0, this.poise - poiseDamage);
+        this.poiseRegenDelay = this.stats.poiseRegenDelay ?? 2.5;
+        if (this.poise <= 0) {
+            this.poise = this.stats.maxPoise ?? 30;
+            return "stagger";
+        }
+        return "none";
+    }
+
+    /** AIGEN
+     * prompt: the player's poise comes back after its delay, and nothing else regenerates since the player has no posture
+     */
+    updatePostureAndPoise(dt) {
+        if (this.state === STATES.DEAD || this.state === STATES.STUNNED) return;
+        const maxPoise = this.stats.maxPoise ?? 30;
+        if (this.poise >= maxPoise) return;
+        if (this.poiseRegenDelay > 0) this.poiseRegenDelay -= dt;
+        else this.poise = maxPoise;
+    }
+
+    /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise */
     takeDamage(amount, attacker = null, hitInfo = {}) {
         if (this.invulnerable || this.state === STATES.DEAD) {
             return 0;
@@ -952,16 +978,14 @@ export default class Player extends Character {
         // Only apply knockback when the hit actually staggers or stuns the player.
         const hasHyperArmor = this.state === STATES.ATTACK;
         const outcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
-        const didStaggerOrStun = outcome === "stunned" || outcome === "stagger" || !hasHyperArmor;
+        const didStaggerOrStun = outcome === "stagger" || !hasHyperArmor; // AIMOD: no posture break, so no "stunned" outcome
         if (didStaggerOrStun) {
             const pushDir = getPushDir();
             if (pushDir && this.controls) {
                 this.controls.applyKnockback(pushDir.multiplyScalar(12.5 * (hitInfo.severity ?? 1.0)));
             }
         }
-        if (outcome === "stunned") {
-            this.controls?.triggerStunned(1.5);
-        } else if (outcome === "stagger" || !hasHyperArmor) {
+        if (outcome === "stagger" || !hasHyperArmor) {
             this.controls?.triggerStagger(0.45);
         }
 
@@ -975,7 +999,6 @@ export default class Player extends Character {
         this.staminaExhausted = false;
         this.staminaRegenDelay = 0;
         this.poise = this.stats.maxPoise ?? 30;
-        this.posture = this.stats.maxPosture ?? 100;
         this.invulnerable = false;
         this.state = STATES.IDLE;
         this.actState = ACT_STATES.IDLE;

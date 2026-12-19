@@ -272,7 +272,6 @@ export default class MemoryEcho {
         player.staminaExhausted = false;
         player.staminaRegenDelay = 0;
         player.poise = player.stats.maxPoise ?? 30;
-        player.posture = player.stats.maxPosture ?? 100;
         player.actState = ACT_STATES.IDLE;
         player.respawnPoint = this.restPoint.clone();
         player.inventory?.refillBonfireItems?.();
@@ -362,7 +361,6 @@ export default class MemoryEcho {
         player.staminaExhausted = false;
         player.staminaRegenDelay = 0;
         player.poise = player.stats.maxPoise ?? 30;
-        player.posture = player.stats.maxPosture ?? 100;
         player.inventory?.refillBonfireItems?.();
 
         if (Array.isArray(this.scene.enemies)) {

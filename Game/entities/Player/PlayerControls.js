@@ -360,9 +360,6 @@ export default class PlayerControls {
             this.staggerTimer -= dt;
             if (this.staggerTimer <= 0) {
                 this.staggerTimer = 0;
-                if (this.player.state === STATES.STUNNED) {
-                    this.player.posture = this.player.stats.maxPosture ?? 100;
-                }
                 this.player.setState(STATES.IDLE);
             }
         }
