@@ -13,13 +13,12 @@ import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path followi
 import { getLedgePush, limitToGround } from "./groundChecks.js"; // AIGEN: ledge checks
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 
-const REAR_ANGLE = (100 * Math.PI) / 180; // AIGEN: a player more than this far from the facing direction is "behind"
-
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
     CHASE: "chase",
     STRAFE: "strafe",
     CIRCLE_WAIT: "circle_wait",
+    PIVOT: "pivot", // AIGEN: standing still for a moment to turn around before a swing
     RETURN_HOME: "return_home", // AIGEN: walking back to spawnPos after the player left leash range
     ATTACK: "attack",
     RECOVER: "recover",
@@ -253,6 +252,7 @@ export default class EnemyAI {
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 2.0);
         this.knockback.set(0, 0, 0);
+        this.noticeTimer = 0; // AIGEN: a pending "heard something" reaction is forgotten
         this.aiState = AI_STATES.CRITICAL_VICTIM;
         this.stateTimer = duration;
         this.enemy.setState(STATES.STUNNED);
@@ -316,6 +316,9 @@ export default class EnemyAI {
         this.navigator.reset();
         // AIGEN: group alert and patrol route start fresh at the post
         this.alertTimer = 0;
+        this._pivotRate = 0; // AIGEN: radians per second the current PIVOT turns at
+        this._chainTurnLeft = Infinity; // AIGEN: radians a combo follow-up may still turn
+        this.noticeTimer = 0; // AIGEN: seconds until it reacts to a sound behind it; 0 means it heard nothing
         this.patrolIndex = 0;
         this.patrolDir = 1;
         this.patrolWalking = false;
@@ -379,6 +382,22 @@ export default class EnemyAI {
         if (this.strafeSwitchTimer > 0) return;
         this.strafeSwitchTimer = this._nextStrafeInterval();
         if (Math.random() < 0.6) this.strafeDir = -this.strafeDir;
+    }
+
+    /** AIGEN
+     * prompt: start the PIVOT state, where the enemy stands still and turns to face the player in pivotTurnTime and stays locked for pivotDuration
+     */
+    _enterPivot(targetYaw) {
+        this.aiState = AI_STATES.PIVOT;
+        this.stateTimer = this.aiCfg.pivotDuration ?? 1.0;
+        // constant turn speed: the angle to the player when it started takes exactly pivotTurnTime, however big it is
+        const diff = Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw));
+        this._pivotRate = Math.abs(diff) / Math.max(0.1, this.aiCfg.pivotTurnTime ?? 0.75);
+        this.moveVel.x = 0;
+        this.moveVel.z = 0;
+        this.chargeTimer = 0;
+        this.enemy.setState(STATES.WALK);
+        this._playWalk(0.18);
     }
 
     _enterStrafe() {
@@ -475,8 +494,10 @@ export default class EnemyAI {
         return this._weightedPick(candidates);
     }
 
-    _startAttackMove(move) {
+    _startAttackMove(move, followup = false) {
         if (!move || this.enemy.stamina < (move.staminaCost ?? 20)) return false;
+        // AIGEN: openers track freely; a combo follow-up gets a limited turn
+        this._chainTurnLeft = followup ? THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 60) : Infinity;
 
         this.enemy.consumeStamina(move.staminaCost ?? 20, 0);
         this.aiState = AI_STATES.ATTACK;
@@ -529,24 +550,68 @@ export default class EnemyAI {
      * prompt 1: share the IDLE aggro check so a returning enemy can re-engage with the same rules
      * prompt 2: rush the player on first sight with a charge that costs no stamina
      * prompt 3: a guard notices a player behind it only up close (closer while walking), ignores other floors, and alerts its pack
+     * prompt 4: outside its view an idle enemy only hears a player by how loud they are, and reacts after a delay so a backstab stays possible
      */
     _tryAggro(dist, enemyPos, playerPos, playerModel, player) {
         const cfg = this.aiCfg;
         if (Math.abs(playerPos.y - enemyPos.y) > (cfg.aggroHeight ?? 4)) return false;
 
-        let range = cfg.aggroRange;
         if (this.aiState === AI_STATES.IDLE) {
             const toYaw = Math.atan2(playerPos.x - enemyPos.x, playerPos.z - enemyPos.z);
             const off = Math.abs(Math.atan2(Math.sin(toYaw - this.facingYaw), Math.cos(toYaw - this.facingYaw)));
-            if (off > REAR_ANGLE) {
-                const limit = player?.state === STATES.WALK ? cfg.sneakAggroRange : cfg.rearAggroRange;
-                range = Math.min(range, limit ?? range);
+            if (off > THREE.MathUtils.degToRad(cfg.viewAngle ?? 80)) {
+                this._hearPlayer(dist, enemyPos, playerPos, playerModel, player);
+                return false;
             }
         }
-        if (dist > range || !this._hasLineOfSight(enemyPos, playerPos, playerModel)) return false;
+        if (dist > cfg.aggroRange || !this._hasLineOfSight(enemyPos, playerPos, playerModel)) return false;
 
         this._engage(true);
         this.coordinator?.alertPack(this.enemy); // alerted members call _engage() directly, so they never alert others
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: pick how far an idle enemy hears the player outside its view from the player's state; 0 means never
+     */
+    _hearingRange(player) {
+        const cfg = this.aiCfg;
+        switch (player?.state) {
+            case STATES.SPRINT:
+            case STATES.ROLL:
+            case STATES.BACKSTEP:
+            case STATES.ATTACK:
+            case STATES.LAND:
+                return { range: cfg.rearLoudRange ?? 8, reaction: cfg.rearLoudReaction ?? 0.45 };
+            case STATES.JOG:
+                return { range: cfg.rearJogRange ?? 2.6, reaction: cfg.rearReaction ?? 1.0 };
+            default:
+                return { range: cfg.rearQuietRange ?? 0, reaction: cfg.rearQuietReaction ?? 3.0 }; // AIMOD: a still player is noticed too, just slowly
+        }
+    }
+
+    /** AIGEN
+     * prompt: start (or shorten) the delay before an idle enemy reacts to a sound behind it
+     */
+    _hearPlayer(dist, enemyPos, playerPos, playerModel, player) {
+        const { range, reaction } = this._hearingRange(player);
+        if (range <= 0 || dist > range) return;
+        if (!this._hasLineOfSight(enemyPos, playerPos, playerModel)) return;
+        // a louder sound only ever shortens a running delay
+        if (this.noticeTimer <= 0 || this.noticeTimer > reaction) this.noticeTimer = reaction;
+    }
+
+    /** AIGEN
+     * prompt: count down a heard sound in IDLE; at zero the enemy engages and alerts its pack, even if the player went quiet since
+     */
+    _tickNotice(dt, dist, enemyPos, playerPos) {
+        if (this.noticeTimer <= 0) return false;
+        this.noticeTimer -= dt;
+        if (this.noticeTimer > 0) return false;
+        this.noticeTimer = 0;
+        if (dist > this.aiCfg.aggroRange || Math.abs(playerPos.y - enemyPos.y) > (this.aiCfg.aggroHeight ?? 4)) return false;
+        this._engage(true);
+        this.coordinator?.alertPack(this.enemy);
         return true;
     }
 
@@ -559,6 +624,7 @@ export default class EnemyAI {
         this.stance = "press";
         this.chargeTimer = this.aiCfg.chargeDuration;
         this.alertTimer = 0;
+        this.noticeTimer = 0; // AIGEN: already fighting, so a heard sound no longer matters
         this.navigator.reset();
         this.aiState = this._hasAttackToken() && !this.winded ? AI_STATES.CHASE : AI_STATES.CIRCLE_WAIT;
     }
@@ -800,6 +866,7 @@ export default class EnemyAI {
         // AIMOD: after the player dies, engaged enemies walk home instead of freezing where they stand
         if (!playerAlive) {
             if (this.aiState === AI_STATES.IDLE) {
+                this.noticeTimer = 0; // AIGEN: nobody left to hear
                 this._idleOrPatrol(dt, vel, model.getPosition()); // AIMOD: guards keep facing their post and patrols keep walking
                 this._applyPhysics(dt, vel);
                 return;
@@ -831,6 +898,16 @@ export default class EnemyAI {
             this._updateAttack(dt, vel, dist, targetYaw);
             this._applyPhysics(dt, vel);
             return;
+        }
+
+        /** AIGEN
+         * prompt: in a fight, a player who got further than pivotAngle from the enemy's facing makes it pivot, because tracking is now capped
+         */
+        if (
+            (this.aiState === AI_STATES.CHASE || this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT || this.aiState === AI_STATES.RECOVER) &&
+            Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw))) > THREE.MathUtils.degToRad(this.aiCfg.pivotAngle ?? 100)
+        ) {
+            this._enterPivot(targetYaw);
         }
 
         // Recovery pause after a swing or stagger
@@ -866,7 +943,11 @@ export default class EnemyAI {
 
         // IDLE -> aggro check
         if (this.aiState === AI_STATES.IDLE) {
-            if (!this._tickAlert(dt, dist, enemyPos, playerPos) && !this._tryAggro(dist, enemyPos, playerPos, player.model, player)) {
+            if (
+                !this._tickAlert(dt, dist, enemyPos, playerPos) &&
+                !this._tickNotice(dt, dist, enemyPos, playerPos) && // AIGEN: a sound heard behind it a moment ago
+                !this._tryAggro(dist, enemyPos, playerPos, player.model, player)
+            ) {
                 this._idleOrPatrol(dt, vel, enemyPos); // AIMOD: face the set direction, or walk the patrol route
             }
             this._applyPhysics(dt, vel);
@@ -874,6 +955,18 @@ export default class EnemyAI {
         }
 
         this._updateSight(dt, enemyPos, playerPos, player.model);
+
+        // AIGEN: PIVOT turns at a constant speed that finishes in pivotTurnTime, and can neither walk nor attack until it ends
+        if (this.aiState === AI_STATES.PIVOT) {
+            this.stateTimer -= dt;
+            this.moveVel.x = 0;
+            this.moveVel.z = 0;
+            this._rotateToward(targetYaw, dt, 1000, 0, 0, this._pivotRate * dt);
+            this._playWalk(0.18);
+            if (this.stateTimer <= 0) this.aiState = this._hasAttackToken() && !this.winded ? AI_STATES.CHASE : AI_STATES.CIRCLE_WAIT;
+            this._applyPhysics(dt, vel);
+            return;
+        }
 
         // CIRCLE_WAIT: no attack token or out of stamina, so keep away and circle on the outer ring
         if (this.aiState === AI_STATES.CIRCLE_WAIT) {
@@ -944,7 +1037,8 @@ export default class EnemyAI {
     }
 
     /** AIMOD
-     * prompt: charge and chase the player along the navmesh, swinging only with line of sight and when the group allows
+     * prompt 1: charge and chase the player along the navmesh, swinging only with line of sight and when the group allows
+     * prompt 2: don't swing at empty air: an opener starts only when the player is in front of the enemy, otherwise it turns on the spot first
      */
     _updateChase(dt, vel, dist, targetYaw, enemyPos, playerPos) {
         if (!this._hasAttackToken() || this.winded) {
@@ -960,10 +1054,18 @@ export default class EnemyAI {
         }
         const opener = this.nextOpener;
         const inRange = opener && dist <= (opener.maxRange ?? this.aiCfg.attackRange);
-        if (canSwing && inRange && this._startAttack(opener)) {
+        // AIGEN: only swing when the player is in front of it
+        const offFacing = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
+        const facingPlayer = offFacing <= THREE.MathUtils.degToRad(this.aiCfg.attackFacing ?? 60);
+        if (canSwing && inRange && facingPlayer && this._startAttack(opener)) {
             this.nextOpener = null;
             this.chargeTimer = 0;
             this.coordinator?.noteSwing(this.enemy);
+            return;
+        }
+        if (canSwing && inRange && !facingPlayer) {
+            // AIGEN: ready and in reach but looking away, so stand and pivot for a moment; STRAFE would hand straight back to CHASE without turning
+            this._enterPivot(targetYaw);
             return;
         }
         if (this.hasSight && dist <= this.aiCfg.attackRange * 0.75) {
@@ -1002,7 +1104,9 @@ export default class EnemyAI {
         // Track player during wind-up before lunge starts
         const lungeStart = move.lungeStart ?? 0.25;
         if (this.attackTimer < lungeStart) {
-            this._rotateToward(targetYaw, dt, 10);
+            // AIMOD: a chained follow-up only turns as far as its budget, so a player who got behind is missed
+            const applied = this._rotateToward(targetYaw, dt, 10, 0, 0, Math.max(0, Math.min(this._chainTurnLeft, THREE.MathUtils.degToRad(this.aiCfg.turnRate ?? 110) * dt)));
+            this._chainTurnLeft -= Math.abs(applied);
         }
 
         const lungeEnd = lungeStart + (move.lungeDuration ?? 0.28);
@@ -1039,7 +1143,7 @@ export default class EnemyAI {
         if (!this._comboChecked && this.attackTimer >= comboStart) {
             this._comboChecked = true;
             const nextMove = this._pickFollowupMove(move, distToPlayer);
-            if (nextMove && this._startAttackMove(nextMove)) {
+            if (nextMove && this._startAttackMove(nextMove, true)) {
                 return;
             }
         }
@@ -1225,7 +1329,10 @@ export default class EnemyAI {
         this._hasHeadQuatHistory = true;
     }
 
-    _rotateToward(targetYaw, dt, turnSpeed = null, targetPitch = 0, targetRoll = 0) {
+    /** AIMOD
+     * prompt: optionally cap how far one call may turn (radians) and return how far it did, so a chained attack can spend a turn budget
+     */
+    _rotateToward(targetYaw, dt, turnSpeed = null, targetPitch = 0, targetRoll = 0, maxStep = null) {
         const model = this.enemy.model;
         if (!model) return;
         if (model.root && model.root.rotation.order !== "YXZ") {
@@ -1233,11 +1340,15 @@ export default class EnemyAI {
         }
         const speed = turnSpeed ?? this.aiCfg.turnSpeed ?? 8.5;
         const diff = Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw));
-        this.facingYaw += diff * Math.min(1, dt * speed);
+        // AIMOD: unless a caller passes its own limit, nothing turns faster than turnRate, so a player circling fast gets behind
+        const limit = maxStep ?? THREE.MathUtils.degToRad(this.aiCfg.turnRate ?? 110) * dt;
+        const step = Math.max(-limit, Math.min(limit, diff * Math.min(1, dt * speed)));
+        this.facingYaw += step;
         const leanAlpha = 1 - Math.exp(-10 * dt);
         this.leanPitch += (targetPitch - this.leanPitch) * leanAlpha;
         this.leanRoll += (targetRoll - this.leanRoll) * leanAlpha;
         model.setRotation(this.leanPitch, this.facingYaw, this.leanRoll);
+        return step;
     }
 
     _applyPhysics(dt, velocity) {

@@ -38,8 +38,16 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
      */
     ai: {
         aggroRange: 13,
-        rearAggroRange: 6, // AIGEN: notices a player behind it only this close
-        sneakAggroRange: 2.5, // AIGEN: ...or this close while the player walks (holds Alt)
+        /** AIGEN
+         * prompt: idle enemies hear a player outside their view by how loud the player is, and react after a delay instead of at once
+         */
+        viewAngle: 80, // degrees to each side of its facing that an idle enemy can see
+        rearQuietRange: 3, // AIMOD: outside the view, a player who stands still or walks is heard only this close, and only after rearQuietReaction
+        rearQuietReaction: 3.0, // AIMOD: seconds a player can stand still or walk behind it before it notices
+        rearJogRange: 8, // AIMOD: outside the view, a jogging player (was 2.6, then 5, which still let a jogger get too close before being heard)
+        rearLoudRange: 10, // outside the view, while the player sprints, rolls, backsteps, attacks or lands
+        rearReaction: 1.0, // seconds between hearing a jogging player and reacting
+        rearLoudReaction: 0.45, // the same, for a loud player
         aggroHeight: 4, // AIGEN: ignores a player further above or below than this
         leashRange: 22.0,
         leashHeight: 8, // AIGEN: gives up when the player is further above or below than this
@@ -63,6 +71,16 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         punishHealChance: 0.6,
         attackCooldown: 0.6,
         turnSpeed: 8.5,
+        /** AIGEN
+         * prompt 1: don't start a swing until the enemy faces the player
+         * prompt 2: an enemy that must turn around first stands in a short PIVOT state, and a chained follow-up can only turn so far
+         */
+        attackFacing: 60, // degrees: an opener only starts when the player is within this angle of its facing
+        pivotDuration: 0.5, // seconds the PIVOT state lasts: no walking or attacking while it turns around
+        pivotTurnTime: 0.3, // seconds the turn itself takes, from the start of the PIVOT state
+        pivotAngle: 100, // degrees: in a fight, a player further than this from its facing makes it pivot instead of snapping round
+        turnRate: 110, // degrees per second an engaged enemy can track the player, in a fight and during attack wind-ups
+        chainTurnLimit: 60, // degrees a combo follow-up can turn toward the player in total, so circling behind dodges it
         strafeSwitchInterval: 2.2,
     },
 
