@@ -36,6 +36,8 @@ export default class Enemy extends Character {
         this.spawnYaw = options.yaw ?? 0; // AIGEN: facing at the post (0 faces +z)
         this.pack = options.pack ?? null; // AIGEN: enemies sharing a pack name alert each other
         this.patrol = Array.isArray(options.patrol) ? options.patrol : []; // AIGEN: [x, z] points walked back and forth from the post
+        this.posture = this.stats.maxPosture ?? 100; // AIMOD: posture is an enemy-only mechanic, so Character no longer has it
+        this.postureRegenDelay = 0;
         this.isDead = false;
         this.respawnTimer = 0;
         this.lastDamagedTime = -Infinity;
@@ -201,6 +203,56 @@ export default class Enemy extends Character {
         for (const mesh of this._weaponMeshes) {
             const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             for (const material of list) material.emissive?.setRGB(0.95 * amount, 0.08 * amount, 0.03 * amount);
+        }
+    }
+
+    /** AIGEN: apply poise & posture damage; returns "stunned" | "stagger" | "none" */
+    applyPoiseAndPostureDamage(poiseDamage = 0) {
+        if (poiseDamage <= 0 || this.state === STATES.DEAD) return "none";
+
+        const maxPoise = this.stats.maxPoise ?? 30;
+        const maxPosture = this.stats.maxPosture ?? 100;
+
+        this.posture = Math.max(0, this.posture - poiseDamage);
+        this.postureRegenDelay = this.stats.postureRegenDelay ?? 3.5;
+
+        if (this.posture <= 0) {
+            this.poise = maxPoise;
+            return "stunned";
+        }
+
+        this.poise = Math.max(0, this.poise - poiseDamage);
+        this.poiseRegenDelay = this.stats.poiseRegenDelay ?? 2.5;
+
+        if (this.poise <= 0) {
+            this.poise = maxPoise;
+            return "stagger";
+        }
+
+        return "none";
+    }
+
+    /** AIGEN: slowly regenerate posture & reset poise after delay */
+    updatePostureAndPoise(dt) {
+        if (this.state === STATES.DEAD || this.state === STATES.STUNNED) return;
+
+        const maxPosture = this.stats.maxPosture ?? 100;
+        if (this.posture < maxPosture) {
+            if (this.postureRegenDelay > 0) {
+                this.postureRegenDelay -= dt;
+            } else {
+                const rate = this.stats.postureRegenRate ?? 8;
+                this.posture = Math.min(maxPosture, this.posture + rate * dt);
+            }
+        }
+
+        const maxPoise = this.stats.maxPoise ?? 30;
+        if (this.poise < maxPoise) {
+            if (this.poiseRegenDelay > 0) {
+                this.poiseRegenDelay -= dt;
+            } else {
+                this.poise = maxPoise;
+            }
         }
     }
 
