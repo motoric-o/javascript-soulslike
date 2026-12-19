@@ -90,6 +90,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         parriedStunDuration: 2.4,
         counterDamageMultiplier: 1.35,
         recoverDuration: 0.35,
+        getUpIFrames: 2.0, // AIGEN: seconds into the get-up during which it can't be hit; it can be hit for the rest
         strafeMinDist: 2.1,
         aggressiveness: 1.0,
         comboChance: 0.72,
@@ -112,6 +113,8 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         death: null,
         criticalVictim: null, // AIGEN: riposte victim reaction clip
         backstabVictim: null, // AIGEN: backstab victim reaction clip
+        getUpBack: "GetUp_Back", // AIGEN: rising after a riposte (lying on its back)
+        getUpFront: "GetUp_Front", // AIGEN: rising after a backstab (lying face down)
     },
 
     weapon: null,

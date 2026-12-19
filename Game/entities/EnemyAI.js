@@ -25,6 +25,7 @@ export const AI_STATES = Object.freeze({
     STAGGER: "stagger",
     STUNNED: "stunned",
     CRITICAL_VICTIM: "critical_victim",
+    GET_UP: "get_up", // AIGEN: rising from the ground after a riposte or backstab that left it alive
     DEAD: "dead",
 });
 
@@ -213,7 +214,7 @@ export default class EnemyAI {
      * prompt: play one-shot Stagger, GuardBreak (clamped on longer stuns), and CriticalVictim/BackstabVictim clips
      */
     triggerStagger(duration = 0.45) {
-        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED) return;
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.GET_UP) return; // AIMOD: a rising enemy can't be staggered
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 1.0);
         this.aiState = AI_STATES.STAGGER;
@@ -228,7 +229,7 @@ export default class EnemyAI {
     }
 
     triggerStunned(duration = 2.3) {
-        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM) return;
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.GET_UP) return; // AIMOD: nor stunned
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 1.8);
         this.aiState = AI_STATES.STUNNED;
@@ -265,11 +266,34 @@ export default class EnemyAI {
         const clip = type === "backstab"
             ? (this.anims.backstabVictim ?? "BackstabVictim")
             : (this.anims.criticalVictim ?? "CriticalVictim");
-        if (clip && this.enemy.model?.hasAnimation(clip)) {
+        // AIGEN: remember the type, and whether a victim clip really played, so the get-up only follows a fall
+        this._victimType = type;
+        this._victimClipPlayed = Boolean(clip && this.enemy.model?.hasAnimation(clip));
+        if (this._victimClipPlayed) {
             this.enemy.model.playOnce(clip, 0.08);
         } else {
             this._playIdle(0.12);
         }
+    }
+
+    /** AIGEN
+     * prompt: start the GET_UP state after a critical victim fall: play the matching get-up clip for its real length with the hurtboxes off
+     * returns false when there is no fall or no get-up clip, so the caller takes the old path to RECOVER
+     */
+    _beginGetUp() {
+        const model = this.enemy.model;
+        const clipName = this._victimType === "backstab"
+            ? (this.anims.getUpFront ?? "GetUp_Front")
+            : (this.anims.getUpBack ?? "GetUp_Back");
+        if (!this._victimClipPlayed || !model?.hasAnimation(clipName)) return false;
+
+        this.aiState = AI_STATES.GET_UP;
+        this.stateTimer = model.actions.get(clipName)?.getClip?.()?.duration ?? 3.0;
+        this._getUpElapsed = 0;
+        this.enemy.setState(STATES.GET_UP);
+        this.enemy.hurtboxRig.enabled = false; // untouchable for getUpIFrames seconds
+        model.playOnce(clipName, 0.05);
+        return true;
     }
 
     /** AIGEN
@@ -316,6 +340,9 @@ export default class EnemyAI {
         this.navigator.reset();
         // AIGEN: group alert and patrol route start fresh at the post
         this.alertTimer = 0;
+        this._victimType = null; // AIGEN: the last critical hit's type and whether its victim clip played
+        this._victimClipPlayed = false;
+        this._getUpElapsed = 0;
         this._pivotRate = 0; // AIGEN: radians per second the current PIVOT turns at
         this._chainTurnLeft = Infinity; // AIGEN: radians a combo follow-up may still turn
         this.noticeTimer = 0; // AIGEN: seconds until it reacts to a sound behind it; 0 means it heard nothing
@@ -850,14 +877,35 @@ export default class EnemyAI {
         if (this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.STAGGER || this.aiState === AI_STATES.STUNNED) {
             this.stateTimer -= dt;
             if (this.stateTimer <= 0) {
-                if (this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.CRITICAL_VICTIM) {
+                const wasCritical = this.aiState === AI_STATES.CRITICAL_VICTIM;
+                if (this.aiState === AI_STATES.STUNNED || wasCritical) {
                     this.enemy.posture = this.enemy.stats.maxPosture ?? 95;
                 }
+                if (!(wasCritical && this._beginGetUp())) { // AIGEN: a critical fall is followed by getting up
+                    this.aiState = AI_STATES.RECOVER;
+                    this.stateTimer = 0.25;
+                    this.enemy.setState(STATES.IDLE);
+                }
+            }
+            this._rotateToward(this.facingYaw, dt, null, 0, 0); // stand upright again
+            this._applyPhysics(dt, vel);
+            return;
+        }
+
+        /** AIGEN
+         * prompt: GET_UP is locked like the other incapacitated states, so it also finishes when the player dies; the hurtboxes come back after getUpIFrames
+         */
+        if (this.aiState === AI_STATES.GET_UP) {
+            this._getUpElapsed += dt;
+            this.stateTimer -= dt;
+            const hurtboxRig = this.enemy.hurtboxRig;
+            if (this._getUpElapsed >= (this.behavior.getUpIFrames ?? 2.0) || this.stateTimer <= 0) hurtboxRig.enabled = true;
+            if (this.stateTimer <= 0) {
                 this.aiState = AI_STATES.RECOVER;
                 this.stateTimer = 0.25;
                 this.enemy.setState(STATES.IDLE);
             }
-            this._rotateToward(this.facingYaw, dt, null, 0, 0); // stand upright again
+            this._rotateToward(this.facingYaw, dt, null, 0, 0);
             this._applyPhysics(dt, vel);
             return;
         }
@@ -1360,6 +1408,7 @@ export default class EnemyAI {
         if (
             this.coordinator &&
             this.aiState !== AI_STATES.CRITICAL_VICTIM &&
+            this.aiState !== AI_STATES.GET_UP && // AIGEN: no separation push while rising
             this.aiState !== AI_STATES.ATTACK
         ) {
             const sep = this.coordinator.getSeparationVector(this.enemy);
@@ -1371,7 +1420,7 @@ export default class EnemyAI {
         const wanted = { x: velocity.x + sepX, z: velocity.z + sepZ };
         const own = limitToGround(model, wanted, dt);
         this.edgeBlocked = own.x === 0 && own.z === 0 && Math.hypot(wanted.x, wanted.z) > 0.5;
-        const push = this.aiState === AI_STATES.CRITICAL_VICTIM ? null : getLedgePush(model, cc);
+        const push = this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.GET_UP ? null : getLedgePush(model, cc); // AIMOD: no ledge push while rising
 
         const totalX = own.x + this.knockback.x + (push?.x ?? 0) * 3;
         const totalZ = own.z + this.knockback.z + (push?.z ?? 0) * 3;

@@ -21,6 +21,7 @@ const INCAPACITATED_STATES = new Set([
     AI_STATES.STAGGER,
     AI_STATES.STUNNED,
     AI_STATES.CRITICAL_VICTIM,
+    AI_STATES.GET_UP, // AIGEN: rising enemies can't hold a token
     AI_STATES.DEAD,
 ]);
 
