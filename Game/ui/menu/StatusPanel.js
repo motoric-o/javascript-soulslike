@@ -3,6 +3,7 @@
  */
 import MenuNavigator from "./MenuNavigator.js";
 import { getPlayerLevel } from "../../data/progression.js";
+import { formatEquipLoad } from "../../data/equipLoad.js"; // AIGEN: equip load row
 
 export default class StatusPanel {
     constructor(player, onBack) {
@@ -36,7 +37,7 @@ export default class StatusPanel {
                     <div class="ds-stat-row"><span class="ds-stat-label">Dexterity</span><span class="ds-stat-val">${lv.dexterity ?? 10}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">R-Hand Attack</span><span class="ds-stat-val">${combat.attackPower}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">L-Hand Guard</span><span class="ds-stat-val">${combat.guardDefense}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Weight</span><span class="ds-stat-val">${combat.equipWeight}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val ${combat.heavyLoad ? "ds-stat-down" : ""}">${formatEquipLoad(combat.equipWeight)}</span></div>
                 </div>
             </div>
         `;

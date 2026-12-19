@@ -16,8 +16,6 @@
   "stamina": {
     "regenRate": 25,
     "sprintDrainPerSec": 18,
-    "rollCost": 22,
-    "rollRegenDelay": 0.8,
     "backstepCost": 16,
     "backstepRegenDelay": 0.65,
     "lightAttackCost": 18,
@@ -28,14 +26,35 @@
     "parryRegenDelay": 0.5
   },
   "roll": {
+    "clip": "Roll",
     "speed": 7.0,
     "moveDuration": 0.6,
     "stateDuration": 0.7,
     "trailMultiplier": 0.25,
     "trailDecay": 10.0,
+    "tailStart": 0.55,
+    "tailEnd": 0.2,
     "recoveryFade": 0.3,
     "iFrameStart": 0.1,
-    "iFrameEnd": 0.6
+    "iFrameEnd": 0.6,
+    "staminaCost": 22,
+    "regenDelay": 0.8
+  },
+  "rollHeavy": {
+    "clip": "Roll_Heavy",
+    "fallbackSpeed": 0.85,
+    "speed": 4.2,
+    "moveDuration": 0.7,
+    "stateDuration": 1.15,
+    "trailMultiplier": 0.25,
+    "trailDecay": 10.0,
+    "tailStart": 0.35,
+    "tailEnd": 0,
+    "recoveryFade": 0.3,
+    "iFrameStart": 0.12,
+    "iFrameEnd": 0.42,
+    "staminaCost": 30,
+    "regenDelay": 1.0
   },
   "backstep": {
     "speed": 7.4,

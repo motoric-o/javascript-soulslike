@@ -2,6 +2,7 @@
  * prompt: create EquipmentPanel with slot view, inline item picker, and stat delta preview
  */
 import MenuNavigator from "./MenuNavigator.js";
+import { getEquipLoad, formatEquipLoad } from "../../data/equipLoad.js"; // AIGEN: equip load rows
 
 const SLOTS = [
     { key: "rightHand", label: "Right Hand" },
@@ -45,7 +46,7 @@ export default class EquipmentPanel {
                     <div class="ds-stat-row"><span class="ds-stat-label">R-Hand Attack</span><span class="ds-stat-val">${combat.attackPower}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">L-Hand Guard</span><span class="ds-stat-val">${combat.guardDefense}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Stability</span><span class="ds-stat-val">${combat.stability}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Weight</span><span class="ds-stat-val">${combat.equipWeight}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val ${combat.heavyLoad ? "ds-stat-down" : ""}">${formatEquipLoad(combat.equipWeight)}</span></div>
                 </div>
             </div>
         `;
@@ -103,11 +104,23 @@ export default class EquipmentPanel {
                 return `${cur} &rarr; <span class="${cls}">${nxt}</span>`;
             };
 
+            // AIGEN: equip load before and after the swap, from the other hand's item plus the previewed one; nothing is equipped
+            let loadRow = "";
+            if (this.activeSlot === "rightHand" || this.activeSlot === "leftHand") {
+                const otherKey = this.activeSlot === "rightHand" ? "leftHand" : "rightHand";
+                const otherWt = this.player.inventory.getEquipped(otherKey)?.weight ?? 0;
+                const curLoad = getEquipLoad(Number((otherWt + curWt).toFixed(1)));
+                const nextLoad = getEquipLoad(Number((otherWt + nextWt).toFixed(1)));
+                const nextText = `<span class="${nextLoad.heavy ? "ds-stat-down" : ""}">${formatEquipLoad(nextLoad.weight)}</span>`;
+                loadRow = `<div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val">${curLoad.weight === nextLoad.weight ? nextText : `${formatEquipLoad(curLoad.weight)} &rarr; ${nextText}`}</span></div>`;
+            }
+
             previewEl.innerHTML = `
                 <div style="font-size:16px;font-weight:bold;color:#fff;">${item ? item.getDisplayName() : "Unequip"}</div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Attack</span><span class="ds-stat-val">${fmtDelta(curAtk, nextAtk)}</span></div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Defense</span><span class="ds-stat-val">${fmtDelta(curDef, nextDef)}</span></div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Weight</span><span class="ds-stat-val">${fmtDelta(curWt, nextWt, true)}</span></div>
+                ${loadRow}
                 <p style="font-size:13px;color:#a1a1aa;margin:6px 0 0;">${item ? item.description : "Leave this slot empty."}</p>
             `;
         };

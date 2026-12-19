@@ -9,7 +9,7 @@
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Enemies notice less from behind and turn slower | No | DONE |
-| 2 | Equip load and heavy roll | No | TODO |
+| 2 | Equip load and heavy roll | No | DONE |
 | 3 | Getting up after a critical hit | No | TODO |
 
 The phases don't depend on each other. Follow `.claude/CLAUDE.md`. Stop for review after every phase.
@@ -140,12 +140,12 @@ Circling at jog speed from the start of the greatsword overhead puts the player 
 
 ## Phase 2: Equip load and heavy roll
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Inventory.getCombatStats`, `EquipmentPanel.js`, `StatusPanel.js`, `Game/config/player/config.json`, and in `PlayerControls.js`: `updateStates` (the roll part), `startRoll`, `move` (the `ROLL` branch) and `syncAnimation`
 
 ### Task 2.1: Load rule
-- [ ] Create `Game/data/equipLoad.js` with `MAX_EQUIP_LOAD = 20`, `HEAVY_LOAD_RATIO = 0.5` and `getEquipLoad(weight)`, which returns `{ weight, max, heavy }`. `heavy` is true **above** 50%, so above 10.0.
-- [ ] `Inventory.getCombatStats()` also returns `maxEquipLoad` and `heavyLoad` from it. `equipWeight` stays as it is: right hand plus left hand.
+- [x] Create `Game/data/equipLoad.js` with `MAX_EQUIP_LOAD = 20`, `HEAVY_LOAD_RATIO = 0.5` and `getEquipLoad(weight)`, which returns `{ weight, max, heavy }`. `heavy` is true **above** 50%, so above 10.0.
+- [x] `Inventory.getCombatStats()` also returns `maxEquipLoad` and `heavyLoad` from it. `equipWeight` stays as it is: right hand plus left hand.
 
 The current item weights already give the result the user wants, so don't change them:
 
@@ -163,7 +163,7 @@ The current item weights already give the result the user wants, so don't change
 **For new items:** keep the greatsword and tower shield above 8, and anything meant to trigger a heavy roll with them above 2.
 
 ### Task 2.2: Heavy roll
-- [ ] Add a `rollHeavy` block next to `roll` in `config.json`:
+- [x] Add a `rollHeavy` block next to `roll` in `config.json`:
 
 | Field | `roll` (today) | `rollHeavy` |
 | :--- | :--- | :--- |
@@ -177,17 +177,17 @@ The current item weights already give the result the user wants, so don't change
 | `staminaCost`, `regenDelay` (new) | 22, 0.8 | 30, 1.0 |
 | `fallbackSpeed` (new) | not needed | 0.85 |
 
-- [ ] Move `rollCost` and `rollRegenDelay` from the `stamina` block into `roll`. The backstep reads them as a fallback, so point that at `roll` too.
-- [ ] In `updateStates()`, choose the block once when the roll starts, from `heavyLoad`, and keep it in `this.rollCfg`. Use it for the stamina cost, `startRoll()`, the `ROLL` branch of `move()`, and the recovery fade in `syncAnimation()`. Changing equipment during a roll must not change that roll. The backstep keeps its own block.
-- [ ] The slide at the end of the roll currently uses fixed numbers, `0.2 + 0.35 * t`. Make it `tailEnd + (tailStart - tailEnd) * t`, which gives the same result for the normal roll. The heavy roll ends at a standstill, so also leave `rollTrail` at zero when `tailEnd` is 0.
-- [ ] In `startRoll()`, play `rollCfg.clip`. If it doesn't exist, play `Roll` at `fallbackSpeed`. Set the action's `timeScale` on **every** roll, to 1 in the normal case, or the next normal roll stays slow.
-- [ ] In `syncAnimation()`, treat `Roll_Heavy` like `Roll` in `fromRecovery`.
+- [x] Move `rollCost` and `rollRegenDelay` from the `stamina` block into `roll`. The backstep reads them as a fallback, so point that at `roll` too.
+- [x] In `updateStates()`, choose the block once when the roll starts, from `heavyLoad`, and keep it in `this.rollCfg`. Use it for the stamina cost, `startRoll()`, the `ROLL` branch of `move()`, and the recovery fade in `syncAnimation()`. Changing equipment during a roll must not change that roll. The backstep keeps its own block.
+- [x] The slide at the end of the roll currently uses fixed numbers, `0.2 + 0.35 * t`. Make it `tailEnd + (tailStart - tailEnd) * t`, which gives the same result for the normal roll. The heavy roll ends at a standstill, so also leave `rollTrail` at zero when `tailEnd` is 0.
+- [x] In `startRoll()`, play `rollCfg.clip`. If it doesn't exist, play `Roll` at `fallbackSpeed`. Set the action's `timeScale` on **every** roll, to 1 in the normal case, or the next normal roll stays slow.
+- [x] In `syncAnimation()`, treat `Roll_Heavy` like `Roll` in `fromRecovery`.
 
 The heavy roll covers about 3.3 m instead of 4.5 m and has 0.3 s of i-frames instead of 0.5 s. Enemy hits are dangerous for 0.16 to 0.25 s, so it can still dodge any single attack when timed well.
 
 ### Task 2.3: Show it in the menus
-- [ ] `EquipmentPanel.renderSlots()` and `StatusPanel`: change the weight row to "Equip Load", shown as `12.5 / 20 (Heavy roll)`. Leave out the brackets when the load is normal. Use the existing `ds-stat-down` class when it's heavy.
-- [ ] In the item picker's preview, add an "Equip Load" row with the total before and after the swap, using the same format. Work it out from the other hand's item plus the previewed one, without equipping anything. Skip it for the Quick Item slot.
+- [x] `EquipmentPanel.renderSlots()` and `StatusPanel`: change the weight row to "Equip Load", shown as `12.5 / 20 (Heavy roll)`. Leave out the brackets when the load is normal. Use the existing `ds-stat-down` class when it's heavy.
+- [x] In the item picker's preview, add an "Equip Load" row with the total before and after the swap, using the same format. Work it out from the other hand's item plus the previewed one, without equipping anything. Skip it for the Quick Item slot.
 
 ### Checks
 1. Shortsword and kite shield: the roll looks and feels as before, and so does the backstep.
@@ -242,6 +242,8 @@ The heavy roll covers about 3.3 m instead of 4.5 m and has 0.3 s of i-frames ins
 ## Deviations
 
 - **Phase 1, Task 1.2:** `_rotateToward()` already had `turnSpeed` as its third parameter, so the rate is a new sixth parameter (`turnRate`) after pitch and roll, not the last argument of a short list. The wind-up call passes `10, 0, 0, attackTurnRate`.
+- **Phase 2, after review:** no menu says "(Heavy roll)" any more. `formatEquipLoad()` gives `12.5 / 20 (63%)`, the share of the maximum, in the Equipment panel, the Status panel and the picker. The value is still red when the load is heavy, and that is the only sign of a heavy roll in the menus. Task 2.3 and check 6 are changed to match.
+- **Phase 2:** the menu code also uses `formatEquipLoad(weight)` in `Game/data/equipLoad.js`, which builds the `12.5 / 20 (Heavy roll)` text for both panels and the picker. The picker's load row shows only the new total when the swap doesn't change the weight. The normal roll block gained `clip: "Roll"` and `rollHeavy` has `trailMultiplier` and `trailDecay` copied from `roll` (still unused, as before).
 - **Phase 1, fourth review:** `rearJogRange` is now 8 (was 2.6, then 5, then 10) and `rearLoudRange` is 10 (was 8), so sprinting is heard from further than jogging again. At 8 m with a 1 s reaction, a jogger is still about 3.7 m away when the enemy engages. Look at these first if jogging up behind an enemy no longer works.
 - **Phase 1, third review:** `PIVOT` now lasts `pivotDuration` 0.5 s and its turn takes `pivotTurnTime` 0.3 s. Earlier numbers in this list (1.0 s, 0.75 s and 0.5 s) are superseded.
 - **Phase 1, second review:** jogging is heard from `rearJogRange` 5 (was 2.6). `PIVOT` turns in `pivotTurnTime` 0.75 s and stays locked for `pivotDuration` 1.0 s. Because tracking in a fight was so quick that the enemy was never more than a few degrees off, `PIVOT` never triggered mid-combat, so `turnRate` (110°/s) is back as the cap for every `_rotateToward` call that doesn't pass its own limit (fight tracking, wind-ups, going home). A player further than `pivotAngle` (100°) from the facing of an enemy in `CHASE`, `STRAFE`, `CIRCLE_WAIT` or `RECOVER` sends it into `PIVOT`. After `PIVOT` it goes to `CHASE`, or `CIRCLE_WAIT` without a token.
