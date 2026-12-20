@@ -8,16 +8,15 @@
  */
 export const STRAIGHT_SWORD_WEAPON = {
     bone: "RightHand",
-    modelUrl: "/models/Items/Straightsword/Sword543.glb",
+    modelUrl: "/models/Items/Straightsword/Straightsword.glb",
     attachConfig: {
         bone: "RightHand",
-        position: [-0.01, 0.18, -0.15],
-        rotation: [-Math.PI / 2, Math.PI / 2, 0],
-        scale: 0.8,
-        stretch: { from: 0.11, by: 1.4 },
+        position: [-0.01, 0.18, 0.05],
+        rotation: [-Math.PI / 2, 0, 0],
+        scale: [0.95, 0.29, 0.46],
     },
-    bladeBase: [0, 0.18, -0.15],
-    bladeTip: [0, 0.18, -1.23],
+    bladeBase: [0, 0.18, -0.06],
+    bladeTip: [0, 0.18, -1.13],
     radius: 0.11,
 };
 
