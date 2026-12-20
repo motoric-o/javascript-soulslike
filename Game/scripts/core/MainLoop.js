@@ -317,6 +317,11 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         enemyCoordinator.register(guardKnight);
         const guardVeteran = await Enemy.spawn(scene, Vector3(24, 0.2, -26), ENEMY_CONFIGS.guard_veteran, { yaw: 0 });
         enemyCoordinator.register(guardVeteran);
+        /** AIGEN
+         * prompt: spawn one Bandit in the greybox for testing, alone and out of the others' aggro range
+         */
+        const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
+        enemyCoordinator.register(bandit);
     }
 
     // AIGEN: bring back unrecovered memories and track where the player last stood safely

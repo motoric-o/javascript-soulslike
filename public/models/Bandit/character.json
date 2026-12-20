@@ -26,7 +26,14 @@
     "Riposte": { "file": "../../animations/combat/Straightsword.fbx", "action": "Riposte" },
     "ShieldBlock": { "file": "../../animations/combat/Shields.fbx", "action": "ShieldBlock" },
     "ShieldBash": { "file": "../../animations/combat/Shields.fbx", "action": "ShieldBash" },
-    "Parry": { "file": "../../animations/combat/Shields.fbx", "action": "Parry" }
+    "Parry": { "file": "../../animations/combat/Shields.fbx", "action": "Parry" },
+    "BanditCombo1Seq1": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo1Seq1" },
+    "BanditCombo1Seq2": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo1Seq2" },
+    "BanditCombo1Seq3": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo1Seq3" },
+    "BanditCombo2Seq1": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo2Seq1" },
+    "BanditCombo2Seq2": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo2Seq2" },
+    "BanditCombo3Seq1": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo3Seq1" },
+    "BanditCombo3Seq2": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo3Seq2" }
   },
   "height": 1.8,
   "idle": null,
