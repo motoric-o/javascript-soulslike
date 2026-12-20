@@ -19,6 +19,8 @@ import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked
 import { registerGetUpClips } from "../combat/getUpClips.js"; // AIGEN: temporary get-up clips after a critical hit
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
+import { hitFlash, dissolveDeath, resetDissolve } from "../vfx/ShaderPresets.js"; // AIGEN: hit flash and dissolve death presets
+import { hitSparks } from "../vfx/ParticlePresets.js"; // AIGEN: hit spark burst preset
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18 });
@@ -280,6 +282,9 @@ export default class Enemy extends Character {
             severity: hitInfo.severity ?? 1.0,
         });
 
+        hitFlash(this); // AIMOD: white flash on every landed hit
+        hitSparks(game.Scene.currentScene, this.model.getPosition().clone().add(new THREE.Vector3(0, 1.2, 0))); // AIMOD: spark burst at chest height
+
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
         if (this.health <= 0) {
@@ -439,6 +444,7 @@ export default class Enemy extends Character {
         const fadeStart = useClip ? DEATH.clipFadeStart : DEATH.fadeStart;
         const end = useClip ? DEATH.clipEnd : DEATH.end;
         this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false };
+        dissolveDeath(this); // AIMOD: dissolve death replaces the opacity fade
     }
 
     /** AIGEN
@@ -517,6 +523,7 @@ export default class Enemy extends Character {
         this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
         this._death = null; // AIMOD: cancel any death animation still playing
         this._setFading(false);
+        resetDissolve(this); // AIMOD: respawned enemies become visible again after a dissolve death
         this._lootOrb?.remove(); // AIMOD: unclaimed loot disappears on respawn
         this._lootOrb = null;
         if (this.model?.root) {
