@@ -348,6 +348,9 @@ export default class EnemyAI {
     }
 
     _cancelAttack() {
+        if (this._speedAction) this._speedAction.timeScale = 1; // AIGEN: a stagger never leaves a sped-up clip
+        this._speedAction = null;
+        this._clipSpeed = 1;
         this._endWindup(); // AIGEN
         this._endHold(); // AIGEN
         this._moveLanded = false; // AIGEN
@@ -593,6 +596,8 @@ export default class EnemyAI {
         this.hitTargets.clear();
         this._hasPrevBlade = false;
         this._comboChecked = false;
+        if (this._speedAction) this._speedAction.timeScale = 1; // AIGEN: the last move's clip fades out at normal speed
+        this._speedAction = null;
         this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
         this._endHold(); // AIGEN
         this._moveLanded = false; // AIGEN
@@ -609,6 +614,7 @@ export default class EnemyAI {
             if (action) {
                 action.timeScale = move.windup ? move.windup.clipTime / move.windup.duration : 1;
                 this._windupAction = action;
+                this._speedAction = !move.windup && (move.swing || (move.windupSpeed ?? 1) !== 1) ? action : null; // AIGEN: windup moves keep their own slowdown
                 // AIGEN: a held attack picks one delay at random, never the one its last held attack used
                 if (move.hold) {
                     const lengths = move.hold.lengths;
@@ -1238,7 +1244,9 @@ export default class EnemyAI {
             this._enterPivot(targetYaw);
             return;
         }
-        if (this.hasSight && dist <= this.aiCfg.attackRange * 0.75) {
+        // AIMOD: prompt: an opener with a short reach (the hilt strike) must be closed on before it strafes, or it hovers at the strafe distance forever
+        const closeEnough = Math.min(this.aiCfg.attackRange * 0.75, opener?.maxRange ?? Infinity);
+        if (this.hasSight && dist <= closeEnough) {
             this._enterStrafe(); // close enough but can't swing yet
             return;
         }
@@ -1264,7 +1272,18 @@ export default class EnemyAI {
     _updateAttack(dt, vel, distToPlayer, targetYaw) {
         const move = this.currentMove;
         // AIGEN: a held attack's timer runs at a tenth of the speed, in step with its clip
-        this.attackTimer += move.hold && !this._holdDone && this.attackTimer >= move.hold.at ? this._tickHold(dt) : dt;
+        /** AIGEN
+         * prompt: play a move's swing faster than its wind-up (swing {at, speed}) and speed its wind-up a little (windupSpeed); the timer stays in clip time
+         */
+        let step = move.hold && !this._holdDone && this.attackTimer >= move.hold.at ? this._tickHold(dt) : dt;
+        this._clipSpeed = 1;
+        if (!this._holdAction && this._speedAction) {
+            const swung = move.swing && this.attackTimer >= move.swing.at;
+            this._clipSpeed = swung ? move.swing.speed : (move.windupSpeed ?? 1);
+            this._speedAction.timeScale = this._clipSpeed;
+            step *= this._clipSpeed;
+        }
+        this.attackTimer += step;
         if (move.windup && this.attackTimer >= move.windup.duration) this._endWindup(); // AIGEN
         // AIGEN: telegraphed moves glow brighter until the active frames, and stop when they end
         if (move.telegraph) {
@@ -1287,7 +1306,7 @@ export default class EnemyAI {
             let aimYaw = targetYaw;
             {
                 const predict = isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0);
-                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (move.activeStart ?? 0.34) - this.attackTimer)) * predict;
+                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, ((move.activeStart ?? 0.34) - this.attackTimer) / (this._clipSpeed || 1))) * predict;
                 let ox = this._playerVel.x * lead;
                 let oz = this._playerVel.z * lead;
                 const len = Math.hypot(ox, oz);
@@ -1308,7 +1327,7 @@ export default class EnemyAI {
                 aimYaw = Math.atan2(ax, az);
             }
             const maxStep = THREE.MathUtils.degToRad(rate) * dt;
-            const applied = this._rotateToward(aimYaw, dt, this.aiCfg.attackTurnSmoothing ?? 30, 0, 0, Math.max(0, isFollowup ? Math.min(this._chainTurnLeft, maxStep) : maxStep));
+            const applied = this._rotateToward(aimYaw, dt, this.aiCfg.attackTurnSmoothing ?? 30, 0, 0, Math.max(0, isFollowup && !move.freeTurn ? Math.min(this._chainTurnLeft, maxStep) : maxStep)); // AIMOD: freeTurn ignores the combo turn budget
             if (isFollowup) this._chainTurnLeft -= Math.abs(applied); // only follow-ups spend the combo's turn budget
         }
 
@@ -1320,7 +1339,8 @@ export default class EnemyAI {
 
         if (this.attackTimer >= lungeStart && this.attackTimer <= lungeEnd) {
             const progress = (this.attackTimer - lungeStart) / Math.max(0.001, move.lungeDuration ?? 0.28);
-            const speed = (move.lungeSpeed ?? 6.5) * (1 - progress * 0.35);
+            // AIMOD: a sped-up swing covers the same distance in less time
+            const speed = (move.lungeSpeed ?? 6.5) * (1 - progress * 0.35) * (this._clipSpeed || 1);
             this.attackTrail.x = fwdX * speed;
             this.attackTrail.z = fwdZ * speed;
         } else {
@@ -1368,7 +1388,7 @@ export default class EnemyAI {
             this.aiState = AI_STATES.RECOVER;
             // AIGEN: recovery is the total opening counted from activeEnd, and the clip's own tail is part of it
             const baseRecover = this.behavior.recoverDuration ?? 0.35;
-            const tail = (move.stateDuration ?? 1.0) - (move.activeEnd ?? 0.6);
+            const tail = ((move.stateDuration ?? 1.0) - (move.activeEnd ?? 0.6)) / (this._clipSpeed || 1); // AIMOD: clip time to real time
             this.stateTimer = move.recovery != null ? Math.max(baseRecover, move.recovery - tail) : baseRecover;
             this.enemy.setState(STATES.IDLE);
         }

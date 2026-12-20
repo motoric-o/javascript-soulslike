@@ -229,6 +229,10 @@ export function createEnemyConfig(data = {}, moveset = null) {
         hitboxes: Array.isArray(move.hitboxes) ? move.hitboxes.map((h) => ({ ...h })) : null,
         maxPerCombo: move.maxPerCombo ?? null,
         lungeAngle: move.lungeAngle ?? 0, // degrees, positive to its right
+        // AIGEN: prompt: a move can play its swing faster than its wind-up (swing {at, speed}) and its wind-up a little faster (windupSpeed)
+        swing: move.swing ? { at: move.swing.at, speed: move.swing.speed } : null,
+        windupSpeed: move.windupSpeed ?? 1,
+        freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
         hitboxDelay: move.hitboxDelay ?? null, // fraction of the active window before the hitbox starts, instead of ai.hitboxDelay
         aimOffset: move.aimOffset ?? null, // metres toward its left, instead of ai.aimOffset
     }));

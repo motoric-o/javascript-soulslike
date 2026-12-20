@@ -480,10 +480,28 @@ Nothing is required. Ask the teammates before making any of these, because they 
 | P1 | Bake the clips: `Guard` (shared clips, `GreatswordIdle_2H`, 7 guard clips, 8 elite clips) and `Remnant` (10 clips). Both elites and the Guard share `Guard.glb`. | DONE |
 | P2 | AI features the three need: Task 2.1 (`chainOnHit`, `chainRange`, `recovery`, `noteSwing`), 2.4 (`rearAngle`), 2.6 (`hold`), 2.8 (`hitboxes`, `maxPerCombo`, `lungeAngle`). Every field optional, so nothing existing changes | DONE |
 | P3 | Task 2.5: Guard Knight and Veteran | DONE |
-| P4 | Task 2.7: greatsword elite | TODO |
+| P4 | Task 2.7: greatsword elite | IN REVIEW |
 | P5 | Task 2.9: Remnant | TODO |
 
 Tasks 2.2 and 2.3 (Bandit) stay TODO. Review gate after every step.
+
+**P4 result (Task 2.7):** new `movesets/greatsword_elite.js` (`GREATSWORD_ELITE_MOVESET`, 8 moves; idle `GreatswordIdle_2H`, weapon block copied from `greatsword_knight.js`, which stays for the training boss). `elite_greatsword.js` now uses `Guard.glb`, `height` 2.5, keeps its id, 850 health, 340 stamina and its tint.
+- Frames from the timing sheet ÷ 30. `hold` is on `combo1_seq2` (at 0.2 s), `combo1_seq3` (0.4), `combo2_seq2` (0.2) and `combo3_seq1` (0.6), each with lengths `[0, 0.35, 0.7]`, and always before the step. `combo1_seq3` and `combo3_seq1` are unparryable and glow. No `windup` on any move, because the clips have their own.
+- Hit gaps (`comboWindowStart - activeStart` plus the next `activeStart`, with a hold of 0): 0.93, 1.13, 0.93 and 1.03 s, all above 0.65.
+- Openings: `stateDuration` is cut on the last move of each combo, as for the Guards (`combo1_seq2` 1.217 s, `combo1_seq3` 2.05, `combo2_seq2` 1.417, `combo3_seq1` 2.25, `combo3_seq2` 1.283, `combo4_seq1` 0.617).
+- `chainRange`: `combo2_seq2` 5.2 (plan 4.2) and `combo3_seq2` 3.4 (plan 2.8), larger by the tuning rule above.
+- `combo4_seq1` uses `hitboxes` on `RightHand` (toward the pommel, `bladeTip` z +0.35, radius 0.16) and `LeftHand` (radius 0.18). These shapes are my guess: check them with `]`.
+- Step speeds are first guesses: `combo2_seq1` `lungeSpeed` 6.5 over 0.6 s (about 3.2 m), the rest 5.5 to 7.
+- Not changed: his `ai` block (`attackCooldown` 0.9, `attackRange` 3.3), unlike the Guards' `GUARD_AI`.
+- Checked: `npx vite build` passes, and the greybox loads with no console errors. Not checked in game: the checks below, the greatsword's fit on the Guard's hands, and whether the 2.5 m model fits the L07 to L08 passage near x 260, z -39 (it was 2.4 m).
+
+**Tuning after play-testing P4 (user-approved; supersedes the `hold` lines in the P4 result above).**
+- **The elite's random holds are removed.** The plan's `hold` (random 0, 0.35 or 0.7 s) made the wind-ups feel random, but the aim was the *impression* of unpredictability at first glance, with patterns that stay consistent and learnable. Every move's wind-up is now the same each time. The `hold` code in `EnemyAI.js` and the schema stays, unused by the elite, and Task 2.6 and its check list (3, 4) no longer apply to him. Any random element should come from which combo he picks and whether he chains, never from a move's own timing.
+- **New move fields** (`EnemyConfigSchema.js`, used in `_updateAttack()` in `EnemyAI.js`): `swing: { at, speed }` plays the clip faster from clip time `at` (the lunge distance and the opening length are kept), and `windupSpeed` plays the clip before `at` at that speed. `_cancelAttack()` and `_startAttackMove()` put the clip back to 1. The timer stays in clip time. A move with `windup` is not affected.
+- **Elite values** (`movesets/greatsword_elite.js`): `swing.at` is each move's `lungeStart`, speed 1.7 on the sweeps and `combo3_seq2`, 1.5 on the two slams, 1.4 on the thrust (`at` 0.65, after the strides). Wind-up speed per sequence: sequence 1 is the clip's own speed (1.0), sequence 2 is faster (`combo1_seq2` 1.15, `combo2_seq2` and `combo3_seq2` 0.9, matched), sequence 3 is slow (`combo1_seq3` 0.7), and the thrust's strides are 0.85.
+- **Accurate slams:** `combo1_seq3` and `combo3_seq1` have `aimOffset: 0` and a new `freeTurn: true` (ignores the combo turn budget in `_updateAttack()`), so they steer fully onto the player until just before the swing.
+- **Chase fix:** an opener with a short reach (the hilt strike, 1.6 m) left him strafing and chasing at 2.5 m forever. In `_updateChase()` the strafe distance is now `min(attackRange * 0.75, opener.maxRange)`.
+- **Elite `ai`:** `attackCooldown` 0.9 -> 1.8, so he waits longer between combos.
 
 **Tuning after play-testing P2 and P3 (user-approved, supersedes the numbers in the P3 result below).** Defaults are in `DEFAULT_ENEMY_CONFIG` (`EnemyConfigSchema.js`), so every enemy gets them; a Guard value is in `movesets/guard.js`.
 - **Stamina:** default pool 140 → 280, and every config doubled (Hollow Knight and Remnant 280, shield elite 300, greatsword elite 340, Guards 320). The Guards also have cheaper swings (16 to 28), `staminaRegen` 48, `staminaRegenDelay` 0.4 and `windedRecoverFraction` 0.4 (`GUARD_AI`).
