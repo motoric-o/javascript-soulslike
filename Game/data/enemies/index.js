@@ -7,12 +7,18 @@ import hollowKnight from "./hollow_knight.js";
 import remnantKnight from "./remnant_knight.js";
 import eliteGreatsword from "./elite_greatsword.js";
 import eliteShield from "./elite_shield.js";
+import guardKnight from "./guard_knight.js"; // AIGEN
+import guardVeteran from "./guard_veteran.js"; // AIGEN
+import bandit from "./bandit.js"; // AIGEN
 
 export const ENEMY_CONFIGS = Object.freeze({
     hollow_knight: hollowKnight,
     remnant_knight: remnantKnight,
     elite_greatsword: eliteGreatsword,
     elite_shield: eliteShield,
+    guard_knight: guardKnight, // AIGEN: Guard model with its own moveset
+    guard_veteran: guardVeteran,
+    bandit: bandit, // AIGEN: Bandit model with a knife and its own moveset
 });
 
 // health / damage / memories multipliers. Nothing uses town or lower until teammates place enemies there.

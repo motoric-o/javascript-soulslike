@@ -302,7 +302,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -24), hollowKnightConfig, { yaw: 0, pack: "greybox" });
         enemyCoordinator.register(hollowKnight);
         // AIGEN: second greybox enemy using the Remnant model
-        const remnantKnight = await Enemy.spawn(scene, Vector3(9, 0.2, -22), remnantKnightConfig, { yaw: 0, pack: "greybox", patrol: [[9, -16]] });
+        // AIMOD: prompt: the Remnant stands alone on the far right, in no pack and with no patrol, so it can be tested without beating the Hollow Knight first
+        const remnantKnight = await Enemy.spawn(scene, Vector3(24, 0.2, -12), remnantKnightConfig, { yaw: 0 });
         enemyCoordinator.register(remnantKnight);
         // AIGEN: greatsword elite for testing, alone (no pack) on the far left
         const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), ENEMY_CONFIGS.elite_greatsword, { yaw: Math.PI }); // AIMOD: back to the player's spawn so a backstab can be tested
@@ -310,6 +311,18 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: shield elite for testing, alone (no pack) on the far right
         const shieldElite = await Enemy.spawn(scene, Vector3(12, 0.2, -12), ENEMY_CONFIGS.elite_shield);
         enemyCoordinator.register(shieldElite);
+        /** AIGEN
+         * prompt: spawn one Guard Knight and one Veteran Guard in the greybox for testing, each alone and out of the others' aggro range
+         */
+        const guardKnight = await Enemy.spawn(scene, Vector3(-26, 0.2, -26), ENEMY_CONFIGS.guard_knight, { yaw: 0 });
+        enemyCoordinator.register(guardKnight);
+        const guardVeteran = await Enemy.spawn(scene, Vector3(24, 0.2, -26), ENEMY_CONFIGS.guard_veteran, { yaw: 0 });
+        enemyCoordinator.register(guardVeteran);
+        /** AIGEN
+         * prompt: spawn one Bandit in the greybox for testing, alone and out of the others' aggro range
+         */
+        const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
+        enemyCoordinator.register(bandit);
     }
 
     // AIGEN: bring back unrecovered memories and track where the player last stood safely

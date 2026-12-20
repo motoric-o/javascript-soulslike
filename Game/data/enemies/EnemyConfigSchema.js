@@ -19,7 +19,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
 
     stats: {
         maxHealth: 300,
-        maxStamina: 140, // AIGEN: longer stamina pool for more aggressive fights
+        maxStamina: 280, // AIMOD: doubled (was 140) so combos aren't cut short by stamina
         maxPoise: 30,
         maxPosture: 90,
         postureRegenRate: 10,
@@ -80,7 +80,20 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         pivotTurnTime: 0.3, // seconds the turn itself takes, from the start of the PIVOT state
         pivotAngle: 100, // degrees: in a fight, a player further than this from its facing makes it pivot instead of snapping round
         turnRate: 110, // degrees per second an engaged enemy can track the player, in a fight and during attack wind-ups
-        chainTurnLimit: 60, // degrees a combo follow-up can turn toward the player in total, so circling behind dodges it
+        chainRangeMargin: 1.5, // AIMOD: metres past a follow-up's maxRange at which a combo still continues (was 0.5, which cut combos early)
+        predictAngleMax: 35, // AIGEN: prompt: degrees the swing direction may differ from the player's real bearing
+        predictBlendTime: 0.35, // AIGEN: seconds before the swing commits over which the aim blends from lock-on to the prediction
+        chainTurnLimit: 150, // AIMOD: degrees all the follow-ups of one combo can turn toward the player in total, shared across the combo (was 60 per sequence)
+        attackTurnRate: 600, // AIGEN: degrees per second an opener can steer toward the player before its swing commits (it used turnRate, 110, which let a strafing player out-walk a two-handed overhead)
+        chainTurnRate: 900, // AIMOD: degrees per second a follow-up can steer (was 420, then 720)
+        attackTurnSmoothing: 30, // AIGEN: how snappily attack steering closes the gap to the aim (was a fixed 10, about 0.1 s of lag)
+        chainPredict: 1.0, // AIMOD: how much of the player's walking direction a follow-up aims ahead for, from 0 (none) to 1 (full lead to the swing) (was 0.6)
+        openerPredict: 1.0, // AIGEN: the same for an opener
+        chainPredictMax: 2.2, // AIMOD: metres the aim point may lead the player's position (was 1.0, then 1.6)
+        hitboxDelay: 1 / 3, // AIMOD: was 0.25; fraction of a move's activeStart..activeEnd window that passes before its hitbox starts (0 = at once)
+        aimOffset: 0.25, // AIGEN: metres the aim point shifts toward the enemy's left: a right-handed swing lands to its right of centre, so aiming dead on let a player strafing to its left slip past (a move can set its own aimOffset)
+        predictLeadMax: 0.6, // AIGEN: seconds ahead of the swing the prediction looks at most (was a fixed 0.4)
+        chainTrackLead: 0.04, // AIMOD: seconds before the follow-up's active frames at which it stops tracking (it used to stop when its step began)
         strafeSwitchInterval: 2.2,
     },
 
@@ -206,6 +219,28 @@ export function createEnemyConfig(data = {}, moveset = null) {
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
         fadeIn: move.fadeIn ?? 0.14,
         severity: move.severity ?? 1.0,
+        /** AIGEN
+         * prompt: copy the new optional move fields (combo reactions, rear attacks, held attacks, two-handed hitboxes, side steps) so createEnemyConfig doesn't drop them
+         */
+        chainOnHit: move.chainOnHit ?? false, // a landed hit makes the follow-up certain
+        chainRange: move.chainRange ?? null, // the follow-up's own reach, instead of maxRange + 0.5
+        recovery: move.recovery ?? null, // seconds of opening counted from activeEnd
+        rearAngle: move.rearAngle ?? null, // degrees: only used when the player is further than this from its facing
+        rearChance: move.rearChance ?? 0.5,
+        hold: move.hold ? { at: move.hold.at, lengths: [...(move.hold.lengths ?? [0, 0.35, 0.7])] } : null,
+        hitboxes: Array.isArray(move.hitboxes) ? move.hitboxes.map((h) => ({ ...h })) : null,
+        maxPerCombo: move.maxPerCombo ?? null,
+        lungeAngle: move.lungeAngle ?? 0, // degrees, positive to its right
+        lungeHome: move.lungeHome ? { standoff: move.lungeHome.standoff ?? 0.8, max: move.lungeHome.max ?? 9, from: move.lungeHome.from ?? null } : null, // AIGEN: a step that speeds up to be at standoff metres when the hitbox starts; from: clip time it starts closing (null: lungeStart)
+        lungeAngleEnd: move.lungeAngleEnd ?? null, // AIGEN: degrees the step has curved to by its end (null: it keeps lungeAngle)
+        // AIGEN: prompt: a move can play its swing faster than its wind-up (swing {at, speed}) and its wind-up a little faster (windupSpeed)
+        swing: move.swing ? { at: move.swing.at, speed: move.swing.speed } : null,
+        windupSpeed: move.windupSpeed ?? 1,
+        closeOnly: move.closeOnly ?? false, // AIGEN: prompt: only picked, by chance, when the player stands within maxRange
+        closeChance: move.closeChance ?? null,
+        freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
+        hitboxDelay: move.hitboxDelay ?? null, // fraction of the active window before the hitbox starts, instead of ai.hitboxDelay
+        aimOffset: move.aimOffset ?? null, // metres toward its left, instead of ai.aimOffset
     }));
 
     return {

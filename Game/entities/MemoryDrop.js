@@ -19,6 +19,14 @@ export default class MemoryDrop extends LootOrb {
         return `${key} Recover lost Memories`;
     }
 
+    /** AIGEN
+     * prompt: the pick-up animation is only for items; lost Memories are recovered at once
+     */
+    _interact(player) {
+        this.pickUp(player);
+        return true;
+    }
+
     pickUp(player) {
         player.addMemories(this.amount);
         this.remove();

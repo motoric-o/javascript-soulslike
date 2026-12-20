@@ -61,6 +61,7 @@ export default class PlayerControls {
         this._sprintPivotPlaying = false;
         this.staggerTimer = 0;
         this.blockStunTimer = 0;
+        this.pickUp = null; // AIGEN: { time, duration, onGrab } while an item is being picked up
         this.knockback = Vector3(0, 0, 0);
 
         this.sprintButtonDownTime = 0;
@@ -364,6 +365,7 @@ export default class PlayerControls {
             }
         }
 
+        this._updatePickUp(dt); // AIGEN
         const moveDir = this.getMoveDirection();
         this.updateStates(dt, moveDir, justEnteredGameplay);
 
@@ -451,6 +453,7 @@ export default class PlayerControls {
         // 3. Souls-like shared Sprint (hold >= 0.5s) / Roll (tap/release < 0.5s)
         const holdThreshold = this.config.movement.sprintHoldThreshold ?? 0.5;
         let isSprinting = false;
+        const pickingUp = this.player.actState === ACT_STATES.PICKING_UP; // AIGEN
 
         if (!skipPressTriggers && (input.isActionPressed("roll", ctx) || input.isActionPressed("sprint", ctx))) {
             this.rollPressedInGameplay = true;
@@ -458,7 +461,8 @@ export default class PlayerControls {
 
         if (this.rollPressedInGameplay && input.isActionDown("sprint", ctx)) {
             this.sprintButtonDownTime = Math.min(this.sprintButtonDownTime + dt, holdThreshold + 0.05);
-            if (this.sprintButtonDownTime >= holdThreshold && isMoving && this.player.canMove() && this.player.stamina > 0 && !this.player.staminaExhausted) {
+            // AIMOD: no sprinting while picking up an item
+            if (!pickingUp && this.sprintButtonDownTime >= holdThreshold && isMoving && this.player.canMove() && this.player.stamina > 0 && !this.player.staminaExhausted) {
                 this.player.setState(STATES.SPRINT);
                 this.player.consumeStamina(this.config.stamina.sprintDrainPerSec * dt, 0.5);
                 this.wasSprinting = true;
@@ -500,9 +504,10 @@ export default class PlayerControls {
             if (!isMoving) {
                 this.player.setState(STATES.IDLE);
             } else {
-                const wantsWalk = (game.Input.getInputMode() === "kbm")
+                // AIMOD: picking up an item forces a walk
+                const wantsWalk = pickingUp || ((game.Input.getInputMode() === "kbm")
                     ? input.isActionDown("walk", "any")
-                    : mag < (this.config.movement.walkStickThreshold ?? 0.5);
+                    : mag < (this.config.movement.walkStickThreshold ?? 0.5));
                 this.player.setState(wantsWalk ? STATES.WALK : STATES.JOG);
             }
         }
@@ -643,6 +648,51 @@ export default class PlayerControls {
         return true;
     }
 
+    /** AIGEN
+     * prompt: picking up an item plays PickUp and forces a walk until it ends
+     * Standing still uses the full crouch; syncAnimation() switches to the upper-body version once the player moves.
+     * @param onGrab called when the hand closes on the item; never called if a hit or fall interrupts first
+     * @returns false if the player is busy
+     */
+    tryPickUp(onGrab) {
+        if (!this.player.canAct() || this.blockStunTimer > 0) return false;
+        const m = this.player.model;
+        if (!m?.hasAnimation("PickUp")) {
+            onGrab?.();
+            return true;
+        }
+        this.player.setActState(ACT_STATES.PICKING_UP);
+        this.pickUp = { time: 0, duration: m.actions.get("PickUp").getClip().duration, onGrab };
+        if (this.player.state === STATES.IDLE) {
+            m.stopAllOverlays(0.1);
+            m.playOnce("PickUp", 0.1);
+        }
+        return true;
+    }
+
+    // Runs on a timer, not the clip's end, because the clip can change halfway when the player starts walking
+    _updatePickUp(dt) {
+        const pickUp = this.pickUp;
+        if (!pickUp) return;
+        const active = this.player.actState === ACT_STATES.PICKING_UP;
+        if (!active || !this.player.canMove()) {
+            this.pickUp = null;
+            if (active) this.player.setActState(ACT_STATES.IDLE);
+            if (this.player.model?.overlays.get("upper")?.name === "PickUp_Upper") this.player.model.stopOverlay("upper", 0.1);
+            return;
+        }
+        pickUp.time += dt;
+        if (pickUp.onGrab && pickUp.time >= (this.config.movement.pickUpGrabTime ?? 0.37)) {
+            const onGrab = pickUp.onGrab;
+            pickUp.onGrab = null;
+            onGrab();
+        }
+        if (pickUp.time >= pickUp.duration) {
+            this.pickUp = null;
+            this.player.setActState(ACT_STATES.IDLE);
+        }
+    }
+
     /** AIMOD
      * prompt: compute state-driven horizontal velocity and i-frames in move(dt, moveDir)
      */
@@ -707,7 +757,17 @@ export default class PlayerControls {
 
             if (this.rollTimer > 0) {
                 this.rollTimer -= dt;
-                velocity.copy(this.rollDir).multiplyScalar(cfg.speed);
+                /** AIGEN
+                 * prompt: a roll leaps fast at the start and slows once he lands and rolls (leapDuration is the landing, leapSpeed, rollSpeed, leapBlend), keeping the distance
+                 */
+                let moveSpeed = cfg.speed;
+                if (cfg.leapDuration) {
+                    const into = cfg.moveDuration - this.rollTimer;
+                    const blend = Math.max(0.01, cfg.leapBlend ?? 0.2);
+                    const k = Math.max(0, Math.min(1, (into - cfg.leapDuration + blend / 2) / blend)); // AIMOD: smoothstep over leapBlend seconds, centred on the landing
+                    moveSpeed = cfg.leapSpeed + (cfg.rollSpeed - cfg.leapSpeed) * (k * k * (3 - 2 * k));
+                }
+                velocity.copy(this.rollDir).multiplyScalar(moveSpeed);
             } else if (this.rollStateTimer > 0) {
                 const fadeWindow = Math.max(0.05, (cfg.stateDuration ?? 0.55) - cfg.moveDuration);
                 const t = Math.max(0, Math.min(1, this.rollStateTimer / fadeWindow));
@@ -914,6 +974,7 @@ export default class PlayerControls {
     /** AIGEN
      * prompt 1: sync base locomotion clips and upper-body Block_Upper overlay
      * prompt 2: block with the whole body while standing still, and only overlay the guard while moving
+     * prompt 3: pick up items with the whole body while standing still, and only the upper body while walking
      */
     syncAnimation() {
         const m = this.player.model;
@@ -934,17 +995,21 @@ export default class PlayerControls {
             this._sprintPivotPlaying = false;
         }
 
+        const pickingUp = this.player.actState === ACT_STATES.PICKING_UP;
+        if (pickingUp && this.player.state === STATES.IDLE && m.currentAnimation === "PickUp") return;
+
         const weapon = this.combat?.getRightWeapon?.() ?? this.player.inventory?.getEquipped?.("rightHand");
         const weaponIdleClip = weapon?.getIdleClip?.(this.player.isTwoHanding) ?? null;
         const weaponIdleUpper = weaponIdleClip ? `${weaponIdleClip}_Upper` : null;
         const blocking = this.player.actState === ACT_STATES.BLOCK;
         const shieldBlocking = blocking && !this.player.isTwoHanding;
         const healing = this.player.actState === ACT_STATES.HEALING;
+        const handsBusy = healing || pickingUp; // the action has its own upper-body overlay
         const movingSlow = this.player.state === STATES.WALK || this.player.state === STATES.JOG;
         // AIMOD: keep 1H and 2H weapon idle stances overlaid on upper body while walking or jogging
-        const weaponCarryOverlay = !blocking && !healing && movingSlow && weaponIdleUpper && m.hasAnimation(weaponIdleUpper) ? weaponIdleUpper : null;
-        const useLower = ((blocking && this.player.isTwoHanding) || healing || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
-        const useNoLeftArm = shieldBlocking && !healing && m.hasAnimation("Idle_NoLeftArm");
+        const weaponCarryOverlay = !blocking && !handsBusy && movingSlow && weaponIdleUpper && m.hasAnimation(weaponIdleUpper) ? weaponIdleUpper : null;
+        const useLower = ((blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        const useNoLeftArm = shieldBlocking && !handsBusy && m.hasAnimation("Idle_NoLeftArm");
         // AIMOD: the greatsword clips share the straight sword's recovery fade
         const fromAttack = /^(Sword|Greatsword)(Seq[12]|Heavy)(_2H)?$/.test(m.currentAnimation ?? "")
             || m.currentAnimation === "HeavyAttack"
@@ -992,7 +1057,12 @@ export default class PlayerControls {
             ? blockClip
             : weaponCarryOverlay;
         const fade = this.player.state === STATES.IDLE ? idleFade : moveFade;
-        if (!healing) {
+        if (pickingUp && this.pickUp) {
+            if (m.overlays.get("upper")?.name !== "PickUp_Upper") {
+                m.playOverlay("upper", "PickUp_Upper", { fadeTime: 0.12, loop: false });
+                m.overlays.get("upper").action.time = this.pickUp.time; // carry on from where the crouch was
+            }
+        } else if (!handsBusy) {
             if (desiredOverlay) {
                 if (m.overlays.get("upper")?.name !== desiredOverlay) {
                     m.playOverlay("upper", desiredOverlay, { fadeTime: fade, loop: true });
