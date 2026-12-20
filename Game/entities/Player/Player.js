@@ -183,12 +183,14 @@ export default class Player extends Character {
     /** AIGEN
      * prompt: show the flask in the left hand only while drinking, and put the shield away for it
      * The one place that decides what's visible in the hands; also covers two-handing and criticals.
+     * prompt 2: put the shield away while the left hand picks up an item
      */
     syncHandProps() {
         const drinking = this.actState === ACT_STATES.HEALING;
+        const pickingUp = this.actState === ACT_STATES.PICKING_UP;
         const shield = this.inventory?.getEquipped?.("leftHand")?._attachedObject;
         if (shield) {
-            shield.visible = !drinking && !this.isTwoHanding && this.state !== PLAYER_STATES.CRITICAL;
+            shield.visible = !drinking && !pickingUp && !this.isTwoHanding && this.state !== PLAYER_STATES.CRITICAL;
         }
         const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
         if (flask) flask.visible = drinking;
@@ -334,6 +336,17 @@ export default class Player extends Character {
                 exclude: false,
                 includeDescendants: true,
             });
+        }
+
+        /** AIGEN
+         * prompt: mask PickUp to UPPER_BODY so the player can walk while picking up; the bend is in the waist, so fold it in
+         */
+        if (m.hasAnimation("PickUp") && !m.hasAnimation("PickUp_Upper")) {
+            m.createMaskedAnimation("PickUp", "PickUp_Upper", R15_MASKS.UPPER_BODY, {
+                exclude: false,
+                includeDescendants: true,
+            });
+            this._addWaistTurnToGuard("PickUp");
         }
 
         const fallbacks = [];

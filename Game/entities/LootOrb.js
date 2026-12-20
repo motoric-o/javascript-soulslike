@@ -2,12 +2,13 @@
  * prompt: dropped enemy loot becomes a glowing white orb on the ground; walking near it shows an interact prompt and pressing interact picks the items up
  * - Visual is a bright core plus a soft additive halo (no real light, so no shader recompiles)
  * - Picking up adds the items to the player inventory and fires "loot:acquired" per item (ScreenBanner shows the popup)
+ * - The player bends down first; the items are taken when the hand reaches the orb, so a hit before that interrupts it
  * - Removed by its owner enemy when it respawns, so unclaimed loot disappears
  */
 import * as THREE from "three";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { createItem } from "../items/ItemFactory.js";
-import { STATES } from "./Character.js";
+import { STATES, ACT_STATES } from "./Character.js";
 
 const PICKUP_RADIUS = 1.8;
 const HOVER_HEIGHT = 0.55;
@@ -98,6 +99,7 @@ export default class LootOrb {
             isTarget &&
             player?.model &&
             player.state !== STATES.DEAD &&
+            player.actState !== ACT_STATES.PICKING_UP &&
             !screenBanner?.isLootPopupOpen &&
             game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY);
 
@@ -109,9 +111,18 @@ export default class LootOrb {
         this._showingPrompt = true;
         screenBanner?.showInteractionPrompt(this._promptText());
         if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {
-            this._hidePrompt(screenBanner);
-            this.pickUp(player);
+            if (this._interact(player)) this._hidePrompt(screenBanner); // AIMOD: items play an animation first
         }
+    }
+
+    /** AIGEN
+     * prompt: play the pick-up animation and take the items when the hand closes
+     * @returns false if the player is busy
+     */
+    _interact(player) {
+        return player.controls.tryPickUp(() => {
+            if (!this.removed) this.pickUp(player);
+        });
     }
 
     pickUp(player) {

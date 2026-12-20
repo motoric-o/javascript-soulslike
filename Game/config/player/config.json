@@ -10,6 +10,7 @@
     "walkStickThreshold": 0.5,
     "sprintHoldThreshold": 0.5,
     "sprintPivotDuration": 0.4,
+    "pickUpGrabTime": 0.37,
     "knockbackDecay": 6.0,
     "gravity": -22.0
   },
