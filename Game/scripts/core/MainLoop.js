@@ -309,6 +309,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: shield elite for testing, alone (no pack) on the far right
         const shieldElite = await Enemy.spawn(scene, Vector3(12, 0.2, -12), ENEMY_CONFIGS.elite_shield);
         enemyCoordinator.register(shieldElite);
+        /** AIGEN
+         * prompt: spawn one Guard Knight and one Veteran Guard in the greybox for testing, each alone and out of the others' aggro range
+         */
+        const guardKnight = await Enemy.spawn(scene, Vector3(-26, 0.2, -26), ENEMY_CONFIGS.guard_knight, { yaw: 0 });
+        enemyCoordinator.register(guardKnight);
+        const guardVeteran = await Enemy.spawn(scene, Vector3(24, 0.2, -26), ENEMY_CONFIGS.guard_veteran, { yaw: 0 });
+        enemyCoordinator.register(guardVeteran);
     }
 
     // AIGEN: bring back unrecovered memories and track where the player last stood safely

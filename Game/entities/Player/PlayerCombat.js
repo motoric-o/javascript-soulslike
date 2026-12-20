@@ -594,9 +594,13 @@ export default class PlayerCombat {
         const step = this.currentStep;
         if (step.windup && this.stateTimer >= step.windup.duration) this._endWindup(); // AIGEN
 
-        // Aim tracking during wind-up (face lock-on target if locked, else movement input)
+        /** AIMOD
+         * prompt: the player can keep steering an attack on the fly, like Dark Souls 3, until it commits just before the swing
+         * Aim tracking during wind-up (face lock-on target if locked, else movement input)
+         */
         const lungeStart = step.lungeStart ?? 0.06;
-        if (this.stateTimer < Math.max(lungeStart, 0.12)) {
+        const commitTime = Math.max(0.12, (step.activeStart ?? 0.16) - (this.controls.config?.combat?.aimCommitLead ?? 0.04));
+        if (this.stateTimer < Math.max(lungeStart, commitTime)) {
             const lockTarget = this.controls.cameraController?.lockTarget;
             if (lockTarget && !lockTarget.destroyed && !lockTarget.isDead && this.player.model) {
                 const p = this.player.model.getPosition();

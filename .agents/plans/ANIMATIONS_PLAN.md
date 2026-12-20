@@ -478,12 +478,28 @@ Nothing is required. Ask the teammates before making any of these, because they 
 | Step | Content | Status |
 | :--- | :--- | :--- |
 | P1 | Bake the clips: `Guard` (shared clips, `GreatswordIdle_2H`, 7 guard clips, 8 elite clips) and `Remnant` (10 clips). Both elites and the Guard share `Guard.glb`. | DONE |
-| P2 | AI features the three need: Task 2.1 (`chainOnHit`, `chainRange`, `recovery`, `noteSwing`), 2.4 (`rearAngle`), 2.6 (`hold`), 2.8 (`hitboxes`, `maxPerCombo`, `lungeAngle`). Every field optional, so nothing existing changes | IN REVIEW |
-| P3 | Task 2.5: Guard Knight and Veteran | TODO |
+| P2 | AI features the three need: Task 2.1 (`chainOnHit`, `chainRange`, `recovery`, `noteSwing`), 2.4 (`rearAngle`), 2.6 (`hold`), 2.8 (`hitboxes`, `maxPerCombo`, `lungeAngle`). Every field optional, so nothing existing changes | DONE |
+| P3 | Task 2.5: Guard Knight and Veteran | DONE |
 | P4 | Task 2.7: greatsword elite | TODO |
 | P5 | Task 2.9: Remnant | TODO |
 
 Tasks 2.2 and 2.3 (Bandit) stay TODO. Review gate after every step.
+
+**Tuning after play-testing P2 and P3 (user-approved, supersedes the numbers in the P3 result below).** Defaults are in `DEFAULT_ENEMY_CONFIG` (`EnemyConfigSchema.js`), so every enemy gets them; a Guard value is in `movesets/guard.js`.
+- **Stamina:** default pool 140 → 280, and every config doubled (Hollow Knight and Remnant 280, shield elite 300, greatsword elite 340, Guards 320). The Guards also have cheaper swings (16 to 28), `staminaRegen` 48, `staminaRegenDelay` 0.4 and `windedRecoverFraction` 0.4 (`GUARD_AI`).
+- **Combo reach:** `ai.chainRangeMargin` 1.5 m replaces the fixed 0.5 m past `maxRange`. `combo2_seq2` `chainRange` 3.8 → 4.8. For P4 and P5, use larger `chainRange` values than the tables below (the elite's 4.2 and the Remnant's 2.6) for the same reason.
+- **Steering on the fly:** every sequence keeps steering until `chainTrackLead` 0.04 s before its swing. `chainTurnLimit` 150° is now one budget for the whole combo, spent by follow-ups only. `attackTurnRate` 600°/s (openers), `chainTurnRate` 900°/s, `attackTurnSmoothing` 30, `openerPredict` 1.0 and `chainPredict` 1.0 (aim at the player's smoothed velocity times the time to the swing, at most `predictLeadMax` 0.6 s), `chainPredictMax` 2.2 m. The player also steers until 0.04 s before the swing's `activeStart` (`combat.aimCommitLead`).
+- **Hitbox:** enemy hitboxes start `ai.hitboxDelay` = ⅓ into the active window. A move may set its own `hitboxDelay`: `combo1_seq1` uses 0.45. The player has no delay. `ai.aimOffset` 0.25 m aims a little to the enemy's left.
+- **Guards:** `ai.attackCooldown` 1.4, `pressChance` 0.55, `passiveMin` 1.2 and `passiveMax` 2.6 (`GUARD_AI`). Their sword is `GUARD_SWORD_WEAPON`: scale 1.25 of the shared fit, hitbox `radius` 0.07, tip 3 cm past the blade.
+- **Longer tells:** `windup` added to `combo1_seq1` (0.4 clip seconds over 0.55), `combo2_seq1` (0.45 over 0.8, with `lungeSpeed` 4.2 and every later time shifted by 0.35) and `combo4_seq1` (0.9 over 1.5). The greatsword elite's old glowing overhead (`greatsword_knight.js`) has 0.53 over 1.4. Times in a move with a `windup` are real time: a time after the slowed part is the clip time plus `duration - clipTime`.
+
+**P3 result (Task 2.5):** new `movesets/guard.js` (`GUARD_MOVESET`, 7 moves, straight sword weapon copied from `STRAIGHT_SWORD_WEAPON`, no `windup`, no `chainOnHit`), `guard_knight.js` (combos 1 to 3, `height` 2.1, untinted, 400 health, 32 poise, 95 posture, 160 stamina, 150 memories) and `guard_veteran.js` (all four combos, `height` 2.2, tint multiply 0.6, 560 health, 45 poise, 120 posture, 240 memories). Both are in `ENEMY_CONFIGS` and spawned alone in the greybox at (-26, -26) and (24, -26), outside the other enemies' aggro range.
+- Frames from the timing sheet ÷ 30. The sheet's reach was not used for `maxRange`: the opener ranges are the plan's (2.7 m, 3 to 5 m, 1.2 to 2.9 m), and `rearAngle` 60 with 0 to 2.4 m for the spin.
+- Hit gaps (`comboWindowStart - activeStart` plus the next `activeStart`): `combo1_seq1` to `seq2` 0.73 s, `seq2` to `seq3` 0.77 s, `combo2_seq1` to `seq2` 0.77 s, all above 0.65.
+- Openings: `stateDuration` was lowered on the last move of each combo so that its tail plus `RECOVER` equals the plan's `recovery` (`combo1_seq3` 1.05 s of a 1.8 s clip, `combo2_seq2` 0.917, `combo3_seq1` 0.883, `combo4_seq1` 1.917). The cut blends into idle over 0.2 s.
+- Step speeds are my first guesses: `combo2_seq1` `lungeSpeed` 6.5 over 0.467 s (about 2.5 m), the thrusts 4.5 to 6. Tune them with the checks below.
+- Choices the plan didn't give: `attackRange` 2.7, shard drop chance 0.5 (knight) and 0.8 (veteran), `staminaCost` 26 to 40, veteran stamina 160.
+- Checked: `npx vite build` passes, and the greybox loads with no console errors. Not checked in game: the checks below, and the straight sword's fit on the Guard's hand.
 
 **P2 result (`EnemyAI.js`, `EnemyConfigSchema.js`, no `Engine/`):** all new move fields are optional and mapped in `createEnemyConfig()`.
 - `chainOnHit`: `_applyHits()` sets `_moveLanded` when `takeDamage()` returns above 0 and the player's state is `STAGGER`. `_pickFollowupMove()` then skips the `comboChance` roll and the stamina check, `_startAttackMove(move, followup, free)` skips its stamina check, and `noteSwing()` is called. Cleared in `_startAttackMove()` and `_cancelAttack()`.

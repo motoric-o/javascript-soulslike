@@ -18,7 +18,7 @@ export default createEnemyConfig({
 
     stats: {
         maxHealth: 850,
-        maxStamina: 170,
+        maxStamina: 340, // AIMOD: doubled so combos aren't cut short by stamina,
         maxPoise: 75,
         maxPosture: 170,
         postureRegenRate: 10,

@@ -106,6 +106,9 @@ export default class EnemyAI {
         this._lastHoldLength = null;
         this._guaranteedChain = false;
         this._rearRolled = false; // the rear move's chance was already rolled for this turn
+        this._playerPos = { x: 0, z: 0 }; // AIGEN: the player's position and smoothed velocity, so a follow-up can aim a little ahead
+        this._playerVel = { x: 0, z: 0 };
+        this._hasPlayerPos = false;
 
         // Debug blade wireframes live in this._blades
         this._tmpMid = new THREE.Vector3();
@@ -386,7 +389,8 @@ export default class EnemyAI {
         this._victimClipPlayed = false;
         this._getUpElapsed = 0;
         this._pivotRate = 0; // AIGEN: radians per second the current PIVOT turns at
-        this._chainTurnLeft = Infinity; // AIGEN: radians a combo follow-up may still turn
+        this._chainTurnLeft = Infinity; // AIGEN: radians the follow-ups of this combo may still turn in total
+        this._isFollowup = false;
         this.noticeTimer = 0; // AIGEN: seconds until it reacts to a sound behind it; 0 means it heard nothing
         this.patrolIndex = 0;
         this.patrolDir = 1;
@@ -558,8 +562,8 @@ export default class EnemyAI {
         for (const nextId of currentMove.nextMoves) {
             const nextMove = this.attackMap.get(nextId);
             if (!nextMove) continue;
-            // AIMOD: chainRange replaces maxRange + 0.5; it always applies, even after a landed hit
-            const maxR = nextMove.chainRange ?? ((nextMove.maxRange ?? this.aiCfg.attackRange ?? 2.6) + 0.5);
+            // AIMOD: chainRange replaces maxRange + chainRangeMargin (was a fixed 0.5); it always applies, even after a landed hit
+            const maxR = nextMove.chainRange ?? ((nextMove.maxRange ?? this.aiCfg.attackRange ?? 2.6) + (this.aiCfg.chainRangeMargin ?? 1.5));
             if (nextMove.maxPerCombo != null && (this._comboUses.get(nextMove.id) ?? 0) >= nextMove.maxPerCombo) continue; // AIGEN
             if (dist >= (nextMove.minRange ?? 0) && dist <= maxR && (guaranteed || this.enemy.stamina >= (nextMove.staminaCost ?? 20))) {
                 candidates.push(nextMove);
@@ -572,8 +576,11 @@ export default class EnemyAI {
 
     _startAttackMove(move, followup = false, free = false) {
         if (!move || (!free && this.enemy.stamina < (move.staminaCost ?? 20))) return false; // AIMOD: a guaranteed chain is not stopped by stamina
-        // AIGEN: openers track freely; a combo follow-up gets a limited turn
-        this._chainTurnLeft = followup ? THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 60) : Infinity;
+        /** AIMOD
+         * prompt: aim on the fly through the whole combo, like Dark Souls 3: the turn budget is filled once when the opener starts and shared by all of its follow-ups, instead of being refilled for every sequence
+         */
+        this._isFollowup = followup;
+        if (!followup) this._chainTurnLeft = THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 150);
 
         this.enemy.consumeStamina(move.staminaCost ?? 20, 0);
         this.aiState = AI_STATES.ATTACK;
@@ -1029,6 +1036,22 @@ export default class EnemyAI {
         const dist = Math.hypot(toPlayerX, toPlayerZ);
         const targetYaw = Math.atan2(toPlayerX, toPlayerZ);
 
+        /** AIGEN
+         * prompt: remember how fast and which way the player is walking, so a combo follow-up can aim slightly ahead of them
+         */
+        // a long gap (this runs only while the enemy is active) or a teleport would read as a huge velocity, so start again
+        if (this._hasPlayerPos && dt > 0 && Math.hypot(playerPos.x - this._playerPos.x, playerPos.z - this._playerPos.z) < Math.max(0.5, 12 * dt)) {
+            const k = 1 - Math.exp(-12 * dt);
+            this._playerVel.x += ((playerPos.x - this._playerPos.x) / dt - this._playerVel.x) * k;
+            this._playerVel.z += ((playerPos.z - this._playerPos.z) / dt - this._playerVel.z) * k;
+        } else {
+            this._playerVel.x = 0;
+            this._playerVel.z = 0;
+        }
+        this._playerPos.x = playerPos.x;
+        this._playerPos.z = playerPos.z;
+        this._hasPlayerPos = true;
+
         if (this.bashPending) this._tryPendingBash(dist); // AIGEN: queued by onBlocked() on an earlier tick
 
         // Execute active attack swing
@@ -1251,10 +1274,42 @@ export default class EnemyAI {
 
         // Track player during wind-up before lunge starts
         const lungeStart = move.lungeStart ?? 0.25;
-        if (this.attackTimer < lungeStart && move.rearAngle == null) { // AIMOD: a rear move's clip does the turning
-            // AIMOD: a chained follow-up only turns as far as its budget, so a player who got behind is missed
-            const applied = this._rotateToward(targetYaw, dt, 10, 0, 0, Math.max(0, Math.min(this._chainTurnLeft, THREE.MathUtils.degToRad(this.aiCfg.turnRate ?? 110) * dt)));
-            this._chainTurnLeft -= Math.abs(applied);
+        /** AIMOD
+         * prompt: a combo follow-up keeps turning toward the player faster and longer, until just before its swing, so walking sideways doesn't dodge the second hit
+         */
+        const isFollowup = this._isFollowup;
+        // AIMOD: every sequence, opener or follow-up, keeps steering until just before its swing commits
+        const trackUntil = Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04));
+        if (this.attackTimer < trackUntil && move.rearAngle == null) { // AIMOD: a rear move's clip does the turning
+            // AIMOD: a chained follow-up only turns as far as its budget, so a player who got well behind is still missed
+            const rate = isFollowup ? (this.aiCfg.chainTurnRate ?? 900) : (this.aiCfg.attackTurnRate ?? 600);
+            // AIGEN: an attack aims ahead of the player by their walking velocity over the time left until the swing, capped
+            let aimYaw = targetYaw;
+            {
+                const predict = isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0);
+                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (move.activeStart ?? 0.34) - this.attackTimer)) * predict;
+                let ox = this._playerVel.x * lead;
+                let oz = this._playerVel.z * lead;
+                const len = Math.hypot(ox, oz);
+                const cap = this.aiCfg.chainPredictMax ?? 2.2;
+                if (len > cap) { ox *= cap / len; oz *= cap / len; }
+                const pos = this.enemy.model.getPosition();
+                // AIGEN: shift the aim point toward its left (perpendicular to the line to the player) to make up for the swing landing right of centre
+                let ax = this._playerPos.x + ox - pos.x;
+                let az = this._playerPos.z + oz - pos.z;
+                const alen = Math.hypot(ax, az);
+                const offset = move.aimOffset ?? this.aiCfg.aimOffset ?? 0.25;
+                if (alen > 0.5) {
+                    const lx = az / alen; // left of the line (dx, dz) is (dz, -dx)
+                    const lz = -ax / alen;
+                    ax += lx * offset;
+                    az += lz * offset;
+                }
+                aimYaw = Math.atan2(ax, az);
+            }
+            const maxStep = THREE.MathUtils.degToRad(rate) * dt;
+            const applied = this._rotateToward(aimYaw, dt, this.aiCfg.attackTurnSmoothing ?? 30, 0, 0, Math.max(0, isFollowup ? Math.min(this._chainTurnLeft, maxStep) : maxStep));
+            if (isFollowup) this._chainTurnLeft -= Math.abs(applied); // only follow-ups spend the combo's turn budget
         }
 
         const lungeEnd = lungeStart + (move.lungeDuration ?? 0.28);
@@ -1277,9 +1332,15 @@ export default class EnemyAI {
         vel.z = this.attackTrail.z;
 
         // Active blade sweep
+        /** AIMOD
+         * prompt: the hitbox starts a third of the way into the move's active window instead of at its very start, so a swing that has only just begun can't hit
+         */
+        const activeStart = move.activeStart ?? 0.34;
+        const activeEnd = move.activeEnd ?? 0.60;
+        const hitStart = activeStart + (activeEnd - activeStart) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
         const isActive =
-            this.attackTimer >= (move.activeStart ?? 0.34) &&
-            this.attackTimer <= (move.activeEnd ?? 0.60);
+            this.attackTimer >= hitStart &&
+            this.attackTimer <= activeEnd;
 
         if (isActive) {
             this._checkBladeHitbox(move);
