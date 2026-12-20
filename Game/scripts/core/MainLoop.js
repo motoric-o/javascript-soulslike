@@ -189,6 +189,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         : defaultSpawn;
 
     player = await Player.spawn(scene, spawnPos);
+    scene.updateLevelCulling?.(spawnPos.y);
     scene.updateShadowTarget?.(spawnPos); // AIGEN: correct shadow area on the very first frame
     if (prevSnapshot) {
         if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
