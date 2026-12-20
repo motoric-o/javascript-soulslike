@@ -481,7 +481,7 @@ Nothing is required. Ask the teammates before making any of these, because they 
 | P2 | AI features the three need: Task 2.1 (`chainOnHit`, `chainRange`, `recovery`, `noteSwing`), 2.4 (`rearAngle`), 2.6 (`hold`), 2.8 (`hitboxes`, `maxPerCombo`, `lungeAngle`). Every field optional, so nothing existing changes | DONE |
 | P3 | Task 2.5: Guard Knight and Veteran | DONE |
 | P4 | Task 2.7: greatsword elite | DONE |
-| P5 | Task 2.9: Remnant | IN REVIEW |
+| P5 | Task 2.9: Remnant | DONE |
 
 Tasks 2.2 and 2.3 (Bandit) stay TODO. Review gate after every step.
 
