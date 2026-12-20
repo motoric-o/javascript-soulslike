@@ -244,7 +244,9 @@ Each enemy gets its own moveset. Combos are named `<Enemy>Combo<N>Seq<N>`. The e
 
 ### G1. Bandit (approved)
 
-File: `public/animations/combat/Bandit.fbx` (new), added to the Bandit only. Use the Bandit's rig (`Bandit-rig.fbx`). In-game height: 2.1 m. Weapon: a knife in the right hand. **There's no knife model yet.**
+File: `public/animations/enemies/Bandit_Movesets.fbx`, added to the Bandit only. Use the Bandit's rig (`Bandit-rig.fbx`). In-game height: 2.1 m. Weapon: a knife in the right hand. Model: `public/models/Items/Dagger/Dagger.glb`.
+
+**Progress:** all seven clips are made in `Enemies/Bandits/Bandit_Movesets.blend`, on the Bandit's own rig, exported by the user and wired in (P6 in Phase 2). The dagger was posed at scale 0.65 with the grip in the fist. To match it in the game: `position: [0, 0.18, 0]`, `rotation: [0, -Math.PI / 2, Math.PI / 2]`, `scale: 0.65`, with the blade running from about z -0.08 to z -0.39 on `RightHand`.
 
 **Role:** weak alone, but one mistake costs the whole combo. Fast, low and twitchy. Each stab is light.
 
@@ -436,13 +438,13 @@ Nothing is required. Ask the teammates before making any of these, because they 
 
 | Clip | Length | Hit | Chain | Step | Reach | Hold |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `BanditCombo1Seq1` | | | | | | no |
-| `BanditCombo1Seq2` | | | | | | no |
-| `BanditCombo1Seq3` | | | none | | | no |
-| `BanditCombo2Seq1` | | | | | | no |
-| `BanditCombo2Seq2` | | | none | | | no |
-| `BanditCombo3Seq1` | | | | | | no |
-| `BanditCombo3Seq2` | | | none | | | no |
+| `BanditCombo1Seq1` | 36 | 12–14 | 18 | 9–12 | 0.92 | no |
+| `BanditCombo1Seq2` | 32 | 5–7 | 11 | 3–5 | 1.06 | no |
+| `BanditCombo1Seq3` | 44 | 5–8 | none | 2–5 | 1.46 | no |
+| `BanditCombo2Seq1` | 46 | 15–18 | 21 | 7–14 | 1.46 | no |
+| `BanditCombo2Seq2` | 38 | 5–7 | none | none | 1.09 | no |
+| `BanditCombo3Seq1` | 42 | 12–15 | 20 | 7–11 | 0.73 (shoulder) | no |
+| `BanditCombo3Seq2` | 48 | 18–20 | none | 15–18 | 1.11 | no |
 | `GuardCombo1Seq1` | 53 | 15–18 | 23 | 13–18 | 1.86 | no |
 | `GuardCombo1Seq2` | 52 | 14–18 | 22 | 12–17 | 1.73 | no |
 | `GuardCombo1Seq3` | 54 | 15–18 | none | 13–18 | 2.21 | no |
@@ -471,7 +473,7 @@ Nothing is required. Ask the teammates before making any of these, because they 
 
 # Phase 2: Wiring
 
-**Status:** IN PROGRESS (partial: the Guard, greatsword elite and Remnant only; the Bandit waits for its clips). Start an enemy once its clips are baked and its timing rows are filled in.
+**Status:** IN PROGRESS (the Bandit, Guards, greatsword elite and Remnant are done; only the pending spear and tower shield elite, G5, is left). Start an enemy once its clips are baked and its timing rows are filled in.
 
 ### Partial wiring order (agreed with the user)
 
@@ -482,8 +484,19 @@ Nothing is required. Ask the teammates before making any of these, because they 
 | P3 | Task 2.5: Guard Knight and Veteran | DONE |
 | P4 | Task 2.7: greatsword elite | DONE |
 | P5 | Task 2.9: Remnant | DONE |
+| P6 | Tasks 2.2 and 2.3: Bandit (clips baked into `Bandit.glb`, moveset, config, greybox spawn) | DONE |
 
-Tasks 2.2 and 2.3 (Bandit) stay TODO. Review gate after every step.
+Review gate after every step.
+
+**P6 result (Tasks 2.2 and 2.3):** new `movesets/bandit.js` (`BANDIT_MOVESET`, 7 moves, the dagger) and `bandit.js` (id `bandit`), listed in `ENEMY_CONFIGS` and spawned alone in the greybox at (-26, -4). `Bandit/character.json` got the 7 clip lines and `Bandit.glb` was rebuilt. No change to `EnemyAI.js`, the schema or `Engine/`.
+- Frames from the timing sheet ÷ 30, with the plan's damage, poise damage, severity, weights and `recovery`. No `windup`, `swing` or `hold`, so the lock stays as measured.
+- Hit gaps: 0.37 s in combo 1 and 2 (at most 0.40), hitting with 0.05 to 0.08 s of the player's stagger left. `combo3_seq1` to `seq2` is 0.87 s, so the overhead stab can be dodged.
+- Steps use `lungeHome` so he stops at knife distance: standoff 1.2 m on slashes, 1.4 m on the flurry's stab, 1.3 m on the leap, 0.95 m on the rip and the shove. The rip only reaches about 1.1 m: with 1.2 it missed a locked player.
+- Openings: `stateDuration` is cut on the last moves (`combo1_seq3` 1.117 s, `combo2_seq2` 0.883, `combo3_seq2` 1.217).
+- Mine, not the plan's: `attackCooldown` 1.0 (plan 0.5, because the other enemies' pauses were lengthened after play-testing), `maxStamina` 240 (plan 120, doubled like the others), `chargeSpeed` 6.0, `attackRange` 2.0, stamina costs 10 to 18, shard drop chance 0.3, the shoulder hitbox (radius 0.24) and the knife hitbox radius 0.12.
+- **Dagger size (user request):** scale 0.75 in the game (posed at 0.65), hitbox tip z -0.48 (was -0.42), for about 7 cm more reach. Damage and timings are unchanged.
+- Baked clips start one frame late (the first key is at 0.033 s), for every enemy built this way. The default `hitboxDelay` makes up for it.
+- Checked by stepping the running greybox: the flurry took 34 health in 32 of 32 tries and combo 2 took 26 in 31 of 32 (standing, walking, jogging, strafing). A blocked flurry costs no health, the shove costs 31 stamina through the Kite Shield, a parry stuns him, a roll avoids the first slash, sprinting away escapes, and two Bandits never locked the player for longer than one flurry (1.25 s). Not checked: how it feels to play, and the other enemies.
 
 **P4 result (Task 2.7):** new `movesets/greatsword_elite.js` (`GREATSWORD_ELITE_MOVESET`, 8 moves; idle `GreatswordIdle_2H`, weapon block copied from `greatsword_knight.js`, which stays for the training boss). `elite_greatsword.js` now uses `Guard.glb`, `height` 2.5, keeps its id, 850 health, 340 stamina and its tint.
 - Frames from the timing sheet ÷ 30. `hold` is on `combo1_seq2` (at 0.2 s), `combo1_seq3` (0.4), `combo2_seq2` (0.2) and `combo3_seq1` (0.6), each with lengths `[0, 0.35, 0.7]`, and always before the step. `combo1_seq3` and `combo3_seq1` are unparryable and glow. No `windup` on any move, because the clips have their own.
@@ -578,7 +591,7 @@ All three fields are optional. An enemy that doesn't use them must behave exactl
 - [ ] **One stun-lock at a time.** Call `coordinator.noteSwing(this.enemy)` when a `chainOnHit` follow-up starts. The group's 0.55 s swing gap then keeps the others from starting a swing during the combo.
 
 ### Task 2.2: Bandit moveset (`movesets/bandit.js`, new)
-- [ ] `BANDIT_MOVESET`: shared animations as in `sword_knight.js`, the knife, and seven attacks with the timings from the sheet. Starting values:
+- [x] `BANDIT_MOVESET`: shared animations as in `sword_knight.js`, the knife, and seven attacks with the timings from the sheet. Starting values:
 
 | Move | Opener, range | Next | Damage | Poise damage | Severity | Recovery | Extra |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
@@ -590,14 +603,14 @@ All three fields are optional. An enemy that doesn't use them must behave exactl
 | `combo3_seq1` | Yes, 0 to 1.6 m, weight 0.4 | `combo3_seq2` | 6 | 60 | 0.3 | | `hitbox` on the left shoulder |
 | `combo3_seq2` | No | | 18 | 20 | 1.0 | 0.9 | |
 
-- [ ] The flurry's total of 34 is about a third of the 100 starting health. `comboChance` is about 0.7, so he often carries on after a miss too.
-- [ ] The shove's high poise damage is what drains stamina through a block: about 31 with a Kite Shield (60 × 1.15 × 0.45). No new code is needed.
-- [ ] Check the lock for combos 1 and 2: `comboWindowStart − activeStart` of one move, plus `activeStart` of the next, must be **0.40 or less**. If the clips are slower, tell the user. Don't lengthen the player's stagger, because every enemy uses it.
-- [ ] Knife: add its path and fit under `weapon`, with a hitbox about 0.35 m long. Until the model exists, leave out `modelUrl`, as the base `sword_knight.js` weapon does.
+- [x] The flurry's total of 34 is about a third of the 100 starting health. `comboChance` is about 0.7, so he often carries on after a miss too.
+- [x] The shove's high poise damage is what drains stamina through a block: about 31 with a Kite Shield (60 × 1.15 × 0.45). No new code is needed.
+- [x] Check the lock for combos 1 and 2: `comboWindowStart − activeStart` of one move, plus `activeStart` of the next, must be **0.40 or less**. If the clips are slower, tell the user. Don't lengthen the player's stagger, because every enemy uses it.
+- [x] Knife: add its path and fit under `weapon`, with a hitbox about 0.35 m long. Until the model exists, leave out `modelUrl`, as the base `sword_knight.js` weapon does.
 
 ### Task 2.3: Bandit config (`bandit.js`, new) and spawn
-- [ ] `Bandit.glb`, `height: 2.1`, no tint. About 220 health, 18 poise, 60 posture, 120 stamina, `chaseSpeed` 5.2, `attackCooldown` 0.5, 90 memories.
-- [ ] Add it to `ENEMY_CONFIGS` in `data/enemies/index.js`, and spawn one in the greybox branch of `MainLoop.js`, alone and clear of the other enemies. World placement belongs to the teammates.
+- [x] `Bandit.glb`, `height: 2.1`, no tint. About 220 health, 18 poise, 60 posture, 120 stamina, `chaseSpeed` 5.2, `attackCooldown` 0.5, 90 memories.
+- [x] Add it to `ENEMY_CONFIGS` in `data/enemies/index.js`, and spawn one in the greybox branch of `MainLoop.js`, alone and clear of the other enemies. World placement belongs to the teammates.
 
 ### Checks (greybox)
 1. `npx vite build` passes.
