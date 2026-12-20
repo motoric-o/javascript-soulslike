@@ -52,7 +52,7 @@ export const MEMORY_ECHO_DESTINATIONS = [
     { id: "greybox_echo", name: "Training Grounds (Greybox)", sceneName: "greybox", activated: false },
     { id: "rest_f05", name: "Forest Main Rest (F05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
     { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
-    { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: false },
+    { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
 ];
 
 MemoryEcho.travelRegistry = MEMORY_ECHO_DESTINATIONS;
