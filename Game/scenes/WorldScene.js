@@ -11,6 +11,23 @@ import Environment from "../../Engine/GameObjects/Scene/Environment.js";
 import GameCamera from "../../Engine/GameObjects/3D/GameCamera.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { Vector3 } from "../../Engine/Util/Math.js";
+import {
+    LOWER_HIDDEN_MAP_NODES,
+    TORCH_POST_ASSET,
+    TORCH_POST_FLAME_LOCAL,
+    WORLD_ACCENT_LIGHTS,
+    WORLD_ATMOSPHERE_ZONES,
+    WORLD_BRAZIER_FLAMES,
+    WORLD_CLONED_CHANDELIERS,
+    WORLD_CLONED_CORRIDOR_ARCHES,
+    WORLD_CLONED_CORRIDOR_PROPS,
+    WORLD_CLONED_WALL_SCONCES,
+    WORLD_FOG_GATES,
+    WORLD_TORCH_LANDMARKS,
+    colorFromHex,
+} from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: Phase 2 atmosphere, lighting, and VFX placement presets
+import { torchFlame } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: landmark torch flame VFX
+import { fogGateWall } from "../vfx/ShaderPresets.js"; // #AI GEN - Prompt: boss arena Fog Gate mist walls
 import { game } from "../scripts/Game.js";
 
 export const MAP_ASSETS = Object.freeze({
@@ -70,8 +87,57 @@ function makeFoliageCutout(material) {
     material.needsUpdate = true;
 }
 
-function buildOptimizedVisualGroup(visualRoot, label) {
+/** #AI GEN - Prompt: Extract a reusable centered THREE.Group prop template directly from a baked map GLB node (zero GLB edits needed) */
+function extractCenteredPropTemplate(visualRoot, nodeName, anchorMode) {
+    const target = visualRoot.getObjectByName(nodeName);
+    if (!target) return null;
+
+    const parts = [];
+    const totalBox = new THREE.Box3();
+    target.traverse((child) => {
+        if (!child.isMesh || !child.geometry || !child.material) return;
+        const baked = prepareWorldGeometry(child.geometry, child.matrixWorld);
+        baked.computeBoundingBox();
+        totalBox.union(baked.boundingBox);
+        parts.push({ geometry: baked, material: child.material });
+    });
+    if (parts.length === 0 || totalBox.isEmpty()) return null;
+
+    const center = new THREE.Vector3();
+    totalBox.getCenter(center);
+    const anchor = anchorMode === "westWall"
+        ? new THREE.Vector3(totalBox.min.x, center.y, center.z)
+        : anchorMode === "floor"
+            ? new THREE.Vector3(center.x, totalBox.min.y, center.z)
+            : new THREE.Vector3(center.x, totalBox.max.y, center.z);
+
+    const group = new THREE.Group();
+    group.name = `template_${nodeName}`;
+    for (const part of parts) {
+        part.geometry.translate(-anchor.x, -anchor.y, -anchor.z);
+        part.geometry.computeBoundingBox();
+        part.geometry.computeBoundingSphere();
+        const mesh = new THREE.Mesh(part.geometry, part.material);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+    }
+    return group;
+}
+
+function isHiddenNode(obj, skipSet) {
+    if (!skipSet || skipSet.size === 0) return false;
+    let cur = obj;
+    while (cur) {
+        if (cur.name && skipSet.has(cur.name)) return true;
+        cur = cur.parent;
+    }
+    return false;
+}
+
+function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
     visualRoot.updateMatrixWorld(true);
+    const skipSet = skipNames ? new Set(skipNames) : null;
 
     const optimizedGroup = new THREE.Group();
     optimizedGroup.name = `${label}_optimized`;
@@ -87,6 +153,7 @@ function buildOptimizedVisualGroup(visualRoot, label) {
 
     visualRoot.traverse((child) => {
         if (!child.isMesh || !child.geometry || !child.material) return;
+        if (isHiddenNode(child, skipSet)) return;
         if (!Array.isArray(child.material)) makeFoliageCutout(child.material); // AIMOD: foliage becomes a mergeable cutout
         if (Array.isArray(child.material) || child.material.transparent || child.isSkinnedMesh || child.isInstancedMesh) {
             child.receiveShadow = true;
@@ -167,9 +234,15 @@ function buildOptimizedVisualGroup(visualRoot, label) {
     return optimizedGroup;
 }
 
-async function addMapBundle(scene, label, visualUrl, colliderUrl) {
+async function addMapBundle(scene, label, visualUrl, colliderUrl, options = {}) {
     const visualRoot = await game.Assets.instantiate(visualUrl);
-    const optimizedVisual = buildOptimizedVisualGroup(visualRoot, label);
+    visualRoot.updateMatrixWorld(true);
+    if (options.extractTemplates && options.templatesOut) {
+        for (const [key, spec] of Object.entries(options.extractTemplates)) {
+            options.templatesOut[key] = extractCenteredPropTemplate(visualRoot, spec.nodeName, spec.anchorMode);
+        }
+    }
+    const optimizedVisual = buildOptimizedVisualGroup(visualRoot, label, options.skipNames);
     scene.root.add(optimizedVisual);
 
     const colliderRoot = await game.Assets.instantiate(colliderUrl);
@@ -220,31 +293,559 @@ function createShadowFollower(light) {
     };
 }
 
-// Underground dimming: the Upper Lift Room (y about -18) and the Lower Kingdom (y -50 and below) are lit darker than the surface
-const AMBIENT_SURFACE = 0.6;
-const AMBIENT_UNDERGROUND = 0.2;
-const SUN_SURFACE = 1.35;
-const SUN_UNDERGROUND = 0.2;
-const DIM_TOP = -13; // above the cellar stairs: surface lighting (the courtyard Memory Echo is at -12.4)
-const DIM_BOTTOM = -17; // below this the lift room and Lower Kingdom are fully dim
+// #AI GEN - Prompt: shift underground dimming below A1/A2 outdoor elevations (min -15.33) so Forest and City stay fully lit until entering the lift/Lower Kingdom
+const DIM_TOP = -16.0;
+const DIM_BOTTOM = -24.0;
 
-/** AIGEN
- * prompt: make the ambient of the Upper Lift Room and the Lower Kingdom relatively dark
- * Blends ambient and sun intensity by player height. Intensity is a uniform, so this causes no shader recompile.
- */
-function createUndergroundDimmer(ambient, sun) {
-    return (playerY) => {
-        const t = THREE.MathUtils.clamp((DIM_TOP - playerY) / (DIM_TOP - DIM_BOTTOM), 0, 1);
-        ambient.intensity = THREE.MathUtils.lerp(AMBIENT_SURFACE, AMBIENT_UNDERGROUND, t);
-        sun.intensity = THREE.MathUtils.lerp(SUN_SURFACE, SUN_UNDERGROUND, t);
+function markerWorldPos(markersData, name, offset = [0, 0, 0]) {
+    const m = findMapMarker(markersData, name);
+    if (!m?.position) return null;
+    return new THREE.Vector3(
+        m.position[0] + (offset[0] ?? 0),
+        m.position[1] + (offset[1] ?? 0),
+        m.position[2] + (offset[2] ?? 0)
+    );
+}
+
+/** #AI GEN - Prompt: Blend Surface, Underground, and Boss Arena lighting, fog, and RenderManager bloom/vignette uniforms smoothly without recompiling shaders or rebuilding EffectPass */
+function createAtmosphereController({ scene, ambient, hemi, sun, markersData }) {
+    const surf = WORLD_ATMOSPHERE_ZONES.surface;
+    const under = WORLD_ATMOSPHERE_ZONES.underground;
+    const zoneColors = {
+        surfFog: colorFromHex(surf.fogColor),
+        underFog: colorFromHex(under.fogColor),
+        surfSky: colorFromHex(surf.hemiSkyColor),
+        underSky: colorFromHex(under.hemiSkyColor),
+        surfGround: colorFromHex(surf.hemiGroundColor),
+        underGround: colorFromHex(under.hemiGroundColor),
+        surfSun: colorFromHex(surf.sunColor),
+        underSun: colorFromHex(under.sunColor),
     };
+
+    const bossZones = [WORLD_ATMOSPHERE_ZONES.bossGeron, WORLD_ATMOSPHERE_ZONES.bossKing]
+        .map((cfg) => {
+            const pos = markerWorldPos(markersData, cfg.marker);
+            if (!pos) return null;
+            return {
+                cfg,
+                pos,
+                fog: colorFromHex(cfg.fogColor),
+                sky: colorFromHex(cfg.hemiSkyColor),
+                ground: colorFromHex(cfg.hemiGroundColor),
+                sun: colorFromHex(cfg.sunColor),
+            };
+        })
+        .filter(Boolean);
+
+    const tmpFog = new THREE.Color();
+    const tmpSky = new THREE.Color();
+    const tmpGround = new THREE.Color();
+    const tmpSun = new THREE.Color();
+
+    return (playerPos) => {
+        const underT = THREE.MathUtils.clamp((DIM_TOP - playerPos.y) / (DIM_TOP - DIM_BOTTOM), 0, 1);
+
+        let ambientIntensity = THREE.MathUtils.lerp(surf.ambientIntensity, under.ambientIntensity, underT);
+        let hemiIntensity = THREE.MathUtils.lerp(surf.hemiIntensity, under.hemiIntensity, underT);
+        let sunIntensity = THREE.MathUtils.lerp(surf.sunIntensity, under.sunIntensity, underT);
+        let fogDensity = THREE.MathUtils.lerp(surf.fogDensity, under.fogDensity, underT);
+        let bloomIntensity = THREE.MathUtils.lerp(surf.bloomIntensity, under.bloomIntensity, underT);
+        let vignetteOffset = THREE.MathUtils.lerp(surf.vignetteOffset, under.vignetteOffset, underT);
+        let vignetteDarkness = THREE.MathUtils.lerp(surf.vignetteDarkness, under.vignetteDarkness, underT);
+
+        tmpFog.lerpColors(zoneColors.surfFog, zoneColors.underFog, underT);
+        tmpSky.lerpColors(zoneColors.surfSky, zoneColors.underSky, underT);
+        tmpGround.lerpColors(zoneColors.surfGround, zoneColors.underGround, underT);
+        tmpSun.lerpColors(zoneColors.surfSun, zoneColors.underSun, underT);
+
+        for (const bz of bossZones) {
+            const dist = playerPos.distanceTo(bz.pos);
+            if (dist >= bz.cfg.outerRadius) continue;
+            const w = THREE.MathUtils.clamp(
+                (bz.cfg.outerRadius - dist) / Math.max(bz.cfg.outerRadius - bz.cfg.innerRadius, 0.001),
+                0,
+                1
+            );
+            ambientIntensity = THREE.MathUtils.lerp(ambientIntensity, bz.cfg.ambientIntensity, w);
+            hemiIntensity = THREE.MathUtils.lerp(hemiIntensity, bz.cfg.hemiIntensity, w);
+            sunIntensity = THREE.MathUtils.lerp(sunIntensity, bz.cfg.sunIntensity, w);
+            fogDensity = THREE.MathUtils.lerp(fogDensity, bz.cfg.fogDensity, w);
+            bloomIntensity = THREE.MathUtils.lerp(bloomIntensity, bz.cfg.bloomIntensity, w);
+            vignetteOffset = THREE.MathUtils.lerp(vignetteOffset, bz.cfg.vignetteOffset, w);
+            vignetteDarkness = THREE.MathUtils.lerp(vignetteDarkness, bz.cfg.vignetteDarkness, w);
+            tmpFog.lerp(bz.fog, w);
+            tmpSky.lerp(bz.sky, w);
+            tmpGround.lerp(bz.ground, w);
+            tmpSun.lerp(bz.sun, w);
+        }
+
+        ambient.intensity = ambientIntensity;
+        hemi.intensity = hemiIntensity;
+        hemi.color.copy(tmpSky);
+        hemi.groundColor.copy(tmpGround);
+        sun.intensity = sunIntensity;
+        sun.color.copy(tmpSun);
+
+        if (scene.root.fog) {
+            scene.root.fog.color.copy(tmpFog);
+            scene.root.fog.density = fogDensity;
+        }
+        if (scene.root.background?.isColor) {
+            scene.root.background.copy(tmpFog);
+        }
+
+        const bloom = game?.Render?.getEffect?.("bloom");
+        if (bloom) bloom.intensity = bloomIntensity;
+        const vignette = game?.Render?.getEffect?.("vignette");
+        if (vignette) {
+            vignette.offset = vignetteOffset;
+            vignette.darkness = vignetteDarkness;
+        }
+    };
+}
+
+const POINT_LIGHT_POOL_SIZE = 8;
+const LIGHT_CULL_DIST = 32;
+const LIGHT_FADE_START = 18;
+const LIGHT_HYSTERESIS_METERS = 2.5;
+const LIGHT_FADE_SPEED = 3.0; // ~0.33s smooth fade-in/out
+const VFX_CULL_DIST_SQ = 42 * 42;
+const GLOW_FADE_START = 30;
+const GLOW_CULL_DIST = 48;
+
+/** #AI GEN - Prompt: Shared soft radial glow texture for zero-light-cost torch halos */
+function createFlameGlowTexture() {
+    const size = 64;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    const half = size * 0.5;
+    const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0.0, "rgba(255, 235, 185, 0.95)");
+    grad.addColorStop(0.25, "rgba(255, 165, 65, 0.65)");
+    grad.addColorStop(0.6, "rgba(255, 95, 20, 0.18)");
+    grad.addColorStop(1.0, "rgba(255, 60, 0, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+}
+
+/** #AI GEN - Prompt: Pooled 8-light manager with camera-forward weighting, hysteresis, smooth fade-in/out swaps, VFX culling, and flame glow sprites */
+function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEntries) {
+    const slots = [];
+    for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+        slots.push({
+            light: env.addPointLight(0xff8833, 0, new THREE.Vector3(0, -999, 0), 16, 1.8, false),
+            src: null,
+            pendingSrc: null,
+            blend: 0,
+            targetBlend: 0,
+        });
+    }
+
+    const activeSet = new Set();
+    const desiredSet = new Set();
+    const candidates = [];
+    const camDir = new THREE.Vector3();
+    const toSrc = new THREE.Vector3();
+    let lastTime = performance.now() * 0.001;
+
+    return (playerPos) => {
+        const now = performance.now() * 0.001;
+        const dt = Math.min(Math.max(now - lastTime, 0.001), 0.1);
+        lastTime = now;
+
+        camera.root.getWorldDirection(camDir);
+
+        activeSet.clear();
+        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+            if (slots[i].src) activeSet.add(slots[i].src);
+        }
+
+        // Score nearby lights with adaptive cull distance, camera-forward priority, and hysteresis
+        candidates.length = 0;
+        for (let i = 0; i < lightSources.length; i++) {
+            const src = lightSources[i];
+            const dist = src.pos.distanceTo(playerPos);
+            const cullDist = Math.max(LIGHT_CULL_DIST, src.distance * 1.55);
+            if (dist >= cullDist) continue;
+
+            toSrc.copy(src.pos).sub(playerPos).divideScalar(Math.max(dist, 0.001));
+            const dot = toSrc.dot(camDir);
+            let score;
+            if (dot < -0.15 && dist > 8.0) {
+                // Strongly deprioritize off-screen lights behind the camera so visible lights ahead stay symmetrical
+                score = dist * 2.4 + 14.0;
+            } else if (dot < 0) {
+                score = dist * 1.4;
+            } else {
+                score = dist * (1.0 - dot * 0.18);
+            }
+            if (activeSet.has(src)) {
+                score = Math.max(0, score - LIGHT_HYSTERESIS_METERS);
+            }
+            candidates.push({ src, dist, score });
+        }
+
+        candidates.sort((a, b) => a.score - b.score);
+
+        desiredSet.clear();
+        const desiredList = [];
+        const pickCount = Math.min(POINT_LIGHT_POOL_SIZE, candidates.length);
+        for (let i = 0; i < pickCount; i++) {
+            desiredSet.add(candidates[i].src);
+            desiredList.push(candidates[i].src);
+        }
+
+        // Keep currently active sources that remain in desiredList
+        const claimed = new Set();
+        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+            const slot = slots[i];
+            if (slot.src && desiredSet.has(slot.src)) {
+                slot.pendingSrc = null;
+                slot.targetBlend = 1;
+                claimed.add(slot.src);
+            }
+        }
+
+        // Build list of newly desired sources that need a slot
+        const unassigned = [];
+        for (let i = 0; i < desiredList.length; i++) {
+            const src = desiredList[i];
+            if (!claimed.has(src)) unassigned.push(src);
+        }
+
+        // Assign unassigned sources to empty slots first, then queue fade-out swaps
+        let uIdx = 0;
+        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+            const slot = slots[i];
+            if (slot.src) continue;
+            if (uIdx < unassigned.length) {
+                slot.src = unassigned[uIdx++];
+                slot.pendingSrc = null;
+                slot.blend = 0;
+                slot.targetBlend = 1;
+            } else {
+                slot.pendingSrc = null;
+                slot.targetBlend = 0;
+            }
+        }
+
+        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+            const slot = slots[i];
+            if (!slot.src || desiredSet.has(slot.src)) continue;
+            slot.pendingSrc = uIdx < unassigned.length ? unassigned[uIdx++] : null;
+            slot.targetBlend = 0;
+        }
+
+        // Step smooth fade & apply flicker
+        const fadeStep = dt * LIGHT_FADE_SPEED;
+        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+            const slot = slots[i];
+            if (slot.blend < slot.targetBlend) {
+                slot.blend = Math.min(slot.targetBlend, slot.blend + fadeStep);
+            } else if (slot.blend > slot.targetBlend) {
+                slot.blend = Math.max(slot.targetBlend, slot.blend - fadeStep);
+            }
+
+            if (slot.targetBlend === 0 && slot.blend <= 0.01) {
+                slot.src = slot.pendingSrc;
+                slot.pendingSrc = null;
+                slot.targetBlend = slot.src ? 1 : 0;
+            }
+
+            const light = slot.light;
+            const src = slot.src;
+            if (!src || slot.blend <= 0.005) {
+                light.intensity = 0;
+                continue;
+            }
+
+            const dist = src.pos.distanceTo(playerPos);
+            const fadeStart = Math.max(LIGHT_FADE_START, src.distance * 1.1);
+            const cullDist = Math.max(LIGHT_CULL_DIST, src.distance * 1.55);
+            const rawFade = dist <= fadeStart
+                ? 1
+                : THREE.MathUtils.clamp((cullDist - dist) / Math.max(cullDist - fadeStart, 0.001), 0, 1);
+            const distFade = rawFade * rawFade * (3 - 2 * rawFade);
+            const amp = src.flickerAmp ?? 0.08;
+            const flicker = src.flicker
+                ? 1 + Math.sin(now * 7.5 + src.phase) * amp + Math.sin(now * 13.0 + src.phase * 1.7) * (amp * 0.5)
+                : 1;
+
+            light.position.copy(src.pos);
+            light.color.copy(src.color);
+            light.distance = src.distance;
+            light.decay = src.decay;
+            light.intensity = src.intensity * distFade * slot.blend * flicker;
+        }
+
+        // Distance-cull particle emitters
+        for (let i = 0; i < vfxEntries.length; i++) {
+            const entry = vfxEntries[i];
+            const active = entry.pos.distanceToSquared(playerPos) <= VFX_CULL_DIST_SQ;
+            entry.emitter.enabled = active;
+            if (entry.emitter.root) entry.emitter.root.visible = active;
+        }
+
+        // Update cheap additive glow sprites with smooth distance fade
+        for (let i = 0; i < glowEntries.length; i++) {
+            const g = glowEntries[i];
+            const dist = g.pos.distanceTo(playerPos);
+            const visible = dist < GLOW_CULL_DIST;
+            g.sprite.visible = visible;
+            if (!visible) continue;
+            const glowFade = dist <= GLOW_FADE_START
+                ? 1
+                : THREE.MathUtils.clamp((GLOW_CULL_DIST - dist) / (GLOW_CULL_DIST - GLOW_FADE_START), 0, 1);
+            const flicker = 1 + Math.sin(now * 8.2 + g.phase) * 0.1 + Math.sin(now * 14.5 + g.phase * 1.3) * 0.05;
+            const s = g.baseScale * flicker;
+            g.sprite.scale.set(s, s, 1);
+            g.material.opacity = g.baseOpacity * glowFade * (0.9 + Math.sin(now * 6.4 + g.phase) * 0.1);
+        }
+    };
+}
+
+/** #AI GEN - Prompt: Place static lantern_post.glb props, cloned Lower Kingdom sconces & chandeliers, distance-culled torchFlame emitters, glow sprites, pooled PointLights, and Fog Gate mist walls */
+async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates = {}) {
+    const rawLightSources = [];
+    const vfxEntries = [];
+    const glowEntries = [];
+    const torchLightColor = new THREE.Color(0xff7722);
+    const glowTexture = createFlameGlowTexture();
+
+    function addFlameGlow(pos, baseScale = 0.9, baseOpacity = 0.62, phase = 0) {
+        const material = new THREE.SpriteMaterial({
+            map: glowTexture,
+            color: 0xffaa44,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: baseOpacity,
+        });
+        const sprite = new THREE.Sprite(material);
+        sprite.position.copy(pos);
+        sprite.scale.set(baseScale, baseScale, 1);
+        scene.root.add(sprite);
+        scene.flameGlows.push(sprite);
+        glowEntries.push({ sprite, material, pos, baseScale, baseOpacity, phase });
+    }
+
+    for (const lightCfg of WORLD_ACCENT_LIGHTS) {
+        const pos = lightCfg.position
+            ? new THREE.Vector3(...lightCfg.position)
+            : markerWorldPos(markersData, lightCfg.marker, lightCfg.offset);
+        if (!pos) continue;
+        rawLightSources.push({
+            pos,
+            color: colorFromHex(lightCfg.color),
+            intensity: lightCfg.intensity,
+            distance: lightCfg.distance,
+            decay: lightCfg.decay ?? 1.6,
+            flicker: false,
+            phase: 0,
+        });
+    }
+
+    scene.vfxEmitters = [];
+    scene.torchPosts = [];
+    scene.flameGlows = [];
+    const flameLocal = new THREE.Vector3(...TORCH_POST_FLAME_LOCAL);
+    const upAxis = new THREE.Vector3(0, 1, 0);
+
+    for (let i = 0; i < WORLD_TORCH_LANDMARKS.length; i++) {
+        const torchCfg = WORLD_TORCH_LANDMARKS[i];
+        const basePos = markerWorldPos(markersData, torchCfg.marker, torchCfg.offset);
+        if (!basePos) continue;
+        const yaw = torchCfg.yaw ?? 0;
+
+        const post = await game.Assets.instantiate(TORCH_POST_ASSET);
+        post.position.copy(basePos);
+        post.rotation.y = yaw;
+        post.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+            }
+        });
+        post.updateMatrix();
+        post.matrixAutoUpdate = false; // static prop, never needs per-frame transform updates
+        scene.root.add(post);
+        scene.torchPosts.push(post);
+
+        const flamePos = flameLocal.clone().applyAxisAngle(upAxis, yaw).add(basePos);
+        const emitter = torchFlame(scene, flamePos, {
+            light: false,
+            maxParticles: 32,
+            rate: 24,
+            spawnRadius: 0.03,
+            size: 0.13,
+        });
+        scene.vfxEmitters.push(emitter);
+        vfxEntries.push({ emitter, pos: flamePos });
+        addFlameGlow(flamePos, 0.85, 0.58, i * 1.9);
+
+        if (torchCfg.light !== false) {
+            rawLightSources.push({
+                pos: flamePos,
+                color: torchLightColor,
+                intensity: torchCfg.lightIntensity ?? 8.5,
+                distance: torchCfg.lightDistance ?? 14,
+                decay: 1.7,
+                flicker: true,
+                phase: i * 1.7,
+            });
+        }
+    }
+
+    // #AI GEN - Prompt: spawn runtime-cloned wall sconces (reusing A03_L05_WallSconce_01) replacing plain corridor marks
+    const sconceFlameLocal = new THREE.Vector3(0.28, 0.4, 0);
+    const lowerPropParent = scene.lowerVisualRoot ?? scene.root;
+    if (propTemplates.wallSconce) {
+        for (let i = 0; i < WORLD_CLONED_WALL_SCONCES.length; i++) {
+            const cfg = WORLD_CLONED_WALL_SCONCES[i];
+            const basePos = new THREE.Vector3(...cfg.position);
+            const yaw = cfg.yaw ?? 0;
+            const sconce = propTemplates.wallSconce.clone();
+            sconce.position.copy(basePos);
+            sconce.rotation.y = yaw;
+            sconce.updateMatrix();
+            sconce.matrixAutoUpdate = false;
+            lowerPropParent.add(sconce);
+
+            const flamePos = sconceFlameLocal.clone().applyAxisAngle(upAxis, yaw).add(basePos);
+            const emitter = torchFlame(scene, flamePos, {
+                light: false,
+                maxParticles: 26,
+                rate: 20,
+                spawnRadius: 0.04,
+                size: 0.15,
+            });
+            scene.vfxEmitters.push(emitter);
+            vfxEntries.push({ emitter, pos: flamePos });
+            addFlameGlow(flamePos, 0.86, 0.62, (i + 13) * 1.6);
+
+            if (cfg.light !== false) {
+                rawLightSources.push({
+                    pos: flamePos,
+                    color: cfg.lightColor !== undefined ? colorFromHex(cfg.lightColor) : torchLightColor,
+                    intensity: cfg.lightIntensity ?? 11.5,
+                    distance: cfg.lightDistance ?? 17,
+                    decay: cfg.lightDecay ?? 1.65,
+                    flicker: true,
+                    flickerAmp: cfg.flickerAmp ?? 0.08,
+                    phase: (i + 19) * 1.4,
+                });
+            }
+        }
+    }
+
+    // #AI GEN - Prompt: spawn runtime-cloned stone arch ribs & corner rubble props along long Lower Kingdom connectors
+    if (propTemplates.corridorArch) {
+        for (const cfg of WORLD_CLONED_CORRIDOR_ARCHES) {
+            const arch = propTemplates.corridorArch.clone();
+            arch.position.set(...cfg.position);
+            arch.rotation.y = cfg.yaw ?? 0;
+            if (cfg.scale) arch.scale.set(...cfg.scale);
+            arch.updateMatrix();
+            arch.matrixAutoUpdate = false;
+            lowerPropParent.add(arch);
+        }
+    }
+    for (const cfg of WORLD_CLONED_CORRIDOR_PROPS) {
+        const tpl = propTemplates[cfg.template];
+        if (!tpl) continue;
+        const prop = tpl.clone();
+        prop.position.set(...cfg.position);
+        prop.rotation.y = cfg.yaw ?? 0;
+        if (cfg.scale) prop.scale.set(...cfg.scale);
+        prop.updateMatrix();
+        prop.matrixAutoUpdate = false;
+        lowerPropParent.add(prop);
+    }
+
+    // #AI GEN - Prompt: spawn runtime-cloned chandeliers (reusing A03_L09_Prop_Chandelier) flush to ceilings in L06/L07/L08/L10
+    if (propTemplates.chandelier) {
+        for (let i = 0; i < WORLD_CLONED_CHANDELIERS.length; i++) {
+            const cfg = WORLD_CLONED_CHANDELIERS[i];
+            const basePos = new THREE.Vector3(...cfg.position);
+            const chand = propTemplates.chandelier.clone();
+            chand.position.copy(basePos);
+            chand.updateMatrix();
+            chand.matrixAutoUpdate = false;
+            lowerPropParent.add(chand);
+
+            const lightPos = new THREE.Vector3(basePos.x, basePos.y + (cfg.lightOffsetY ?? -2.95), basePos.z);
+            addFlameGlow(lightPos, 1.85, 0.42, (i + 29) * 1.1);
+            rawLightSources.push({
+                pos: lightPos,
+                color: colorFromHex(cfg.color ?? 0xffab5e),
+                intensity: cfg.intensity ?? 15.0,
+                distance: cfg.distance ?? 26,
+                decay: cfg.decay ?? 1.45,
+                flicker: true,
+                phase: (i + 31) * 0.9,
+            });
+        }
+    }
+
+    // #AI GEN - Prompt: attach distance-culled torchFlame emitters, additive glow sprites & pooled PointLights onto baked braziers and Lower Kingdom wall sconces/torches/brackets
+    for (let i = 0; i < WORLD_BRAZIER_FLAMES.length; i++) {
+        const brazierCfg = WORLD_BRAZIER_FLAMES[i];
+        const pos = new THREE.Vector3(...brazierCfg.position);
+        const emitter = torchFlame(scene, pos, {
+            light: false,
+            maxParticles: brazierCfg.maxParticles ?? 48,
+            rate: brazierCfg.rate ?? 34,
+            spawnRadius: brazierCfg.spawnRadius ?? 0.18,
+            size: brazierCfg.size ?? 0.26,
+        });
+        scene.vfxEmitters.push(emitter);
+        vfxEntries.push({ emitter, pos });
+        const glowScale = (brazierCfg.size ?? 0.26) >= 0.24 ? 1.28 : 0.84;
+        addFlameGlow(pos, glowScale, 0.62, (i + 5) * 1.5);
+
+        if (brazierCfg.light !== false) {
+            rawLightSources.push({
+                pos,
+                color: torchLightColor,
+                intensity: brazierCfg.lightIntensity ?? 11.0,
+                distance: brazierCfg.lightDistance ?? 18,
+                decay: 1.6,
+                flicker: true,
+                phase: (i + 7) * 1.3,
+            });
+        }
+    }
+
+    scene.fogGates = {};
+    for (const gateCfg of WORLD_FOG_GATES) {
+        const marker = findMapMarker(markersData, gateCfg.marker);
+        if (!marker?.position) continue;
+        const yaw = (marker.rotationY ?? 0) + (gateCfg.yawOffset ?? 0);
+        scene.fogGates[gateCfg.marker] = fogGateWall(scene, marker.position, {
+            width: gateCfg.width,
+            height: gateCfg.height,
+            yaw,
+            color: gateCfg.color,
+            opacity: gateCfg.opacity,
+            speed: gateCfg.speed,
+            arched: gateCfg.arched,
+        });
+    }
+
+    return createLightAndVfxManager(env, camera, rawLightSources, vfxEntries, glowEntries);
 }
 
 export async function createWorldScene() {
     const markersData = await loadMapMarkers();
     const envCfg = markersData?.recommendedEnvironment ?? {};
-    const fogCfg = envCfg.fog ?? { color: "#222933", density: 0.0045 };
-    const fogColor = new THREE.Color(fogCfg.color ?? "#222933");
+    const surf = WORLD_ATMOSPHERE_ZONES.surface;
+    const fogCfg = envCfg.fog ?? { color: "#222933", density: surf.fogDensity };
+    const fogColor = new THREE.Color(fogCfg.color ?? surf.fogColor);
 
     // Cap high-DPI pixel ratio to keep fill-rate smooth on large scenes
     if (game?.renderer?.setPixelRatio) {
@@ -259,10 +860,12 @@ export async function createWorldScene() {
 
     const env = new Environment()
         .setBackground(fogColor.clone())
-        .setExpFog(fogColor, fogCfg.density ?? 0.0045);
-    const ambient = env.addAmbientLight(0xd8e2f0, AMBIENT_SURFACE);
+        .setExpFog(fogColor, fogCfg.density ?? surf.fogDensity);
+    const ambient = env.addAmbientLight(0xd8e2f0, surf.ambientIntensity);
+    // #AI GEN - Prompt: add HemisphereLight for sky/ground contrast alongside directional sun
+    const hemi = env.addHemisphereLight(surf.hemiSkyColor, surf.hemiGroundColor, surf.hemiIntensity);
     // AIMOD: shadow area is 70 m around the player with a 220 m depth range, set up for createShadowFollower()
-    const sun = env.addDirectionalLight(0xfff4e0, SUN_SURFACE, SUN_OFFSET, {
+    const sun = env.addDirectionalLight(surf.sunColor, surf.sunIntensity, SUN_OFFSET, {
         castShadow: true,
         mapSize: SHADOW_MAP_SIZE,
         extent: SHADOW_EXTENT,
@@ -277,7 +880,20 @@ export async function createWorldScene() {
     scene.killPlaneY = -70; // AIGEN: lowest map collider is at -52.7; below this the player/enemies are dead
 
     scene.surfaceVisualRoot = await addMapBundle(scene, "surface", MAP_ASSETS.surfaceVisual, MAP_ASSETS.surfaceCollider);
-    scene.lowerVisualRoot = await addMapBundle(scene, "lower", MAP_ASSETS.lowerVisual, MAP_ASSETS.lowerCollider);
+    const propTemplates = {};
+    scene.lowerVisualRoot = await addMapBundle(scene, "lower", MAP_ASSETS.lowerVisual, MAP_ASSETS.lowerCollider, {
+        skipNames: LOWER_HIDDEN_MAP_NODES,
+        extractTemplates: {
+            wallSconce: { nodeName: "A03_L05_WallSconce_01", anchorMode: "westWall" },
+            chandelier: { nodeName: "A03_L09_Prop_Chandelier", anchorMode: "ceiling" },
+            corridorArch: { nodeName: "DET_B_L10_ThresholdArch_01", anchorMode: "ceiling" },
+            rubbleLarge: { nodeName: "ENV_RUBBLE_L08_01", anchorMode: "floor" },
+            rubbleSmall: { nodeName: "ENV_RUBBLE_L08_02", anchorMode: "floor" },
+        },
+        templatesOut: propTemplates,
+    });
+
+    const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates);
 
     scene.updateLevelCulling = (playerY) => {
         if (scene.surfaceVisualRoot) {
@@ -289,11 +905,12 @@ export async function createWorldScene() {
     };
     scene.updateLevelCulling(0);
     const followShadows = createShadowFollower(sun);
-    const dimUnderground = createUndergroundDimmer(ambient, sun);
+    const updateAtmosphere = createAtmosphereController({ scene, ambient, hemi, sun, markersData });
     // AIGEN: called each frame from MainLoop with the player position
     scene.updateShadowTarget = (playerPos) => {
         followShadows(playerPos);
-        dimUnderground(playerPos.y);
+        updateAtmosphere(playerPos);
+        updateLightsAndVfx(playerPos);
     };
 
     return scene;

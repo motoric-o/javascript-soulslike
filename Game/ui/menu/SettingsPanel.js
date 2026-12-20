@@ -103,6 +103,24 @@ export default class SettingsPanel {
             onRight: () => stepSens(0.001),
         });
 
+        const toggleBloom = () => {
+            applySettings({ ...settings, graphics: { ...settings.graphics, bloom: !settings.graphics.bloom } });
+        };
+        addRow("Bloom", () => (settings.graphics.bloom ? "ON" : "OFF"), {
+            onLeft: toggleBloom,
+            onRight: toggleBloom,
+            onConfirm: toggleBloom,
+        });
+
+        const toggleVignette = () => {
+            applySettings({ ...settings, graphics: { ...settings.graphics, vignette: !settings.graphics.vignette } });
+        };
+        addRow("Vignette", () => (settings.graphics.vignette ? "ON" : "OFF"), {
+            onLeft: toggleVignette,
+            onRight: toggleVignette,
+            onConfirm: toggleVignette,
+        });
+
         const toggleDebug = () => {
             game.Debug.toggle();
             applySettings({ ...settings, graphics: { ...settings.graphics, debug: game.Debug.enabled } });

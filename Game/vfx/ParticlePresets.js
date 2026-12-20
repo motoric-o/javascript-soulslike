@@ -140,16 +140,30 @@ export function removeEmitter(emitter) {
 /** AIGEN
  * prompt: torch and sconce flame emitter with an optional flickering point light that is removed with the emitter
  */
-export function torchFlame(scene, position, { light = false, ...overrides } = {}) {
+export function torchFlame(
+    scene,
+    position,
+    {
+        light = false,
+        lightColor = 0xff8a3d,
+        lightIntensity = 7.5,
+        lightDistance = 12,
+        lightDecay = 2,
+        ...overrides
+    } = {}
+) {
     const emitter = createEmitter(scene, "torchFlame", position, overrides);
     if (light) {
-        const lamp = new THREE.PointLight(0xff8a3d, 2.0, 6, 2);
-        lamp.position.copy(toVec3(position)).add(new THREE.Vector3(0, 0.25, 0));
+        // #AI GEN - Prompt: raise default torch PointLight intensity & distance so warm orange light reads clearly under surface lighting
+        const lamp = new THREE.PointLight(lightColor, lightIntensity, lightDistance, lightDecay);
+        lamp.castShadow = false;
+        lamp.position.copy(toVec3(position)).add(new THREE.Vector3(0, 0.12, 0));
         scene.root.add(lamp);
         let t = Math.random() * 10;
         emitter.bindToStepped((self, dt) => {
             t += dt;
-            lamp.intensity = 1.7 + Math.sin(t * 11.0) * 0.2 + Math.sin(t * 23.0) * 0.15;
+            const flicker = Math.sin(t * 11.0) * 0.1 + Math.sin(t * 23.0) * 0.07;
+            lamp.intensity = lightIntensity * (1.0 + flicker);
         });
         emitter.onDestroy.push(() => lamp.removeFromParent());
         emitter.light = lamp;

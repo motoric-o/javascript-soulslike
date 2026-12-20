@@ -4,6 +4,7 @@
  * Keeps anything shared with the AssetManager cache, because later scenes reuse it.
  */
 import { disposeObject } from "../../../Engine/Util/ThreeHelpers.js";
+import { removeEmitter } from "../../vfx/ParticlePresets.js"; // #AI GEN - Prompt: clean up world VFX emitters on scene exit
 import { game } from "../Game.js";
 
 async function collectCachedResources() {
@@ -22,6 +23,16 @@ async function collectCachedResources() {
 
 export async function disposeExitedScene(scene) {
     if (!scene?.root || scene === game.Scene.currentScene) return;
+
+    // #AI GEN - Prompt: dispose world fog gates and ambient particle emitters before tearing down the scene
+    if (scene.fogGates) {
+        for (const gate of Object.values(scene.fogGates)) gate?.destroy?.();
+        scene.fogGates = {};
+    }
+    if (Array.isArray(scene.vfxEmitters)) {
+        for (const emitter of scene.vfxEmitters) removeEmitter(emitter);
+        scene.vfxEmitters = [];
+    }
 
     const skip = await collectCachedResources();
     disposeObject(scene.root, { skip });

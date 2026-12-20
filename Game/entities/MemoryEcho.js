@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
-import ParticleEmitter from "../../Engine/GameObjects/3D/Particle.js";
+import { memoryEchoEmbers } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: use soft-dot memoryEchoEmbers preset for checkpoints
 import playerConfig from "../config/player/config.json";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
@@ -60,23 +60,10 @@ export default class MemoryEcho {
         this.colliderObj.setColliderShape("cylinder", { halfHeight: 0.55, radius: 0.55 });
         scene.addStaticObject(this.colliderObj);
 
-        this.motes = new ParticleEmitter({
-            maxParticles: 36,
-            rate: 10,
-            lifetimeMin: 1.0,
-            lifetimeMax: 2.0,
-            speedMin: 0.35,
-            speedMax: 0.9,
-            spread: 0.35,
-            direction: new THREE.Vector3(0, 1, 0),
-            gravity: new THREE.Vector3(0, 0.15, 0),
-            startColor: new THREE.Color(0xf4f4f5),
-            endColor: new THREE.Color(0xbae6fd),
+        // #AI GEN - Prompt: wire Memory Echo checkpoint embers through ParticlePresets
+        this.motes = memoryEchoEmbers(scene, this.position.clone().add(new THREE.Vector3(0, 0.65, 0)), {
             emitting: false,
-            position: this.position.clone().add(new THREE.Vector3(0, 0.65, 0)),
-            size: 0.055,
         });
-        scene.addObject(this.motes);
     }
 
     _buildMesh() {

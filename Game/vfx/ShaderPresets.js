@@ -185,6 +185,7 @@ const FOG_FRAGMENT = `
     uniform vec3 uColor;
     uniform float uOpacity;
     uniform float uSpeed;
+    uniform float uArched;
     varying vec2 vVfxUv;
     ${NOISE_GLSL}
     float vfxFbm(vec3 p) {
@@ -203,21 +204,25 @@ const FOG_FRAGMENT = `
         float n = vfxFbm(vec3(uv.x * 3.0, uv.y * 2.0 - t, t * 0.35));
         float n2 = vfxFbm(vec3(uv.x * 6.0 + 4.0, uv.y * 4.0 - t * 1.6, t * 0.5));
         float mist = smoothstep(0.25, 0.85, n * 0.7 + n2 * 0.5);
-        float edges = smoothstep(0.0, 0.12, uv.x) * smoothstep(1.0, 0.88, uv.x)
-                    * smoothstep(0.0, 0.06, uv.y) * smoothstep(1.0, 0.7, uv.y);
-        vec3 col = uColor * (0.7 + mist * 0.9);
-        csm_DiffuseColor = vec4(col, clamp((0.12 + mist * 0.9) * uOpacity * edges, 0.0, 1.0));
+        float dx = (uv.x - 0.5) * 2.0;
+        float archCeiling = mix(1.0, 0.58 + 0.42 * sqrt(max(0.0, 1.0 - dx * dx)), uArched);
+        float topEdge = smoothstep(archCeiling, archCeiling - 0.1, uv.y);
+        float edges = smoothstep(0.0, 0.03, uv.x) * smoothstep(1.0, 0.97, uv.x)
+                    * smoothstep(0.0, 0.03, uv.y) * topEdge;
+        vec3 col = uColor * (0.68 + mist * 0.85);
+        csm_DiffuseColor = vec4(col, clamp((0.28 + mist * 0.72) * uOpacity * edges, 0.0, 1.0));
     }
 `;
 
 /** AIGEN
  * prompt: transparent double-sided fog wall material via ShaderLibrary.create, animated by the shared RenderManager uTime
  */
-export function fogGateWallMaterial({ color = 0xb8c4d6, opacity = 0.7, speed = 0.35 } = {}) {
+export function fogGateWallMaterial({ color = 0xb8c4d6, opacity = 0.7, speed = 0.35, arched = false } = {}) {
     const uniforms = {
         uColor: { value: new THREE.Color(color) },
         uOpacity: { value: opacity },
         uSpeed: { value: speed },
+        uArched: { value: arched ? 1.0 : 0.0 },
     };
     const material = ShaderLibrary.create(game?.Render, {
         baseMaterial: THREE.MeshBasicMaterial,
@@ -243,8 +248,16 @@ export function fogGateWall(scene, position, { width = 5, height = 4, yaw = 0, m
     mesh.renderOrder = 10;
     scene.root.add(mesh);
 
+    // #AI GEN - Prompt: keep fogMist tight to the base of the Fog Gate instead of scattering 4m out onto the bridge
     const mistEmitter = mist
-        ? fogMist(scene, new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), { spawnRadius: width * 0.4 })
+        ? fogMist(scene, new THREE.Vector3(pos.x, pos.y + 0.35, pos.z), {
+            spawnRadius: Math.min(width * 0.15, 1.1),
+            spread: 0.35,
+            lifetimeMin: 1.2,
+            lifetimeMax: 2.0,
+            size: 0.65,
+            opacity: 0.25,
+        })
         : null;
 
     return {

@@ -6,6 +6,7 @@ import defaultKeybinds from "../config/game/game_keybinds.json";
 import defaultSettings from "../config/game/game_settings.json";
 import gameConfig from "../config/game/config.json";
 import EngineGame from "../../Engine/Game.js";
+import { configurePostProcessing, syncPostProcessingSettings } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: wire Phase 2 RenderManager presets
 import { startMainLoop } from "./core/MainLoop.js";
 import { startMainMenu } from "./core/MainMenu.js";
 
@@ -35,7 +36,9 @@ export const INPUT_CONTEXTS = Object.freeze({
 export function setGame(instance) {
     game = instance;
     const saved = game.Saves?.loadSettings(null);
-    applySettings(saved?.settings ?? defaultSettings);
+    const initialSettings = saved?.settings ?? defaultSettings;
+    configurePostProcessing(game.Render, initialSettings?.graphics ?? defaultSettings.graphics); // #AI GEN - Prompt: enable souls post-processing pipeline on boot
+    applySettings(initialSettings);
     bindKeybinds(saved?.keybinds ?? defaultKeybinds);
     // AIGEN: auto-switch to controller mode if a gamepad is connected (including Steam Input)
     if (navigator.getGamepads?.().some(Boolean)) {
@@ -68,6 +71,7 @@ export function applySettings(nextSettings = defaultSettings) {
     if (game.Debug && typeof game.Debug.setEnabled === "function") {
         game.Debug.setEnabled(Boolean(settings.graphics.debug));
     }
+    syncPostProcessingSettings(game.Render, settings.graphics); // #AI GEN - Prompt: sync bloom and vignette settings to RenderManager
 
     return settings;
 }
