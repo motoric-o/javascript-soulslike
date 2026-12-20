@@ -301,7 +301,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const hollowKnight = await Enemy.spawn(scene, Vector3(2.8, 0.2, -24), hollowKnightConfig, { yaw: 0, pack: "greybox" });
         enemyCoordinator.register(hollowKnight);
         // AIGEN: second greybox enemy using the Remnant model
-        const remnantKnight = await Enemy.spawn(scene, Vector3(9, 0.2, -22), remnantKnightConfig, { yaw: 0, pack: "greybox", patrol: [[9, -16]] });
+        // AIMOD: prompt: the Remnant stands alone on the far right, in no pack and with no patrol, so it can be tested without beating the Hollow Knight first
+        const remnantKnight = await Enemy.spawn(scene, Vector3(24, 0.2, -12), remnantKnightConfig, { yaw: 0 });
         enemyCoordinator.register(remnantKnight);
         // AIGEN: greatsword elite for testing, alone (no pack) on the far left
         const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), ENEMY_CONFIGS.elite_greatsword, { yaw: Math.PI }); // AIMOD: back to the player's spawn so a backstab can be tested

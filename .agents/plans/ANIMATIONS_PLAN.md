@@ -480,8 +480,8 @@ Nothing is required. Ask the teammates before making any of these, because they 
 | P1 | Bake the clips: `Guard` (shared clips, `GreatswordIdle_2H`, 7 guard clips, 8 elite clips) and `Remnant` (10 clips). Both elites and the Guard share `Guard.glb`. | DONE |
 | P2 | AI features the three need: Task 2.1 (`chainOnHit`, `chainRange`, `recovery`, `noteSwing`), 2.4 (`rearAngle`), 2.6 (`hold`), 2.8 (`hitboxes`, `maxPerCombo`, `lungeAngle`). Every field optional, so nothing existing changes | DONE |
 | P3 | Task 2.5: Guard Knight and Veteran | DONE |
-| P4 | Task 2.7: greatsword elite | IN REVIEW |
-| P5 | Task 2.9: Remnant | TODO |
+| P4 | Task 2.7: greatsword elite | DONE |
+| P5 | Task 2.9: Remnant | IN REVIEW |
 
 Tasks 2.2 and 2.3 (Bandit) stay TODO. Review gate after every step.
 
@@ -494,6 +494,18 @@ Tasks 2.2 and 2.3 (Bandit) stay TODO. Review gate after every step.
 - Step speeds are first guesses: `combo2_seq1` `lungeSpeed` 6.5 over 0.6 s (about 3.2 m), the rest 5.5 to 7.
 - Not changed: his `ai` block (`attackCooldown` 0.9, `attackRange` 3.3), unlike the Guards' `GUARD_AI`.
 - Checked: `npx vite build` passes, and the greybox loads with no console errors. Not checked in game: the checks below, the greatsword's fit on the Guard's hands, and whether the 2.5 m model fits the L07 to L08 passage near x 260, z -39 (it was 2.4 m).
+
+**P5 result (Task 2.9):** new `movesets/remnant.js` (`REMNANT_MOVESET`, 8 moves, `weapon: null`, idle `RemnantIdle`, jog `RemnantRun`) and `remnant_knight.js` now uses it: name "Remnant", same id and 2.2 m, 300 health, 12 poise, 70 posture, 280 stamina (doubled earlier), 110 memories, `ai` `attackRange` 2.4, `chaseSpeed` 4.9, `attackCooldown` 0.5. Not changed: `Engine/`, any other enemy.
+- Frames from the timing sheet ÷ 30. Every move has its own claw hitbox: `LEFT_CLAW` and `RIGHT_CLAW` on `LeftHand` and `RightHand`, `bladeBase` y 0.08 to `bladeTip` y 0.33 (about 0.25 m along the hand bone, which I took to be its local Y, because the sword grip sits at y 0.18), radius 0.14. Check them with `]`.
+- `combo1_seq1`: `chainOnHit`, `maxPerCombo` 2, `hitboxDelay` 0.15 (its active window is only 2 frames; `combo1_seq2` has the same). Gaps: seq1 to seq2 0.33 s (at most 0.40), seq2 to seq3 0.93 s, seq2 to seq1 0.73 s, `combo2_seq1` to `seq2` 0.73 s, `combo3_seq1` to `seq2` 0.73 s.
+- Openings (`recovery`, with `stateDuration` cut): `combo1_seq3` 1.0 s (1.417), `combo2_seq1` 1.3 (1.817, only when the claw doesn't follow), `combo2_seq2` 0.8 (1.017), `combo3_seq2` 0.7 (0.917), `combo4_seq1` 0.7 (1.15).
+- `combo2_seq2` `chainRange` 3.4 (plan 2.6), by the tuning rule. `combo2_seq1` step: `lungeSpeed` 12 over 0.333 s, about 3.3 m, a first guess. `combo3_seq1` `lungeAngle` 70, `lungeSpeed` 4.5 (about 1.2 m, a guess). `combo4_seq1` `rearAngle` 60, 0 to 2.0 m, no step.
+- Stamina costs are mine (10, 10, 20, 22, 14, 14, 14, 18).
+- **Tuning after the first play-test:** claw hitboxes 0.35 m long with radius 0.26 (was 0.25 and 0.14). Every move has `swing {at, speed}` of 1.25 to 1.35 (the pounce 1.35, with `lungeSpeed` 19, about 5.2 m); `comboWindowStart` of `combo1_seq2` (0.5), `combo2_seq1` (1.2) and `combo3_seq1` (0.867) was delayed so the faster clips still leave 0.65 s between hits. `ai`: `chaseSpeed` 7.0, `chargeSpeed` 8.5, `chargeDuration` 4, `walkSpeed` and `backOffSpeed` 3.4, `turnRate` 220, `pivotDuration` 0.3, `pivotTurnTime` 0.18, `attackCooldown` 0.35, `pressChance` 0.95, `passiveMin` 0.3 and `passiveMax` 0.9. The greybox Remnant stands alone at (24, -12) with no pack.
+- **Scramble and retreating players:** `combo3_seq1` has `lungeAngleEnd` 10 (the step starts 70 deg to his right and curves in toward the player, `lungeSpeed` 5.5). New optional move field `lungeHome { standoff, max, from }` (`_updateAttack()`): from clip time `from` (default `lungeStart`) to the end of the step, he closes in to be `standoff` metres away when the hitbox starts, matching the speed the player backs away at, at most `max` m/s. The five claw moves and the scramble use `{ standoff 1.1, max 7.5, from 0 }`, and `lungeDuration` lasts through the hit on the claws. Measurements: `ANIMATIONS_ISSUES.md`, ISSUE-1.
+- **Openings between combos (user request, supersedes the values above):** `attackCooldown` 1.3 (was 0.35), `maxStamina` 200 (was 280), `staminaRegenDelay` 1.5, `staminaRegen` 50, `windedRecoverFraction` 0.45. Simulated against a player who stands still (3 runs of 90 s): last hit to next combo start 1.9 s on average (was 0.9), winded for 3.2 s (was 6.6) about every 10 s (was 15). Keep `staminaRegenDelay` above `attackCooldown`, or the pause refills him and he rarely tires.
+- **Claw after the pounce (user request):** `combo2_seq2` has `windupSpeed` 0.75, so its hitbox starts about 0.61 s into the move instead of 0.48 s. `combo3_seq2` (the backhand after the scramble) has 0.7 for the same extra 0.13 s: 0.59 s instead of 0.46 s.
+- Checked (first version): `npx vite build` passes and the greybox loads with no console errors. Not checked in game: the checks below, the hitbox shapes, and the pounce and scramble distances.
 
 **Tuning after play-testing P4 (user-approved; supersedes the `hold` lines in the P4 result above).**
 - **The elite's random holds are removed.** The plan's `hold` (random 0, 0.35 or 0.7 s) made the wind-ups feel random, but the aim was the *impression* of unpredictability at first glance, with patterns that stay consistent and learnable. Every move's wind-up is now the same each time. The `hold` code in `EnemyAI.js` and the schema stays, unused by the elite, and Task 2.6 and its check list (3, 4) no longer apply to him. Any random element should come from which combo he picks and whether he chains, never from a move's own timing.

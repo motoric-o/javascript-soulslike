@@ -1284,6 +1284,16 @@ export default class EnemyAI {
         }
     }
 
+    /** AIGEN
+     * prompt: the homing step must arrive when the hitbox starts, so turn clip time into real seconds, counting the faster swing (swing.speed)
+     */
+    _realTimeUntil(move, clipTime) {
+        const from = this.attackTimer;
+        if (clipTime <= from) return 0;
+        const swingAt = Math.max(from, Math.min(clipTime, move.swing?.at ?? clipTime));
+        return (swingAt - from) / (move.windupSpeed ?? 1) + (clipTime - swingAt) / (move.swing?.speed ?? 1);
+    }
+
     _updateAttack(dt, vel, distToPlayer, targetYaw) {
         const move = this.currentMove;
         // AIGEN: a held attack's timer runs at a tenth of the speed, in step with its clip
@@ -1364,17 +1374,39 @@ export default class EnemyAI {
         }
 
         const lungeEnd = lungeStart + (move.lungeDuration ?? 0.28);
-        // AIGEN: lungeAngle steps off to the side (positive to its right) without turning it
-        const stepYaw = this.facingYaw - THREE.MathUtils.degToRad(move.lungeAngle ?? 0);
-        const fwdX = Math.sin(stepYaw);
-        const fwdZ = Math.cos(stepYaw);
-
-        if (this.attackTimer >= lungeStart && this.attackTimer <= lungeEnd) {
-            const progress = (this.attackTimer - lungeStart) / Math.max(0.001, move.lungeDuration ?? 0.28);
-            // AIMOD: a sped-up swing covers the same distance in less time
-            const speed = (move.lungeSpeed ?? 6.5) * (1 - progress * 0.35) * (this._clipSpeed || 1);
-            this.attackTrail.x = fwdX * speed;
-            this.attackTrail.z = fwdZ * speed;
+        const activeStart = move.activeStart ?? 0.34;
+        const activeEnd = move.activeEnd ?? 0.60;
+        const hitStart = activeStart + (activeEnd - activeStart) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
+        const stepping = this.attackTimer >= lungeStart && this.attackTimer <= lungeEnd;
+        const homing = move.lungeHome && this.attackTimer >= (move.lungeHome.from ?? lungeStart) && this.attackTimer <= lungeEnd;
+        if (stepping || homing) {
+            let forward = 0;
+            let side = 0; // positive to its right
+            if (stepping) {
+                const progress = (this.attackTimer - lungeStart) / Math.max(0.001, move.lungeDuration ?? 0.28);
+                /** AIMOD
+                 * prompt: a step to the side can curve in toward the player: the angle moves from lungeAngle to lungeAngleEnd over the step, and the facing keeps tracking, so the step ends in front of the player
+                 */
+                const angle = THREE.MathUtils.degToRad((move.lungeAngle ?? 0) + ((move.lungeAngleEnd ?? move.lungeAngle ?? 0) - (move.lungeAngle ?? 0)) * progress);
+                // AIMOD: a sped-up swing covers the same distance in less time
+                const speed = (move.lungeSpeed ?? 6.5) * (1 - progress * 0.35) * (this._clipSpeed || 1);
+                forward = Math.cos(angle) * speed;
+                side = Math.sin(angle) * speed;
+            }
+            const fwdX = Math.sin(this.facingYaw);
+            const fwdZ = Math.cos(this.facingYaw);
+            /** AIGEN
+             * prompt 1: a homing step (lungeHome {standoff, max}) speeds up so the enemy closes on a player who walks backwards, down to the standoff distance and at most max m/s
+             * prompt 2: the claws still missed a retreating player: keep closing during the wind-up (lungeHome.from), be at the standoff distance when the hitbox starts instead of when the step ends, and match the speed the player backs away at
+             */
+            if (homing) {
+                const timeLeft = Math.max(0.1, this._realTimeUntil(move, hitStart));
+                const retreat = this._playerVel.x * fwdX + this._playerVel.z * fwdZ;
+                const needed = (distToPlayer - move.lungeHome.standoff) / timeLeft + retreat;
+                forward = Math.max(forward, Math.min(move.lungeHome.max, needed));
+            }
+            this.attackTrail.x = fwdX * forward - fwdZ * side;
+            this.attackTrail.z = fwdZ * forward + fwdX * side;
         } else {
             const decay = Math.exp(-12 * dt);
             this.attackTrail.x *= decay;
@@ -1387,9 +1419,6 @@ export default class EnemyAI {
         /** AIMOD
          * prompt: the hitbox starts a third of the way into the move's active window instead of at its very start, so a swing that has only just begun can't hit
          */
-        const activeStart = move.activeStart ?? 0.34;
-        const activeEnd = move.activeEnd ?? 0.60;
-        const hitStart = activeStart + (activeEnd - activeStart) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
         const isActive =
             this.attackTimer >= hitStart &&
             this.attackTimer <= activeEnd;

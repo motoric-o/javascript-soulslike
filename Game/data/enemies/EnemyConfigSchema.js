@@ -231,6 +231,8 @@ export function createEnemyConfig(data = {}, moveset = null) {
         hitboxes: Array.isArray(move.hitboxes) ? move.hitboxes.map((h) => ({ ...h })) : null,
         maxPerCombo: move.maxPerCombo ?? null,
         lungeAngle: move.lungeAngle ?? 0, // degrees, positive to its right
+        lungeHome: move.lungeHome ? { standoff: move.lungeHome.standoff ?? 0.8, max: move.lungeHome.max ?? 9, from: move.lungeHome.from ?? null } : null, // AIGEN: a step that speeds up to be at standoff metres when the hitbox starts; from: clip time it starts closing (null: lungeStart)
+        lungeAngleEnd: move.lungeAngleEnd ?? null, // AIGEN: degrees the step has curved to by its end (null: it keeps lungeAngle)
         // AIGEN: prompt: a move can play its swing faster than its wind-up (swing {at, speed}) and its wind-up a little faster (windupSpeed)
         swing: move.swing ? { at: move.swing.at, speed: move.swing.speed } : null,
         windupSpeed: move.windupSpeed ?? 1,
