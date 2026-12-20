@@ -44,8 +44,8 @@ Also: don't rename any audio files.
 Dates are in the team checklist.
 
 - **Lead:** all missing music (the **Music** section, plus the Enduring Kingdom track if it's needed).
-- **Teammate B:** torch and fountain loops.
-- **Teammate C:** everything else, and playing every sound in the game. Wait for the Lead's movesets before finding boss sounds.
+- **Hans-Maulana:** torch and fountain loops.
+- **FerdinandBrian:** everything else, and playing every sound in the game. Wait for the Lead's movesets before finding boss sounds.
 
 ---
 
