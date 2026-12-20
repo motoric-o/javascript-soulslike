@@ -206,6 +206,18 @@ export function createEnemyConfig(data = {}, moveset = null) {
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
         fadeIn: move.fadeIn ?? 0.14,
         severity: move.severity ?? 1.0,
+        /** AIGEN
+         * prompt: copy the new optional move fields (combo reactions, rear attacks, held attacks, two-handed hitboxes, side steps) so createEnemyConfig doesn't drop them
+         */
+        chainOnHit: move.chainOnHit ?? false, // a landed hit makes the follow-up certain
+        chainRange: move.chainRange ?? null, // the follow-up's own reach, instead of maxRange + 0.5
+        recovery: move.recovery ?? null, // seconds of opening counted from activeEnd
+        rearAngle: move.rearAngle ?? null, // degrees: only used when the player is further than this from its facing
+        rearChance: move.rearChance ?? 0.5,
+        hold: move.hold ? { at: move.hold.at, lengths: [...(move.hold.lengths ?? [0, 0.35, 0.7])] } : null,
+        hitboxes: Array.isArray(move.hitboxes) ? move.hitboxes.map((h) => ({ ...h })) : null,
+        maxPerCombo: move.maxPerCombo ?? null,
+        lungeAngle: move.lungeAngle ?? 0, // degrees, positive to its right
     }));
 
     return {

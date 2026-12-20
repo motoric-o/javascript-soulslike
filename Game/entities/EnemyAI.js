@@ -39,7 +39,7 @@ export default class EnemyAI {
         this.attacks = config.attacks ?? [];
         this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
         // AIGEN: winded means it cannot afford its cheapest opening attack
-        this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener ? Math.min(min, m.staminaCost ?? 20) : min), Infinity);
+        this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener && m.rearAngle == null ? Math.min(min, m.staminaCost ?? 20) : min), Infinity); // AIMOD: rear moves are left out
 
         this.aiState = AI_STATES.IDLE;
         this.coordinator = null;
@@ -89,14 +89,25 @@ export default class EnemyAI {
         this.attackTrail = { x: 0, z: 0 };
         this.hitTargets = new Set();
         this._hasPrevBlade = false;
-        this._prevBase = new THREE.Vector3();
-        this._prevTip = new THREE.Vector3();
-        this._currBase = new THREE.Vector3();
-        this._currTip = new THREE.Vector3();
+        /** AIMOD
+         * prompt: a move can have several hitboxes (both hands), each with its own previous position and debug wireframe
+         */
+        this._blades = []; // one { prevBase, prevTip, currBase, currTip, mesh } per hitbox slot
         this._swingDir = new THREE.Vector3();
+        /** AIGEN
+         * prompt: state for combos that react to a landed hit, repeat limits, held attacks and rear attacks
+         */
+        this._moveLanded = false; // the current move hit the player and left them staggered
+        this._comboUses = new Map(); // move id -> times used in this combo
+        this._holdAction = null;
+        this._holdLeft = 0;
+        this._holdDone = true;
+        this._holdLength = 0;
+        this._lastHoldLength = null;
+        this._guaranteedChain = false;
+        this._rearRolled = false; // the rear move's chance was already rolled for this turn
 
-        // Debug blade wireframe
-        this._debugBladeMesh = null;
+        // Debug blade wireframes live in this._blades
         this._tmpMid = new THREE.Vector3();
         this._tmpDir = new THREE.Vector3();
         this._tmpQuat = new THREE.Quaternion();
@@ -304,8 +315,39 @@ export default class EnemyAI {
         this._windupAction = null;
     }
 
+    /** AIGEN
+     * prompt: end a held attack and put its clip back to normal speed, so a stagger during the hold leaves nothing slowed
+     */
+    _endHold() {
+        if (this._holdAction) this._holdAction.timeScale = 1;
+        this._holdAction = null;
+        this._holdLeft = 0;
+        this._holdDone = true;
+    }
+
+    /** AIGEN
+     * prompt: slow a held attack to a tenth of its speed for the chosen length; returns how far the attack timer may advance this tick
+     */
+    _tickHold(dt) {
+        if (this._holdLeft <= 0 || !this._holdAction) {
+            this._lastHoldLength = this._holdLength;
+            this._endHold();
+            return dt;
+        }
+        this._holdAction.timeScale = 0.1;
+        this._holdLeft -= dt;
+        if (this._holdLeft <= 0) {
+            this._lastHoldLength = this._holdLength;
+            this._endHold();
+            return dt;
+        }
+        return dt * 0.1;
+    }
+
     _cancelAttack() {
         this._endWindup(); // AIGEN
+        this._endHold(); // AIGEN
+        this._moveLanded = false; // AIGEN
         this.enemy.setWeaponGlow?.(0); // AIGEN: a cancelled telegraphed swing stops glowing
         this._setGuardUp(false); // AIGEN: stagger, stun, critical victim and death all cancel the attack first
         this.currentMove = null;
@@ -495,6 +537,7 @@ export default class EnemyAI {
         if (this.attacks.length === 0) return null;
         const openers = this.attacks.filter((m) =>
             m.isOpener &&
+            m.rearAngle == null && // AIGEN: rear moves are only picked by _tryRearMove()
             dist >= (m.minRange ?? 0) &&
             this.enemy.stamina >= (m.staminaCost ?? 20)
         );
@@ -506,23 +549,29 @@ export default class EnemyAI {
         if (!currentMove || !Array.isArray(currentMove.nextMoves) || currentMove.nextMoves.length === 0) {
             return null;
         }
+        // AIGEN: a landed hit on a chainOnHit move makes the follow-up certain, whatever the stamina
+        const guaranteed = Boolean(currentMove.chainOnHit && this._moveLanded);
         const chance = currentMove.comboChance ?? this.behavior.comboChance ?? 0.72;
-        if (Math.random() > chance) return null;
+        if (!guaranteed && Math.random() > chance) return null;
 
         const candidates = [];
         for (const nextId of currentMove.nextMoves) {
             const nextMove = this.attackMap.get(nextId);
             if (!nextMove) continue;
-            const maxR = (nextMove.maxRange ?? this.aiCfg.attackRange ?? 2.6) + 0.5;
-            if (dist >= (nextMove.minRange ?? 0) && dist <= maxR && this.enemy.stamina >= (nextMove.staminaCost ?? 20)) {
+            // AIMOD: chainRange replaces maxRange + 0.5; it always applies, even after a landed hit
+            const maxR = nextMove.chainRange ?? ((nextMove.maxRange ?? this.aiCfg.attackRange ?? 2.6) + 0.5);
+            if (nextMove.maxPerCombo != null && (this._comboUses.get(nextMove.id) ?? 0) >= nextMove.maxPerCombo) continue; // AIGEN
+            if (dist >= (nextMove.minRange ?? 0) && dist <= maxR && (guaranteed || this.enemy.stamina >= (nextMove.staminaCost ?? 20))) {
                 candidates.push(nextMove);
             }
         }
-        return this._weightedPick(candidates);
+        const picked = this._weightedPick(candidates);
+        if (picked && guaranteed) this._guaranteedChain = true; // AIGEN: read by _updateAttack to start it free of stamina and call noteSwing
+        return picked;
     }
 
-    _startAttackMove(move, followup = false) {
-        if (!move || this.enemy.stamina < (move.staminaCost ?? 20)) return false;
+    _startAttackMove(move, followup = false, free = false) {
+        if (!move || (!free && this.enemy.stamina < (move.staminaCost ?? 20))) return false; // AIMOD: a guaranteed chain is not stopped by stamina
         // AIGEN: openers track freely; a combo follow-up gets a limited turn
         this._chainTurnLeft = followup ? THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 60) : Infinity;
 
@@ -538,6 +587,11 @@ export default class EnemyAI {
         this._hasPrevBlade = false;
         this._comboChecked = false;
         this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
+        this._endHold(); // AIGEN
+        this._moveLanded = false; // AIGEN
+        // AIGEN: count uses per move for maxPerCombo; an opener starts a new combo
+        if (!followup) this._comboUses.clear();
+        this._comboUses.set(move.id, (this._comboUses.get(move.id) ?? 0) + 1);
         this.enemy.setWeaponGlow?.(0); // AIGEN: a combo follow-up never inherits the last move's glow
         this._setGuardUp(false); // AIGEN
 
@@ -548,8 +602,44 @@ export default class EnemyAI {
             if (action) {
                 action.timeScale = move.windup ? move.windup.clipTime / move.windup.duration : 1;
                 this._windupAction = action;
+                // AIGEN: a held attack picks one delay at random, never the one its last held attack used
+                if (move.hold) {
+                    const lengths = move.hold.lengths;
+                    const choices = lengths.length > 1 ? lengths.filter((l) => l !== this._lastHoldLength) : lengths;
+                    this._holdLength = choices[Math.floor(Math.random() * choices.length)] ?? 0;
+                    this._holdLeft = this._holdLength;
+                    this._holdAction = action;
+                    this._holdDone = false;
+                }
             }
         }
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: a player beside or behind makes the enemy try a rear move (rearAngle) before it pivots; the chance is rolled once per turn
+     * returns true when a rear attack started
+     */
+    _tryRearMove(dist, targetYaw) {
+        const rearMoves = this.attacks.filter((m) => m.rearAngle != null);
+        if (rearMoves.length === 0) return false;
+        const off = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
+        const candidates = rearMoves.filter((m) =>
+            off > THREE.MathUtils.degToRad(m.rearAngle) &&
+            dist >= (m.minRange ?? 0) && dist <= (m.maxRange ?? this.aiCfg.attackRange) &&
+            this.enemy.stamina >= (m.staminaCost ?? 20)
+        );
+        if (candidates.length === 0) return false;
+        if (this.winded || !this.hasSight || this.attackCooldownTimer > 0 || !this._hasAttackToken()) return false;
+        if (!(this.coordinator?.canSwing(this.enemy) ?? true)) return false;
+        if (this._rearRolled) return false; // already rolled for this turn
+        this._rearRolled = true;
+        const move = this._weightedPick(candidates);
+        if (Math.random() > (move.rearChance ?? 0.5)) return false;
+        if (!this._startAttackMove(move)) return false;
+        this.nextOpener = null;
+        this.chargeTimer = 0;
+        this.coordinator?.noteSwing(this.enemy);
         return true;
     }
 
@@ -948,6 +1038,9 @@ export default class EnemyAI {
             return;
         }
 
+        // AIGEN: the rear roll belongs to one turn, so a player back in front resets it
+        if (Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw))) <= THREE.MathUtils.degToRad(this.aiCfg.attackFacing ?? 60)) this._rearRolled = false;
+
         /** AIGEN
          * prompt: in a fight, a player who got further than pivotAngle from the enemy's facing makes it pivot, because tracking is now capped
          */
@@ -955,6 +1048,11 @@ export default class EnemyAI {
             (this.aiState === AI_STATES.CHASE || this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT || this.aiState === AI_STATES.RECOVER) &&
             Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw))) > THREE.MathUtils.degToRad(this.aiCfg.pivotAngle ?? 100)
         ) {
+            // AIGEN: a player beside or behind may get a rear attack instead of a pivot
+            if (this._tryRearMove(dist, targetYaw)) {
+                this._applyPhysics(dt, vel);
+                return;
+            }
             this._enterPivot(targetYaw);
         }
 
@@ -1112,7 +1210,8 @@ export default class EnemyAI {
             return;
         }
         if (canSwing && inRange && !facingPlayer) {
-            // AIGEN: ready and in reach but looking away, so stand and pivot for a moment; STRAFE would hand straight back to CHASE without turning
+            // AIGEN: ready and in reach but looking away: a rear move first, else stand and pivot for a moment; STRAFE would hand straight back to CHASE without turning
+            if (this._tryRearMove(dist, targetYaw)) return;
             this._enterPivot(targetYaw);
             return;
         }
@@ -1141,7 +1240,8 @@ export default class EnemyAI {
 
     _updateAttack(dt, vel, distToPlayer, targetYaw) {
         const move = this.currentMove;
-        this.attackTimer += dt;
+        // AIGEN: a held attack's timer runs at a tenth of the speed, in step with its clip
+        this.attackTimer += move.hold && !this._holdDone && this.attackTimer >= move.hold.at ? this._tickHold(dt) : dt;
         if (move.windup && this.attackTimer >= move.windup.duration) this._endWindup(); // AIGEN
         // AIGEN: telegraphed moves glow brighter until the active frames, and stop when they end
         if (move.telegraph) {
@@ -1151,15 +1251,17 @@ export default class EnemyAI {
 
         // Track player during wind-up before lunge starts
         const lungeStart = move.lungeStart ?? 0.25;
-        if (this.attackTimer < lungeStart) {
+        if (this.attackTimer < lungeStart && move.rearAngle == null) { // AIMOD: a rear move's clip does the turning
             // AIMOD: a chained follow-up only turns as far as its budget, so a player who got behind is missed
             const applied = this._rotateToward(targetYaw, dt, 10, 0, 0, Math.max(0, Math.min(this._chainTurnLeft, THREE.MathUtils.degToRad(this.aiCfg.turnRate ?? 110) * dt)));
             this._chainTurnLeft -= Math.abs(applied);
         }
 
         const lungeEnd = lungeStart + (move.lungeDuration ?? 0.28);
-        const fwdX = Math.sin(this.facingYaw);
-        const fwdZ = Math.cos(this.facingYaw);
+        // AIGEN: lungeAngle steps off to the side (positive to its right) without turning it
+        const stepYaw = this.facingYaw - THREE.MathUtils.degToRad(move.lungeAngle ?? 0);
+        const fwdX = Math.sin(stepYaw);
+        const fwdZ = Math.cos(stepYaw);
 
         if (this.attackTimer >= lungeStart && this.attackTimer <= lungeEnd) {
             const progress = (this.attackTimer - lungeStart) / Math.max(0.001, move.lungeDuration ?? 0.28);
@@ -1190,8 +1292,11 @@ export default class EnemyAI {
         const comboStart = move.comboWindowStart ?? move.stateDuration ?? 0.9;
         if (!this._comboChecked && this.attackTimer >= comboStart) {
             this._comboChecked = true;
+            this._guaranteedChain = false;
             const nextMove = this._pickFollowupMove(move, distToPlayer);
-            if (nextMove && this._startAttackMove(nextMove, true)) {
+            const guaranteed = this._guaranteedChain;
+            if (nextMove && this._startAttackMove(nextMove, true, guaranteed)) {
+                if (guaranteed) this.coordinator?.noteSwing(this.enemy); // AIGEN: one stun-lock at a time
                 return;
             }
         }
@@ -1200,55 +1305,72 @@ export default class EnemyAI {
             this._cancelAttack();
             this.attackCooldownTimer = this.aiCfg.attackCooldown ?? 1.0;
             this.aiState = AI_STATES.RECOVER;
-            this.stateTimer = this.behavior.recoverDuration ?? 0.35;
+            // AIGEN: recovery is the total opening counted from activeEnd, and the clip's own tail is part of it
+            const baseRecover = this.behavior.recoverDuration ?? 0.35;
+            const tail = (move.stateDuration ?? 1.0) - (move.activeEnd ?? 0.6);
+            this.stateTimer = move.recovery != null ? Math.max(baseRecover, move.recovery - tail) : baseRecover;
             this.enemy.setState(STATES.IDLE);
         }
     }
 
+    /** AIMOD
+     * prompt: sweep every hitbox of the move (both hands for a bare-handed attack), each from its own previous position
+     */
     _checkBladeHitbox(move) {
         const model = this.enemy.model;
         if (!model?.root) return;
 
-        const wb = move.hitbox ?? this.config.weapon ?? {};
-        const boneName = wb.bone ?? "RightHand";
-        const bone = model.getBone?.(boneName) ?? model.root.getObjectByName(boneName);
-        if (!bone) return;
-
+        const boxes = move.hitboxes ?? [move.hitbox ?? this.config.weapon ?? {}];
         model.root.updateMatrixWorld(true);
 
-        const baseArr = wb.bladeBase ?? [0, 0.08, -0.05];
-        const tipArr = wb.bladeTip ?? [0, 0.08, -0.95];
-        const radius = wb.radius ?? 0.12;
+        for (let i = 0; i < boxes.length; i++) {
+            const wb = boxes[i];
+            const boneName = wb.bone ?? "RightHand";
+            const bone = model.getBone?.(boneName) ?? model.root.getObjectByName(boneName);
+            if (!bone) continue;
 
-        this._currBase.set(baseArr[0], baseArr[1], baseArr[2]).applyMatrix4(bone.matrixWorld);
-        this._currTip.set(tipArr[0], tipArr[1], tipArr[2]).applyMatrix4(bone.matrixWorld);
+            const blade = (this._blades[i] ??= {
+                prevBase: new THREE.Vector3(),
+                prevTip: new THREE.Vector3(),
+                currBase: new THREE.Vector3(),
+                currTip: new THREE.Vector3(),
+                mesh: null,
+            });
 
-        if (!this._hasPrevBlade) {
-            this._prevBase.copy(this._currBase);
-            this._prevTip.copy(this._currTip);
-            this._hasPrevBlade = true;
+            const baseArr = wb.bladeBase ?? [0, 0.08, -0.05];
+            const tipArr = wb.bladeTip ?? [0, 0.08, -0.95];
+            const radius = wb.radius ?? 0.12;
+
+            blade.currBase.set(baseArr[0], baseArr[1], baseArr[2]).applyMatrix4(bone.matrixWorld);
+            blade.currTip.set(tipArr[0], tipArr[1], tipArr[2]).applyMatrix4(bone.matrixWorld);
+
+            if (!this._hasPrevBlade) {
+                blade.prevBase.copy(blade.currBase);
+                blade.prevTip.copy(blade.currTip);
+            }
+
+            this._swingDir.subVectors(blade.currTip, blade.prevTip);
+            if (this._swingDir.lengthSq() < 1e-6) {
+                this._swingDir.set(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
+            } else {
+                this._swingDir.normalize();
+            }
+
+            this._updateDebugBlade(blade, radius);
+
+            const hits = HurtboxRegistry.querySweptBlade(
+                blade.prevBase,
+                blade.prevTip,
+                blade.currBase,
+                blade.currTip,
+                radius,
+                this.enemy,
+                4
+            );
+
+            this._applyHits(hits, move);
         }
-
-        this._swingDir.subVectors(this._currTip, this._prevTip);
-        if (this._swingDir.lengthSq() < 1e-6) {
-            this._swingDir.set(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
-        } else {
-            this._swingDir.normalize();
-        }
-
-        this._updateDebugBlade(this._currBase, this._currTip, radius);
-
-        const hits = HurtboxRegistry.querySweptBlade(
-            this._prevBase,
-            this._prevTip,
-            this._currBase,
-            this._currTip,
-            radius,
-            this.enemy,
-            4
-        );
-
-        this._applyHits(hits, move);
+        this._hasPrevBlade = true;
 
         // AIGEN: the blade goes first; from mid-swing, also cover the space it passes over at point-blank range
         const midSwing = ((move.activeStart ?? 0.34) + (move.activeEnd ?? 0.60)) / 2;
@@ -1257,8 +1379,10 @@ export default class EnemyAI {
             this._applyHits(this._closeRange.query(model.getPosition(), this.facingYaw, height, this.enemy), move);
         }
 
-        this._prevBase.copy(this._currBase);
-        this._prevTip.copy(this._currTip);
+        for (const blade of this._blades) {
+            blade.prevBase.copy(blade.currBase);
+            blade.prevTip.copy(blade.currTip);
+        }
     }
 
     /** AIGEN
@@ -1274,7 +1398,7 @@ export default class EnemyAI {
             if (typeof owner.takeDamage === "function") {
                 this.hitTargets.add(owner);
                 hit.rig?.flashPart(hit.part, 0.25);
-                owner.takeDamage(move.damage ?? 24, this.enemy, {
+                const dealt = owner.takeDamage(move.damage ?? 24, this.enemy, {
                     part: hit.part,
                     region: hit.region,
                     boneName: hit.boneName,
@@ -1283,18 +1407,22 @@ export default class EnemyAI {
                     hitDirection: this._swingDir.clone(),
                     severity: move.severity ?? 1.0,
                 });
+                // AIGEN: only a hit that staggered the player counts (not a dodge, parry, block or a powered-through hit)
+                if (dealt > 0 && owner.state === STATES.STAGGER) this._moveLanded = true;
             }
         }
     }
 
-    _updateDebugBlade(base, tip, radius) {
+    _updateDebugBlade(blade, radius) {
+        const base = blade.currBase;
+        const tip = blade.currTip;
         const debugEnabled = Boolean(game?.Debug?.enabled);
         if (!debugEnabled) {
             this._setDebugBladeVisible(false);
             return;
         }
 
-        if (!this._debugBladeMesh) {
+        if (!blade.mesh) {
             const geom = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
             const mat = new THREE.MeshBasicMaterial({
                 color: 0xff2222,
@@ -1303,13 +1431,13 @@ export default class EnemyAI {
                 transparent: true,
                 opacity: 0.9,
             });
-            this._debugBladeMesh = new THREE.Mesh(geom, mat);
-            this._debugBladeMesh.renderOrder = 999;
+            blade.mesh = new THREE.Mesh(geom, mat);
+            blade.mesh.renderOrder = 999;
         }
 
         const sceneRoot = game?.Scene?.currentScene?.root;
-        if (sceneRoot && this._debugBladeMesh.parent !== sceneRoot) {
-            sceneRoot.add(this._debugBladeMesh);
+        if (sceneRoot && blade.mesh.parent !== sceneRoot) {
+            sceneRoot.add(blade.mesh);
         }
 
         this._tmpDir.subVectors(tip, base);
@@ -1318,16 +1446,16 @@ export default class EnemyAI {
         this._tmpDir.normalize();
         this._tmpQuat.setFromUnitVectors(this._yAxis, this._tmpDir);
 
-        this._debugBladeMesh.visible = true;
-        this._debugBladeMesh.position.copy(this._tmpMid);
-        this._debugBladeMesh.quaternion.copy(this._tmpQuat);
-        this._debugBladeMesh.scale.set(radius, len, radius);
+        blade.mesh.visible = true;
+        blade.mesh.position.copy(this._tmpMid);
+        blade.mesh.quaternion.copy(this._tmpQuat);
+        blade.mesh.scale.set(radius, len, radius);
     }
 
     _setDebugBladeVisible(visible) {
         if (!visible) this._closeRange.hide(); // AIGEN
-        if (this._debugBladeMesh) {
-            this._debugBladeMesh.visible = visible;
+        for (const blade of this._blades) {
+            if (blade.mesh) blade.mesh.visible = visible;
         }
     }
 
