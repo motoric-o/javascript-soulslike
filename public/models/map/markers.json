@@ -31,10 +31,10 @@
     "dynamicPropsExported": false
   },
   "counts": {
-    "A1": 15,
-    "A2": 31,
-    "A3": 32,
-    "total": 78
+    "A1": 23,
+    "A2": 44,
+    "A3": 43,
+    "total": 110
   },
   "markers": {
     "A1": [
@@ -245,6 +245,66 @@
         }
       },
       {
+        "name": "ITEM_F05_01",
+        "area": "A1",
+        "category": "item",
+        "position": [
+          -9.25,
+          -0.27,
+          -21.12
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          -9.25,
+          21.12,
+          -0.27
+        ],
+        "properties": {
+          "area": "A1",
+          "item": "memory_shard"
+        }
+      },
+      {
+        "name": "ITEM_F05_02",
+        "area": "A1",
+        "category": "item",
+        "position": [
+          99.25,
+          -15.33,
+          -34.12
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          99.25,
+          34.12,
+          -15.33
+        ],
+        "properties": {
+          "area": "A1",
+          "item": "memory_shard"
+        }
+      },
+      {
+        "name": "ITEM_F05_03",
+        "area": "A1",
+        "category": "item",
+        "position": [
+          59.75,
+          -9.33,
+          40.38
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          59.75,
+          -40.38,
+          -9.33
+        ],
+        "properties": {
+          "area": "A1",
+          "item": "heater_shield"
+        }
+      },
+      {
         "name": "MEMORY_1",
         "area": "A1",
         "category": "memory",
@@ -285,6 +345,106 @@
           "canCollide": false,
           "radius_m": 2.0,
           "note": "floating spirit, spawned by engine"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_F05_1_1",
+        "area": "A1",
+        "category": "patrol",
+        "position": [
+          34.42,
+          -4.13,
+          -3.42
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          34.42,
+          3.42,
+          -4.13
+        ],
+        "properties": {
+          "area": "A1",
+          "owner": "ENEMY_STD_F05_1"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_F05_2_1",
+        "area": "A1",
+        "category": "patrol",
+        "position": [
+          49.08,
+          -5.12,
+          -3.42
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          49.08,
+          3.42,
+          -5.12
+        ],
+        "properties": {
+          "area": "A1",
+          "owner": "ENEMY_STD_F05_2"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_F05_3_1",
+        "area": "A1",
+        "category": "patrol",
+        "position": [
+          62.55,
+          -7.76,
+          -20.92
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          62.55,
+          20.92,
+          -7.76
+        ],
+        "properties": {
+          "area": "A1",
+          "owner": "ENEMY_STD_F05_3"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_F05_4_1",
+        "area": "A1",
+        "category": "patrol",
+        "position": [
+          76.08,
+          -8.71,
+          -16.5
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          76.08,
+          16.5,
+          -8.71
+        ],
+        "properties": {
+          "area": "A1",
+          "owner": "ENEMY_STD_F05_4"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_F05_5_1",
+        "area": "A1",
+        "category": "patrol",
+        "position": [
+          89.42,
+          -10.99,
+          -6.54
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          89.42,
+          6.54,
+          -10.99
+        ],
+        "properties": {
+          "area": "A1",
+          "owner": "ENEMY_STD_F05_5"
         }
       },
       {
@@ -734,7 +894,68 @@
         ],
         "properties": {
           "area": "A2",
-          "role": "south_street_reward"
+          "role": "south_street_reward",
+          "item": "knight_greatsword"
+        }
+      },
+      {
+        "name": "ITEM_C02_02",
+        "area": "A2",
+        "category": "item",
+        "position": [
+          156.47,
+          -13.42,
+          -40.42
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          156.47,
+          40.42,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "item": "memory_shard"
+        }
+      },
+      {
+        "name": "ITEM_C02_03",
+        "area": "A2",
+        "category": "item",
+        "position": [
+          135.32,
+          -13.83,
+          35.41
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          135.32,
+          -35.41,
+          -13.83
+        ],
+        "properties": {
+          "area": "A2",
+          "item": "eucalyptus_flask"
+        }
+      },
+      {
+        "name": "ITEM_C02_04",
+        "area": "A2",
+        "category": "item",
+        "position": [
+          176.45,
+          -13.42,
+          35.26
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          176.45,
+          -35.26,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "item": "memory_shard"
         }
       },
       {
@@ -797,6 +1018,206 @@
         "properties": {
           "area": "A2",
           "role": "market_plaza_memory"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_01_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          118.85,
+          -13.92,
+          -6.92
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          118.85,
+          6.92,
+          -13.92
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_01"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_02_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          131.89,
+          -13.92,
+          -3.68
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          131.89,
+          3.68,
+          -13.92
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_02"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_03_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          140.25,
+          -13.72,
+          -0.04
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          140.25,
+          0.04,
+          -13.72
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_03"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_04_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          150.36,
+          -13.48,
+          -1.98
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          150.36,
+          1.98,
+          -13.48
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_04"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_05_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          158.19,
+          -13.42,
+          2.35
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          158.19,
+          -2.35,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_05"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_06_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          167.23,
+          -13.42,
+          -0.94
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          167.23,
+          0.94,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_06"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_07_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          200.69,
+          -13.0,
+          -1.78
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          200.69,
+          1.78,
+          -13.0
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_07"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_08_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          200.69,
+          -13.0,
+          -4.93
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          200.69,
+          4.93,
+          -13.0
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_08"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_09_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          174.47,
+          -13.42,
+          -59.3
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          174.47,
+          59.3,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_09"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_C02_10_1",
+        "area": "A2",
+        "category": "patrol",
+        "position": [
+          194.03,
+          -13.42,
+          -59.89
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          194.03,
+          59.89,
+          -13.42
+        ],
+        "properties": {
+          "area": "A2",
+          "owner": "ENEMY_STD_C02_10"
         }
       },
       {
@@ -1223,6 +1644,66 @@
         }
       },
       {
+        "name": "ITEM_L07_01",
+        "area": "A3",
+        "category": "item",
+        "position": [
+          262.1,
+          -52.49,
+          -28.04
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          262.1,
+          28.04,
+          -52.49
+        ],
+        "properties": {
+          "area": "A3",
+          "item": "memory_shard"
+        }
+      },
+      {
+        "name": "ITEM_L08_01",
+        "area": "A3",
+        "category": "item",
+        "position": [
+          244.19,
+          -52.49,
+          -90.85
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          244.19,
+          90.85,
+          -52.49
+        ],
+        "properties": {
+          "area": "A3",
+          "item": "memory_shard"
+        }
+      },
+      {
+        "name": "ITEM_L09_01",
+        "area": "A3",
+        "category": "item",
+        "position": [
+          212.93,
+          -51.82,
+          -41.4
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          212.93,
+          41.4,
+          -51.82
+        ],
+        "properties": {
+          "area": "A3",
+          "item": "tower_shield"
+        }
+      },
+      {
         "name": "LIFT_ARRIVAL_L04",
         "area": "A3",
         "category": "lift",
@@ -1454,6 +1935,166 @@
         "properties": {
           "marker_type": "memory",
           "area": "A3"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L06_01_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          237.5,
+          -51.99,
+          -14.58
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          237.5,
+          14.58,
+          -51.99
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L06_01"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L06_02_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          236.02,
+          -51.99,
+          -32.2
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          236.02,
+          32.2,
+          -51.99
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L06_02"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L06_L08_01_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          230.49,
+          -51.99,
+          -48.96
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          230.49,
+          48.96,
+          -51.99
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L06_L08_01"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L06_L08_02_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          231.18,
+          -51.99,
+          -45.3
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          231.18,
+          45.3,
+          -51.99
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L06_L08_02"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L08_01_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          253.9,
+          -52.49,
+          -60.33
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          253.9,
+          60.33,
+          -52.49
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L08_01"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L08_02_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          251.4,
+          -52.49,
+          -75.99
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          251.4,
+          75.99,
+          -52.49
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L08_02"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L09_01_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          231.37,
+          -52.49,
+          -58.62
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          231.37,
+          58.62,
+          -52.49
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L09_01"
+        }
+      },
+      {
+        "name": "PATROL_ENEMY_STD_L09_02_1",
+        "area": "A3",
+        "category": "patrol",
+        "position": [
+          231.37,
+          -52.49,
+          -65.62
+        ],
+        "rotationY": 0.0,
+        "blenderPosition": [
+          231.37,
+          65.62,
+          -52.49
+        ],
+        "properties": {
+          "area": "A3",
+          "owner": "ENEMY_STD_L09_02"
         }
       },
       {
@@ -1828,6 +2469,66 @@
         "radius_m": 2.0
       }
     },
+    "ITEM_F05_01": {
+      "name": "ITEM_F05_01",
+      "area": "A1",
+      "category": "item",
+      "position": [
+        -9.25,
+        -0.27,
+        -21.12
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        -9.25,
+        21.12,
+        -0.27
+      ],
+      "properties": {
+        "area": "A1",
+        "item": "memory_shard"
+      }
+    },
+    "ITEM_F05_02": {
+      "name": "ITEM_F05_02",
+      "area": "A1",
+      "category": "item",
+      "position": [
+        99.25,
+        -15.33,
+        -34.12
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        99.25,
+        34.12,
+        -15.33
+      ],
+      "properties": {
+        "area": "A1",
+        "item": "memory_shard"
+      }
+    },
+    "ITEM_F05_03": {
+      "name": "ITEM_F05_03",
+      "area": "A1",
+      "category": "item",
+      "position": [
+        59.75,
+        -9.33,
+        40.38
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        59.75,
+        -40.38,
+        -9.33
+      ],
+      "properties": {
+        "area": "A1",
+        "item": "heater_shield"
+      }
+    },
     "MEMORY_1": {
       "name": "MEMORY_1",
       "area": "A1",
@@ -1869,6 +2570,106 @@
         "canCollide": false,
         "radius_m": 2.0,
         "note": "floating spirit, spawned by engine"
+      }
+    },
+    "PATROL_ENEMY_STD_F05_1_1": {
+      "name": "PATROL_ENEMY_STD_F05_1_1",
+      "area": "A1",
+      "category": "patrol",
+      "position": [
+        34.42,
+        -4.13,
+        -3.42
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        34.42,
+        3.42,
+        -4.13
+      ],
+      "properties": {
+        "area": "A1",
+        "owner": "ENEMY_STD_F05_1"
+      }
+    },
+    "PATROL_ENEMY_STD_F05_2_1": {
+      "name": "PATROL_ENEMY_STD_F05_2_1",
+      "area": "A1",
+      "category": "patrol",
+      "position": [
+        49.08,
+        -5.12,
+        -3.42
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        49.08,
+        3.42,
+        -5.12
+      ],
+      "properties": {
+        "area": "A1",
+        "owner": "ENEMY_STD_F05_2"
+      }
+    },
+    "PATROL_ENEMY_STD_F05_3_1": {
+      "name": "PATROL_ENEMY_STD_F05_3_1",
+      "area": "A1",
+      "category": "patrol",
+      "position": [
+        62.55,
+        -7.76,
+        -20.92
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        62.55,
+        20.92,
+        -7.76
+      ],
+      "properties": {
+        "area": "A1",
+        "owner": "ENEMY_STD_F05_3"
+      }
+    },
+    "PATROL_ENEMY_STD_F05_4_1": {
+      "name": "PATROL_ENEMY_STD_F05_4_1",
+      "area": "A1",
+      "category": "patrol",
+      "position": [
+        76.08,
+        -8.71,
+        -16.5
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        76.08,
+        16.5,
+        -8.71
+      ],
+      "properties": {
+        "area": "A1",
+        "owner": "ENEMY_STD_F05_4"
+      }
+    },
+    "PATROL_ENEMY_STD_F05_5_1": {
+      "name": "PATROL_ENEMY_STD_F05_5_1",
+      "area": "A1",
+      "category": "patrol",
+      "position": [
+        89.42,
+        -10.99,
+        -6.54
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        89.42,
+        6.54,
+        -10.99
+      ],
+      "properties": {
+        "area": "A1",
+        "owner": "ENEMY_STD_F05_5"
       }
     },
     "REST_MEMORY_ECHO_F05": {
@@ -2316,7 +3117,68 @@
       ],
       "properties": {
         "area": "A2",
-        "role": "south_street_reward"
+        "role": "south_street_reward",
+        "item": "knight_greatsword"
+      }
+    },
+    "ITEM_C02_02": {
+      "name": "ITEM_C02_02",
+      "area": "A2",
+      "category": "item",
+      "position": [
+        156.47,
+        -13.42,
+        -40.42
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        156.47,
+        40.42,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "item": "memory_shard"
+      }
+    },
+    "ITEM_C02_03": {
+      "name": "ITEM_C02_03",
+      "area": "A2",
+      "category": "item",
+      "position": [
+        135.32,
+        -13.83,
+        35.41
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        135.32,
+        -35.41,
+        -13.83
+      ],
+      "properties": {
+        "area": "A2",
+        "item": "eucalyptus_flask"
+      }
+    },
+    "ITEM_C02_04": {
+      "name": "ITEM_C02_04",
+      "area": "A2",
+      "category": "item",
+      "position": [
+        176.45,
+        -13.42,
+        35.26
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        176.45,
+        -35.26,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "item": "memory_shard"
       }
     },
     "LEVER_F": {
@@ -2379,6 +3241,206 @@
       "properties": {
         "area": "A2",
         "role": "market_plaza_memory"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_01_1": {
+      "name": "PATROL_ENEMY_STD_C02_01_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        118.85,
+        -13.92,
+        -6.92
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        118.85,
+        6.92,
+        -13.92
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_01"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_02_1": {
+      "name": "PATROL_ENEMY_STD_C02_02_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        131.89,
+        -13.92,
+        -3.68
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        131.89,
+        3.68,
+        -13.92
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_02"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_03_1": {
+      "name": "PATROL_ENEMY_STD_C02_03_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        140.25,
+        -13.72,
+        -0.04
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        140.25,
+        0.04,
+        -13.72
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_03"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_04_1": {
+      "name": "PATROL_ENEMY_STD_C02_04_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        150.36,
+        -13.48,
+        -1.98
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        150.36,
+        1.98,
+        -13.48
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_04"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_05_1": {
+      "name": "PATROL_ENEMY_STD_C02_05_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        158.19,
+        -13.42,
+        2.35
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        158.19,
+        -2.35,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_05"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_06_1": {
+      "name": "PATROL_ENEMY_STD_C02_06_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        167.23,
+        -13.42,
+        -0.94
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        167.23,
+        0.94,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_06"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_07_1": {
+      "name": "PATROL_ENEMY_STD_C02_07_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        200.69,
+        -13.0,
+        -1.78
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        200.69,
+        1.78,
+        -13.0
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_07"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_08_1": {
+      "name": "PATROL_ENEMY_STD_C02_08_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        200.69,
+        -13.0,
+        -4.93
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        200.69,
+        4.93,
+        -13.0
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_08"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_09_1": {
+      "name": "PATROL_ENEMY_STD_C02_09_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        174.47,
+        -13.42,
+        -59.3
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        174.47,
+        59.3,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_09"
+      }
+    },
+    "PATROL_ENEMY_STD_C02_10_1": {
+      "name": "PATROL_ENEMY_STD_C02_10_1",
+      "area": "A2",
+      "category": "patrol",
+      "position": [
+        194.03,
+        -13.42,
+        -59.89
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        194.03,
+        59.89,
+        -13.42
+      ],
+      "properties": {
+        "area": "A2",
+        "owner": "ENEMY_STD_C02_10"
       }
     },
     "REST_MEMORY_ECHO_C05": {
@@ -2802,6 +3864,66 @@
         "area": "A3"
       }
     },
+    "ITEM_L07_01": {
+      "name": "ITEM_L07_01",
+      "area": "A3",
+      "category": "item",
+      "position": [
+        262.1,
+        -52.49,
+        -28.04
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        262.1,
+        28.04,
+        -52.49
+      ],
+      "properties": {
+        "area": "A3",
+        "item": "memory_shard"
+      }
+    },
+    "ITEM_L08_01": {
+      "name": "ITEM_L08_01",
+      "area": "A3",
+      "category": "item",
+      "position": [
+        244.19,
+        -52.49,
+        -90.85
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        244.19,
+        90.85,
+        -52.49
+      ],
+      "properties": {
+        "area": "A3",
+        "item": "memory_shard"
+      }
+    },
+    "ITEM_L09_01": {
+      "name": "ITEM_L09_01",
+      "area": "A3",
+      "category": "item",
+      "position": [
+        212.93,
+        -51.82,
+        -41.4
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        212.93,
+        41.4,
+        -51.82
+      ],
+      "properties": {
+        "area": "A3",
+        "item": "tower_shield"
+      }
+    },
     "LIFT_ARRIVAL_L04": {
       "name": "LIFT_ARRIVAL_L04",
       "area": "A3",
@@ -3034,6 +4156,166 @@
       "properties": {
         "marker_type": "memory",
         "area": "A3"
+      }
+    },
+    "PATROL_ENEMY_STD_L06_01_1": {
+      "name": "PATROL_ENEMY_STD_L06_01_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        237.5,
+        -51.99,
+        -14.58
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        237.5,
+        14.58,
+        -51.99
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L06_01"
+      }
+    },
+    "PATROL_ENEMY_STD_L06_02_1": {
+      "name": "PATROL_ENEMY_STD_L06_02_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        236.02,
+        -51.99,
+        -32.2
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        236.02,
+        32.2,
+        -51.99
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L06_02"
+      }
+    },
+    "PATROL_ENEMY_STD_L06_L08_01_1": {
+      "name": "PATROL_ENEMY_STD_L06_L08_01_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        230.49,
+        -51.99,
+        -48.96
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        230.49,
+        48.96,
+        -51.99
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L06_L08_01"
+      }
+    },
+    "PATROL_ENEMY_STD_L06_L08_02_1": {
+      "name": "PATROL_ENEMY_STD_L06_L08_02_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        231.18,
+        -51.99,
+        -45.3
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        231.18,
+        45.3,
+        -51.99
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L06_L08_02"
+      }
+    },
+    "PATROL_ENEMY_STD_L08_01_1": {
+      "name": "PATROL_ENEMY_STD_L08_01_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        253.9,
+        -52.49,
+        -60.33
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        253.9,
+        60.33,
+        -52.49
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L08_01"
+      }
+    },
+    "PATROL_ENEMY_STD_L08_02_1": {
+      "name": "PATROL_ENEMY_STD_L08_02_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        251.4,
+        -52.49,
+        -75.99
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        251.4,
+        75.99,
+        -52.49
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L08_02"
+      }
+    },
+    "PATROL_ENEMY_STD_L09_01_1": {
+      "name": "PATROL_ENEMY_STD_L09_01_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        231.37,
+        -52.49,
+        -58.62
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        231.37,
+        58.62,
+        -52.49
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L09_01"
+      }
+    },
+    "PATROL_ENEMY_STD_L09_02_1": {
+      "name": "PATROL_ENEMY_STD_L09_02_1",
+      "area": "A3",
+      "category": "patrol",
+      "position": [
+        231.37,
+        -52.49,
+        -65.62
+      ],
+      "rotationY": 0.0,
+      "blenderPosition": [
+        231.37,
+        65.62,
+        -52.49
+      ],
+      "properties": {
+        "area": "A3",
+        "owner": "ENEMY_STD_L09_02"
       }
     },
     "REST_MEMORY_ECHO_L05": {
