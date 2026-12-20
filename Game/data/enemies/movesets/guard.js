@@ -160,6 +160,8 @@ export const GUARD_MOVESET = {
             damage: 24,
             poiseDamage: 22,
             staminaCost: 18,
+            windupSpeed: 0.7, // AIGEN: prompt: the wind-up of the follow-up after the stepping thrust played too fast, so it runs slower
+            swing: { at: 0.4, speed: 1 }, // the strike itself keeps the clip speed
             stateDuration: 0.917, // clip is 1.733 s: cut so the opening is about 0.7 s
             lungeStart: 0.267,
             lungeDuration: 0.167,
@@ -209,15 +211,15 @@ export const GUARD_MOVESET = {
             damage: 42,
             poiseDamage: 60,
             staminaCost: 28,
-            // AIMOD: the first 0.9 s of the clip (the raise and hold) play over 1.5 s, so the tell lasts 1.6 s instead of 1.0 s.
-            // Every time below is real time: the clip's 1.0 s hit lands at 1.6 s, and the clip's 1.917 s cut at 2.517 s
-            windup: { clipTime: 0.9, duration: 1.5 },
-            stateDuration: 2.517, // clip is 2.6 s: cut so the opening is about 1.2 s
-            lungeStart: 1.5,
+            // AIMOD: the first 0.9 s of the clip (the raise and hold) play over 1.2 s (was 1.5), so the tell lasts 1.3 s instead of 1.0 s.
+            // Every time below is real time: the clip's 1.0 s hit lands at 1.3 s, and the clip's 1.917 s cut at 2.217 s
+            windup: { clipTime: 0.9, duration: 1.2 },
+            stateDuration: 2.217, // clip is 2.6 s: cut so the opening is about 1.2 s
+            lungeStart: 1.2,
             lungeDuration: 0.133,
             lungeSpeed: 5.0,
-            activeStart: 1.6,
-            activeEnd: 1.667,
+            activeStart: 1.3,
+            activeEnd: 1.367,
             recovery: 1.2,
             fadeIn: 0.16,
             severity: 1.5,

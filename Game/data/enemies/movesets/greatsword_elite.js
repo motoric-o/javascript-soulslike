@@ -205,7 +205,9 @@ export const GREATSWORD_ELITE_MOVESET = {
             clip: "GreatswordEliteCombo4Seq1",
             isOpener: true,
             minRange: 0,
-            maxRange: 1.6,
+            maxRange: 1.3, // AIMOD: prompt: the hilt strike only comes when the player stands very close, and then only by chance
+            closeOnly: true,
+            closeChance: 0.6,
             weight: 0.5,
             nextMoves: [],
             comboChance: 0,
@@ -218,12 +220,12 @@ export const GREATSWORD_ELITE_MOVESET = {
             damage: 14,
             poiseDamage: 24,
             staminaCost: 14,
-            stateDuration: 0.617, // clip is 1.333 s: cut so the opening is about 0.5 s
-            lungeStart: 0.2,
-            lungeDuration: 0.1,
+            stateDuration: 0.75, // clip is 1.567 s: cut so the opening is about 0.5 s (strike on frames 14 to 19, then it holds)
+            lungeStart: 0.4,
+            lungeDuration: 0.133,
             lungeSpeed: 4.5,
-            activeStart: 0.367,
-            activeEnd: 0.467,
+            activeStart: 0.467,
+            activeEnd: 0.6,
             recovery: 0.5,
             fadeIn: 0.1,
             severity: 1.0,

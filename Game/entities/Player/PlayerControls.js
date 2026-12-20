@@ -707,7 +707,17 @@ export default class PlayerControls {
 
             if (this.rollTimer > 0) {
                 this.rollTimer -= dt;
-                velocity.copy(this.rollDir).multiplyScalar(cfg.speed);
+                /** AIGEN
+                 * prompt: a roll leaps fast at the start and slows once he lands and rolls (leapDuration is the landing, leapSpeed, rollSpeed, leapBlend), keeping the distance
+                 */
+                let moveSpeed = cfg.speed;
+                if (cfg.leapDuration) {
+                    const into = cfg.moveDuration - this.rollTimer;
+                    const blend = Math.max(0.01, cfg.leapBlend ?? 0.2);
+                    const k = Math.max(0, Math.min(1, (into - cfg.leapDuration + blend / 2) / blend)); // AIMOD: smoothstep over leapBlend seconds, centred on the landing
+                    moveSpeed = cfg.leapSpeed + (cfg.rollSpeed - cfg.leapSpeed) * (k * k * (3 - 2 * k));
+                }
+                velocity.copy(this.rollDir).multiplyScalar(moveSpeed);
             } else if (this.rollStateTimer > 0) {
                 const fadeWindow = Math.max(0.05, (cfg.stateDuration ?? 0.55) - cfg.moveDuration);
                 const t = Math.max(0, Math.min(1, this.rollStateTimer / fadeWindow));

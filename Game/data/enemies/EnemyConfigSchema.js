@@ -81,6 +81,8 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         pivotAngle: 100, // degrees: in a fight, a player further than this from its facing makes it pivot instead of snapping round
         turnRate: 110, // degrees per second an engaged enemy can track the player, in a fight and during attack wind-ups
         chainRangeMargin: 1.5, // AIMOD: metres past a follow-up's maxRange at which a combo still continues (was 0.5, which cut combos early)
+        predictAngleMax: 35, // AIGEN: prompt: degrees the swing direction may differ from the player's real bearing
+        predictBlendTime: 0.35, // AIGEN: seconds before the swing commits over which the aim blends from lock-on to the prediction
         chainTurnLimit: 150, // AIMOD: degrees all the follow-ups of one combo can turn toward the player in total, shared across the combo (was 60 per sequence)
         attackTurnRate: 600, // AIGEN: degrees per second an opener can steer toward the player before its swing commits (it used turnRate, 110, which let a strafing player out-walk a two-handed overhead)
         chainTurnRate: 900, // AIMOD: degrees per second a follow-up can steer (was 420, then 720)
@@ -232,6 +234,8 @@ export function createEnemyConfig(data = {}, moveset = null) {
         // AIGEN: prompt: a move can play its swing faster than its wind-up (swing {at, speed}) and its wind-up a little faster (windupSpeed)
         swing: move.swing ? { at: move.swing.at, speed: move.swing.speed } : null,
         windupSpeed: move.windupSpeed ?? 1,
+        closeOnly: move.closeOnly ?? false, // AIGEN: prompt: only picked, by chance, when the player stands within maxRange
+        closeChance: move.closeChance ?? null,
         freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
         hitboxDelay: move.hitboxDelay ?? null, // fraction of the active window before the hitbox starts, instead of ai.hitboxDelay
         aimOffset: move.aimOffset ?? null, // metres toward its left, instead of ai.aimOffset

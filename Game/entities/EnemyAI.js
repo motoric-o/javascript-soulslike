@@ -392,6 +392,8 @@ export default class EnemyAI {
         this._victimClipPlayed = false;
         this._getUpElapsed = 0;
         this._pivotRate = 0; // AIGEN: radians per second the current PIVOT turns at
+        this._closeRollTimer = 0; // AIGEN
+        this._openerTurnLeft = Infinity; // AIGEN
         this._chainTurnLeft = Infinity; // AIGEN: radians the follow-ups of this combo may still turn in total
         this._isFollowup = false;
         this.noticeTimer = 0; // AIGEN: seconds until it reacts to a sound behind it; 0 means it heard nothing
@@ -545,6 +547,7 @@ export default class EnemyAI {
         const openers = this.attacks.filter((m) =>
             m.isOpener &&
             m.rearAngle == null && // AIGEN: rear moves are only picked by _tryRearMove()
+            !m.closeOnly && // AIGEN: close-only moves are only picked by the chance roll in _updateChase()
             dist >= (m.minRange ?? 0) &&
             this.enemy.stamina >= (m.staminaCost ?? 20)
         );
@@ -583,7 +586,7 @@ export default class EnemyAI {
          * prompt: aim on the fly through the whole combo, like Dark Souls 3: the turn budget is filled once when the opener starts and shared by all of its follow-ups, instead of being refilled for every sequence
          */
         this._isFollowup = followup;
-        if (!followup) this._chainTurnLeft = THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 150);
+        if (!followup) this._chainTurnLeft = this._openerTurnLeft = THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 150);
 
         this.enemy.consumeStamina(move.staminaCost ?? 20, 0);
         this.aiState = AI_STATES.ATTACK;
@@ -1227,6 +1230,18 @@ export default class EnemyAI {
         if (!planned || dist < (planned.minRange ?? 0) || this.enemy.stamina < (planned.staminaCost ?? 20)) {
             this.nextOpener = this._pickOpenerMove(dist);
         }
+        /** AIGEN
+         * prompt: a close-only move (the hilt strike) is never planned from afar; once the player stands within its reach it gets one chance roll per approach
+         */
+        const closeMove = this.attacks.find((m) => m.closeOnly && m.isOpener && dist <= (m.maxRange ?? 1.3) && this.enemy.stamina >= (m.staminaCost ?? 20));
+        this._closeRollTimer -= dt;
+        if (!closeMove && this.nextOpener?.closeOnly) this.nextOpener = null; // the player stepped away: don't chase for it
+        // AIMOD: prompt: rolled every time he is ready to swing while the player stands close, not once per approach (a short timer stops a roll on every frame of a pivot)
+        if (closeMove && canSwing && this.nextOpener !== closeMove && this._closeRollTimer <= 0) {
+            this._closeRollTimer = 0.25;
+            if (Math.random() < (closeMove.closeChance ?? 0.35)) this.nextOpener = closeMove;
+            else if (this.nextOpener?.closeOnly) this.nextOpener = null;
+        }
         const opener = this.nextOpener;
         const inRange = opener && dist <= (opener.maxRange ?? this.aiCfg.attackRange);
         // AIGEN: only swing when the player is in front of it
@@ -1302,20 +1317,29 @@ export default class EnemyAI {
         if (this.attackTimer < trackUntil && move.rearAngle == null) { // AIMOD: a rear move's clip does the turning
             // AIMOD: a chained follow-up only turns as far as its budget, so a player who got well behind is still missed
             const rate = isFollowup ? (this.aiCfg.chainTurnRate ?? 900) : (this.aiCfg.attackTurnRate ?? 600);
-            // AIGEN: an attack aims ahead of the player by their walking velocity over the time left until the swing, capped
-            let aimYaw = targetYaw;
-            {
+            /** AIMOD
+             * prompt: the body locks onto the player's real position like normal tracking, and only blends into the predicted swing direction (walking velocity, shifted left, capped in angle) over the last moments before the swing commits
+             */
+            const pos = this.enemy.model.getPosition();
+            const px = this._playerPos.x - pos.x;
+            const pz = this._playerPos.z - pos.z;
+            const plainYaw = Math.atan2(px, pz); // where a normal lock-on looks
+            let aimYaw = plainYaw;
+            if (Math.hypot(px, pz) > 0.5) {
                 const predict = isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0);
-                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, ((move.activeStart ?? 0.34) - this.attackTimer) / (this._clipSpeed || 1))) * predict;
+                const aS = move.activeStart ?? 0.34;
+                const hitStart = aS + ((move.activeEnd ?? 0.60) - aS) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
+                const speedNow = this._clipSpeed || 1;
+                // how far ahead the player is predicted: the real time until the hit lands, capped
+                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (hitStart - this.attackTimer) / speedNow)) * predict;
                 let ox = this._playerVel.x * lead;
                 let oz = this._playerVel.z * lead;
                 const len = Math.hypot(ox, oz);
                 const cap = this.aiCfg.chainPredictMax ?? 2.2;
                 if (len > cap) { ox *= cap / len; oz *= cap / len; }
-                const pos = this.enemy.model.getPosition();
-                // AIGEN: shift the aim point toward its left (perpendicular to the line to the player) to make up for the swing landing right of centre
-                let ax = this._playerPos.x + ox - pos.x;
-                let az = this._playerPos.z + oz - pos.z;
+                let ax = px + ox;
+                let az = pz + oz;
+                // shift the aim point toward its left (perpendicular to the line to the player) to make up for the swing landing right of centre
                 const alen = Math.hypot(ax, az);
                 const offset = move.aimOffset ?? this.aiCfg.aimOffset ?? 0.25;
                 if (alen > 0.5) {
@@ -1324,11 +1348,19 @@ export default class EnemyAI {
                     ax += lx * offset;
                     az += lz * offset;
                 }
-                aimYaw = Math.atan2(ax, az);
+                // the predicted direction may differ from the real bearing by at most predictAngleMax
+                let delta = Math.atan2(Math.sin(Math.atan2(ax, az) - plainYaw), Math.cos(Math.atan2(ax, az) - plainYaw));
+                const maxDelta = THREE.MathUtils.degToRad(this.aiCfg.predictAngleMax ?? 35);
+                delta = Math.max(-maxDelta, Math.min(maxDelta, delta));
+                // smoothstep from the lock-on to the prediction over the last predictBlendTime seconds before the aim commits
+                const blendTime = Math.max(0.01, this.aiCfg.predictBlendTime ?? 0.35);
+                const t = Math.max(0, Math.min(1, 1 - ((trackUntil - this.attackTimer) / speedNow) / blendTime));
+                aimYaw = plainYaw + delta * (t * t * (3 - 2 * t));
             }
             const maxStep = THREE.MathUtils.degToRad(rate) * dt;
-            const applied = this._rotateToward(aimYaw, dt, this.aiCfg.attackTurnSmoothing ?? 30, 0, 0, Math.max(0, isFollowup && !move.freeTurn ? Math.min(this._chainTurnLeft, maxStep) : maxStep)); // AIMOD: freeTurn ignores the combo turn budget
-            if (isFollowup) this._chainTurnLeft -= Math.abs(applied); // only follow-ups spend the combo's turn budget
+            const applied = this._rotateToward(aimYaw, dt, this.aiCfg.attackTurnSmoothing ?? 30, 0, 0, Math.max(0, move.freeTurn ? maxStep : Math.min(isFollowup ? this._chainTurnLeft : this._openerTurnLeft, maxStep))); // AIMOD: freeTurn ignores the turn budget; past it the enemy stops tracking and swings where it faces
+            if (isFollowup) this._chainTurnLeft -= Math.abs(applied); // follow-ups spend the combo's turn budget
+            else this._openerTurnLeft -= Math.abs(applied); // AIGEN: an opener has its own budget of the same size
         }
 
         const lungeEnd = lungeStart + (move.lungeDuration ?? 0.28);

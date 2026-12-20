@@ -311,7 +311,7 @@ File: `public/animations/combat/GreatswordElite.fbx` (new), added to the **Guard
 | `GreatswordEliteCombo2Seq2` | Sweep as he drags the blade out | about 18 (0.60 s) | Yes | Ends the combo |
 | `GreatswordEliteCombo3Seq1` | Raised slam | about 30 (1.00 s) | Yes | about 15 frames after the hit |
 | `GreatswordEliteCombo3Seq2` | Rising slash from the floor | about 16 (0.53 s) | No | Ends the combo |
-| `GreatswordEliteCombo4Seq1` | Quick jab with the handle | about 11 (0.37 s) | No | Ends the combo |
+| `GreatswordEliteCombo4Seq1` | Quick jab with the handle | about 17 (0.57 s) | No | Ends the combo |
 
 - [ ] **[MUST] `GreatswordEliteCombo1Seq1`, `GreatswordEliteCombo1Seq2`, `GreatswordEliteCombo1Seq3`**: the long sweeps, his main attack.
 - [ ] **[MUST] `GreatswordEliteCombo2Seq1`, `GreatswordEliteCombo2Seq2`**: the charge.
@@ -457,7 +457,7 @@ Nothing is required. Ask the teammates before making any of these, because they 
 | `GreatswordEliteCombo2Seq2` | 66 | 18–23 | none | 13–17 | 2.49 | 6 |
 | `GreatswordEliteCombo3Seq1` | 80 | 30–33 | 45 | 25–29 | 2.63 | 18 |
 | `GreatswordEliteCombo3Seq2` | 66 | 16–19 | none | 11–15 | 2.49 | no |
-| `GreatswordEliteCombo4Seq1` | 40 | 11–14 | none | 6–9 | 0.97 (pommel) | no |
+| `GreatswordEliteCombo4Seq1` | 46 | 17–20 | none | 13–15 | 0.97 (pommel) | no |
 | `RemnantCombo1Seq1` | 36 | 14–16 | 19 | 10–14 | 1.02 | no |
 | `RemnantCombo1Seq2` | 34 | 5–7 | 13 | 2–5 | 1.04 | no |
 | `RemnantCombo1Seq3` | 54 | 20–23 | none | 16–20 | 1.10 | no |
@@ -500,6 +500,10 @@ Tasks 2.2 and 2.3 (Bandit) stay TODO. Review gate after every step.
 - **New move fields** (`EnemyConfigSchema.js`, used in `_updateAttack()` in `EnemyAI.js`): `swing: { at, speed }` plays the clip faster from clip time `at` (the lunge distance and the opening length are kept), and `windupSpeed` plays the clip before `at` at that speed. `_cancelAttack()` and `_startAttackMove()` put the clip back to 1. The timer stays in clip time. A move with `windup` is not affected.
 - **Elite values** (`movesets/greatsword_elite.js`): `swing.at` is each move's `lungeStart`, speed 1.7 on the sweeps and `combo3_seq2`, 1.5 on the two slams, 1.4 on the thrust (`at` 0.65, after the strides). Wind-up speed per sequence: sequence 1 is the clip's own speed (1.0), sequence 2 is faster (`combo1_seq2` 1.15, `combo2_seq2` and `combo3_seq2` 0.9, matched), sequence 3 is slow (`combo1_seq3` 0.7), and the thrust's strides are 0.85.
 - **Accurate slams:** `combo1_seq3` and `combo3_seq1` have `aimOffset: 0` and a new `freeTurn: true` (ignores the combo turn budget in `_updateAttack()`), so they steer fully onto the player until just before the swing.
+- **Steering:** the body now locks onto the player's real position (normal lock-on) and only blends into the predicted swing direction over the last `predictBlendTime` (0.35 s) before the aim commits, capped at `predictAngleMax` (35 deg) from the real bearing. Openers also spend a turn budget (`chainTurnLimit`, 150 deg) of their own. Defaults in `DEFAULT_ENEMY_CONFIG.ai`.
+- **Guards:** the Veteran's slam wind-up is 1.2 s (was 1.5, every later time moved up by 0.3), and `combo2_seq2` has `windupSpeed` 0.7 until clip time 0.4.
+- **Player roll:** `roll` and `rollHeavy` in `config/player/config.json` have `leapDuration` (the landing, equal to the i-frame end), `leapSpeed`, `rollSpeed` and `leapBlend`, used in `PlayerControls.js`. Normal 0.433 s at 7.3 then 2.8, heavy 0.42 s at 5.6 then 1.75.
+- **Hilt strike:** `combo4_seq1` is `closeOnly` (new flag, with `closeChance` 0.6, rolled every time he is ready to swing while the player stands within reach, at most every 0.25 s): never planned from afar, rolled when the player is within `maxRange` 1.3 m. The clip was re-exported (47 frames): wind-up frames 3 to 13, strike frames 14 to 19, then a hold. New times: `lungeStart` 0.4, `activeStart` 0.467, `activeEnd` 0.6, `stateDuration` 0.75. The hitbox shapes are still my guess: check them with `]`.
 - **Chase fix:** an opener with a short reach (the hilt strike, 1.6 m) left him strafing and chasing at 2.5 m forever. In `_updateChase()` the strafe distance is now `min(attackRange * 0.75, opener.maxRange)`.
 - **Elite `ai`:** `attackCooldown` 0.9 -> 1.8, so he waits longer between combos.
 
