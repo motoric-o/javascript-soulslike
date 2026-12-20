@@ -10,6 +10,7 @@
     "Land": { "file": "../../animations/BasicMovements.fbx", "action": "Land" },
     "SprintPivot": { "file": "../../animations/BasicMovements.fbx", "action": "SprintPivot" },
     "Roll": { "file": "../../animations/Actions.fbx", "action": "Roll" },
+    "Roll_Heavy": { "file": "../../animations/Actions.fbx", "action": "Roll_Heavy" },
     "Backstep": { "file": "../../animations/Actions.fbx", "action": "Backstep" },
     "Stagger": { "file": "../../animations/Actions.fbx", "action": "Stagger" },
     "GuardBreak": { "file": "../../animations/Actions.fbx", "action": "GuardBreak" },
@@ -17,6 +18,8 @@
     "Heal": { "file": "../../animations/Actions.fbx", "action": "Heal" },
     "CriticalVictim": { "file": "../../animations/Actions.fbx", "action": "CriticalVictim" },
     "BackstabVictim": { "file": "../../animations/Actions.fbx", "action": "BackstabVictim" },
+    "GetUp_Back": { "file": "../../animations/Actions.fbx", "action": "GetUp_Back" },
+    "GetUp_Front": { "file": "../../animations/Actions.fbx", "action": "GetUp_Front" },
     "SwordSeq1": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq1" },
     "SwordSeq2": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq2" },
     "SwordSeq1_2H": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq1_2H" },
@@ -39,7 +42,9 @@
     "GreatswordRiposte": { "file": "../../animations/combat/Greatsword.fbx", "action": "Riposte" },
     "ShieldBlock": { "file": "../../animations/combat/Shields.fbx", "action": "ShieldBlock" },
     "ShieldBash": { "file": "../../animations/combat/Shields.fbx", "action": "ShieldBash" },
-    "Parry": { "file": "../../animations/combat/Shields.fbx", "action": "Parry" }
+    "Parry": { "file": "../../animations/combat/Shields.fbx", "action": "Parry" },
+    "Punch_Left": { "file": "../../animations/combat/Fist.fbx", "action": "Punch_Left" },
+    "Punch_Right": { "file": "../../animations/combat/Fist.fbx", "action": "Punch_Right" }
   },
   "height": 1.8,
   "idle": null,

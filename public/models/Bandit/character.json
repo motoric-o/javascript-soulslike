@@ -17,6 +17,8 @@
     "Heal": { "file": "../../animations/Actions.fbx", "action": "Heal" },
     "CriticalVictim": { "file": "../../animations/Actions.fbx", "action": "CriticalVictim" },
     "BackstabVictim": { "file": "../../animations/Actions.fbx", "action": "BackstabVictim" },
+    "GetUp_Back": { "file": "../../animations/Actions.fbx", "action": "GetUp_Back" },
+    "GetUp_Front": { "file": "../../animations/Actions.fbx", "action": "GetUp_Front" },
     "SwordSeq1": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq1" },
     "SwordSeq2": { "file": "../../animations/combat/Straightsword.fbx", "action": "SwordSeq2" },
     "WeaponBlock": { "file": "../../animations/combat/Straightsword.fbx", "action": "WeaponBlock" },
