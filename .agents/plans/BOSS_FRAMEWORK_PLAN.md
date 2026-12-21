@@ -1,7 +1,7 @@
 # Boss Framework Plan
 
 - **Status:** DRAFT
-- **Outdated by `CORE_COMPLETION_PLAN.md` (DONE):** `player.releaseSoul()`, `releasedSouls` and `soulsReward` no longer exist. A boss rewards its echo by listing `reminiscence_geron` (or another echo) in `drops`; `directDrop` items go straight into the inventory through `LootOrb.grant()`. Fog gates are `FogGate` objects with `setLocked()`. Update the tasks and checks that mention souls before approving.
+- **Revised after `CORE_COMPLETION_PLAN.md` (DONE):** souls are gone. A boss gives its Reminiscence Echo by listing it in `drops`, and the encounter grants all boss drops itself. Fog gates are `FogGate` objects; the encounter locks and dissolves its gate (Task 1.9).
 - **Target:** the reusable code that any boss fight runs on: starting and resetting a fight, the boss HP bar, health phases, boss-only attack types, grabs, and bosses with more than one form
 - **Written against:** `development` at `a12585c`
 - **Issues file:** `.agents/issues/BOSS_FRAMEWORK_ISSUES.md` (create only when escalating)
@@ -33,8 +33,8 @@ The player will notice that:
 
 - **The real bosses.** No Geron, King or First Remnant config, moveset or numbers. Each gets its own plan once its clips exist. Today `Geron.glb` has only `Idle`, and there is no King model. The King and the First Remnant are one boss with two forms and one shared greatsword moveset. Geron's weapon isn't decided.
 - **Animations.** The user makes them in another session. Every clip this plan plays must be optional, with `Idle` as the fallback.
-- **Teammates' work:** fog gates, sensors, gate G1, placing bosses in the world, dialogue, cutscenes, music, sound and final VFX. This plan only gives them functions and events to hook into.
-- **Not now:** Memory Fractions, hiding the C05 Memory Echo, saving, bosses with helpers, boss projectiles.
+- **Teammates' work:** placing fog gates (only the lock and dissolve hooks are here, Task 1.9), sensors, gate G1, placing bosses in the world, dialogue, cutscenes, music, sound and final VFX. This plan only gives them functions and events to hook into.
+- **Not now:** which echo each real boss drops (its own plan; the items already exist), hiding the C05 Memory Echo, saving, bosses with helpers, boss projectiles.
 - Normal enemies must behave exactly as before. Apart from the new grabbed state, don't change the player's numbers or any existing moveset.
 
 ## Decisions
@@ -49,8 +49,9 @@ Made by the planner. The user can change any of them before approving.
 | Stagger | Hits never stagger a boss. Only a parry or 0 posture interrupts it. |
 | Phase change | Starts as soon as HP crosses the line, cancelling any attack. If the boss is stunned, being riposted or getting up, it waits until that ends, so the player keeps the riposte. |
 | Overkill | A hit that takes the boss from above the line to 0 HP kills it. No phase is forced. |
-| Leaving the arena | 3 seconds outside resets the fight. This is a safety net for when there's no fog gate. |
-| Boss loot | Goes straight into the inventory. An orb would be lost for good if the player left, because the boss never respawns. |
+| Leaving the arena | 3 seconds outside resets the fight. This is a safety net for arenas with no fog gate; a gate's collider is solid and one-way, so the player can't leave through it. |
+| Fog gate | Locked (no prompt) while the fight is active, unlocked on reset, dissolved on defeat. A defeated boss's gate is dissolved when the scene loads. |
+| Boss loot | Goes straight into the inventory, echoes included. An orb would be lost for good if the player left, because the boss never respawns. `Enemy.die()` skips its own drop handling for bosses. |
 | Echoes and NPCs | Can't be used while a boss fight is active. |
 
 ## Context
@@ -62,7 +63,9 @@ Made by the planner. The user can change any of them before approving.
 | Piece | Where | Use |
 | :--- | :--- | :--- |
 | `Enemy.spawn()`, `resetToSpawn()`, `die()` | `Enemy.js` | A boss form is a normal `Enemy` |
-| `config.isBoss`, `soulsReward` | `Enemy.die()` | Already calls `player.releaseSoul()` |
+| `config.isBoss`, `memoriesReward`, `drops` | `Enemy.die()` | Adds memories to the attacker. Rolls drops: `directDrop` items go to `LootOrb.grant()`, the rest into a `LootOrb` |
+| `LootOrb.grant(player, drops)` | `LootOrb.js` | Adds items and fires `loot:acquired` per item gained |
+| `FogGate` (`setLocked()`, `dissolve()`, `locked`) | `entities/FogGate.js` | Gates live in `scene.fogGates[markerId]` |
 | `createEnemyConfig()`, `scaleEnemyConfig()` | `EnemyConfigSchema.js` | Config merging |
 | `GREATSWORD_KNIGHT_MOVESET` | `movesets/greatsword_knight.js` | Training boss clips, weapon and moves |
 | `GET_UP` state | `EnemyAI.js` | Pattern for a locked state with `hurtboxRig.enabled = false` |
@@ -132,7 +135,7 @@ None. If a task seems to need one, stop and ask.
 
 ### Task 1.1: Boss config and progress
 - [ ] `createBossConfig(data, moveset)` calls `createEnemyConfig()` with boss defaults under the caller's data. Merge `ai` and `behavior` by field, so overriding one value keeps the others.
-  - Top level: `isBoss: true`, `soulsReward: 1`, `respawnDelay: 0`, `tint: null`.
+  - Top level: `isBoss: true`, `respawnDelay: 0`, `tint: null`.
   - `ai`: `leashRange: Infinity`, `leashHeight: Infinity`, `pressChance: 0.9`, `passiveMin: 0.5`, `passiveMax: 1.2`.
   - `behavior`: `canBeBackstabbed: false`, `canBeStaggered: false`, `knockbackResistance: 1`.
 - [ ] `BossProgress.js` holds a module-level `Set` of ids: `isBossDefeated(id)`, `markBossDefeated(id)`, `getDefeatedBosses()` (an array, for the later save system) and `setDefeatedBosses(ids)`.
@@ -172,7 +175,8 @@ None. If a task seems to need one, stop and ask.
 - [ ] `update(dt, player)`:
   - `dormant`: if `autoStart`, the player is alive, within `triggerRadius` and within 4 m of height, start.
   - `fighting`: if the form is dead, finish the fight. Otherwise count the time a living player spends outside `arenaRadius` (from the boss's post, or more than 8 m above or below) and `reset()` after 3 s.
-- [ ] Finishing: `markBossDefeated()`, set `defeated` on the form, show `victoryText`, add the rolled `drops` to the inventory at once, and fire `boss:defeated`. Fire `loot:acquired` with `{ name, qty }` for each drop 3 s later (see `LootOrb.js`), because the popup pauses input and would cover the banner.
+- [ ] Finishing: `markBossDefeated()`, set `defeated` on the form, show `victoryText`, roll the form's `drops` (same `chance` rule as `Enemy.die()`) and fire `boss:defeated`. Grant the rolled drops with `LootOrb.grant(player, drops)` 3 s later, counted with `dt`, because the popup pauses input and would cover the banner. If the encounter is destroyed before then (fast travel), grant them at once in `destroy()` so nothing is lost.
+- [ ] `Enemy.die()`: when `config.isBoss`, skip the drop block (no direct grant, no orb). Memories are still added there.
 - [ ] `reset()`: does nothing when `defeated` or `dormant`. Otherwise call `resetToSpawn()`, make the form dormant, return to the `dormant` state and fire `boss:reset`.
 
 ### Task 1.5: Boss HP bar
@@ -197,6 +201,12 @@ None. If a task seems to need one, stop and ask.
 - [ ] `training_boss.js`: `Orin.glb` at 3 m (the height of all real bosses), `GREATSWORD_KNIGHT_MOVESET`, 900 HP, 200 posture (`postureRegenRate: 4`), 260 stamina, 500 memories, one `memory_shard` drop. The intro uses `WeaponBlock` for 1.5 s as a stand-in.
 - [ ] Spawn it in the greybox only, at `(0, 0.2, 22)` with `yaw: Math.PI`, `triggerRadius: 9` and `arenaRadius: 14`. That's behind the player's spawn, clear of the other enemies, and keeps the Memory Echo at z 5.5 outside the arena.
 
+### Task 1.9: Fog gate hooks (`BossEncounter.js`)
+- [ ] Optional def field `fogGate`: a key of `scene.fogGates` (for example `"FOG_GATE_C05"`). Look it up when needed, never store it at spawn, because gates are built by the scene builder.
+- [ ] `start()`: `gate.setLocked(true)`. `reset()`: `gate.setLocked(false)`. Finishing: `gate.dissolve()` (it also removes the collider). `spawn()` of an already-defeated boss: dissolve the gate at once.
+- [ ] A missing gate is not an error (the greybox training boss has none).
+- **Why:** `setLocked()` only hides the prompt; the collider stays solid and the gate is one-way (`entrySide`), so a locked gate keeps the player in and stops a second push. Pushing through gives i-frames and ends past the wall, so the `triggerRadius` start still works.
+
 ### Checks (greybox)
 1. `npx vite build` passes.
 2. Walk toward the boss from the spawn: it ignores you until about 9 m, then plays its intro. The bar appears with its name. Hits during the intro do nothing.
@@ -205,9 +215,10 @@ None. If a task seems to need one, stop and ask.
 5. While the fight is active, the Memory Echo shows no prompt.
 6. Die to the boss: the bar hides. After respawning, the boss is dormant at full HP.
 7. Empty its posture: it can be riposted, gets up, and keeps fighting. It can't be backstabbed.
-8. Kill it: the victory banner shows, one soul and 500 memories are added, and the item popup follows.
+8. Kill it: the victory banner shows and 500 memories are added. No orb drops; about 3 s later the item popup shows the memory shard.
 9. Rest, then fast travel to the world and back: the boss stays gone. Reload the page: it's back.
 10. Fight the two knights and both elites: no change. Their small bars still work and they still walk home.
+11. Fog gate hooks, from the console with the greybox test gate: give the training boss `fogGate: "GREYBOX_TEST"`. Starting the fight hides the gate's prompt; dying unlocks it; killing the boss dissolves it and you can walk through. Fast travel away and back: the gate is gone.
 
 ---
 
@@ -363,7 +374,7 @@ It's the riposte in reverse: the enemy plays a paired clip while the player is t
 - [ ] Then bring in the next form: `setPresent(true)`, `resetToSpawn()`, move it to the place of death facing the player, register it, play its `config.intro` if it has one, restore the lock-on, and fire `boss:formChanged`.
 - [ ] `reset()` from any form: hide the later forms, then return the first one to its post. Mark it present before calling `resetToSpawn()`.
 - [ ] Only the last form ends the fight. On defeat, mark every form `defeated`.
-- [ ] Earlier forms should have `soulsReward: 0`, `memoriesReward: 0` and no drops. Warn in the console if one doesn't.
+- [ ] Earlier forms should have `memoriesReward: 0` and no drops (the boss's echo goes on the last form). Warn in the console if one doesn't.
 - [ ] The HP bar shows the form's own `name` and refills during the new form's intro.
 
 **Why spawn them early:** loading a model in the middle of a fight can stutter, and the fight could be reset while it loads.
