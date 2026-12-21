@@ -42,6 +42,8 @@ export default class Item {
         // AIMOD: model fields moved here from EquipableItem so consumables can have a model too
         this.modelUrl = data.modelUrl ?? null;
         this.attachConfig = data.attachConfig ?? null;
+        this.stowConfig = data.stowConfig ?? null; // AIGEN: where the model rests when put away (back, hip)
+        this._stowed = false;
         this._attachedObject = null;
         this._attachToken = 0;
     }
@@ -60,12 +62,32 @@ export default class Item {
 
         const cfg = this.attachConfig ?? {};
         if (cfg.stretch) stretchAlongY(mesh, cfg.stretch);
+        this._defaultBone = defaultBone; // AIGEN: for setStowed()
+        this._stowed = false;
         this._attachedObject = owner.model.attachToBone(cfg.bone ?? defaultBone, mesh, {
             position: cfg.position ?? [0, 0, 0],
             rotation: cfg.rotation ?? [0, 0, 0],
             scale: cfg.scale ?? 1,
         });
         owner.syncHandProps?.();
+    }
+
+    /** AIGEN
+     * prompt: put the shield on the back and the sword at the hip or on the back while the hands are busy
+     * Moves the model between its hand bone (attachConfig) and its stow bone (stowConfig). The item stays
+     * equipped; only where its model hangs changes. Items without a stowConfig are left in the hand.
+     */
+    setStowed(owner, stowed) {
+        const object = this._attachedObject;
+        if (!object || !owner?.model || !this.stowConfig || this._stowed === stowed) return;
+        const hand = this.attachConfig ?? {};
+        const cfg = stowed ? this.stowConfig : hand;
+        const placed = owner.model.attachToBone(cfg.bone ?? this._defaultBone, object, {
+            position: cfg.position ?? [0, 0, 0],
+            rotation: cfg.rotation ?? [0, 0, 0],
+            scale: cfg.scale ?? hand.scale ?? 1,
+        });
+        if (placed) this._stowed = stowed;
     }
 
     onUnequip(owner) {

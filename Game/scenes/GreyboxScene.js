@@ -6,6 +6,7 @@ import GameScene from "../../Engine/GameObjects/Scene/GameScene.js";
 import Environment from "../../Engine/GameObjects/Scene/Environment.js";
 import GameCamera from "../../Engine/GameObjects/3D/GameCamera.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
+import FogGate from "../entities/FogGate.js"; // AIGEN: test fog gate
 import { Vector3 } from "../../Engine/Util/Math.js";
 
 export function createGreyboxScene() {
@@ -46,6 +47,11 @@ export function createGreyboxScene() {
     scene.addStaticObject(new PhysicalObject(rampMesh));
 
     scene.killPlaneY = -15; // AIGEN: falling off the greybox floor kills
+
+    // AIGEN: a free-standing fog gate for testing the push-through (stored like the world's, so cleanup removes it)
+    scene.fogGates = {
+        GREYBOX_TEST: new FogGate(scene, { id: "GREYBOX_TEST", position: [-8, 0, 10], yaw: 0, width: 4, height: 4, arched: true, entrySide: -1 }), // AIMOD: entered from the spawn side
+    };
 
     return scene;
 }

@@ -407,8 +407,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
         const playerPos = player.model.getPosition();
         const nearestOrb = scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
+        // AIGEN: fog gates join the one-target-per-tick choice at the point of the gate closest to the player
+        const fogGates = Object.values(scene.fogGates ?? {});
+        for (const gate of fogGates) gate.refreshNearest(playerPos);
         const target = nearestOrb
-            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc], playerPos);
+            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates], playerPos);
+        for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player, echo === target);
         }

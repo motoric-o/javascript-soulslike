@@ -373,6 +373,14 @@ export default class PlayerControls {
             }
         }
 
+        // AIGEN: pushing through a fog gate moves Orin by script; nothing else runs until it ends
+        if (this.player.state === PLAYER_STATES.FOG_TRAVERSE) {
+            this._updateFogTraverse(dt);
+            this.player.updateStamina(dt, this.config.stamina.regenRate);
+            this.player.syncHandProps();
+            return;
+        }
+
         this._updatePickUp(dt); // AIGEN
         this._updateDrink(dt); // AIGEN
         const moveDir = this.getMoveDirection();
@@ -410,7 +418,7 @@ export default class PlayerControls {
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
         const holdThreshold = this.config.movement.sprintHoldThreshold ?? 0.5;
         if (!skipPressTriggers) this._capturePresses(holdThreshold); // AIGEN: before any lock, so early presses queue
-        if (this.player.state === PLAYER_STATES.CRITICAL || this.player.state === STATES.FALL) {
+        if (this.player.state === PLAYER_STATES.CRITICAL || this.player.state === STATES.FALL || this.player.state === PLAYER_STATES.FOG_TRAVERSE) { // AIMOD: + FOG_TRAVERSE
             return;
         }
         const mag = moveDir.length();
@@ -709,6 +717,92 @@ export default class PlayerControls {
      * prompt: a flask charge is spent on the press and heals over the drink; a hit stops the rest
      * Starts the drink and returns true, so the caller spends the charge. HP comes in _updateDrink().
      */
+    /** AIGEN
+     * prompt: push through fog gates with the PushThrough clip and i-frames
+     * Orin faces through the gate from whichever side he stands on, plays PushThrough, and is moved straight
+     * across (eased) while the clip pushes; the gate's collider stays on, so nothing can follow.
+     * @returns false if he can't act right now
+     */
+    startFogTraverse(gate) {
+        const model = this.player.model;
+        if (!gate || gate.locked || !model || !this.player.canAct() || this.blockStunTimer > 0) return false;
+        if (gate.canEnterFrom && !gate.canEnterFrom(model.getPosition())) return false; // AIGEN: one way
+        const cfg = this.config.fogGate ?? {};
+        const pos = model.getPosition();
+        const point = gate.closestPoint(pos);
+        const side = Math.sign((pos.x - point.x) * gate.normal.x + (pos.z - point.z) * gate.normal.z) || 1;
+        const dir = gate.normal.clone().multiplyScalar(-side);
+        const exit = cfg.exitDistance ?? 1.6;
+
+        this.combat.cancelAttack();
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.setState(PLAYER_STATES.FOG_TRAVERSE);
+        this.player.model.stopAllOverlays(0.1);
+        this.player.invulnerable = true; // after cancelAttack(), which clears it
+        this.inputBuffer.clear();
+        this.drink = null;
+        this.knockback.set(0, 0, 0);
+        this.verticalVelocity = 0;
+        this.facingYaw = Math.atan2(dir.x, dir.z);
+        model.setRotation(0, this.facingYaw, 0);
+
+        // AIGEN: he steps up so his hand meets the wall (about 0.75 m from it) while reaching out
+        const contact = point.clone().addScaledVector(dir, -0.75).setY(pos.y);
+        const distToWall = (point.x - pos.x) * dir.x + (point.z - pos.z) * dir.z;
+        this.fogTraverse = {
+            gate,
+            time: 0,
+            from: pos.clone(),
+            contact: distToWall > 0.75 ? contact : pos.clone(),
+            to: point.clone().addScaledVector(dir, exit).setY(pos.y),
+        };
+        const clip = model.hasAnimation("PushThrough") ? "PushThrough" : "Walk";
+        this.fogTraverse.action = model.actions?.get(clip) ?? null;
+        model.playOnce(clip, 0.15, () => this.endFogTraverse());
+        return true;
+    }
+
+    /** AIGEN
+     * prompt 1: moves Orin across between pushStart and pushEnd; ends on the clip's end or after maxDuration
+     * prompt 2: he holds the wall for a moment, then walks through
+     * The clip is frozen at holdAt (hand on the wall) for holdFor seconds; push times are in clip time.
+     */
+    _updateFogTraverse(dt) {
+        const t = this.fogTraverse;
+        if (!t) {
+            this.player.setState(STATES.IDLE);
+            return;
+        }
+        const cfg = this.config.fogGate ?? {};
+        t.time += dt;
+        const holdAt = cfg.holdAt ?? 0.6;
+        const holdFor = cfg.holdFor ?? 0.7;
+        const holding = t.time >= holdAt && t.time < holdAt + holdFor;
+        if (t.action) t.action.timeScale = holding ? 0 : 1;
+        const clipTime = t.time < holdAt ? t.time : Math.max(holdAt, t.time - holdFor);
+        const start = cfg.pushStart ?? 0.65;
+        const end = cfg.pushEnd ?? 2.3;
+        const k = THREE.MathUtils.clamp((clipTime - start) / (end - start), 0, 1);
+        const e = k * k * (3 - 2 * k) * 0.5 + k * 0.5; // a walk: gentle start and stop, mostly steady
+        const r = THREE.MathUtils.smoothstep(clipTime, 0.05, holdAt); // the step up while reaching
+        const ax = t.from.x + (t.contact.x - t.from.x) * r;
+        const az = t.from.z + (t.contact.z - t.from.z) * r;
+        this.player.model.setPosition(ax + (t.to.x - ax) * e, t.from.y, az + (t.to.z - az) * e);
+        if (t.time >= (cfg.maxDuration ?? 3.0)) this.endFogTraverse();
+    }
+
+    // AIGEN: ends a traverse (clip end, timeout, death, respawn); safe to call when not traversing
+    endFogTraverse() {
+        if (!this.fogTraverse) return;
+        if (this.fogTraverse.action) this.fogTraverse.action.timeScale = 1; // playOnce() keeps timeScale
+        this.fogTraverse = null;
+        this.player.invulnerable = false;
+        if (this.player.state === PLAYER_STATES.FOG_TRAVERSE) {
+            this.player.setState(STATES.IDLE);
+            this._recoveryBlendTimer = 0.25;
+        }
+    }
+
     startDrink(item) {
         if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
         this.drink = { item, time: 0, healed: 0 };
@@ -1011,7 +1105,8 @@ export default class PlayerControls {
         const model = this.player.model;
         const cc = this.player.cc;
 
-        const anchored = this.player.state === PLAYER_STATES.CRITICAL || this.player.state === PLAYER_STATES.BONFIRE_REST;
+        const anchored = this.player.state === PLAYER_STATES.CRITICAL || this.player.state === PLAYER_STATES.BONFIRE_REST
+            || this.player.state === PLAYER_STATES.FOG_TRAVERSE; // AIMOD: no ledge push while traversing
         const push = anchored ? null : getLedgePush(model, cc);
 
         const totalX = velocity.x + this.knockback.x + (push?.x ?? 0) * 3;
@@ -1085,7 +1180,7 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL].includes(this.player.state)) {
+        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL, PLAYER_STATES.FOG_TRAVERSE].includes(this.player.state)) { // AIMOD: + FOG_TRAVERSE
             if (this.player.state === STATES.FALL) {
                 m.play("Fall", 0.12);
             }

@@ -27,6 +27,13 @@ export default () => new EquipableItem({
         rotation: [-Math.PI / 2, 0, 0],
         scale: 0.135, // about 2.1 m, taller than Orin
     },
+    // AIGEN: on the back, hilt over the right shoulder, blade down to the left, flat against the back (under a stowed shield)
+    stowConfig: {
+        bone: "UpperTorso",
+        position: [0.2, 0.8, 0.33], // AIMOD: lifted twice, and under the shield
+        scale: 0.115, // AIMOD: a bit smaller on the back than in the hand (0.135)
+        rotation: [-Math.PI / 2, -1.134, Math.PI / 2],
+    },
     hitbox: {
         bone: "RightHand",
         bladeBase: [0, 0.18, -0.13], // AIMOD: moved with the blade into the fist

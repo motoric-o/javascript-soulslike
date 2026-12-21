@@ -13,7 +13,7 @@
 | 4 | Input buffer | 2 | No | DONE |
 | 5 | Blood instead of hit flash; white dust death dissolve with a clean ending; parried enemies stop turning | 6, 4, + | No | DONE |
 | 6 | Reminiscence Echoes, two ways to acquire, DS2-style HUD with HP limiter, narration update | 3 | No | DONE |
-| 7 | Fog gate push-through with i-frames, opaque wall, handoff | 5 | No | TODO |
+| 7 | Fog gate push-through with i-frames, opaque wall, handoff | 5 | No | DONE |
 
 ---
 
@@ -358,30 +358,30 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 
 ## Phase 7: Fog gate push-through
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `ShaderPresets.fogGateWall()` and `FOG_FRAGMENT`, `WorldScene.js` fog gate loop (~824–838), `presets.js` `WORLD_FOG_GATES`, `SceneCleanup.js`, `InteractionTarget.js`, `MemoryEcho.update()` (prompt pattern), `PlayerControls.update()/updateStates()/syncAnimation()`, `PLAYER_STATES`.
 
 ### Task 7.1: Opaque wall (`ShaderPresets.js`)
-- [ ] `FOG_FRAGMENT`: alpha inside the wall ~0.97 (mist changes brightness, not alpha); keep the soft outer edges and the arch cut. Default `opacity` 1.0 in `fogGateWallMaterial()`; set `opacity: 1.0` in both `WORLD_FOG_GATES` entries.
+- [x] `FOG_FRAGMENT`: alpha inside the wall ~0.97 (mist changes brightness, not alpha); keep the soft outer edges and the arch cut. Default `opacity` 1.0 in `fogGateWallMaterial()`; set `opacity: 1.0` in both `WORLD_FOG_GATES` entries.
 
 ### Task 7.2: `FogGate` (new `Game/entities/FogGate.js`)
-- [ ] `constructor(scene, { id, position, yaw, width, height, ...visual })`: builds the visual with `fogGateWall()` and a collider: an invisible `BoxGeometry(width, height, 0.3)` mesh at the wall's centre and yaw, wrapped in `PhysicalObject`, `tags.push("camera_ignore")`, `scene.addStaticObject()`.
-- [ ] Interaction: `interactRadius` 1.6; `refreshNearest(playerPos)` sets `position` to the closest point on the gate's base line (clamped to width − 0.4) or far away when more than 2.5 m above or below. `update(dt, player, isTarget)` shows "[E] Traverse the fog" (`[A]` on controller) when the target, `!locked`, the player can act, and the loot popup is closed; interact calls `player.controls.startFogTraverse(this)`.
-- [ ] API kept from `fogGateWall()`: `mesh`, `mist`, `setOpacity()`, `dissolve()` (also disables and removes the collider), `destroy()`. New: `locked`, `setLocked(bool)`, `normal` (unit, horizontal).
-- [ ] `WorldScene.js`: build `FogGate` instances into `scene.fogGates[marker]` instead of bare walls (same keys, so `SceneCleanup` still works).
+- [x] `constructor(scene, { id, position, yaw, width, height, ...visual })`: builds the visual with `fogGateWall()` and a collider: an invisible `BoxGeometry(width, height, 0.3)` mesh at the wall's centre and yaw, wrapped in `PhysicalObject`, `tags.push("camera_ignore")`, `scene.addStaticObject()`.
+- [x] Interaction: `interactRadius` 1.6; `refreshNearest(playerPos)` sets `position` to the closest point on the gate's base line (clamped to width − 0.4) or far away when more than 2.5 m above or below. `update(dt, player, isTarget)` shows "[E] Traverse the fog" (`[A]` on controller) when the target, `!locked`, the player can act, and the loot popup is closed; interact calls `player.controls.startFogTraverse(this)`.
+- [x] API kept from `fogGateWall()`: `mesh`, `mist`, `setOpacity()`, `dissolve()` (also disables and removes the collider), `destroy()`. New: `locked`, `setLocked(bool)`, `normal` (unit, horizontal).
+- [x] `WorldScene.js`: build `FogGate` instances into `scene.fogGates[marker]` instead of bare walls (same keys, so `SceneCleanup` still works).
 
 ### Task 7.3: Traverse state (`Player.js`, `PlayerControls.js`, `config.json`)
-- [ ] `PLAYER_STATES.FOG_TRAVERSE = "fog_traverse"`. Config `"fogGate": { "pushStart": 0.4, "pushEnd": 2.4, "exitDistance": 1.6 }`.
-- [ ] `startFogTraverse(gate)`: needs `canAct()` and no block stun. Side = sign of `(playerPos − gatePos) · normal`; travel direction `-normal × side`. Cancel attack and parry, act-state IDLE, stop overlays, face the travel direction, set `invulnerable` **after** the cancel, clear the input buffer, play `PushThrough` once (fallback: walk), store `{ gate, time, from, to }` where `to` = closest gate point − normal × side × `exitDistance`.
-- [ ] In `update()`, while traversing: tick `_updateFogTraverse(dt)` and `syncAnimation`, skip `move()`/`applyPhysics()`. Position is set directly: XZ eased (smoothstep) from `from` to `to` between `pushStart` and `pushEnd`, Y kept. The gate collider stays on, so enemies can't follow.
-- [ ] End at the clip's end (or 3.0 s): state IDLE, `invulnerable = false`, `_recoveryBlendTimer` like a roll.
-- [ ] Locked like CRITICAL: early return in `updateStates()`, in `syncAnimation()`'s skip list, `anchored` in `applyPhysics()`. `canMove/canAct/canHeal` are already false for an unknown state.
-- [ ] `_enterDeath()`, `kill()` and `respawn()` clear the traverse.
+- [x] `PLAYER_STATES.FOG_TRAVERSE = "fog_traverse"`. Config `"fogGate": { "pushStart": 0.4, "pushEnd": 2.4, "exitDistance": 1.6 }`.
+- [x] `startFogTraverse(gate)`: needs `canAct()` and no block stun. Side = sign of `(playerPos − gatePos) · normal`; travel direction `-normal × side`. Cancel attack and parry, act-state IDLE, stop overlays, face the travel direction, set `invulnerable` **after** the cancel, clear the input buffer, play `PushThrough` once (fallback: walk), store `{ gate, time, from, to }` where `to` = closest gate point − normal × side × `exitDistance`.
+- [x] In `update()`, while traversing: tick `_updateFogTraverse(dt)` and `syncAnimation`, skip `move()`/`applyPhysics()`. Position is set directly: XZ eased (smoothstep) from `from` to `to` between `pushStart` and `pushEnd`, Y kept. The gate collider stays on, so enemies can't follow.
+- [x] End at the clip's end (or 3.0 s): state IDLE, `invulnerable = false`, `_recoveryBlendTimer` like a roll.
+- [x] Locked like CRITICAL: early return in `updateStates()`, in `syncAnimation()`'s skip list, `anchored` in `applyPhysics()`. `canMove/canAct/canHeal` are already false for an unknown state.
+- [x] `_enterDeath()`, `kill()` and `respawn()` clear the traverse.
 - Tag `AIGEN`, prompt "push through fog gates with the PushThrough clip and i-frames".
 
 ### Task 7.4: Wiring (`MainLoop.js`)
-- [ ] Each tick, `refreshNearest()` every gate, add them to the `findNearestInteractable()` list (orbs still win), then `gate.update(dt, player, gate === target)`.
-- [ ] Greybox test gate: `new FogGate(scene, { id: "GREYBOX_TEST", position: (-8, 0, 10), yaw: 0, width: 4, height: 4 })` stored in `scene.fogGates` so cleanup destroys it. It stands free; walking around it is fine for testing.
+- [x] Each tick, `refreshNearest()` every gate, add them to the `findNearestInteractable()` list (orbs still win), then `gate.update(dt, player, gate === target)`.
+- [x] Greybox test gate: `new FogGate(scene, { id: "GREYBOX_TEST", position: (-8, 0, 10), yaw: 0, width: 4, height: 4 })` stored in `scene.fogGates` so cleanup destroys it. It stands free; walking around it is fine for testing.
 
 ### Task 7.5: Handoff (after the user confirms this phase)
 - [ ] Set the plan to DONE. Update `SKILL.md` Section 1 (Reminiscence Echoes, HUD limiter, flask, input buffer, fog gates, blood/dust VFX, light pool), `architecture_and_gotchas.md` (input buffer rules, drink timing, `directDrop` / `spawnWorldPickup`, `FogGate` API, `getCarryOverlay`, budget-faded light pool), and note for the Boss Framework plan below.
@@ -443,6 +443,18 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 - **Phase 6, Task 6.8:** the fourth scattered echo (`reminiscence_fourth`) is a placeholder in the code and "To be decided" in the narration; the Sealed Wing echo's text no longer calls itself "fourth and final".
 - **Phase 6, review round 1 (user):** the release confirm is only "Release the echo?" and the item details no longer show the HP cost; the crest is a rhombus like the quick slots with iron studs on its points; the bar end caps and limiter clasp are dark iron rhombus finials (original design, no white); the Status panel shows only max HP and max stamina. Side fixes: `ConsumableItem` defaults to category `"consumable"` so the flask is listed under Consumables; the Ashen Emblem placeholder is no longer registered or given to the player.
 - **Phase 6, review round 2 (user):** the ornaments are removed and the HUD is back to clean black, gray and white: the rhombus crest uses the quick slots' frame, the bars have plain gray borders, and the limiter is a plain dark block whose edge (the current max HP) is a thin glowing white slit.
+- **Phase 7, Task 7.2:** the camera collides with the gate (no `camera_ignore`). Once the wall was opaque, a camera left on the far side after a push showed only fog; now it is held on Orin's side. `FogGate.update()` takes `(dt, player, screenBanner, isTarget)` like `LootOrb`. `closestPoint()` is public; the traverse uses it.
+- **Phase 7, Task 7.3:** config also has `maxDuration: 3.0`. `endFogTraverse()` is public; `kill()`, `_enterDeath()` and `respawn()` call it. While traversing, `PlayerControls.update()` returns early after the stagger/recovery timers (it still ticks stamina and hand props).
+- **Phase 7, Task 7.4:** the greybox test gate is built in `GreyboxScene` (arched), not `MainLoop`, so its collider is registered on scene entry like the world's gates.
+- **Phase 7, review round 1 (user):**
+  - *One way:* `FogGate` takes `entrySide` (1 = from the side its normal faces, -1 = the other side); the prompt and `startFogTraverse()` only work from that side (`canEnterFrom()`). Greybox gate: -1 (the spawn side). World gates: `entrySide: 1` in `WORLD_FOG_GATES`, **not checked in game**.
+  - *Hold, then walk:* measured in `PushThrough`, the left hand reaches the wall at ~0.8 s and leaves it at ~1.6 s. Config is now `holdAt 0.85, holdFor 0.7, pushStart 0.9, pushEnd 2.3` (push times in clip time), `maxDuration 4.0`. The clip is frozen (timeScale 0) for the hold; Orin steps up to 0.75 m from the wall while reaching, so the hand meets it, then walks through at a mostly steady pace. `endFogTraverse()` restores timeScale 1.
+  - *Hold pose fix (round 2):* 0.85 s froze a bent-elbow frame (left elbow 114°, hand pulled toward the face). The arm is straightest, pressing the wall, at 1.2–1.5 s (elbow 152°), so `holdAt 1.3`, `pushStart 1.35`, `pushEnd 2.4`.
+  - *Hold pose fix (round 3, user):* 1.3 s was after his step. The user's pose is the first reach: the arm straightens early at ~0.6 s (elbow 144°) before bending back at 0.8 s. Now `holdAt 0.6`, `pushStart 0.65`, `pushEnd 2.3`; the step up to the wall runs 0.05–0.6 s.
+  - *Hands free (user):* `Player.syncHandProps()` hides the equipped sword and shield models (they stay equipped) while praying at an echo (`BONFIRE_REST`) and during `FOG_TRAVERSE`.
+  - *Stowed gear (user), replaces hiding:* items take an optional `stowConfig` ({ bone, position, rotation }, scale defaults to the hand's); `Item.setStowed(owner, bool)` moves the model between the hand bone and the stow bone. `syncHandProps()` stows the shield while praying, pushing through fog or two-handing (on the back it stays visible while drinking), and the weapon while praying or pushing through fog. Placements: shields flat on `UpperTorso`, straight sword at the left hip on `LowerTorso` angled back, greatsword diagonal on `UpperTorso` (hilt over the right shoulder, outside the shield). Torso bone axes measured: +X right, +Y up, +Z back.
+  - *Greatsword under the shield (user):* greatsword stow lifted (y 0.5 → 0.66) and moved under the shield (z 0.47 → 0.33); shields moved out to z 0.43 (kite) / 0.45 (tower) so they cover it.
+  - *Greatsword smaller and higher (user):* stowed scale 0.115 (hand 0.135), y 0.66 → 0.8.
 ## Clarifications
 
 (See "Clarifications (from the user, 2026-12-21)" above; add new answers here.)

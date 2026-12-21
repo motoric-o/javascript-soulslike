@@ -39,6 +39,7 @@ export const PLAYER_STATES = Object.freeze({
     HEALING: "healing",
     BONFIRE_REST: "bonfire_rest",
     CRITICAL: "critical",
+    FOG_TRAVERSE: "fog_traverse", // AIGEN: pushing through a fog gate
 });
 
 export default class Player extends Character {
@@ -221,10 +222,22 @@ export default class Player extends Character {
     syncHandProps() {
         const drinking = this.actState === ACT_STATES.HEALING;
         const pickingUp = this.actState === ACT_STATES.PICKING_UP;
-        const shield = this.inventory?.getEquipped?.("leftHand")?._attachedObject;
+        /** AIMOD
+         * prompt: praying, pushing through fog and two-handing put the shield on his back; praying and pushing
+         * through fog sheathe the sword (straight sword at the left hip, greatsword on the back)
+         */
+        const handsFree = this.state === PLAYER_STATES.BONFIRE_REST || this.state === PLAYER_STATES.FOG_TRAVERSE;
+        const shieldItem = this.inventory?.getEquipped?.("leftHand");
+        const shieldStowed = handsFree || this.isTwoHanding;
+        shieldItem?.setStowed?.(this, shieldStowed);
+        const shield = shieldItem?._attachedObject;
         if (shield) {
-            shield.visible = !drinking && !pickingUp && !this.isTwoHanding && this.state !== PLAYER_STATES.CRITICAL;
+            // on the back it stays visible; in the hand it hides while the hand holds the flask or an item
+            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL);
         }
+        const weaponItem = this.inventory?.getEquipped?.("rightHand");
+        weaponItem?.setStowed?.(this, handsFree);
+        if (weaponItem?._attachedObject) weaponItem._attachedObject.visible = true;
         const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
         if (flask) flask.visible = drinking;
     }
@@ -896,6 +909,7 @@ export default class Player extends Character {
      */
     _enterDeath(attacker = null) {
         if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
+        this.controls?.endFogTraverse?.(); // AIGEN: and a fog traverse stops
         this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
@@ -933,6 +947,7 @@ export default class Player extends Character {
      */
     kill() {
         if (this.state === STATES.DEAD) return;
+        this.controls?.endFogTraverse?.(); // AIGEN: a scripted death ends a fog traverse
         this.health = 0;
         this._enterDeath();
     }
@@ -1119,6 +1134,7 @@ export default class Player extends Character {
     respawn(spawnPos = this.respawnPoint ?? Vector3(0, 0.2, 2.5)) {
         this.health = this.stats.maxHealth;
         if (this.controls) this.controls.drink = null; // AIGEN: no drink carries over a respawn
+        this.controls?.endFogTraverse?.(); // AIGEN: nor a fog traverse
         this._deathDissolve?.destroy(); // AIGEN: whole and visible again after a dissolve death
         this._deathDissolve = null;
         DeathDissolve.reset(this);

@@ -27,7 +27,7 @@ import {
     colorFromHex,
 } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: Phase 2 atmosphere, lighting, and VFX placement presets
 import { torchFlame } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: landmark torch flame VFX
-import { fogGateWall } from "../vfx/ShaderPresets.js"; // #AI GEN - Prompt: boss arena Fog Gate mist walls
+import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
 import { game } from "../scripts/Game.js";
 
 export const MAP_ASSETS = Object.freeze({
@@ -830,7 +830,10 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         const marker = findMapMarker(markersData, gateCfg.marker);
         if (!marker?.position) continue;
         const yaw = (marker.rotationY ?? 0) + (gateCfg.yawOffset ?? 0);
-        scene.fogGates[gateCfg.marker] = fogGateWall(scene, marker.position, {
+        // AIMOD: FogGate wraps the fog wall and adds a collider and the push-through interaction
+        scene.fogGates[gateCfg.marker] = new FogGate(scene, {
+            id: gateCfg.marker,
+            position: marker.position,
             width: gateCfg.width,
             height: gateCfg.height,
             yaw,
@@ -838,6 +841,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
             opacity: gateCfg.opacity,
             speed: gateCfg.speed,
             arched: gateCfg.arched,
+            entrySide: gateCfg.entrySide ?? 1, // AIGEN: one way
         });
     }
 

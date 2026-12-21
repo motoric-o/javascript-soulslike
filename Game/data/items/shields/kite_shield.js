@@ -24,6 +24,8 @@ const kiteShield = (ability) => new EquipableItem({
         rotation: [-Math.PI / 2, Math.PI / 2, 0],
         scale: 0.3,
     },
+    // AIGEN: flat on the back, face outward
+    stowConfig: { bone: "UpperTorso", position: [0, 0.12, 0.43], rotation: [0, 0, 0] }, // AIMOD: over a stowed greatsword
     ...ability,
 });
 

@@ -210,14 +210,15 @@ const FOG_FRAGMENT = `
         float edges = smoothstep(0.0, 0.03, uv.x) * smoothstep(1.0, 0.97, uv.x)
                     * smoothstep(0.0, 0.03, uv.y) * topEdge;
         vec3 col = uColor * (0.68 + mist * 0.85);
-        csm_DiffuseColor = vec4(col, clamp((0.28 + mist * 0.72) * uOpacity * edges, 0.0, 1.0));
+        // AIMOD: the wall is opaque: the mist changes brightness, not see-through-ness (soft edges and arch kept)
+        csm_DiffuseColor = vec4(col, clamp((0.94 + mist * 0.06) * uOpacity * edges, 0.0, 1.0));
     }
 `;
 
 /** AIGEN
  * prompt: transparent double-sided fog wall material via ShaderLibrary.create, animated by the shared RenderManager uTime
  */
-export function fogGateWallMaterial({ color = 0xb8c4d6, opacity = 0.7, speed = 0.35, arched = false } = {}) {
+export function fogGateWallMaterial({ color = 0xb8c4d6, opacity = 1.0, speed = 0.35, arched = false } = {}) { // AIMOD: opaque by default
     const uniforms = {
         uColor: { value: new THREE.Color(color) },
         uOpacity: { value: opacity },
