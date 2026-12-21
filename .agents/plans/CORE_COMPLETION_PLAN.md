@@ -1,6 +1,6 @@
 # Core Completion Plan
 
-- **Status:** IN PROGRESS (approved 2026-12-21)
+- **Status:** DONE (approved 2026-12-21)
 - **Target:** `CORE_COMPLETION`. Issues go to `.agents/issues/CORE_COMPLETION_ISSUES.md` if anything is escalated.
 - **Written against:** `feat/boss-framework` at `08b8bdb`. Line numbers shift; search by function name.
 - **Coder:** Opus (user's choice this time). Follow `.claude/CLAUDE.md`: one phase at a time, `npx vite build` after each task, stop for review at the end of every phase.
@@ -384,8 +384,8 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 - [x] Greybox test gate: `new FogGate(scene, { id: "GREYBOX_TEST", position: (-8, 0, 10), yaw: 0, width: 4, height: 4 })` stored in `scene.fogGates` so cleanup destroys it. It stands free; walking around it is fine for testing.
 
 ### Task 7.5: Handoff (after the user confirms this phase)
-- [ ] Set the plan to DONE. Update `SKILL.md` Section 1 (Reminiscence Echoes, HUD limiter, flask, input buffer, fog gates, blood/dust VFX, light pool), `architecture_and_gotchas.md` (input buffer rules, drink timing, `directDrop` / `spawnWorldPickup`, `FogGate` API, `getCarryOverlay`, budget-faded light pool), and note for the Boss Framework plan below.
-- [ ] Ask the user before pointing `.claude/CLAUDE.md` "Start here" step 3 at `.agents/docs/narration.md`.
+- [x] Set the plan to DONE. Update `SKILL.md` Section 1 (Reminiscence Echoes, HUD limiter, flask, input buffer, fog gates, blood/dust VFX, light pool), `architecture_and_gotchas.md` (input buffer rules, drink timing, `directDrop` / `spawnWorldPickup`, `FogGate` API, `getCarryOverlay`, budget-faded light pool), and note for the Boss Framework plan below.
+- [x] Ask the user before pointing `.claude/CLAUDE.md` "Start here" step 3 at `.agents/docs/narration.md`.
 
 ### Checks
 1. `npx vite build` passes.

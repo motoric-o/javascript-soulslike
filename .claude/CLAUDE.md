@@ -6,7 +6,7 @@ Browser soulslike built with Three.js, Rapier3D and Vite. These rules apply to e
 
 1. Read `.agents/skills/soulslike-dev-handoff/SKILL.md` and follow it. It isn't auto-discovered as a skill, so open it by path.
 2. Read only the `references/` files it lists for your task.
-3. For story or level work, read `../docs/narration.md` (stable) and `../docs/floor_map_spec.md` (may be outdated). The exported map is final: where the spec's positions or dimensions differ from `public/models/map/markers.json`, the markers win.
+3. For story or level work, read `.agents/docs/narration.md` (stable) and `../docs/floor_map_spec.md` (may be outdated). The exported map is final: where the spec's positions or dimensions differ from `public/models/map/markers.json`, the markers win.
 
 Ignore `.agents/skills/blender-soulslike-animation/` unless the user asks for Blender work. Another agent handles it.
 
