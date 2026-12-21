@@ -80,5 +80,8 @@
   "heal": {
     "amount": 40,
     "duration": 0.9
+  },
+  "combat": {
+    "inputBufferTime": 0.4
   }
 }

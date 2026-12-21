@@ -89,12 +89,17 @@ export default class PlayerCombat {
             ?? null;
     }
 
+    /** AIMOD
+     * prompt: input buffering; requests say whether a move "started", the press was "stored" in a combat buffer, or false
+     * PlayerControls only enters ATTACK / PARRY on "started"; a false press stays in its InputBuffer to be retried.
+     */
     requestLightAttack() {
         if (this.isCritical) return false;
         if (this.isParrying) {
             const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
             if (this.parryTimer >= bufStart) {
                 this.parryBufferedAction = "light";
+                return "stored"; // AIGEN: handed to the parry's own buffer
             }
             return false;
         }
@@ -107,7 +112,7 @@ export default class PlayerCombat {
         if (!this.isAttacking) {
             const crit = this.findCriticalTarget();
             if (crit) {
-                return this.startCritical(crit.type, crit.enemy);
+                return this.startCritical(crit.type, crit.enemy) ? "started" : false; // AIMOD: request result
             }
         }
 
@@ -115,7 +120,7 @@ export default class PlayerCombat {
 
         this.comboIndex = 0;
         const step = weapon.getComboStep(this.comboIndex, this.player.isTwoHanding);
-        return this.startStep(step, false);
+        return this.startStep(step, false) ? "started" : false; // AIMOD: request result
     }
 
     requestHeavyAttack() {
@@ -124,6 +129,7 @@ export default class PlayerCombat {
             const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
             if (this.parryTimer >= bufStart) {
                 this.parryBufferedAction = "heavy";
+                return "stored"; // AIGEN: handed to the parry's own buffer
             }
             return false;
         }
@@ -134,7 +140,7 @@ export default class PlayerCombat {
 
         if (this.isAttacking) return this._bufferInput("heavy");
 
-        return this.startStep(heavy, true);
+        return this.startStep(heavy, true) ? "started" : false; // AIMOD: request result
     }
 
     findCriticalTarget() {
@@ -318,7 +324,7 @@ export default class PlayerCombat {
     _requestUnarmed(input) {
         if (this.isCritical || this.isParrying) return false;
         if (this.isAttacking) return this._bufferInput(input);
-        return this._startUnarmed(input);
+        return this._startUnarmed(input) ? "started" : false; // AIMOD: request result
     }
 
     // Light punches alternate right and left while both hands are empty and the presses chain
@@ -330,7 +336,8 @@ export default class PlayerCombat {
     }
 
     /** AIGEN
-     * prompt: remember which attack was buffered (light, heavy or left punch)
+     * prompt 1: remember which attack was buffered (light, heavy or left punch)
+     * prompt 2: input buffering; say "stored" only when the combo buffer took the press, else false so it is retried
      */
     _bufferInput(input) {
         const comboStart = this.currentStep?.comboWindowStart ?? 1.0;
@@ -338,8 +345,9 @@ export default class PlayerCombat {
         if (this.stateTimer >= bufferStart) {
             this.comboBuffered = true;
             this.bufferedInput = input;
+            return "stored";
         }
-        return true;
+        return false;
     }
 
     requestParry() {
@@ -348,6 +356,7 @@ export default class PlayerCombat {
             const bufStart = this.parryData?.bufferWindowStart ?? ((this.parryData?.stateDuration ?? 0.52) * 0.65);
             if (this.parryTimer >= bufStart) {
                 this.parryBufferedAction = "parry";
+                return "stored"; // AIGEN: handed to the parry's own buffer
             }
             return false;
         }
@@ -366,7 +375,7 @@ export default class PlayerCombat {
         this.parryData = parry;
         this.parryCooldown = parry.stateDuration ?? 0.52;
         this.parryBufferedAction = null;
-        return true;
+        return "started"; // AIMOD: request result
     }
 
     /** AIMOD
@@ -376,7 +385,7 @@ export default class PlayerCombat {
         if (this.isAttacking || this.isCritical || this.isParrying || this.player.isTwoHanding) return false;
         if (!this.startStep(this.getLeftShield()?.bash, true)) return false;
         this.comboIndex = 0;
-        return true;
+        return "started"; // AIMOD: request result
     }
 
     canParryRollCancel() {

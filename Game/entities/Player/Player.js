@@ -863,6 +863,7 @@ export default class Player extends Character {
      */
     _enterDeath() {
         if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
+        this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
         this.controls?.combat?.cancelAttack();
@@ -1057,6 +1058,7 @@ export default class Player extends Character {
     respawn(spawnPos = this.respawnPoint ?? Vector3(0, 0.2, 2.5)) {
         this.health = this.stats.maxHealth;
         if (this.controls) this.controls.drink = null; // AIGEN: no drink carries over a respawn
+        this.controls?.inputBuffer?.clear(); // AIGEN
         this.stamina = this.stats.maxStamina;
         this.staminaExhausted = false;
         this.staminaRegenDelay = 0;

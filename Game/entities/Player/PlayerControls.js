@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
+import InputBuffer from "./InputBuffer.js"; // AIGEN
 import { getLedgePush } from "../groundChecks.js"; // AIGEN: slide off ledge corners
 import { Vector3 } from "../../../Engine/Util/Math.js";
 /** AIMOD
@@ -63,6 +64,7 @@ export default class PlayerControls {
         this.blockStunTimer = 0;
         this.pickUp = null; // AIGEN: { time, duration, onGrab } while an item is being picked up
         this.drink = null; // AIGEN: { item, time, healed } while a flask is being drunk
+        this.inputBuffer = new InputBuffer(this.config.combat?.inputBufferTime ?? 0.4); // AIGEN: early presses wait here
         this.knockback = Vector3(0, 0, 0);
 
         this.sprintButtonDownTime = 0;
@@ -90,6 +92,7 @@ export default class PlayerControls {
 
     /** AIGEN: brief movement/action lock on shield/guard impact (knockback still slides cleanly) */
     triggerBlockStun(duration = 0.5) {
+        this.inputBuffer?.clear(); // AIGEN: presses made before the hit are dropped
         this.blockStunTimer = Math.max(this.blockStunTimer, duration);
         if (this.player.canMove()) {
             this.player.setState(STATES.IDLE);
@@ -289,6 +292,7 @@ export default class PlayerControls {
      * prompt 2: play baked Stagger and GuardBreak clips when available
      */
     triggerStagger(duration = 0.45) {
+        this.inputBuffer?.clear(); // AIGEN: presses made before the hit are dropped
         if (this.player.state === STATES.DEAD || this.player.state === STATES.STUNNED) return;
         this.combat.cancelAttack();
         this.player.invulnerable = false;
@@ -304,6 +308,7 @@ export default class PlayerControls {
     }
 
     triggerStunned(duration = 2.0) {
+        this.inputBuffer?.clear(); // AIGEN: presses made before the hit are dropped
         if (this.player.state === STATES.DEAD) return;
         this.combat.cancelAttack();
         this.player.invulnerable = false;
@@ -343,7 +348,9 @@ export default class PlayerControls {
             this.rollPressedInGameplay = false;
             this.sprintButtonDownTime = 0;
             this.wasSprinting = false;
+            this.inputBuffer.clear(); // AIGEN: nothing pressed in a menu fires on return
         }
+        this.inputBuffer.update(dt); // AIGEN: queued presses expire
 
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
         if (!justEnteredGameplay && game.Input.isActionPressed("lockOn", ctx)) {
@@ -399,11 +406,13 @@ export default class PlayerControls {
      * prompt: resolve locomotion, 0.5s hold-to-sprint / tap-to-roll, block, heal, and combat states
      */
     updateStates(dt, moveDir, skipPressTriggers = false) {
+        const input = game.Input;
+        const ctx = INPUT_CONTEXTS.GAMEPLAY;
+        const holdThreshold = this.config.movement.sprintHoldThreshold ?? 0.5;
+        if (!skipPressTriggers) this._capturePresses(holdThreshold); // AIGEN: before any lock, so early presses queue
         if (this.player.state === PLAYER_STATES.CRITICAL || this.player.state === STATES.FALL) {
             return;
         }
-        const input = game.Input;
-        const ctx = INPUT_CONTEXTS.GAMEPLAY;
         const mag = moveDir.length();
         const isMoving = mag > 0;
 
@@ -432,34 +441,17 @@ export default class PlayerControls {
             return;
         }
 
-        // 2. Combat, Stance & Heal triggers (allow combo buffering while attacking)
+        // 2. Combat, Stance & Heal triggers
         if (!skipPressTriggers) {
             if (this.player.canAct() && input.isActionPressed("toggleTwoHand", ctx)) {
                 this.player.toggleTwoHand();
             }
-            if (this.player.canAct() || this.player.state === STATES.ATTACK || this.player.state === STATES.PARRY) {
-                if (input.isActionPressed("lightAttack", ctx) && this.tryLightAttack()) return;
-                if (input.isActionPressed("heavyAttack", ctx) && this.tryHeavyAttack()) return;
-                if (!this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand") && input.isActionPressed("block", ctx)) {
-                    if (this.tryPunch("left")) return; // AIMOD: the left punch needs the ATTACK state too
-                }
-            }
-            if (this.player.canAct() || this.player.state === STATES.PARRY) {
-                if (input.isActionPressed("parry", ctx) && this.tryShieldSkill()) return; // AIMOD: parry or bash
-            }
-            if (this.player.canHeal() && input.isActionPressed("heal", ctx)) {
-                this.tryHeal();
-            }
+            if (this._runBufferedAction(moveDir)) return; // AIMOD: attacks, shield skill, roll and heal go through the input buffer
         }
 
-        // 3. Souls-like shared Sprint (hold >= 0.5s) / Roll (tap/release < 0.5s)
-        const holdThreshold = this.config.movement.sprintHoldThreshold ?? 0.5;
+        // 3. Souls-like shared Sprint (hold >= 0.5s) / Roll (tap/release < 0.5s, queued in _capturePresses)
         let isSprinting = false;
         const pickingUp = this.player.actState === ACT_STATES.PICKING_UP; // AIGEN
-
-        if (!skipPressTriggers && (input.isActionPressed("roll", ctx) || input.isActionPressed("sprint", ctx))) {
-            this.rollPressedInGameplay = true;
-        }
 
         if (this.rollPressedInGameplay && input.isActionDown("sprint", ctx)) {
             this.sprintButtonDownTime = Math.min(this.sprintButtonDownTime + dt, holdThreshold + 0.05);
@@ -470,35 +462,6 @@ export default class PlayerControls {
                 this.wasSprinting = true;
                 isSprinting = true;
             }
-        }
-
-        if (input.isActionReleased("roll", ctx)) {
-            const canRollNow = this.player.canRoll()
-                || (this.player.state === STATES.ATTACK && this.combat.canRollCancel())
-                || (this.player.state === STATES.PARRY && this.combat.canParryRollCancel());
-            if (this.rollPressedInGameplay && !this.wasSprinting && canRollNow && this.sprintButtonDownTime < holdThreshold) {
-                const isBackstep = moveDir.lengthSq() === 0;
-                // AIMOD: a roll picks its normal or heavy block once, from the equip load, and keeps it until it ends
-                if (!isBackstep) this.rollCfg = this.player.getCombatStats().heavyLoad ? (this.config.rollHeavy ?? this.config.roll) : this.config.roll;
-                const staminaCost = isBackstep
-                    ? (this.config.stamina.backstepCost ?? this.config.roll.staminaCost)
-                    : this.rollCfg.staminaCost;
-                const regenDelay = isBackstep
-                    ? (this.config.stamina.backstepRegenDelay ?? this.config.roll.regenDelay)
-                    : this.rollCfg.regenDelay;
-                if (this.player.consumeStamina(staminaCost, regenDelay)) {
-                    if (this.player.state === STATES.ATTACK) this.combat.cancelAttack();
-                    if (this.player.state === STATES.PARRY) this.combat.endParry();
-                    if (isBackstep) {
-                        this.startBackstep();
-                    } else {
-                        this.startRoll(moveDir);
-                    }
-                }
-            }
-            this.sprintButtonDownTime = 0;
-            this.wasSprinting = false;
-            this.rollPressedInGameplay = false;
         }
 
         // 4. Locomotion states (only when free to move and not sprinting)
@@ -513,6 +476,101 @@ export default class PlayerControls {
                 this.player.setState(wantsWalk ? STATES.WALK : STATES.JOG);
             }
         }
+    }
+
+    /** AIGEN
+     * prompt: input buffering, so an action pressed a little early runs as soon as the player can do it
+     * Queues this tick's presses. A roll is queued on release, like before, when the button was tapped
+     * (not held into a sprint).
+     */
+    _capturePresses(holdThreshold) {
+        const input = game.Input;
+        const ctx = INPUT_CONTEXTS.GAMEPLAY;
+        const buffer = this.inputBuffer;
+        if (input.isActionPressed("lightAttack", ctx)) buffer.push("light");
+        if (input.isActionPressed("heavyAttack", ctx)) buffer.push("heavy");
+        if (input.isActionPressed("block", ctx) && !this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand")) {
+            buffer.push("left");
+        }
+        if (input.isActionPressed("parry", ctx)) buffer.push("skill");
+        if (input.isActionPressed("heal", ctx)) buffer.push("heal");
+
+        if (input.isActionPressed("roll", ctx) || input.isActionPressed("sprint", ctx)) {
+            this.rollPressedInGameplay = true;
+        }
+        if (input.isActionReleased("roll", ctx)) {
+            if (this.rollPressedInGameplay && !this.wasSprinting && this.sprintButtonDownTime < holdThreshold) {
+                buffer.push("roll");
+            }
+            this.sprintButtonDownTime = 0;
+            this.wasSprinting = false;
+            this.rollPressedInGameplay = false;
+        }
+    }
+
+    /** AIGEN
+     * prompt: input buffering, so an action pressed a little early runs as soon as the player can do it
+     * Tries the queued action. It stays queued while the current state doesn't allow it yet, and is used up
+     * once it runs, or once it was allowed but failed (no stamina, no flask). Returns true when a move started.
+     */
+    _runBufferedAction(moveDir) {
+        const buffer = this.inputBuffer;
+        const action = buffer.peek();
+        if (!action) return false;
+        const state = this.player.state;
+        const free = this.player.canAct();
+        let allowed = false;
+        let result = false;
+
+        if (action === "light" || action === "heavy" || action === "left") {
+            allowed = free || state === STATES.ATTACK || state === STATES.PARRY;
+            if (allowed) {
+                result = action === "light" ? this.tryLightAttack()
+                    : action === "heavy" ? this.tryHeavyAttack()
+                        : this.tryPunch("left");
+            }
+            // During an attack or parry a false result means its buffer window isn't open yet: keep waiting
+            if (!result && !free) allowed = false;
+        } else if (action === "skill") {
+            allowed = free || state === STATES.PARRY;
+            if (allowed) result = this.tryShieldSkill();
+            if (!result && !free) allowed = false;
+        } else if (action === "roll") {
+            allowed = this.player.canRoll()
+                || (state === STATES.ATTACK && this.combat.canRollCancel())
+                || (state === STATES.PARRY && this.combat.canParryRollCancel());
+            if (allowed) result = this._tryRoll(moveDir);
+        } else if (action === "heal") {
+            allowed = this.player.canHeal() && this.blockStunTimer <= 0;
+            if (allowed) result = this.tryHeal();
+        }
+
+        if (result || allowed) buffer.consume();
+        return Boolean(result) && action !== "heal"; // drinking keeps the rest of updateStates running, as before
+    }
+
+    /** AIMOD
+     * prompt: input buffering; the roll / backstep start moved out of updateStates so a queued roll can run later
+     */
+    _tryRoll(moveDir) {
+        const isBackstep = moveDir.lengthSq() === 0;
+        // AIMOD: a roll picks its normal or heavy block once, from the equip load, and keeps it until it ends
+        if (!isBackstep) this.rollCfg = this.player.getCombatStats().heavyLoad ? (this.config.rollHeavy ?? this.config.roll) : this.config.roll;
+        const staminaCost = isBackstep
+            ? (this.config.stamina.backstepCost ?? this.config.roll.staminaCost)
+            : this.rollCfg.staminaCost;
+        const regenDelay = isBackstep
+            ? (this.config.stamina.backstepRegenDelay ?? this.config.roll.regenDelay)
+            : this.rollCfg.regenDelay;
+        if (!this.player.consumeStamina(staminaCost, regenDelay)) return false;
+        if (this.player.state === STATES.ATTACK) this.combat.cancelAttack();
+        if (this.player.state === STATES.PARRY) this.combat.endParry();
+        if (isBackstep) {
+            this.startBackstep();
+        } else {
+            this.startRoll(moveDir);
+        }
+        return true;
     }
 
     /** AIGEN
@@ -578,32 +636,36 @@ export default class PlayerControls {
         }
     }
 
+    // AIMOD (all try* below): a request returns "started", "stored" or false; only a started move changes state
     tryLightAttack() {
-        if (!this.combat.requestLightAttack()) return false;
-        if (this.combat.isCritical) return true;
+        const result = this.combat.requestLightAttack();
+        if (result !== "started") return result;
+        if (this.combat.isCritical) return result;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.08);
-        return true;
+        return result;
     }
 
     /** AIGEN
      * prompt: give every punch the ATTACK state, a reset act state and no overlays
      */
     tryPunch(hand) {
-        if (!this.combat.requestPunch(hand)) return false;
+        const result = this.combat.requestPunch(hand);
+        if (result !== "started") return result;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.08);
-        return true;
+        return result;
     }
 
     tryHeavyAttack() {
-        if (!this.combat.requestHeavyAttack()) return false;
+        const result = this.combat.requestHeavyAttack();
+        if (result !== "started") return result;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.08);
-        return true;
+        return result;
     }
 
     /** AIMOD
@@ -614,23 +676,25 @@ export default class PlayerControls {
     }
 
     tryBash() {
-        if (!this.combat.requestBash()) return false;
+        const result = this.combat.requestBash();
+        if (result !== "started") return result;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.08);
-        return true;
+        return result;
     }
 
     // AIGEN
     tryParry() {
-        if (!this.combat.requestParry()) return false;
+        const result = this.combat.requestParry();
+        if (result !== "started") return result;
         this.player.setState(STATES.PARRY);
         this.player.setActState(ACT_STATES.IDLE);
         this.player.model?.stopAllOverlays(0.06);
         this.player.model?.playOnce("Parry", 0.06, () => {
             if (this.player.state === STATES.PARRY) this.player.setState(STATES.IDLE);
         });
-        return true;
+        return result;
     }
 
     /** AIMOD

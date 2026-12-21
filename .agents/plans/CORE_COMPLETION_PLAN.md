@@ -10,7 +10,7 @@
 | 1 | Shield guard 80/90%, seamless Lower Kingdom lights | 9, 7 | No | DONE |
 | 2 | Weapon carry poses on the move (sword swings, greatsword holds) | 8 | No | DONE |
 | 3 | Gradual, punishable flask | 1 | No | DONE |
-| 4 | Input buffer | 2 | No | TODO |
+| 4 | Input buffer | 2 | No | DONE |
 | 5 | Blood instead of hit flash; white dust death dissolve with a clean ending; parried enemies stop turning | 6, 4, + | No | TODO |
 | 6 | Reminiscence Echoes, two ways to acquire, DS2-style HUD with HP limiter, narration update | 3 | No | TODO |
 | 7 | Fog gate push-through with i-frames, opaque wall, handoff | 5 | No | TODO |
@@ -190,28 +190,28 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 
 ## Phase 4: Input buffer
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `PlayerControls.updateStates()` (~399–514), `triggerStagger/Stunned/BlockStun`, `PlayerCombat.requestLightAttack/HeavyAttack/Parry`, `_requestUnarmed`, `_bufferInput`, `update()` parry branch; `config/player/config.json`.
 
 ### Task 4.1: `InputBuffer` (new `Game/entities/Player/InputBuffer.js`)
-- [ ] Holds one queued action at a time (the newest press wins): `push(action)`, `peek()`, `consume()`, `clear()`, `update(dt)` (drops it after `lifetime`).
-- [ ] Actions: `"light"`, `"heavy"`, `"left"` (left punch, empty left hand, 1H), `"skill"` (parry or bash), `"roll"`, `"heal"`.
-- [ ] `config.json`: new `"combat": { "inputBufferTime": 0.4 }`. (`PlayerCombat` already reads `config.combat?.aimCommitLead` with a default; leave that key out.)
+- [x] Holds one queued action at a time (the newest press wins): `push(action)`, `peek()`, `consume()`, `clear()`, `update(dt)` (drops it after `lifetime`).
+- [x] Actions: `"light"`, `"heavy"`, `"left"` (left punch, empty left hand, 1H), `"skill"` (parry or bash), `"roll"`, `"heal"`.
+- [x] `config.json`: new `"combat": { "inputBufferTime": 0.4 }`. (`PlayerCombat` already reads `config.combat?.aimCommitLead` with a default; leave that key out.)
 
 ### Task 4.2: Combat request results (`PlayerCombat.js`)
-- [ ] `requestLightAttack`, `requestHeavyAttack`, `requestPunch`/`_requestUnarmed`, `requestParry`, `requestBash` return `"started"`, `"stored"` or `false`:
+- [x] `requestLightAttack`, `requestHeavyAttack`, `requestPunch`/`_requestUnarmed`, `requestParry`, `requestBash` return `"started"`, `"stored"` or `false`:
   - `"started"`: a new move began now.
   - `"stored"`: handed to a combat buffer (`comboBuffered`, `parryBufferedAction`).
   - `false`: not possible yet; the press stays queued.
-- [ ] `_bufferInput()` returns `"stored"` only when `stateTimer >= bufferStart`, else `false`. The parry branches return `"stored"` when they set `parryBufferedAction`, else `false`.
-- [ ] `PlayerControls.tryLightAttack/tryHeavyAttack/tryPunch/tryBash/tryParry`: set `STATES.ATTACK`/`PARRY` and stop overlays only on `"started"`; return true for either truthy result. Internal callers in `PlayerCombat.update()` (parry follow-ups) keep working because they ignore the value.
+- [x] `_bufferInput()` returns `"stored"` only when `stateTimer >= bufferStart`, else `false`. The parry branches return `"stored"` when they set `parryBufferedAction`, else `false`.
+- [x] `PlayerControls.tryLightAttack/tryHeavyAttack/tryPunch/tryBash/tryParry`: set `STATES.ATTACK`/`PARRY` and stop overlays only on `"started"`; return true for either truthy result. Internal callers in `PlayerCombat.update()` (parry follow-ups) keep working because they ignore the value.
 - **Why:** if a stored press stayed queued, it would later start a second attack.
 
 ### Task 4.3: Capture and run (`PlayerControls.updateStates()` and `update()`)
-- [ ] `update()`: age the buffer every tick (`buffer.update(dt)`); clear it on `justEnteredGameplay`.
-- [ ] At the very top of `updateStates()` (before the CRITICAL/FALL, LAND and block-stun early returns, unless `skipPressTriggers`), push presses: light, heavy, `"left"` (block pressed with no left item and not 2H), parry → `"skill"`, heal.
-- [ ] Roll stays release-based: on `isActionReleased("roll")`, if `rollPressedInGameplay && !wasSprinting && sprintButtonDownTime < holdThreshold`, push `"roll"`. The reset of `sprintButtonDownTime`, `wasSprinting`, `rollPressedInGameplay` stays where it is.
-- [ ] Where the press triggers run today (after the block-stun return), replace them with one `_runBufferedAction(moveDir)` that tries the queued action:
+- [x] `update()`: age the buffer every tick (`buffer.update(dt)`); clear it on `justEnteredGameplay`.
+- [x] At the very top of `updateStates()` (before the CRITICAL/FALL, LAND and block-stun early returns, unless `skipPressTriggers`), push presses: light, heavy, `"left"` (block pressed with no left item and not 2H), parry → `"skill"`, heal.
+- [x] Roll stays release-based: on `isActionReleased("roll")`, if `rollPressedInGameplay && !wasSprinting && sprintButtonDownTime < holdThreshold`, push `"roll"`. The reset of `sprintButtonDownTime`, `wasSprinting`, `rollPressedInGameplay` stays where it is.
+- [x] Where the press triggers run today (after the block-stun return), replace them with one `_runBufferedAction(moveDir)` that tries the queued action:
 
 | Action | Tried when | Call |
 | :--- | :--- | :--- |
@@ -221,8 +221,8 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 | heal | `canHeal()` | `tryHeal()` |
 
   Consume the action when the call returns truthy, **or** when the state allowed it but it failed for resources (no stamina, no flask, no weapon move). Leave it queued only when the state didn't allow it yet. If the action returns after starting a move, `return` from `updateStates()` as today.
-- [ ] Clear the buffer at the start of `triggerStagger()`, `triggerStunned()`, `triggerBlockStun()` (presses made before the hit are dropped; presses during the stun still queue), in `Player._enterDeath()` and `respawn()`.
-- [ ] `toggleTwoHand` and `lockOn` stay immediate.
+- [x] Clear the buffer at the start of `triggerStagger()`, `triggerStunned()`, `triggerBlockStun()` (presses made before the hit are dropped; presses during the stun still queue), in `Player._enterDeath()` and `respawn()`.
+- [x] `toggleTwoHand` and `lockOn` stay immediate.
 
 ### Checks
 1. `npx vite build` passes.
@@ -424,6 +424,7 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 - **Phase 2, review fix 2 (user request):** guarding with a shield while holding a greatsword keeps the sword on the shoulder. Carry tables take a `block` key (greatsword: `"rightArm"`); a standing guard plays `ShieldBlock_NoRightArm` under the right-arm layer.
 - **Phase 2, review fix 3 (user request):** drinking with a greatsword keeps the sword arm posed. Carry tables take a `heal` key (greatsword 1H and 2H: `"rightArm"`); `tryHeal()` then plays `Heal_Upper_NoRightArm` and the right-arm layer stays on. Added `GreatswordIdle_2H_RightArm`. Phase 3 `startDrink()` must keep this clip choice.
 - **Phase 3 (user request after review):** the flask heals 45 HP instead of 65.
+- **Phase 4, Task 4.3:** the roll press/release tracking (`rollPressedInGameplay`, the tap check and the reset of `sprintButtonDownTime` / `wasSprinting`) moved with the other presses into a new `_capturePresses()` at the top of `updateStates()`, so a roll tapped during a fall, landing or block stun is queued too. The rule for using up a press: it is consumed when it runs, or when the player was free to act and it still failed (stamina, charges, no move); during ATTACK / PARRY a `false` result keeps it queued.
 
 ## Clarifications
 
