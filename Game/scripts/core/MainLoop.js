@@ -271,6 +271,17 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             tint: null,
         }));
     }
+    // AIGEN
+    // prompt: add an idle King dummy to the greybox scene next to the Blacksmith dummy
+    if (sceneName !== "world") {
+        extraDummies.push(await createTargetDummy(scene, Vector3(-19.6, 0.2, -6.5), {
+            name: "KingDummy",
+            url: "./models/King/King.glb",
+            height: 2.0,
+            colliderRadius: 0.5,
+            tint: null,
+        }));
+    }
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
