@@ -42,7 +42,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
   - Author boss configs (`isBoss: true`, `soulsReward: 1`, higher `knockbackResistance`, unparryable heavy moves with `parryable: false`, optional phase-2 transition).
   - Create bottom-screen **Boss HP Bar** UI (name + wide crimson bar + damage trail) triggered by boss sensor/aggro.
   - Implement **Fog Gates** (traversable one-way collider + mist shader/particles, locks arena during boss fight, dissolves on victory).
-  - Trigger `releaseSoul()` + victory banner on boss defeat, and wire `INTERACT_T03_FINAL_CHOICE` for ending sequence.
+  - Give `reminiscence_geron` through the boss's `drops` (`directDrop`) + victory banner on boss defeat, and wire `INTERACT_T03_FINAL_CHOICE` for ending sequence.
 
 ---
 
@@ -67,7 +67,7 @@ Enemies path on both navmeshes through `EnemyNavigator.js`. Still open: enemy sp
 
 ## Milestone 7 — Full Game Loop, Save/Load, Audio & Art Polish
 - **Title Screen / Main Menu:** Replace stub in `Game/scripts/core/MainMenu.js` with Play / Continue / New Game / Settings UI.
-- **Save / Load System:** Wire `Engine/Core/SaveManager.js` to persist full player progress (levels, `memories`, `releasedSouls`, `inventory.toJSON()`, activated `MEMORY_ECHO_DESTINATIONS`, defeated bosses, opened gates/levers, collected pickups).
+- **Save / Load System:** Wire `Engine/Core/SaveManager.js` to persist full player progress (levels, `memories`, `releasedEchoes`, `consumedEchoes`, `inventory.toJSON()`, `getCollectedPickups()`, activated `MEMORY_ECHO_DESTINATIONS`, defeated bosses, opened gates/levers, collected pickups).
 - **Audio (SFX & BGM):** Wire `Engine/Core/AudioManager.js` for footsteps, weapon swings, hit impacts, parry clang, shield block thud, guard break, Memory Echo chime, UI navigation, and area/boss BGM.
 - **Remaining Blender Animations (`public/models/Orin/character.json`):**
   - Currently baked: `Idle`, `Walk`, `Jog`, `Sprint`, `Fall`, `Land`, `SprintPivot`, `Roll`, `Backstep`, `Stagger`, `GuardBreak`, `Death`, `Heal`, `CriticalVictim`, `BackstabVictim`, `SwordSeq1`, `SwordSeq2`, `SwordSeq1_2H`, `SwordSeq2_2H`, `WeaponBlock`, `SwordHeavy`, `SwordHeavy_2H`, `SwordIdle`, `SwordIdle_2H`, `Riposte`, `GreatswordSeq1`, `GreatswordSeq2`, `GreatswordSeq1_2H`, `GreatswordSeq2_2H`, `GreatswordHeavy`, `GreatswordHeavy_2H`, `GreatswordIdle`, `GreatswordIdle_2H`, `ShieldBlock`, `ShieldBash`, `Parry`.

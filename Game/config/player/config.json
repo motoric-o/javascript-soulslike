@@ -80,5 +80,9 @@
   "heal": {
     "amount": 40,
     "duration": 0.9
-  }
+  },
+  "combat": {
+    "inputBufferTime": 0.4
+  },
+  "fogGate": { "holdAt": 0.6, "holdFor": 0.7, "pushStart": 0.65, "pushEnd": 2.3, "exitDistance": 1.6, "maxDuration": 4.0 }
 }

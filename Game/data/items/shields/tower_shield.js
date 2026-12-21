@@ -14,7 +14,7 @@ export default () => new EquipableItem({
     slot: "leftHand",
     baseAttack: 14,
     baseDefense: 80,
-    damageReduction: 1.0,
+    damageReduction: 0.9, // AIMOD: the tower shield blocks 90% of damage, not all of it
     stability: 75,
     maxLevel: 5,
     upgradeStep: 0.12,
@@ -25,4 +25,6 @@ export default () => new EquipableItem({
         rotation: [-Math.PI / 2, Math.PI / 2, 0],
         scale: 0.27,
     },
+    // AIGEN: flat on the back, face outward
+    stowConfig: { bone: "UpperTorso", position: [0, 0.1, 0.45], rotation: [0, 0, 0] }, // AIMOD: over a stowed greatsword
 });

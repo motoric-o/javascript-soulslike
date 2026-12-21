@@ -32,6 +32,8 @@ import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
+import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
+import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 
 export let player = null;
 export let playerHUD = null;
@@ -92,7 +94,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const prevSnapshot = player ? {
         inventory: player.inventory?.toJSON?.() ?? null,
         levels: { ...player.stats.levels }, // AIGEN: keep levels across fast travel
-        releasedSouls: player.releasedSouls ?? 0,
+        releasedEchoes: [...(player.releasedEchoes ?? [])], // AIMOD: Reminiscence Echoes replace released souls
+        consumedEchoes: [...(player.consumedEchoes ?? [])],
         memories: player.memories ?? 250,
         isTwoHanding: Boolean(player.isTwoHanding),
     } : null;
@@ -193,7 +196,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     scene.updateShadowTarget?.(spawnPos); // AIGEN: correct shadow area on the very first frame
     if (prevSnapshot) {
         if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
-        player.releasedSouls = prevSnapshot.releasedSouls;
+        // AIMOD: echo lists go back before applyLevels() so max HP includes the released ones
+        player.releasedEchoes = [...prevSnapshot.releasedEchoes];
+        player.consumedEchoes = [...prevSnapshot.consumedEchoes];
         player.memories = prevSnapshot.memories;
         player.applyLevels(prevSnapshot.levels); // AIGEN
         player.health = player.stats.maxHealth; // AIGEN: fast travel still arrives at full HP
@@ -306,7 +311,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const remnantKnight = await Enemy.spawn(scene, Vector3(24, 0.2, -12), remnantKnightConfig, { yaw: 0 });
         enemyCoordinator.register(remnantKnight);
         // AIGEN: greatsword elite for testing, alone (no pack) on the far left
-        const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), ENEMY_CONFIGS.elite_greatsword, { yaw: Math.PI }); // AIMOD: back to the player's spawn so a backstab can be tested
+        // AIMOD: drops Geron's echo for testing directDrop loot; a copy, so the shared config is never changed
+        const geronTestConfig = {
+            ...ENEMY_CONFIGS.elite_greatsword,
+            drops: [...(ENEMY_CONFIGS.elite_greatsword.drops ?? []), { itemId: "reminiscence_geron" }],
+        };
+        const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), geronTestConfig, { yaw: Math.PI }); // AIMOD: back to the player's spawn so a backstab can be tested
         enemyCoordinator.register(greatswordElite);
         // AIGEN: shield elite for testing, alone (no pack) on the far right
         const shieldElite = await Enemy.spawn(scene, Vector3(12, 0.2, -12), ENEMY_CONFIGS.elite_shield);
@@ -323,6 +333,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          */
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
+        // AIGEN: a scattered echo on the ground for testing; once picked up it doesn't come back
+        spawnWorldPickup(scene, { id: "GREYBOX_ECHO_TEST", position: [8, 0.2, 10], drops: [{ itemId: "reminiscence_departed" }] });
     }
 
     // AIGEN: bring back unrecovered memories and track where the player last stood safely
@@ -371,6 +383,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
             return;
         }
+        stepRuntimeEmitters(dt); // AIGEN: the engine only steps objects that existed when the scene was entered
         player.controls.update(dt);
         safeSpots.update(dt, player); // AIGEN
         if (scene.updateLevelCulling && player?.model) {
@@ -394,8 +407,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
         const playerPos = player.model.getPosition();
         const nearestOrb = scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
+        // AIGEN: fog gates join the one-target-per-tick choice at the point of the gate closest to the player
+        const fogGates = Object.values(scene.fogGates ?? {});
+        for (const gate of fogGates) gate.refreshNearest(playerPos);
         const target = nearestOrb
-            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc], playerPos);
+            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates], playerPos);
+        for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player, echo === target);
         }
@@ -413,16 +430,17 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (player.state === STATES.DEAD) {
             if (!deathFlowActive) {
                 deathFlowActive = true;
-                deathTimer = 2.8;
+                deathTimer = 4.0; // AIMOD: 2.8 to 4.0, so the player's dissolve plays before the fade to black
                 cameraController.setLockTarget(null);
                 screenBanner.hideInteractionPrompt();
                 screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
                 reinforceUI?.close(); // AIGEN: no menu stays open over a dead player
                 levelUpUI?.close();
                 loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
-                screenBanner.showBanner("YOU DIED", "death", 2.5);
+                screenBanner.showBanner("YOU DIED", "death", 3.2); // AIMOD: 2.5 to 3.2, with the longer death
             } else {
                 deathTimer -= dt;
+                player.updateDeath?.(dt); // AIGEN: dissolve and dust
                 if (deathTimer <= 0.95) {
                     screenBanner.setFadeBlack(true);
                 }

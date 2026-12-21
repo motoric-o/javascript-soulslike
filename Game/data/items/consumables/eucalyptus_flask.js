@@ -8,9 +8,11 @@ export default () => new ConsumableItem({
     qty: 3,
     maxCharges: 5,
     refillAtBonfire: true,
-    healAmount: 65,
+    healAmount: 45, // AIMOD: 65 to 45, now that the drink heals over time
     staminaRestore: 0,
-    useDuration: 0.9,
+    // AIGEN: HP flows in between these clip times (s), while the bottle is at the mouth (Heal is 1.8 s)
+    healStart: 0.65,
+    healEnd: 1.35,
     // AIMOD: use the new flask model, held in the left hand while drinking
     modelUrl: "/models/Items/Healing/Eucalyptus Flask.glb",
     attachConfig: {

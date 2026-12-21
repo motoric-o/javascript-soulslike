@@ -19,6 +19,9 @@ import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
+import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
+import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
+import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -36,6 +39,7 @@ export const PLAYER_STATES = Object.freeze({
     HEALING: "healing",
     BONFIRE_REST: "bonfire_rest",
     CRITICAL: "critical",
+    FOG_TRAVERSE: "fog_traverse", // AIGEN: pushing through a fog gate
 });
 
 export default class Player extends Character {
@@ -50,7 +54,9 @@ export default class Player extends Character {
         /** AIGEN
          * prompt: add releasedSouls counter, starter inventory, and equipment slots for HUD and DS1 menus
          */
-        this.releasedSouls = 0;
+        // AIMOD: Reminiscence Echoes replace the released-souls counter; ids of each echo consumed or released
+        this.releasedEchoes = [];
+        this.consumedEchoes = [];
         this.memories = 250;
         this.isTwoHanding = false;
         this.inventory = new Inventory(this);
@@ -62,7 +68,6 @@ export default class Player extends Character {
         this.inventory.addItem("tower_shield", 1);
         this.inventory.addItem("eucalyptus_flask", 5);
         this.inventory.addItem("memory_shard", 3);
-        this.inventory.addItem("ashen_emblem", 1);
 
         this.inventory.equip("rightHand", "iron_shortsword");
         this.inventory.equip("leftHand", "kite_shield_parry"); // AIMOD
@@ -75,12 +80,40 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: add soul release and delegate combat stats to Inventory
+     * prompt: consuming a Reminiscence Echo gives 2,000 memories and leaves max HP alone
      */
-    releaseSoul(count = 1) {
-        this.releasedSouls += count;
-        game?.Event?.fire("player:soulsChanged", this.releasedSouls);
-        return this.releasedSouls;
+    consumeEcho(item) {
+        if (!item || !this.inventory.getEntry(item.id)) return false;
+        this.consumedEchoes.push(item.id);
+        this.inventory.removeItem(item.id, 1);
+        this.addMemories(item.consumeMemories ?? 2000);
+        game?.Event?.fire("player:echoesChanged", { consumed: this.consumedEchoes.length, released: this.releasedEchoes.length });
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: releasing a Reminiscence Echo raises the HUD counter and lowers max HP for good
+     */
+    releaseEcho(item) {
+        if (!item || !this.inventory.getEntry(item.id)) return false;
+        this.releasedEchoes.push(item.id);
+        this.inventory.removeItem(item.id, 1);
+        this.applyLevels(this.stats.levels); // recomputes max HP with the new cost
+        game?.Event?.fire("player:echoesChanged", { consumed: this.consumedEchoes.length, released: this.releasedEchoes.length });
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: max HP is the levelled value minus the share lost to released echoes (never below 40%)
+     * baseMaxHealth keeps the levelled value for the HUD limiter. releasedEchoes is read with ?? because
+     * the Character constructor calls this before the field exists.
+     */
+    getCalculatedStats(levels) {
+        const stats = super.getCalculatedStats(levels);
+        const lost = (this.releasedEchoes ?? []).reduce((sum, id) => sum + (ECHO_RELEASE_COSTS[id] ?? 0), 0);
+        stats.baseMaxHealth = stats.maxHealth;
+        stats.maxHealth = Math.round(stats.maxHealth * Math.max(0.4, 1 - lost));
+        return stats;
     }
 
     addMemories(amount = 0) {
@@ -115,10 +148,11 @@ export default class Player extends Character {
      */
     applyLevels(levels) {
         const next = { ...this.stats.levels, ...levels };
-        const { maxHealth, maxStamina } = this.getCalculatedStats(next);
+        const { maxHealth, maxStamina, baseMaxHealth } = this.getCalculatedStats(next);
         const addedStamina = Math.max(0, maxStamina - this.stats.maxStamina);
         this.stats.levels = next;
         this.stats.maxHealth = maxHealth;
+        this.stats.baseMaxHealth = baseMaxHealth; // AIGEN: for the HUD's HP limiter
         this.stats.maxStamina = maxStamina;
         this.health = Math.min(maxHealth, this.health); // AIMOD: a higher max HP does not heal
         this.stamina = Math.min(maxStamina, this.stamina + addedStamina);
@@ -188,10 +222,22 @@ export default class Player extends Character {
     syncHandProps() {
         const drinking = this.actState === ACT_STATES.HEALING;
         const pickingUp = this.actState === ACT_STATES.PICKING_UP;
-        const shield = this.inventory?.getEquipped?.("leftHand")?._attachedObject;
+        /** AIMOD
+         * prompt: praying, pushing through fog and two-handing put the shield on his back; praying and pushing
+         * through fog sheathe the sword (straight sword at the left hip, greatsword on the back)
+         */
+        const handsFree = this.state === PLAYER_STATES.BONFIRE_REST || this.state === PLAYER_STATES.FOG_TRAVERSE;
+        const shieldItem = this.inventory?.getEquipped?.("leftHand");
+        const shieldStowed = handsFree || this.isTwoHanding;
+        shieldItem?.setStowed?.(this, shieldStowed);
+        const shield = shieldItem?._attachedObject;
         if (shield) {
-            shield.visible = !drinking && !pickingUp && !this.isTwoHanding && this.state !== PLAYER_STATES.CRITICAL;
+            // on the back it stays visible; in the hand it hides while the hand holds the flask or an item
+            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL);
         }
+        const weaponItem = this.inventory?.getEquipped?.("rightHand");
+        weaponItem?.setStowed?.(this, handsFree);
+        if (weaponItem?._attachedObject) weaponItem._attachedObject.visible = true;
         const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
         if (flask) flask.visible = drinking;
     }
@@ -330,10 +376,53 @@ export default class Player extends Character {
             }
         }
 
+        /** AIGEN
+         * prompt: a one-handed greatsword holds only its sword arm still on the move; sprint gets a lower-body clip for two-handed carry
+         */
+        // AIMOD: the 2H idle too, for drinking two-handed
+        for (const idleName of ["GreatswordIdle", "GreatswordIdle_2H"]) {
+            if (m.hasAnimation(idleName) && !m.hasAnimation(`${idleName}_RightArm`)) {
+                m.createMaskedAnimation(idleName, `${idleName}_RightArm`, R15_MASKS.RIGHT_ARM, {
+                    exclude: false,
+                    includeDescendants: true,
+                });
+            }
+        }
+        if (m.hasAnimation("Sprint") && !m.hasAnimation("Sprint_Lower")) {
+            m.createMaskedAnimation("Sprint", "Sprint_Lower", R15_MASKS.UPPER_BODY, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+
+        /** AIGEN
+         * prompt: the right-arm carry averaged with the run's own arm swing; give it base clips that leave the right arm out
+         * _NoRightArm is for moving with a right-arm carry, _NoArms for the same while a shield guard holds the left arm,
+         * ShieldBlock_NoRightArm for a standing shield guard that keeps the weapon pose.
+         */
+        const bothArms = [...R15_MASKS.LEFT_ARM, ...R15_MASKS.RIGHT_ARM];
+        for (const source of ["Walk", "Jog", "Sprint", "Idle", "ShieldBlock"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoRightArm`)) {
+                m.createMaskedAnimation(source, `${source}_NoRightArm`, R15_MASKS.RIGHT_ARM, { exclude: true, includeDescendants: true });
+            }
+        }
+        for (const source of ["Walk", "Jog", "Idle"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoArms`)) {
+                m.createMaskedAnimation(source, `${source}_NoArms`, bothArms, { exclude: true, includeDescendants: true });
+            }
+        }
+
         // AIGEN: mask baked Heal clip to UPPER_BODY so lower-body locomotion stays animated while drinking
         if (m.hasAnimation("Heal") && !m.hasAnimation("Heal_Upper")) {
             m.createMaskedAnimation("Heal", "Heal_Upper", R15_MASKS.UPPER_BODY, {
                 exclude: false,
+                includeDescendants: true,
+            });
+        }
+        // AIGEN: drinking with a greatsword leaves the sword arm to the right-arm carry layer
+        if (m.hasAnimation("Heal_Upper") && !m.hasAnimation("Heal_Upper_NoRightArm")) {
+            m.createMaskedAnimation("Heal_Upper", "Heal_Upper_NoRightArm", R15_MASKS.RIGHT_ARM, {
+                exclude: true,
                 includeDescendants: true,
             });
         }
@@ -818,7 +907,10 @@ export default class Player extends Character {
      * prompt 1: single shared death routine so both takeDamage death paths and kill() behave identically
      * prompt 2: play baked Death clip once on player death
      */
-    _enterDeath() {
+    _enterDeath(attacker = null) {
+        if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
+        this.controls?.endFogTraverse?.(); // AIGEN: and a fog traverse stops
+        this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
         this.controls?.combat?.cancelAttack();
@@ -827,6 +919,26 @@ export default class Player extends Character {
         if (this.model?.hasAnimation("Death")) {
             this.model.playOnce("Death", 0.1);
         }
+
+        /** AIGEN
+         * prompt: apply the enemies' death effect to the player: dissolve once Orin is down, dust blowing away from the killer
+         * MainLoop ticks it with updateDeath(dt) during the YOU DIED phase; respawn() removes it.
+         */
+        this._deathDissolve?.destroy();
+        const facing = this.controls?.facingYaw ?? 0;
+        const wind = new THREE.Vector3(-Math.sin(facing), 0, -Math.cos(facing));
+        if (attacker?.model && this.model) {
+            const a = attacker.model.getPosition();
+            const p = this.model.getPosition();
+            const away = new THREE.Vector3(p.x - a.x, 0, p.z - a.z);
+            if (away.lengthSq() > 1e-6) wind.copy(away.normalize());
+        }
+        this._deathDissolve = new DeathDissolve(this, { scene: game.Scene?.currentScene, wind, start: 1.3, duration: 1.4, linger: 1.2 });
+    }
+
+    // AIGEN: advance the death dissolve while dead
+    updateDeath(dt) {
+        if (this._deathDissolve?.update(dt)) this._deathDissolve = null;
     }
 
     /** AIGEN
@@ -835,6 +947,7 @@ export default class Player extends Character {
      */
     kill() {
         if (this.state === STATES.DEAD) return;
+        this.controls?.endFogTraverse?.(); // AIGEN: a scripted death ends a fog traverse
         this.health = 0;
         this._enterDeath();
     }
@@ -962,7 +1075,7 @@ export default class Player extends Character {
                 game.hitstopTimer = guardBroken ? 0.06 : 0.035;
 
                 if (this.health <= 0) {
-                    this._enterDeath(); // AIMOD: use shared death path
+                    this._enterDeath(attacker); // AIMOD: use shared death path; the dust blows away from the killer
                     return chipDamage;
                 }
 
@@ -980,6 +1093,14 @@ export default class Player extends Character {
         // 3. Direct Unblocked Hit
         this.health = Math.max(0, this.health - amount);
 
+        // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
+        {
+            const scene = game.Scene?.currentScene;
+            const chest = this.model?.root?.getObjectByName?.("UpperTorso");
+            const point = hitInfo.hitPoint?.clone?.() ?? (chest ? chest.getWorldPosition(new THREE.Vector3()) : null);
+            if (scene && point) bloodSpurt(scene, point, bloodDirection(hitInfo.hitDirection, this.model.getPosition(), attacker?.model?.getPosition?.()));
+        }
+
         this.hurtAnimator?.triggerHit({
             region: hitInfo.region ?? "upperTorso",
             hitDirection: hitInfo.hitDirection ?? null,
@@ -987,7 +1108,7 @@ export default class Player extends Character {
         });
 
         if (this.health <= 0) {
-            this._enterDeath(); // AIMOD: use shared death path
+            this._enterDeath(attacker); // AIMOD: use shared death path; the dust blows away from the killer
             return amount;
         }
 
@@ -1012,6 +1133,12 @@ export default class Player extends Character {
     /** AIGEN: respawn player at Memory Echo / checkpoint with full vitals & refilled flasks */
     respawn(spawnPos = this.respawnPoint ?? Vector3(0, 0.2, 2.5)) {
         this.health = this.stats.maxHealth;
+        if (this.controls) this.controls.drink = null; // AIGEN: no drink carries over a respawn
+        this.controls?.endFogTraverse?.(); // AIGEN: nor a fog traverse
+        this._deathDissolve?.destroy(); // AIGEN: whole and visible again after a dissolve death
+        this._deathDissolve = null;
+        DeathDissolve.reset(this);
+        this.controls?.inputBuffer?.clear(); // AIGEN
         this.stamina = this.stats.maxStamina;
         this.staminaExhausted = false;
         this.staminaRegenDelay = 0;

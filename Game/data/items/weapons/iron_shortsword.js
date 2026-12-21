@@ -26,6 +26,12 @@ export default () => new EquipableItem({
         rotation: [-Math.PI / 2, 0, 0],
         scale: [0.95, 0.29, 0.46], // [thickness, length, width]
     },
+    // AIGEN: sheathed at the left hip (UpperTorso/LowerTorso: +X right, +Y up, +Z back), blade angled back and down
+    stowConfig: {
+        bone: "LowerTorso",
+        position: [-0.34, 0.24, -0.1],
+        rotation: [2.5, 0, 0],
+    },
     hitbox: {
         bone: "RightHand",
         bladeBase: [0, 0.18, -0.06], // AIMOD: aligned with Straightsword.glb guard (0.05 - 0.376 * 0.29)
@@ -35,6 +41,9 @@ export default () => new EquipableItem({
     // AIMOD: dedicated 1H and 2H straight sword idle clips
     idleClip: "SwordIdle",
     twoHandIdleClip: "SwordIdle_2H",
+    // AIGEN: one-handed, only walking holds the sword pose; jog and sprint swing both arms. 2H keeps the default.
+    carry: { walk: "upper" },
+    twoHandCarry: { walk: "upper", jog: "upper" },
     combo: [
         {
             clip: "SwordSeq1",

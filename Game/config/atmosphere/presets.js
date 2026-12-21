@@ -340,9 +340,10 @@ export const WORLD_FOG_GATES = Object.freeze([
         height: 7.8,
         yawOffset: Math.PI / 2,
         color: 0x8ea0b8,
-        opacity: 0.78,
+        opacity: 1.0, // AIMOD: 0.78 to 1.0, you can't see through a fog gate
         speed: 0.35,
         arched: true,
+        entrySide: 1, // AIGEN: one way; 1 = from the side the wall faces, -1 = the other side (check in game)
     },
     {
         marker: "FOG_GATE_G4",
@@ -350,9 +351,10 @@ export const WORLD_FOG_GATES = Object.freeze([
         height: 6.2,
         yawOffset: Math.PI / 2,
         color: 0x859ab5,
-        opacity: 0.78,
+        opacity: 1.0, // AIMOD: 0.78 to 1.0, you can't see through a fog gate
         speed: 0.42,
         arched: true,
+        entrySide: 1, // AIGEN: one way; 1 = from the side the wall faces, -1 = the other side (check in game)
     },
 ]);
 

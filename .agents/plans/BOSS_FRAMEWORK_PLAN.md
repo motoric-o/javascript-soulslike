@@ -1,6 +1,7 @@
 # Boss Framework Plan
 
 - **Status:** DRAFT
+- **Outdated by `CORE_COMPLETION_PLAN.md` (DONE):** `player.releaseSoul()`, `releasedSouls` and `soulsReward` no longer exist. A boss rewards its echo by listing `reminiscence_geron` (or another echo) in `drops`; `directDrop` items go straight into the inventory through `LootOrb.grant()`. Fog gates are `FogGate` objects with `setLocked()`. Update the tasks and checks that mention souls before approving.
 - **Target:** the reusable code that any boss fight runs on: starting and resetting a fight, the boss HP bar, health phases, boss-only attack types, grabs, and bosses with more than one form
 - **Written against:** `development` at `a12585c`
 - **Issues file:** `.agents/issues/BOSS_FRAMEWORK_ISSUES.md` (create only when escalating)

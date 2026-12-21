@@ -27,6 +27,13 @@ export default () => new EquipableItem({
         rotation: [-Math.PI / 2, 0, 0],
         scale: 0.135, // about 2.1 m, taller than Orin
     },
+    // AIGEN: on the back, hilt over the right shoulder, blade down to the left, flat against the back (under a stowed shield)
+    stowConfig: {
+        bone: "UpperTorso",
+        position: [0.2, 0.8, 0.33], // AIMOD: lifted twice, and under the shield
+        scale: 0.115, // AIMOD: a bit smaller on the back than in the hand (0.135)
+        rotation: [-Math.PI / 2, -1.134, Math.PI / 2],
+    },
     hitbox: {
         bone: "RightHand",
         bladeBase: [0, 0.18, -0.13], // AIMOD: moved with the blade into the fist
@@ -38,6 +45,9 @@ export default () => new EquipableItem({
      */
     idleClip: "GreatswordIdle",
     twoHandIdleClip: "GreatswordIdle_2H",
+    // AIGEN: the sword arm (1H) or both arms (2H) stay in the carry pose on walk, jog and sprint
+    carry: { walk: "rightArm", jog: "rightArm", sprint: "rightArm", block: "rightArm", heal: "rightArm" }, // AIMOD: also while guarding with a shield or drinking
+    twoHandCarry: { walk: "upper", jog: "upper", sprint: "upper", heal: "rightArm" }, // AIMOD: drinking frees the left hand, the sword stays on the shoulder
     blockClip: "GreatswordBlock", // AIGEN: two-handed guard from Greatsword.fbx
     riposteClip: "GreatswordRiposte", // AIGEN: critical hit clip from Greatsword.fbx
     combo: [

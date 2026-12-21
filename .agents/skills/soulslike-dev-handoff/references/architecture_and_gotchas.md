@@ -40,7 +40,7 @@ Read this before modifying rendering, animations, camera collision, input contex
   - Any UI/controller created per scene that registers `game.Input.onActionPressed(...)` **must** call `game.Input.offActionPressed(...)` in `destroy()` (e.g., `SystemMenu.destroy()`). Otherwise fast travel leaks duplicate listeners and double-pushes `INPUT_CONTEXTS.MENU`, locking gameplay inputs when closing menus.
 - **Async Scene Switching (`Game/scripts/core/MainLoop.js`):**
   - `startMainLoop()` increments `_loopGeneration` in `cleanupActiveLoop()`, and `scene.bindToUpdate` exits immediately if `gen !== _loopGeneration` so the old scene cannot tick against nulled UI during `await loadAssets()`.
-  - Persistent player state across scene travel is passed via `prevSnapshot` (`inventory`, `releasedSouls`, `memories`, `isTwoHanding`). Add any new persistent fields (e.g., `levels`, `openedGates`, `defeatedBosses`) to `prevSnapshot`!
+  - Persistent player state across scene travel is passed via `prevSnapshot` (`inventory`, `releasedEchoes`, `consumedEchoes`, `memories`, `isTwoHanding`). Add any new persistent fields (e.g., `levels`, `openedGates`, `defeatedBosses`) to `prevSnapshot`!
 
 ---
 
@@ -83,6 +83,7 @@ Read this before modifying rendering, animations, camera collision, input contex
 - `levels` travels in `prevSnapshot`; `applyLevels()` never heals. Replace `player.stats.levels`, never edit it in place.
 - Lost memories are module state in `scripts/core/LostMemories.js`, so they survive scene travel.
 - One interaction target is picked per tick in `MainLoop.js` (orb first, else nearest Echo/NPC). New interactables must take `isTarget` and join that selection.
+- Fog gates (`FogGate`) also join that selection through `refreshNearest()`; a gate's `position` is the closest point on its base line.
 - While the pointer is locked, the software cursor (`UIManager`) only clicks elements with the `ui` class.
 
 ---
@@ -95,3 +96,15 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **Getting up (`GET_UP`):** after a critical victim fall where the clip really played, `EnemyAI._beginGetUp()` plays `GetUp_Back` (riposte) or `GetUp_Front` (backstab) for its real length. Hurtboxes are off for `behavior.getUpIFrames` (2.0 s); after that hits do damage but `Enemy.takeDamage()` skips poise and posture so the rise isn't interrupted. `findCriticalTarget()` skips `get_up` enemies, and `triggerStagger` / `triggerStunned` return early in it. `combat/getUpClips.js` builds the temporary clips by sampling the victim clips backwards (never a negative `timeScale`).
 - **Player posture:** the player has no posture break. `Player.applyPoiseAndPostureDamage()` only wears down poise and returns `"stagger"` or `"none"`, and `Player.updatePostureAndPoise()` only regenerates poise. Guard break (out of stamina while blocking, 2.0 s `GuardBreak` stun) is a separate mechanic and stays. `Character` still creates a `posture` field because enemies use it.
 - **Forest facing:** the six Forest enemies are spawned with `yaw` values worked out from the map markers (-1.77, -1.74, -0.95, -1.52, -1.77, -1.71). Checked in-game: they face the path. The get-up rise and its remaining checks were also played and are fine.
+
+---
+
+## 10. Core Completion Systems
+- **Input buffer:** combat requests return `"started"`, `"stored"` (handed to `comboBuffered` / `parryBufferedAction`) or `false`. A queued press is consumed on a truthy result, or when the state allowed it but resources were missing; it stays only while the state doesn't allow it yet. Stagger, stun, block stun, death and respawn clear it.
+- **Drink:** every path that leaves `ACT_STATES.HEALING` ends the flow, so a new interrupt only needs to change the act-state.
+- **Drops:** items with `directDrop` go straight into the inventory through `LootOrb.grant()`; the rest go into the orb. `spawnWorldPickup()` remembers collected ids across scene travel.
+- **Max HP:** `Player.getCalculatedStats()` applies the released-echo costs to `baseMaxHealth`. Restore `releasedEchoes` before `applyLevels()` after fast travel.
+- **Mid-game emitters:** objects added with `scene.addObject()` after entering a scene are never ticked. Blood and dust emitters are stepped through `stepRuntimeEmitters(dt)` in `ParticlePresets.js`.
+- **FogGate:** the collider is tagged `fog_gate` but not `camera_ignore`, so the camera stays on Orin's side. `destroy()` / `dissolve()` also unregister the collider. Colliders must be built in scene builders (static objects register on scene entry). During `FOG_TRAVERSE` the position is set directly; the hold freezes `PushThrough` (`timeScale` 0) and `endFogTraverse()` sets it back to 1.
+- **Stow placements:** on `UpperTorso` / `LowerTorso`, +X is Orin's right, +Y up, +Z backward. `stowConfig.scale` defaults to the hand scale.
+- **Light pool:** score is distance only, with a 0.5 m hysteresis; `BUDGET_FADE_BAND` fades a light to zero before it loses its slot.

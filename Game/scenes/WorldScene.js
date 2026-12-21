@@ -27,7 +27,7 @@ import {
     colorFromHex,
 } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: Phase 2 atmosphere, lighting, and VFX placement presets
 import { torchFlame } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: landmark torch flame VFX
-import { fogGateWall } from "../vfx/ShaderPresets.js"; // #AI GEN - Prompt: boss arena Fog Gate mist walls
+import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
 import { game } from "../scripts/Game.js";
 
 export const MAP_ASSETS = Object.freeze({
@@ -407,7 +407,9 @@ function createAtmosphereController({ scene, ambient, hemi, sun, markersData }) 
 const POINT_LIGHT_POOL_SIZE = 8;
 const LIGHT_CULL_DIST = 32;
 const LIGHT_FADE_START = 18;
-const LIGHT_HYSTERESIS_METERS = 2.5;
+const LIGHT_HYSTERESIS_METERS = 0.5; // AIMOD: smaller now that scores no longer swing with the camera
+// AIGEN: a pooled light fades to zero over this many metres before a closer light takes its slot
+const BUDGET_FADE_BAND = 3;
 const LIGHT_FADE_SPEED = 3.0; // ~0.33s smooth fade-in/out
 const VFX_CULL_DIST_SQ = 42 * 42;
 const GLOW_FADE_START = 30;
@@ -434,6 +436,10 @@ function createFlameGlowTexture() {
 }
 
 /** #AI GEN - Prompt: Pooled 8-light manager with camera-forward weighting, hysteresis, smooth fade-in/out swaps, VFX culling, and flame glow sprites */
+/** AIMOD
+ * prompt: lights must not switch when the camera turns; pick by distance and fade a light out before its slot is reused
+ * `camera` is no longer read but stays in the signature so callers don't change.
+ */
 function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEntries) {
     const slots = [];
     for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
@@ -449,8 +455,6 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
     const activeSet = new Set();
     const desiredSet = new Set();
     const candidates = [];
-    const camDir = new THREE.Vector3();
-    const toSrc = new THREE.Vector3();
     let lastTime = performance.now() * 0.001;
 
     return (playerPos) => {
@@ -458,14 +462,12 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
         const dt = Math.min(Math.max(now - lastTime, 0.001), 0.1);
         lastTime = now;
 
-        camera.root.getWorldDirection(camDir);
-
         activeSet.clear();
         for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
             if (slots[i].src) activeSet.add(slots[i].src);
         }
 
-        // Score nearby lights with adaptive cull distance, camera-forward priority, and hysteresis
+        // AIMOD: score by distance only (with hysteresis), so turning the camera never reassigns lights
         candidates.length = 0;
         for (let i = 0; i < lightSources.length; i++) {
             const src = lightSources[i];
@@ -473,17 +475,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
             const cullDist = Math.max(LIGHT_CULL_DIST, src.distance * 1.55);
             if (dist >= cullDist) continue;
 
-            toSrc.copy(src.pos).sub(playerPos).divideScalar(Math.max(dist, 0.001));
-            const dot = toSrc.dot(camDir);
-            let score;
-            if (dot < -0.15 && dist > 8.0) {
-                // Strongly deprioritize off-screen lights behind the camera so visible lights ahead stay symmetrical
-                score = dist * 2.4 + 14.0;
-            } else if (dot < 0) {
-                score = dist * 1.4;
-            } else {
-                score = dist * (1.0 - dot * 0.18);
-            }
+            let score = dist;
             if (activeSet.has(src)) {
                 score = Math.max(0, score - LIGHT_HYSTERESIS_METERS);
             }
@@ -491,6 +483,15 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
         }
 
         candidates.sort((a, b) => a.score - b.score);
+
+        // AIGEN: distance of the closest light left out of the pool. Lit slots fade to zero as they
+        // approach it, so a slot is already dark when a closer light takes it over.
+        let budgetCutoff = Infinity;
+        for (let i = POINT_LIGHT_POOL_SIZE; i < candidates.length; i++) {
+            budgetCutoff = Math.min(budgetCutoff, candidates[i].dist);
+        }
+        // A lit light keeps its slot until it is this much farther than the closest unpicked one.
+        budgetCutoff += LIGHT_HYSTERESIS_METERS;
 
         desiredSet.clear();
         const desiredList = [];
@@ -571,6 +572,9 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
                 ? 1
                 : THREE.MathUtils.clamp((cullDist - dist) / Math.max(cullDist - fadeStart, 0.001), 0, 1);
             const distFade = rawFade * rawFade * (3 - 2 * rawFade);
+            // AIGEN: budget fade, see budgetCutoff above
+            const rawBudget = THREE.MathUtils.clamp((budgetCutoff - dist) / BUDGET_FADE_BAND, 0, 1);
+            const budgetFade = rawBudget * rawBudget * (3 - 2 * rawBudget);
             const amp = src.flickerAmp ?? 0.08;
             const flicker = src.flicker
                 ? 1 + Math.sin(now * 7.5 + src.phase) * amp + Math.sin(now * 13.0 + src.phase * 1.7) * (amp * 0.5)
@@ -580,7 +584,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
             light.color.copy(src.color);
             light.distance = src.distance;
             light.decay = src.decay;
-            light.intensity = src.intensity * distFade * slot.blend * flicker;
+            light.intensity = src.intensity * distFade * budgetFade * slot.blend * flicker; // AIMOD: add budgetFade
         }
 
         // Distance-cull particle emitters
@@ -826,7 +830,10 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         const marker = findMapMarker(markersData, gateCfg.marker);
         if (!marker?.position) continue;
         const yaw = (marker.rotationY ?? 0) + (gateCfg.yawOffset ?? 0);
-        scene.fogGates[gateCfg.marker] = fogGateWall(scene, marker.position, {
+        // AIMOD: FogGate wraps the fog wall and adds a collider and the push-through interaction
+        scene.fogGates[gateCfg.marker] = new FogGate(scene, {
+            id: gateCfg.marker,
+            position: marker.position,
             width: gateCfg.width,
             height: gateCfg.height,
             yaw,
@@ -834,6 +841,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
             opacity: gateCfg.opacity,
             speed: gateCfg.speed,
             arched: gateCfg.arched,
+            entrySide: gateCfg.entrySide ?? 1, // AIGEN: one way
         });
     }
 
