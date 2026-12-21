@@ -11,7 +11,7 @@ const kiteShield = (ability) => new EquipableItem({
     slot: "leftHand",
     baseAttack: 12,
     baseDefense: 52,
-    damageReduction: 1.0,
+    damageReduction: 0.8, // AIMOD: kite shields block 80% of damage, not all of it
     stability: 55,
     maxLevel: 5,
     upgradeStep: 0.12,
@@ -31,7 +31,7 @@ export const kite_shield_parry = () => kiteShield({
     id: "kite_shield_parry",
     name: "Kite Shield (Parry)",
     shortLabel: "KTP",
-    description: "A sturdy kite shield that blocks all physical damage and can turn a blow aside with a well-timed parry.",
+    description: "A sturdy kite shield that blocks most physical damage and can turn a blow aside with a well-timed parry.",
     parry: {
         activeStart: 0.133,
         activeEnd: 0.467,

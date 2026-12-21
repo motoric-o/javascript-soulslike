@@ -14,7 +14,7 @@ export default () => new EquipableItem({
     slot: "leftHand",
     baseAttack: 14,
     baseDefense: 80,
-    damageReduction: 1.0,
+    damageReduction: 0.9, // AIMOD: the tower shield blocks 90% of damage, not all of it
     stability: 75,
     maxLevel: 5,
     upgradeStep: 0.12,
