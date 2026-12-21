@@ -39,6 +39,24 @@ export default class EquipableItem extends Item {
         this.twoHandIdleClip = data.twoHandIdleClip ?? null;
         this.blockClip = data.blockClip ?? null; // AIGEN: two-handed guard clip; null uses WeaponBlock
         this.riposteClip = data.riposteClip ?? null; // AIGEN: critical hit clip; null uses Riposte
+        // AIGEN: which arms hold the weapon's idle pose while moving, per state: "upper", "rightArm" or absent
+        this.carry = data.carry ?? null;
+        this.twoHandCarry = data.twoHandCarry ?? null;
+    }
+
+    /** AIGEN
+     * prompt: straight sword jogs with free arms, greatsword holds its arms still while walking, jogging and sprinting
+     * Returns { clip, mask } for the "upper" overlay while in `state` ("walk", "jog", "sprint"), or null.
+     * Without a carry table the weapon keeps the old behaviour: full upper-body pose on walk and jog.
+     */
+    getCarryOverlay(isTwoHanding = false, state = "walk") {
+        const idle = this.getIdleClip(isTwoHanding);
+        if (!idle) return null;
+        const table = (isTwoHanding ? this.twoHandCarry ?? this.carry : this.carry) ?? { walk: "upper", jog: "upper" };
+        const mask = table[state];
+        if (mask === "upper") return { clip: `${idle}_Upper`, mask };
+        if (mask === "rightArm") return { clip: `${idle}_RightArm`, mask };
+        return null;
     }
 
     /** AIMOD

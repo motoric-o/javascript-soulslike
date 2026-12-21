@@ -636,7 +636,12 @@ export default class PlayerControls {
             return false;
         }
         this.player.setActState(ACT_STATES.HEALING);
-        this.player.model.playOverlay("upper", "Heal_Upper", {
+        // AIMOD: a weapon that holds its arm while healing (greatsword) drinks with the clip that leaves the right arm out
+        const m = this.player.model;
+        const weapon = this.combat?.getRightWeapon?.() ?? this.player.inventory?.getEquipped?.("rightHand");
+        const holdsArm = weapon?.getCarryOverlay?.(this.player.isTwoHanding, "heal")?.mask === "rightArm";
+        const healClip = holdsArm && m.hasAnimation("Heal_Upper_NoRightArm") ? "Heal_Upper_NoRightArm" : "Heal_Upper";
+        m.playOverlay("upper", healClip, {
             fadeTime: 0.12,
             loop: false,
             onFinished: () => {
@@ -1000,16 +1005,32 @@ export default class PlayerControls {
 
         const weapon = this.combat?.getRightWeapon?.() ?? this.player.inventory?.getEquipped?.("rightHand");
         const weaponIdleClip = weapon?.getIdleClip?.(this.player.isTwoHanding) ?? null;
-        const weaponIdleUpper = weaponIdleClip ? `${weaponIdleClip}_Upper` : null;
         const blocking = this.player.actState === ACT_STATES.BLOCK;
         const shieldBlocking = blocking && !this.player.isTwoHanding;
         const healing = this.player.actState === ACT_STATES.HEALING;
         const handsBusy = healing || pickingUp; // the action has its own upper-body overlay
-        const movingSlow = this.player.state === STATES.WALK || this.player.state === STATES.JOG;
-        // AIMOD: keep 1H and 2H weapon idle stances overlaid on upper body while walking or jogging
-        const weaponCarryOverlay = !blocking && !handsBusy && movingSlow && weaponIdleUpper && m.hasAnimation(weaponIdleUpper) ? weaponIdleUpper : null;
+        /** AIMOD
+         * prompt 1: the weapon decides which arms hold its pose on walk, jog and sprint (straight sword swings when jogging, greatsword holds)
+         * prompt 2: a right-arm carry must replace the run's right arm, not average with it; also hold it while guarding with a shield
+         * "upper" plays on the "upper" overlay over legs-only clips. "rightArm" plays on its own "rightArm" overlay over
+         * clips without the right arm (_NoRightArm, or _NoArms when a moving shield guard also holds the left arm).
+         */
+        const moveKey = { [STATES.WALK]: "walk", [STATES.JOG]: "jog", [STATES.SPRINT]: "sprint" }[this.player.state];
+        const carryKey = healing ? "heal" : (shieldBlocking ? "block" : (blocking ? null : moveKey));
+        const carry = !pickingUp && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
+        const carryClip = carry && m.hasAnimation(carry.clip) ? carry.clip : null;
+        const weaponCarryOverlay = carryClip && carry.mask === "upper" && !blocking ? carryClip : null;
+        const rightArmCarry = carryClip && carry.mask === "rightArm" ? carryClip : null;
         const useLower = ((blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        // USER
         const useNoLeftArm = shieldBlocking && !handsBusy && m.hasAnimation("Idle_NoLeftArm");
+        // AIGEN: swap a base clip for its armless version while the right-arm carry is on
+        const withoutRightArm = (clip) => {
+            if (!rightArmCarry) return clip;
+            const base = clip.replace(/_NoLeftArm$/, "");
+            const armless = clip.endsWith("_NoLeftArm") ? `${base}_NoArms` : `${base}_NoRightArm`;
+            return m.hasAnimation(armless) ? armless : clip;
+        };
         // AIMOD: the greatsword clips share the straight sword's recovery fade
         const fromAttack = /^(Sword|Greatsword)(Seq[12]|Heavy)(_2H)?$/.test(m.currentAnimation ?? "")
             || m.currentAnimation === "HeavyAttack"
@@ -1029,24 +1050,24 @@ export default class PlayerControls {
         const baseIdleClip = weaponIdleClip && m.hasAnimation(weaponIdleClip) ? weaponIdleClip : "Idle";
 
         if (this.player.state === STATES.SPRINT) {
-            m.play("Sprint", moveFade);
+            m.play(useLower && m.hasAnimation("Sprint_Lower") ? "Sprint_Lower" : withoutRightArm("Sprint"), moveFade); // AIMOD: legs only under a 2H carry, no right arm under a 1H one
         } else if (this.player.state === STATES.JOG) {
             const clip = useLower && m.hasAnimation("Jog_Lower")
                 ? "Jog_Lower"
                 : (useNoLeftArm && m.hasAnimation("Jog_NoLeftArm")
                     ? "Jog_NoLeftArm"
                     : (m.hasAnimation("Jog") ? "Jog" : "Walk"));
-            m.play(clip, moveFade);
+            m.play(useLower ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
         } else if (this.player.state === STATES.WALK) {
             const clip = useLower
                 ? "Walk_Lower"
                 : (useNoLeftArm && m.hasAnimation("Walk_NoLeftArm")
                     ? "Walk_NoLeftArm"
                     : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
-            m.play(clip, moveFade);
+            m.play(useLower ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
         } else {
             const clip = fullBlockClip ?? (useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : baseIdleClip));
-            m.play(clip, idleFade);
+            m.play(useLower ? clip : withoutRightArm(clip), idleFade); // AIMOD: a standing shield guard keeps the sword pose
         }
 
         // AIMOD: crossfade upper-body overlays cleanly between moving block and 1H/2H walk/jog carry
@@ -1070,6 +1091,15 @@ export default class PlayerControls {
             } else if (m.hasOverlay("upper")) {
                 m.stopOverlay("upper", fade);
             }
+        }
+
+        // AIGEN: the right-arm carry has its own layer, so it can run beside a shield guard on "upper"
+        if (rightArmCarry) {
+            if (m.overlays.get("rightArm")?.name !== rightArmCarry) {
+                m.playOverlay("rightArm", rightArmCarry, { fadeTime: fade, loop: true });
+            }
+        } else if (m.hasOverlay("rightArm")) {
+            m.stopOverlay("rightArm", fade);
         }
     }
 
@@ -1149,7 +1179,7 @@ export default class PlayerControls {
         const hasRightHandWeapon = Boolean(this.player.inventory?.equipment?.rightHand);
         const isLocomotion = [STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.player.state);
         // AIMOD: skip procedural 1H right-arm offset while an upper-body overlay (1H/2H carry/block/heal) is active
-        const active = hasRightHandWeapon && isLocomotion && this.player.actState === ACT_STATES.IDLE && !model.hasOverlay("upper");
+        const active = hasRightHandWeapon && isLocomotion && this.player.actState === ACT_STATES.IDLE && !model.hasOverlay("upper") && !model.hasOverlay("rightArm"); // AIMOD: nor the right-arm carry
         const target = active ? 1 : 0;
         const targetUpperDeg = this.player.state === STATES.JOG ? 6 : 4;
         const targetUpperYDeg = this.player.state === STATES.JOG ? -8 : -5;

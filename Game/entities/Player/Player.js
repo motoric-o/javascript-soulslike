@@ -330,10 +330,53 @@ export default class Player extends Character {
             }
         }
 
+        /** AIGEN
+         * prompt: a one-handed greatsword holds only its sword arm still on the move; sprint gets a lower-body clip for two-handed carry
+         */
+        // AIMOD: the 2H idle too, for drinking two-handed
+        for (const idleName of ["GreatswordIdle", "GreatswordIdle_2H"]) {
+            if (m.hasAnimation(idleName) && !m.hasAnimation(`${idleName}_RightArm`)) {
+                m.createMaskedAnimation(idleName, `${idleName}_RightArm`, R15_MASKS.RIGHT_ARM, {
+                    exclude: false,
+                    includeDescendants: true,
+                });
+            }
+        }
+        if (m.hasAnimation("Sprint") && !m.hasAnimation("Sprint_Lower")) {
+            m.createMaskedAnimation("Sprint", "Sprint_Lower", R15_MASKS.UPPER_BODY, {
+                exclude: true,
+                includeDescendants: true,
+            });
+        }
+
+        /** AIGEN
+         * prompt: the right-arm carry averaged with the run's own arm swing; give it base clips that leave the right arm out
+         * _NoRightArm is for moving with a right-arm carry, _NoArms for the same while a shield guard holds the left arm,
+         * ShieldBlock_NoRightArm for a standing shield guard that keeps the weapon pose.
+         */
+        const bothArms = [...R15_MASKS.LEFT_ARM, ...R15_MASKS.RIGHT_ARM];
+        for (const source of ["Walk", "Jog", "Sprint", "Idle", "ShieldBlock"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoRightArm`)) {
+                m.createMaskedAnimation(source, `${source}_NoRightArm`, R15_MASKS.RIGHT_ARM, { exclude: true, includeDescendants: true });
+            }
+        }
+        for (const source of ["Walk", "Jog", "Idle"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoArms`)) {
+                m.createMaskedAnimation(source, `${source}_NoArms`, bothArms, { exclude: true, includeDescendants: true });
+            }
+        }
+
         // AIGEN: mask baked Heal clip to UPPER_BODY so lower-body locomotion stays animated while drinking
         if (m.hasAnimation("Heal") && !m.hasAnimation("Heal_Upper")) {
             m.createMaskedAnimation("Heal", "Heal_Upper", R15_MASKS.UPPER_BODY, {
                 exclude: false,
+                includeDescendants: true,
+            });
+        }
+        // AIGEN: drinking with a greatsword leaves the sword arm to the right-arm carry layer
+        if (m.hasAnimation("Heal_Upper") && !m.hasAnimation("Heal_Upper_NoRightArm")) {
+            m.createMaskedAnimation("Heal_Upper", "Heal_Upper_NoRightArm", R15_MASKS.RIGHT_ARM, {
+                exclude: true,
                 includeDescendants: true,
             });
         }

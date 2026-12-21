@@ -35,6 +35,9 @@ export default () => new EquipableItem({
     // AIMOD: dedicated 1H and 2H straight sword idle clips
     idleClip: "SwordIdle",
     twoHandIdleClip: "SwordIdle_2H",
+    // AIGEN: one-handed, only walking holds the sword pose; jog and sprint swing both arms. 2H keeps the default.
+    carry: { walk: "upper" },
+    twoHandCarry: { walk: "upper", jog: "upper" },
     combo: [
         {
             clip: "SwordSeq1",

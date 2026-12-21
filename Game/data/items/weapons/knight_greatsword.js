@@ -38,6 +38,9 @@ export default () => new EquipableItem({
      */
     idleClip: "GreatswordIdle",
     twoHandIdleClip: "GreatswordIdle_2H",
+    // AIGEN: the sword arm (1H) or both arms (2H) stay in the carry pose on walk, jog and sprint
+    carry: { walk: "rightArm", jog: "rightArm", sprint: "rightArm", block: "rightArm", heal: "rightArm" }, // AIMOD: also while guarding with a shield or drinking
+    twoHandCarry: { walk: "upper", jog: "upper", sprint: "upper", heal: "rightArm" }, // AIMOD: drinking frees the left hand, the sword stays on the shoulder
     blockClip: "GreatswordBlock", // AIGEN: two-handed guard from Greatsword.fbx
     riposteClip: "GreatswordRiposte", // AIGEN: critical hit clip from Greatsword.fbx
     combo: [
