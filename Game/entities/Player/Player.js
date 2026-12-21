@@ -862,6 +862,7 @@ export default class Player extends Character {
      * prompt 2: play baked Death clip once on player death
      */
     _enterDeath() {
+        if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
         this.controls?.combat?.cancelAttack();
@@ -1055,6 +1056,7 @@ export default class Player extends Character {
     /** AIGEN: respawn player at Memory Echo / checkpoint with full vitals & refilled flasks */
     respawn(spawnPos = this.respawnPoint ?? Vector3(0, 0.2, 2.5)) {
         this.health = this.stats.maxHealth;
+        if (this.controls) this.controls.drink = null; // AIGEN: no drink carries over a respawn
         this.stamina = this.stats.maxStamina;
         this.staminaExhausted = false;
         this.staminaRegenDelay = 0;

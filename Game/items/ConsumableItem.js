@@ -9,6 +9,9 @@ export default class ConsumableItem extends Item {
         super(data);
         this.slot = data.slot ?? "consumable";
         this.healAmount = data.healAmount ?? 0;
+        // AIGEN: the drink heals gradually between these clip times, see PlayerControls._updateDrink()
+        this.healStart = data.healStart ?? 0.65;
+        this.healEnd = data.healEnd ?? 1.35;
         this.maxCharges = data.maxCharges ?? data.maxQty ?? 5;
         this.refillAtBonfire = Boolean(data.refillAtBonfire ?? data.replenishable);
         this.stackable = true;
@@ -31,8 +34,14 @@ export default class ConsumableItem extends Item {
         return Boolean(owner && this.healAmount > 0);
     }
 
+    /** AIMOD
+     * prompt: a flask charge is spent on the press and heals over the drink; a hit stops the rest
+     * The player drinks through its controls (Inventory.use() spends the charge when this returns true).
+     * Anything without them still heals at once.
+     */
     use(owner) {
         if (!this.canUse(owner)) return false;
+        if (typeof owner.controls?.startDrink === "function") return owner.controls.startDrink(this);
         owner.health = Math.min(owner.stats.maxHealth, owner.health + this.healAmount);
         return true;
     }

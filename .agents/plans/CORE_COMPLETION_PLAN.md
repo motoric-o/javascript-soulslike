@@ -9,7 +9,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Shield guard 80/90%, seamless Lower Kingdom lights | 9, 7 | No | DONE |
 | 2 | Weapon carry poses on the move (sword swings, greatsword holds) | 8 | No | DONE |
-| 3 | Gradual, punishable flask | 1 | No | TODO |
+| 3 | Gradual, punishable flask | 1 | No | DONE |
 | 4 | Input buffer | 2 | No | TODO |
 | 5 | Blood instead of hit flash; white dust death dissolve with a clean ending; parried enemies stop turning | 6, 4, + | No | TODO |
 | 6 | Reminiscence Echoes, two ways to acquire, DS2-style HUD with HP limiter, narration update | 3 | No | TODO |
@@ -158,23 +158,23 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 
 ## Phase 3: Gradual, punishable flask
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `ConsumableItem.js`, `eucalyptus_flask.js`, `Inventory.use()`, `PlayerControls.tryHeal()`, `_updatePickUp()`, `update()`, `move()`; `InventoryPanel.openActionModal()`; `Player.respawn()` and `_enterDeath()`.
 
 ### Task 3.1: Flask data
-- [ ] `eucalyptus_flask.js`: add `healStart: 0.65`, `healEnd: 1.35`; read them in the `ConsumableItem` constructor (defaults 0.65 / 1.35). Remove the unused `useDuration`.
+- [x] `eucalyptus_flask.js`: add `healStart: 0.65`, `healEnd: 1.35`; read them in the `ConsumableItem` constructor (defaults 0.65 / 1.35). Remove the unused `useDuration`.
 
 ### Task 3.2: One drink path (`ConsumableItem.use()`, `PlayerControls`)
-- [ ] `ConsumableItem.use(owner)`: if `owner.controls?.startDrink` exists, return its result; otherwise keep the instant heal (fallback). `Inventory.use()` removes the charge only when `use()` returns true, so the charge is spent on the press.
-- [ ] `PlayerControls.startDrink(item)`: return false unless `player.canHeal()` and `blockStunTimer <= 0`. Set `this.drink = { item, time: 0, healed: 0 }`, set `ACT_STATES.HEALING`, play the `Heal_Upper` overlay exactly as `tryHeal()` does now (its `onFinished` still returns the act-state to IDLE). Return true.
-- [ ] `tryHeal()` becomes just `return this.player.inventory.useEquippedConsumable();`.
+- [x] `ConsumableItem.use(owner)`: if `owner.controls?.startDrink` exists, return its result; otherwise keep the instant heal (fallback). `Inventory.use()` removes the charge only when `use()` returns true, so the charge is spent on the press.
+- [x] `PlayerControls.startDrink(item)`: return false unless `player.canHeal()` and `blockStunTimer <= 0`. Set `this.drink = { item, time: 0, healed: 0 }`, set `ACT_STATES.HEALING`, play the `Heal_Upper` overlay exactly as `tryHeal()` does now (its `onFinished` still returns the act-state to IDLE). Return true.
+- [x] `tryHeal()` becomes just `return this.player.inventory.useEquippedConsumable();`.
 - Both R and the inventory's Use now go through the same drink.
 
 ### Task 3.3: Heal over time (`PlayerControls._updateDrink(dt)`)
-- [ ] Call it in `update()` right after `_updatePickUp(dt)`.
-- [ ] If `this.drink` and the act-state is no longer HEALING (stagger, guard break, fall, death and respawn all reset it), set `this.drink = null`: the rest is lost.
-- [ ] Otherwise advance `time`; `k = clamp((time - healStart) / (healEnd - healStart), 0, 1)`; target `round(healAmount * k)`; add the difference to `player.health`, capped at `stats.maxHealth`. At `k >= 1` clear `this.drink` (the act-state stays HEALING until the clip ends, as now).
-- [ ] `Player.respawn()` and `_enterDeath()` set `controls.drink = null` for clarity.
+- [x] Call it in `update()` right after `_updatePickUp(dt)`.
+- [x] If `this.drink` and the act-state is no longer HEALING (stagger, guard break, fall, death and respawn all reset it), set `this.drink = null`: the rest is lost.
+- [x] Otherwise advance `time`; `k = clamp((time - healStart) / (healEnd - healStart), 0, 1)`; target `round(healAmount * k)`; add the difference to `player.health`, capped at `stats.maxHealth`. At `k >= 1` clear `this.drink` (the act-state stays HEALING until the clip ends, as now).
+- [x] `Player.respawn()` and `_enterDeath()` set `controls.drink = null` for clarity.
 - Tag the new methods `AIGEN`, prompt "a flask charge is spent on the press and heals over the drink; a hit stops the rest".
 
 ### Checks
@@ -423,6 +423,7 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 - **Phase 2, review fix 1 (user report: the 1H greatsword arm still swung on jog/sprint):** the `"rightArm"` overlay averaged with the full Walk/Jog/Sprint, which also animates the right arm. Now it plays on its own `"rightArm"` overlay layer over base clips without the right arm: `Walk/Jog/Sprint/Idle_NoRightArm`, and `Walk/Jog/Idle_NoArms` for a moving shield guard (built in `Player.registerFallbackAnimations()`). `updateSwordCarryPose()` also skips while that layer plays.
 - **Phase 2, review fix 2 (user request):** guarding with a shield while holding a greatsword keeps the sword on the shoulder. Carry tables take a `block` key (greatsword: `"rightArm"`); a standing guard plays `ShieldBlock_NoRightArm` under the right-arm layer.
 - **Phase 2, review fix 3 (user request):** drinking with a greatsword keeps the sword arm posed. Carry tables take a `heal` key (greatsword 1H and 2H: `"rightArm"`); `tryHeal()` then plays `Heal_Upper_NoRightArm` and the right-arm layer stays on. Added `GreatswordIdle_2H_RightArm`. Phase 3 `startDrink()` must keep this clip choice.
+- **Phase 3 (user request after review):** the flask heals 45 HP instead of 65.
 
 ## Clarifications
 

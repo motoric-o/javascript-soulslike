@@ -62,6 +62,7 @@ export default class PlayerControls {
         this.staggerTimer = 0;
         this.blockStunTimer = 0;
         this.pickUp = null; // AIGEN: { time, duration, onGrab } while an item is being picked up
+        this.drink = null; // AIGEN: { item, time, healed } while a flask is being drunk
         this.knockback = Vector3(0, 0, 0);
 
         this.sprintButtonDownTime = 0;
@@ -366,6 +367,7 @@ export default class PlayerControls {
         }
 
         this._updatePickUp(dt); // AIGEN
+        this._updateDrink(dt); // AIGEN
         const moveDir = this.getMoveDirection();
         this.updateStates(dt, moveDir, justEnteredGameplay);
 
@@ -631,10 +633,21 @@ export default class PlayerControls {
         return true;
     }
 
+    /** AIMOD
+     * prompt: a flask charge is spent on the press and heals over the drink; a hit stops the rest
+     * R and the inventory's Use both go through Inventory.use() -> ConsumableItem.use() -> startDrink().
+     */
     tryHeal() {
-        if (!this.player.inventory.useEquippedConsumable()) {
-            return false;
-        }
+        return this.player.inventory.useEquippedConsumable();
+    }
+
+    /** AIGEN
+     * prompt: a flask charge is spent on the press and heals over the drink; a hit stops the rest
+     * Starts the drink and returns true, so the caller spends the charge. HP comes in _updateDrink().
+     */
+    startDrink(item) {
+        if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
+        this.drink = { item, time: 0, healed: 0 };
         this.player.setActState(ACT_STATES.HEALING);
         // AIMOD: a weapon that holds its arm while healing (greatsword) drinks with the clip that leaves the right arm out
         const m = this.player.model;
@@ -676,6 +689,29 @@ export default class PlayerControls {
     }
 
     // Runs on a timer, not the clip's end, because the clip can change halfway when the player starts walking
+    /** AIGEN
+     * prompt: a flask charge is spent on the press and heals over the drink; a hit stops the rest
+     * HP rises linearly from item.healStart to item.healEnd. Anything that ends HEALING early
+     * (stagger, guard break, fall, death) loses whatever hadn't come in yet.
+     */
+    _updateDrink(dt) {
+        const drink = this.drink;
+        if (!drink) return;
+        if (this.player.actState !== ACT_STATES.HEALING || this.player.state === STATES.DEAD) {
+            this.drink = null;
+            return;
+        }
+        drink.time += dt;
+        const { healAmount, healStart, healEnd } = drink.item;
+        const k = THREE.MathUtils.clamp((drink.time - healStart) / Math.max(healEnd - healStart, 0.001), 0, 1);
+        const target = Math.round(healAmount * k);
+        if (target > drink.healed) {
+            this.player.health = Math.min(this.player.stats.maxHealth, this.player.health + (target - drink.healed));
+            drink.healed = target;
+        }
+        if (k >= 1) this.drink = null; // HEALING itself ends with the clip
+    }
+
     _updatePickUp(dt) {
         const pickUp = this.pickUp;
         if (!pickUp) return;
