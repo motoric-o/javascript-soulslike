@@ -13,7 +13,7 @@
 | 1 | Make the clips (groups A to H), and fill in the timing sheet | No | IN REVIEW |
 | 2 | Wiring: enemy movesets, starting with the Bandit | No | IN REVIEW |
 
-Movesets are added here one enemy at a time, after the user approves each one. **Approved:** Bandit, Guard Knight, greatsword elite, Remnant. **Pending:** the optional spear and tower shield elite (G5), to be discussed after the others are done.
+Movesets are added here one enemy at a time, after the user approves each one. **Approved:** Bandit, Guard Knight, greatsword elite, Remnant, Geron (halberd), Orin, The First Remnant (greatsword), the King (shares the First Remnant's basic moves, plus his own impaling grab). **Pending:** the optional spear and tower shield elite (G5), to be discussed after the others are done.
 
 ---
 
@@ -27,15 +27,15 @@ You animate a clip once. A character inherits it through one line in its `charac
 | :--- | :--- | ---: | ---: | :--- |
 | A. All fighters | Orin, Remnant, Bandit, Guard, Geron, King | 2 | 0 | **Made.** Guard, Geron and King still need the lines |
 | B. Orin | Player, and every enemy built on `Orin.glb` | 3 | 0 | **Done** |
-| C. Geron | Geron, plus one clip for Orin | 10 | 3 | No: his weapon isn't decided |
-| D. The King | King only | 2 | 0 | No: there's no model |
-| E. First Remnant | First Remnant, and the King through the same moveset | 10 | 2 | Yes: it uses the greatsword |
+| C. Geron | Geron, plus one clip for Orin | 13 | 3 | Yes: halberd moveset approved |
+| D. The King | King only | 5 | 0 | Yes: model and moveset ready |
+| E. First Remnant | First Remnant, and the King for the moves marked "King too" | 16 | 2 | Yes: moveset approved |
 | F. Both bosses | Geron, First Remnant | 1 | 0 | Yes |
 | G. Regular enemies | Each enemy its own | 31 | 1 | Yes |
 | H. NPCs and world | Blacksmith, Ghosts, Orin | 0 | 0 | Yes |
-| **Total** | | **59**, 5 of them made | **6** | |
+| **Total** | | **71**, 5 of them made | **6** | |
 
-**Suggested sessions:** 1) Bandit, then Guard Knight, then greatsword elite, then Remnant, 2) E and F, 3) C once Geron's weapon is decided, 4) D once the King has a model. Do H only if there's time.
+**Suggested sessions:** 1) Bandit, then Guard Knight, then greatsword elite, then Remnant, 2) E and F, 3) C (Geron, halberd), 4) D (the King). Do H only if there's time.
 
 Every grab ends in the lying pose that `GetUp_Back` starts with.
 
@@ -59,7 +59,7 @@ Every grab ends in the lying pose that `GetUp_Back` starts with.
 Add these lines to `character.json` and rebuild:
 - [ ] **Guard:** copy the Bandit's shared clips (movement, reactions, `GetUp_*`), and add `GreatswordIdle_2H` from `Greatsword.fbx` for the elite. Today it only has `Idle`. Its attacks will be its own.
 - [ ] **Geron:** add `Walk`, `Jog`, `Stagger`, `GuardBreak`, `Death`, `CriticalVictim` and `GetUp_Back`. He doesn't need `BackstabVictim`, because the boss plan makes bosses immune to backstabs.
-- [ ] **King:** the same list as Geron, once the model exists.
+- [ ] **King:** the same list as Geron, plus his `height` set to 3 m. The model is in `public/models/King/`.
 
 ---
 
@@ -110,79 +110,175 @@ None of these mechanics exist yet. Wait for your decision on the earlier list.
 
 ---
 
-## C. Geron
+## C. Geron (approved)
 
-File: `public/animations/combat/Geron.fbx` (new). In-game height: 3 m. **Blocked** until his weapon is decided, so treat the moves below as a draft.
+File: `public/animations/combat/Geron.fbx` (new). Use Geron's rig. In-game height: 3 m. Weapon: `Items/GeronWeapon/GeronHalberd.glb`, **both hands on the shaft** in every clip except the grab. The model is 4.1 m long; scale it to about 3.3 m so it suits him.
 
-**Style:** a trained, proud Royal Guard. Upright and controlled in the first phase, heavier and angrier in the second.
+**Role:** the Gatekeeper holds a line. Phase 1 is a disciplined guard drill that keeps Orin at the end of the halberd. Phase 2 (half health) breaks his composure: wider swings, a floor slam and a grab.
 
-**Decide first:** which weapon, and one hand or two. `Items/GeronWeapon/Sword825.glb` is in the project, but it isn't a final choice. `GeronPhase` and the three grab clips depend least on the weapon.
+**What the player learns:** the reach is the danger, so **getting close is the answer**. The butt-end jab punishes staying glued to him, and he turns slowly in phase 1, so circling behind him is rewarded.
+
+### Phase 1: the drill
+
+| Clip | Motion | First dangerous frame | Hold | Can chain from |
+| :--- | :--- | :--- | :--- | :--- |
+| `GeronCombo1Seq1` | Straight thrust, 3 to 5 m | about 24 (0.80 s) | No | about 10 frames after the hit |
+| `GeronCombo1Seq2` | Sideways sweep with the axe head | about 18 (0.60 s) | No | about 12 frames after the hit |
+| `GeronCombo1Seq3` | Overhead chop | about 27 (0.90 s) | Yes | Ends the combo |
+| `GeronCombo2Seq1` | Two steps, then a lunging thrust that closes 6 to 9 m | about 30 (1.00 s) | No | Ends the combo |
+| `GeronCombo3Seq1` | Low sweep at the edge of his reach, rolled through | about 21 (0.70 s) | No | Ends the combo |
+| `GeronCombo4Seq1` | Quick jab with the butt end, close-only (under 1.5 m) | about 15 (0.50 s) | No | Ends the combo |
+
+**Openings:** about 1.2 s after the lunge (overextended) and about 1 s after the chop. No rear attack in phase 1.
+
+### Phase 2: composure broken
+
+| Clip | Motion | First dangerous frame | Hold | Can chain from |
+| :--- | :--- | :--- | :--- | :--- |
+| `GeronPhase` | 2 s. Slams the butt end down and roars, then takes a lower, wider stance. Can't be hit while it plays | none | | |
+| `GeronSlam` | Two-handed axe chop into the floor, with a shockwave. Can't be parried | about 33 (1.10 s) | Yes | Ends the combo |
+| `GeronFlurry` | Three quick thrusts in one clip, at least 0.35 s between hits | about 18 (0.60 s) | No | Each hit chains on hit |
+| `GeronSpin` | Full 360° sweep, for a player beside or behind | about 24 (0.80 s) | No | Ends the combo |
+| `GeronGrab` | Plants the halberd and grabs Orin by the throat with the free hand | reach at about 24 (0.80 s) | No | See "Grab attacks" |
+
+- Phase 2 keeps every phase 1 move, played faster. Combo 1 ends in `GeronSlam` instead of the chop about half the time.
+- `GeronGrabHit` lifts Orin and slams him down on the spot. `GeronGrabVictim` goes to Orin.
+- **Openings:** about 1.5 s after the slam, about 1.2 s after the spin, and a long one after a missed grab.
 
 ### Needed
 
-- [ ] **[MUST] `GeronIdle`**: combat stance, 2 s loop.
-- [ ] **[MUST] `GeronIntro`**: 2 to 3 s. Draws or raises the sword as the fight starts, and ends in `GeronIdle`.
-- [ ] **[MUST] `GeronSeq1`**: wide first swing, about 1.5 s, with the hit around 0.5 s.
-- [ ] **[MUST] `GeronSeq2`**: return swing, about 1.5 s. Starts from the end of `GeronSeq1`.
-- [ ] **[MUST] `GeronThrust`**: closes the distance from 4 to 6 m, about 1.9 s. The code moves him forward.
-- [ ] **[MUST] `GeronSlam`**: overhead ground slam, about 2 s, with about 1 s of clear wind-up. The sword hits the floor and sends out a shockwave. It can't be parried, so the wind-up must be easy to read. Change this if the weapon doesn't suit it.
-- [ ] **[MUST] `GeronPhase`**: 2 s phase change at half health. He can't be hit while it plays. It should break his composure.
-- [ ] **[MUST] `GeronGrab`**, **`GeronGrabHit`** and **`GeronGrabVictim`** (3 clips): see "Grab attacks" below. The victim clip goes to Orin.
+- [ ] **[MUST] `GeronIdle`**: two-handed guard stance, 2 s loop.
+- [ ] **[MUST] `GeronIntro`**: 2 to 3 s. Plants the halberd, then lowers it into his guard. Ends in `GeronIdle`.
+- [ ] **[MUST] `GeronCombo1Seq1`, `GeronCombo1Seq2`, `GeronCombo1Seq3`**: the drill, his main attack.
+- [ ] **[MUST] `GeronCombo2Seq1`**: the lunge.
+- [ ] **[MUST] `GeronCombo3Seq1`**: the low sweep.
+- [ ] **[MUST] `GeronCombo4Seq1`**: the butt-end jab.
+- [ ] **[MUST] `GeronPhase`** and **`GeronSlam`**.
+- [ ] **[MUST] `GeronGrab`**, **`GeronGrabHit`** and **`GeronGrabVictim`** (3 clips): see "Grab attacks" below.
 
 ### Better fight
 
-- [ ] **[SHOULD] `GeronSeq3`**: slower combo finisher, to punish rolling too early.
-- [ ] **[SHOULD] `GeronFlurry`**: phase 2 only, two or three hits in one clip, at least 0.3 s between hits.
+- [ ] **[SHOULD] `GeronFlurry`** and **`GeronSpin`**: phase 2 only.
 - [ ] **[SHOULD] `GeronWalk`**: slow, heavy walk loop. He walks while circling, so it's on screen a lot.
+
+**If time runs short:** drop the flurry and the spin first, then `GeronCombo1Seq3` and `GeronCombo3Seq1`. Phases, the slam and the grab stay.
+
+**Already supported in code:** the butt-end jab (`closeOnly`, like the elite's hilt strike), the held chop and slam (`hold`), and the flurry (`chainOnHit`). The shockwave, the phase change and the grab come from `BOSS_FRAMEWORK_PLAN.md`.
 
 **Inherited:** `Jog`, `Stagger`, `GuardBreak`, `Death` (backup) and `CriticalVictim` from the shared files, `GetUp_Back` from A, `BossDefeat` from F.
 
 ---
 
-## D. The King
+## D. The King (approved)
 
-> **Open:** the King may get his own attacks instead of sharing the First Remnant's. To be settled when the bosses' movesets are discussed.
+The King and the First Remnant are **one boss** with two forms. `public/models/King/King.glb` uses the same R15 rig as Orin, so every First Remnant clip plays on him through his `character.json`. Set his `height` to **3 m** there (it says 2.0 today), and check that his cape doesn't clip through the sword in the big swings.
 
-The King and the First Remnant are **one boss** with two looks. Both fight with the greatsword moveset in E, so the King needs only the clips that happen on his own body.
+File for his own clips: `public/animations/combat/King.fbx` (new), animated on the King's rig. Weapon: the same `RemnantGreatsword.glb`, unless he gets his own.
 
-File: `public/animations/combat/King.fbx` (new). **Blocked** until there's a model.
+**Style:** regal and slow. He plays the shared clips at about 0.85 speed, with longer pauses between combos. **No burst and nothing copied from the player**: the first form stays readable, so the second form feels like the gloves coming off. His one special move is the impaling grab.
 
-- [ ] **[MUST] `KingIntro`**: about 3 s. Calm and regal, ends in `FirstRemnantIdle`.
-- [ ] **[MUST] `KingTransform`**: about 3 s, replaces his death. His body distorts and collapses while black fog covers him. He never gets up, so end on a pose the fog can hide.
+### Moves he shares from E
 
-**Inherited:** everything marked "King too" in E, the same shared clips as Geron, and `GetUp_Back` from A. Not `BossDefeat`, because he transforms instead.
+| Move | Clips |
+| :--- | :--- |
+| Lunge and rising slash | `FirstRemnantCombo2Seq1`, `FirstRemnantCombo2Seq2` |
+| Wide sweep and return sweep | `FirstRemnantCombo3Seq1`, `FirstRemnantCombo3Seq2` |
+| Overhead chop | `FirstRemnantCombo4Seq1` |
+| Turning sweep (used less often than the Remnant does) | `FirstRemnantTurnSweep` |
+| Stance and circling | `FirstRemnantIdle`, `FirstRemnantWalk` |
 
-**When his model arrives:** check the grab first. If he's much taller than Orin, his hands will miss the player, and he'll need his own grab clips.
+### Impaling grab (his own)
 
----
+| Clip | On | Content |
+| :--- | :--- | :--- |
+| `KingGrab` | King | Jumps forward (the code moves him 3 to 5 m), **holds in the air** with the sword drawn back in both hands, then lands into a straight thrust. The thrust is the catch: reach at about 30 (1.00 s), counted from the start. A miss leaves the blade buried in the floor for a long opening |
+| `KingGrabHit` | King | Starts from the thrust pose with Orin on the blade. Lifts the sword overhead with Orin impaled, releases a **dark blast** from the blade (the code adds the VFX on that frame), then slams the sword down so Orin is thrown off it onto the floor in front of him |
+| `KingGrabVictim` | Orin | Impaled through the middle, lifted overhead, jolted by the blast, then thrown off and lands in the lying pose of `GetUp_Back` |
 
-## E. The First Remnant
-
-Its own greatsword moveset, not Orin's. It uses `Orin.glb` and the existing greatsword, so it can start now.
-
-File: `public/animations/combat/FirstRemnant.fbx` (new), added to **Orin's** `character.json`, and to the King's later
-
-**In-game height:** 3 m, the same as the King, so it stands over the player even though it has his body.
-
-**Style:** Orin's body moved by something that isn't Orin. Heavy and controlled, with sudden bursts. The player should recognise the body and the sword, but none of the moves.
-
-**Weapon:** `Items/Greatsword/Greatsword.glb`, about 2.1 m long on the player and about 3.5 m at this size. I suggest two hands for the swings, so the left hand is free to reach out as a clear grab signal.
+- **Hits:** the thrust, the blast and the slam, three hits. Write their frames down for the boss wiring.
+- **Tell:** the jump and the hold in the air. Unlike the Remnant's Gael leap, the sword is drawn back for a thrust, not raised overhead, and his body stays upright.
+- **Victim placement:** the lift goes up, not sideways, so it stays within the "Grab attacks" rule: Orin lands within 0.5 m of where he was caught.
 
 ### Needed
 
-- [ ] **[MUST] `FirstRemnantIdle`**: combat stance, 2 to 3 s loop. King too.
-- [ ] **[MUST] `FirstRemnantWalk`**: slow, gliding loop for circling the player. King too.
-- [ ] **[MUST] `FirstRemnantRise`**: about 3 s. Stands up as the fog clears and ends in `FirstRemnantIdle`. It's the first time the player sees their own body standing there, so keep it slow.
-- [ ] **[MUST] `FirstRemnantSeq1`**: wide first sweep, about 1.5 s, with the hit around 0.5 s. King too.
-- [ ] **[MUST] `FirstRemnantSeq2`**: return sweep, about 1.5 s. Starts from the end of `FirstRemnantSeq1`. King too.
-- [ ] **[MUST] `FirstRemnantLunge`**: closes 4 to 6 m across the large chamber, about 1.9 s. The code moves it forward. King too.
-- [ ] **[MUST] `FirstRemnantBurst`**: drives the greatsword into the floor and releases a shockwave of Memories, about 2 s with about 1 s of clear wind-up. King too.
-- [ ] **[MUST] `FirstRemnantGrab`**, **`FirstRemnantGrabHit`** and **`FirstRemnantGrabVictim`** (3 clips): see "Grab attacks" below. The first two are King too.
+- [ ] **[MUST] `KingIntro`**: about 3 s. Calm and regal, ends in `FirstRemnantIdle`.
+- [ ] **[MUST] `KingTransform`**: about 3 s, replaces his death. His body distorts and collapses while black fog covers him. He never gets up, so end on a pose the fog can hide.
+- [ ] **[MUST] `KingGrab`**, **`KingGrabHit`** and **`KingGrabVictim`** (3 clips). Animate the last two together, as in "Grab attacks" below.
+
+**Inherited:** the shared moves above, the same shared clips as Geron, and `GetUp_Back` from A. Not `BossDefeat`, because he transforms instead.
+
+---
+
+## E. Orin, The First Remnant (approved)
+
+File: `public/animations/combat/FirstRemnant.fbx` (new), added to **Orin's** `character.json`. Uses `Orin.glb`. In-game height: 3 m. Weapon: `Items/RemnantWeapon/RemnantGreatsword.glb`, scaled to about 3.5 m long, **both hands on the grip** except where noted.
+
+**Role:** the second form of the final boss. Moves marked "King too" are shared with the first form (see D). It wears Orin's body and wants him to see himself in it, so it **opens with the player's own moves, then twists them**. Heavy and patient, with sudden bursts. No health phase (it's already the second form), but it fights harder below 30% health.
+
+**What the player learns:** "I know this swing, but not what comes after it." Their own timing carries them through the first hit; the rest must be learned.
+
+**Grab tell rule:** only the grab has an **open left hand reaching forward toward Orin**. The left hand also comes off the grip in the rolling leap, but there it swings back, low and away. Keep the two from ever looking alike.
+
+### Moves
+
+| Clip | Motion | First dangerous frame | Hold | Can chain from |
+| :--- | :--- | :--- | :--- | :--- |
+| `GreatswordSeq1` | The player's own first swing, reused, played slower | existing clip | No | about 10 frames after the hit |
+| `FirstRemnantCombo1Seq2` | Spins with the swing into a reverse sweep from the other side | about 18 (0.60 s) | No | about 12 frames after the hit |
+| `FirstRemnantCombo1Seq3` | Gael-style rolling leap slam, when the player is within about 3 m | about 33 (1.10 s) | No | Ends the combo |
+| `FirstRemnantCombo1Seq3Far` | Quick leaping overhead slam, when the player is 3 to 7 m away | about 21 (0.70 s) | No | Ends the combo |
+| `FirstRemnantCombo2Seq1` | Lunging thrust that closes 5 to 8 m | about 27 (0.90 s) | No | about 10 frames after the hit |
+| `FirstRemnantCombo2Seq2` | Wrenches the blade up into a rising slash | about 15 (0.50 s) | No | Ends the combo |
+| `FirstRemnantBurst` | Drives the sword into the pool and sends out a ring of black Memories. Can't be parried | about 36 (1.20 s) | Yes | Ends the combo |
+| `Punch_Left` | The player's own punch, reused. Close-only (under 1.5 m), pushes the player out | existing clip | No | Ends the combo |
+| `FirstRemnantCombo3Seq1` | Wide horizontal sweep, right to left, stepping in. King too | about 24 (0.80 s) | No | about 10 frames after the hit |
+| `FirstRemnantCombo3Seq2` | Return sweep, left to right. King too | about 18 (0.60 s) | Yes | Ends the combo |
+| `FirstRemnantCombo4Seq1` | Two-handed overhead chop, standing still. King too | about 30 (1.00 s) | Yes | Ends the combo |
+| `FirstRemnantTurnSweep` | Turns and sweeps backhanded, for a player beside or behind. King too | about 21 (0.70 s) | No | Ends the combo |
+| `FirstRemnantRollSlash` | The player's own `Roll` (reused) into a rising slash, closing 3 to 5 m. Only the slash is animated | about 24 (0.80 s) after the roll | No | Ends the combo |
+| `FirstRemnantGrab` | Takes the left hand off and grabs Orin's face | reach at about 24 (0.80 s) | No | See "Grab attacks" |
+
+- **`FirstRemnantGrabHit`:** pulls Orin's face close while black fog pours from its hand into him ("become like me"), then throws him down on the spot.
+- **Mirror dodge:** when the player starts a heavy attack nearby, it sometimes backsteps out of range with Orin's own `Backstep`. Code only, no animating.
+- **Below 30% health:** the burst sends two rings about 0.6 s apart, combo 2 always continues to its second hit, and combo 1 always ends in a slam (near or far).
+- **Openings:** about 1 s after the return sweep, the turning sweep and the roll slash, about 1.2 s after the overhead chop, about 1.5 s after the burst, about 1.2 s after the rolling leap, about 1 s after the far slam and after the rising slash, and a long one after a missed grab.
+
+### `FirstRemnantCombo1Seq3`: pose by pose (30 fps)
+
+Reference: Slave Knight Gael's leaping slam (DS3), the user's screenshot of the pose before the slam.
+
+1. **Crouch (0 to 8):** drops low from the end of the reverse sweep. The sword moves to the right hand only and trails low behind. The left hand comes off and swings back for balance, open and low.
+2. **Take-off (8 to 12):** jumps up and forward off both feet. The code moves it 3 to 4 m forward; leave `HumanoidRootPart` in place, as in the other lunges.
+3. **Lying on the air (12 to 22):** at the top, about 2 m up, the body tips until the torso is level with the ground, side-on to the player. Right leg lifted and bent, left leg hanging straight, right arm holding the sword up above the body with the blade pointing back and down, left arm reaching back. **Hold it almost still for about 6 frames.** This is the tell.
+4. **Roll (22 to 30):** one fast twist around its length, toward the player, carrying the sword overhead.
+5. **Slam (30 to 34):** lands on both feet or the right knee and drives the sword straight down in front. The hit is on frame 33 or 34.
+6. **Stuck (34 to about 70):** the blade stays in the floor while it slowly pulls it free. This is the punish window.
+
+### `FirstRemnantCombo1Seq3Far`
+
+A short hop forward (the code moves it 3 to 5 m) with the sword already raised overhead in both hands, straight into the slam. No air pose, no roll, much faster than the leap: it catches a player who backed off after the second hit.
+
+### Needed
+
+- [ ] **[MUST] `FirstRemnantIdle`**: two-handed stance, 2 to 3 s loop.
+- [ ] **[MUST] `FirstRemnantWalk`**: slow, gliding loop for circling.
+- [ ] **[MUST] `FirstRemnantRise`**: about 3 s. Stands up as the fog clears and ends in `FirstRemnantIdle`. Keep it slow: it's the first time the player sees their own body.
+- [ ] **[MUST] `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3`, `FirstRemnantCombo1Seq3Far`**
+- [ ] **[MUST] `FirstRemnantCombo2Seq1`, `FirstRemnantCombo2Seq2`**
+- [ ] **[MUST] `FirstRemnantCombo3Seq1`, `FirstRemnantCombo3Seq2`, `FirstRemnantCombo4Seq1`, `FirstRemnantTurnSweep`**: the basic greatsword moves, shared with the King.
+- [ ] **[MUST] `FirstRemnantBurst`**
+- [ ] **[MUST] `FirstRemnantGrab`**, **`FirstRemnantGrabHit`** and **`FirstRemnantGrabVictim`** (3 clips): see "Grab attacks" below.
 
 ### Better fight
 
-- [ ] **[SHOULD] `FirstRemnantSeq3`**: slower combo finisher, to punish rolling too early. King too.
-- [ ] **[SHOULD] `FirstRemnantPhase`**: 2 s, only if either form gets a second health phase. King too.
+- [ ] **[SHOULD] `FirstRemnantRollSlash`**: the rising slash after the reused roll.
+- [ ] **[SHOULD] `FirstRemnantDesperate`**: 1.5 s. Stands still while the fog pours out, played once at 30% health.
+
+**If time runs short:** drop the mirror dodge and the roll slash first, then `FirstRemnantCombo1Seq3` (keep the far slam), then the turning sweep.
+
+**Already made and reused:** `GreatswordSeq1`, `Punch_Left`, `Backstep`, `Roll`, and the shared reactions.
+
+**Code still needed (for the boss wiring plan):** choosing `Seq3` or `Seq3Far` by the player's distance at the second hit (assumption: today a combo follows one fixed order), the mirror backstep, and the 30% changes. The burst rings and the grab come from `BOSS_FRAMEWORK_PLAN.md`.
 
 **Inherited:** `Jog`, `Stagger`, `GuardBreak`, `Death` (backup) and `CriticalVictim` from the shared files, `GetUp_Back` from A, `BossDefeat` from F.
 
@@ -213,7 +309,7 @@ File: `public/animations/Actions.fbx`
 
 - [ ] **[MUST] `BossDefeat`**: about 2 s. Drops to one knee, leans on the weapon and stays there. Used instead of `Death`, because Geron and the First Remnant both speak after losing. The last frame is held, so it must be a stable pose.
 
-**Add to:** Geron, and Orin for the First Remnant. Geron's weapon isn't decided, so check the pose on him later.
+**Add to:** Geron, and Orin for the First Remnant. Check the pose on Geron with the halberd planted.
 
 **Killed by a riposte:** the code keeps the victim's fall instead, so the boss speaks from the ground. That's acceptable, or it can be changed in the boss plan.
 
@@ -748,8 +844,8 @@ The spear and tower shield elite (G5) is pending. It gets its own task here once
 ## Assumptions
 
 - Boss moves and lengths are my suggestions, based on the story and on what the boss plan supports. Change them freely.
-- The King fights with the First Remnant's greatsword moveset, because you said they're the same boss. If he should have his own attacks, they go in D.
-- The King is close to the First Remnant's height (3 m). The First Remnant uses `Orin.glb` unchanged apart from colour.
+- The King shares the First Remnant's basic greatsword moves and has his own impaling grab (approved, see D).
+- The King uses the same R15 rig as Orin, so the shared clips play on him unchanged (bone names checked in `King.glb`). His fit at 3 m isn't checked in game yet. The First Remnant uses `Orin.glb` unchanged apart from colour.
 - All enemy numbers are first guesses. The heights are the user's.
 - The player's riposte was animated on someone his own size. On a 3 m boss the sword may land too low, so check it in-game.
 - None of this was checked in-game.

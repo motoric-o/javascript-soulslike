@@ -31,7 +31,7 @@ The player will notice that:
 
 ## Non-goals
 
-- **The real bosses.** No Geron, King or First Remnant config, moveset or numbers. Each gets its own plan once its clips exist. Today `Geron.glb` has only `Idle`, and there is no King model. The King and the First Remnant are one boss with two forms and one shared greatsword moveset. Geron's weapon isn't decided.
+- **The real bosses.** No Geron, King or First Remnant config, moveset or numbers. Each gets its own plan once its clips exist. Today `Geron.glb` and `King.glb` have only `Idle`. The King and the First Remnant are one boss with two forms: the King shares the First Remnant's basic greatsword moves and has his own impaling grab. Geron wields a halberd (moveset approved in `ANIMATIONS_PLAN.md`) and the First Remnant a greatsword (`RemnantWeapon/RemnantGreatsword.glb`).
 - **Animations.** The user makes them in another session. Every clip this plan plays must be optional, with `Idle` as the fallback.
 - **Teammates' work:** placing fog gates (only the lock and dissolve hooks are here, Task 1.9), sensors, gate G1, placing bosses in the world, dialogue, cutscenes, music, sound and final VFX. This plan only gives them functions and events to hook into.
 - **Not now:** which echo each real boss drops (its own plan; the items already exist), hiding the C05 Memory Echo, saving, bosses with helpers, boss projectiles.
