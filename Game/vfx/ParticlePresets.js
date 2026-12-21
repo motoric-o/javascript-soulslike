@@ -3,10 +3,12 @@
  * - Torch flames (optional flickering light), Memory Echo embers, Fog Gate mist, hit sparks
  * - Shared soft dot texture so particles are round instead of square
  * - createEmitter() + PARTICLE_PRESETS let any system spawn a preset with overrides
- * - One-shot bursts (hitSparks) remove themselves; looping emitters use removeEmitter()
+ * - One-shot bursts (hitSparks, bloodSpurt) remove themselves; looping emitters use removeEmitter()
+ * - Enemy death dust that blows off the body while it dissolves (createDeathDust)
  */
 import * as THREE from "three";
 import ParticleEmitter from "../../Engine/GameObjects/3D/Particle.js";
+import { game } from "../scripts/Game.js"; // AIGEN: to tell whether the game loop already steps an emitter
 
 let softDot = null;
 
@@ -124,7 +126,26 @@ export function createEmitter(scene, presetName, position, overrides = {}) {
     emitter.root.material.map = getSoftDot();
     emitter.root.material.needsUpdate = true;
     scene.addObject(emitter);
+    // AIGEN: GameScene.addObject() only reaches the game loop when the scene is entered, so an emitter made
+    // mid-game (blood, sparks, death dust) rendered but never moved. Those are stepped by stepRuntimeEmitters().
+    if (!game?.dynamicObjects?.includes(emitter)) runtimeEmitters.add(emitter);
     return emitter;
+}
+
+const runtimeEmitters = new Set(); // AIGEN
+
+/** AIGEN
+ * prompt: emitters created after the scene was entered never moved; step them from the game's main loop
+ * Called once per tick by MainLoop (after hitstop, so they freeze with the hit like everything else).
+ */
+export function stepRuntimeEmitters(dt) {
+    for (const emitter of runtimeEmitters) {
+        if (emitter.destroyed) {
+            runtimeEmitters.delete(emitter);
+            continue;
+        }
+        emitter.update(dt);
+    }
 }
 
 /** AIGEN
@@ -193,4 +214,107 @@ export function hitSparks(scene, position, direction = new THREE.Vector3(0, 1, 0
     emitter.burst(count);
     setTimeout(() => removeEmitter(emitter), (PARTICLE_PRESETS.hitSparks.lifetimeMax + 0.1) * 1000);
     return emitter;
+}
+/** AIGEN
+ * prompt 1: replace the hit flash and sparks with a blood spurt, like the souls games
+ * prompt 2: make it a fast spurt instead of a floating cloud
+ * prompt 3: more blood, in a tighter stream along the hit direction
+ * A tight, fast spray of dark droplets along the swing that drops hard, plus a brief small mist at the wound.
+ * World-space and normally blended, so it reads as blood rather than glowing sparks.
+ */
+export function bloodSpurt(scene, position, direction = new THREE.Vector3(0, 1, 0), { color = 0x7a0707, scale = 1 } = {}) {
+    if (!scene || !position) return null;
+    const dir = toVec3(direction);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
+    dir.normalize();
+    const base = new THREE.Color(color);
+    const dark = base.clone().multiplyScalar(0.3);
+    const droplets = createEmitter(scene, "hitSparks", position, {
+        maxParticles: Math.ceil(110 * scale),
+        persistent: true,
+        blending: THREE.NormalBlending,
+        lifetimeMin: 0.2,
+        lifetimeMax: 0.42,
+        speedMin: 6.0,
+        speedMax: 12.0,
+        spread: 0.2,
+        direction: dir,
+        gravity: new THREE.Vector3(0, -26, 0),
+        startColor: base.getHex(),
+        endColor: dark.getHex(),
+        spawnRadius: 0.02,
+        size: 0.06,
+        opacity: 1.0,
+    });
+    const mist = createEmitter(scene, "hitSparks", position, {
+        maxParticles: Math.ceil(14 * scale),
+        persistent: true,
+        blending: THREE.NormalBlending,
+        lifetimeMin: 0.08,
+        lifetimeMax: 0.16,
+        speedMin: 2.0,
+        speedMax: 4.0,
+        spread: 0.5,
+        direction: dir,
+        gravity: new THREE.Vector3(0, -6, 0),
+        startColor: base.getHex(),
+        endColor: dark.getHex(),
+        spawnRadius: 0.03,
+        size: 0.13,
+        opacity: 0.45,
+    });
+    droplets.burst(Math.round(90 * scale));
+    mist.burst(Math.round(12 * scale));
+    setTimeout(() => {
+        removeEmitter(droplets);
+        removeEmitter(mist);
+    }, 650);
+    return droplets;
+}
+
+/** AIGEN
+ * prompt 1: blood spurt direction from the swing and the attacker's side, tipped a little upward
+ * prompt 2: the blood follows the direction the hit comes from
+ * prompt 3: the blood sprays back toward the attacker; the swing only tilts it to one side
+ */
+export function bloodDirection(hitDirection, victimPos, attackerPos) {
+    const dir = new THREE.Vector3();
+    if (victimPos && attackerPos) {
+        const toward = toVec3(attackerPos).sub(toVec3(victimPos));
+        toward.y = 0;
+        if (toward.lengthSq() > 1e-6) dir.addScaledVector(toward.normalize(), 1.0);
+    }
+    if (hitDirection) dir.addScaledVector(toVec3(hitDirection).normalize(), dir.lengthSq() > 0 ? 0.3 : 1.0);
+    dir.y += 0.2;
+    return dir.lengthSq() > 1e-6 ? dir.normalize() : new THREE.Vector3(0, 1, 0);
+}
+
+/** AIGEN
+ * prompt 1: white dust that blows off an enemy as it dissolves on death
+ * prompt 2: the dust was too faint to see; make it denser, bigger and carried off by a stronger wind
+ * A world-space emitter that never emits on its own: DeathDissolve moves it to body parts and bursts it.
+ */
+export function createDeathDust(scene, windDir) {
+    const wind = toVec3(windDir);
+    wind.y = 0;
+    if (wind.lengthSq() < 1e-6) wind.set(0, 0, 1);
+    wind.normalize();
+    return createEmitter(scene, "hitSparks", [0, -999, 0], {
+        maxParticles: 700,
+        rate: 0,
+        emitting: false,
+        persistent: true,
+        lifetimeMin: 1.0,
+        lifetimeMax: 2.0,
+        speedMin: 0.8,
+        speedMax: 2.0,
+        spread: 0.55,
+        direction: wind.clone().addScaledVector(new THREE.Vector3(0, 1, 0), 0.7),
+        gravity: wind.clone().multiplyScalar(3.0).add(new THREE.Vector3(0, 0.7, 0)),
+        startColor: 0xf4f6fa,
+        endColor: 0x000000,
+        spawnRadius: 0.08,
+        size: 0.13,
+        opacity: 1.0,
+    });
 }

@@ -32,6 +32,7 @@ import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
+import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 
 export let player = null;
 export let playerHUD = null;
@@ -371,6 +372,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
             return;
         }
+        stepRuntimeEmitters(dt); // AIGEN: the engine only steps objects that existed when the scene was entered
         player.controls.update(dt);
         safeSpots.update(dt, player); // AIGEN
         if (scene.updateLevelCulling && player?.model) {
@@ -413,16 +415,17 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (player.state === STATES.DEAD) {
             if (!deathFlowActive) {
                 deathFlowActive = true;
-                deathTimer = 2.8;
+                deathTimer = 4.0; // AIMOD: 2.8 to 4.0, so the player's dissolve plays before the fade to black
                 cameraController.setLockTarget(null);
                 screenBanner.hideInteractionPrompt();
                 screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
                 reinforceUI?.close(); // AIGEN: no menu stays open over a dead player
                 levelUpUI?.close();
                 loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
-                screenBanner.showBanner("YOU DIED", "death", 2.5);
+                screenBanner.showBanner("YOU DIED", "death", 3.2); // AIMOD: 2.5 to 3.2, with the longer death
             } else {
                 deathTimer -= dt;
+                player.updateDeath?.(dt); // AIGEN: dissolve and dust
                 if (deathTimer <= 0.95) {
                     screenBanner.setFadeBlack(true);
                 }

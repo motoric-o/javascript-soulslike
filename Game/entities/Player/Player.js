@@ -19,6 +19,8 @@ import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
+import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
+import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -861,7 +863,7 @@ export default class Player extends Character {
      * prompt 1: single shared death routine so both takeDamage death paths and kill() behave identically
      * prompt 2: play baked Death clip once on player death
      */
-    _enterDeath() {
+    _enterDeath(attacker = null) {
         if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
         this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
@@ -872,6 +874,26 @@ export default class Player extends Character {
         if (this.model?.hasAnimation("Death")) {
             this.model.playOnce("Death", 0.1);
         }
+
+        /** AIGEN
+         * prompt: apply the enemies' death effect to the player: dissolve once Orin is down, dust blowing away from the killer
+         * MainLoop ticks it with updateDeath(dt) during the YOU DIED phase; respawn() removes it.
+         */
+        this._deathDissolve?.destroy();
+        const facing = this.controls?.facingYaw ?? 0;
+        const wind = new THREE.Vector3(-Math.sin(facing), 0, -Math.cos(facing));
+        if (attacker?.model && this.model) {
+            const a = attacker.model.getPosition();
+            const p = this.model.getPosition();
+            const away = new THREE.Vector3(p.x - a.x, 0, p.z - a.z);
+            if (away.lengthSq() > 1e-6) wind.copy(away.normalize());
+        }
+        this._deathDissolve = new DeathDissolve(this, { scene: game.Scene?.currentScene, wind, start: 1.3, duration: 1.4, linger: 1.2 });
+    }
+
+    // AIGEN: advance the death dissolve while dead
+    updateDeath(dt) {
+        if (this._deathDissolve?.update(dt)) this._deathDissolve = null;
     }
 
     /** AIGEN
@@ -1007,7 +1029,7 @@ export default class Player extends Character {
                 game.hitstopTimer = guardBroken ? 0.06 : 0.035;
 
                 if (this.health <= 0) {
-                    this._enterDeath(); // AIMOD: use shared death path
+                    this._enterDeath(attacker); // AIMOD: use shared death path; the dust blows away from the killer
                     return chipDamage;
                 }
 
@@ -1025,6 +1047,14 @@ export default class Player extends Character {
         // 3. Direct Unblocked Hit
         this.health = Math.max(0, this.health - amount);
 
+        // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
+        {
+            const scene = game.Scene?.currentScene;
+            const chest = this.model?.root?.getObjectByName?.("UpperTorso");
+            const point = hitInfo.hitPoint?.clone?.() ?? (chest ? chest.getWorldPosition(new THREE.Vector3()) : null);
+            if (scene && point) bloodSpurt(scene, point, bloodDirection(hitInfo.hitDirection, this.model.getPosition(), attacker?.model?.getPosition?.()));
+        }
+
         this.hurtAnimator?.triggerHit({
             region: hitInfo.region ?? "upperTorso",
             hitDirection: hitInfo.hitDirection ?? null,
@@ -1032,7 +1062,7 @@ export default class Player extends Character {
         });
 
         if (this.health <= 0) {
-            this._enterDeath(); // AIMOD: use shared death path
+            this._enterDeath(attacker); // AIMOD: use shared death path; the dust blows away from the killer
             return amount;
         }
 
@@ -1058,6 +1088,9 @@ export default class Player extends Character {
     respawn(spawnPos = this.respawnPoint ?? Vector3(0, 0.2, 2.5)) {
         this.health = this.stats.maxHealth;
         if (this.controls) this.controls.drink = null; // AIGEN: no drink carries over a respawn
+        this._deathDissolve?.destroy(); // AIGEN: whole and visible again after a dissolve death
+        this._deathDissolve = null;
+        DeathDissolve.reset(this);
         this.controls?.inputBuffer?.clear(); // AIGEN
         this.stamina = this.stats.maxStamina;
         this.staminaExhausted = false;

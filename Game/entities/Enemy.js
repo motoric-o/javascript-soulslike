@@ -17,13 +17,16 @@ import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
 import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked shield-arm clips for guarding enemies
 import { registerGetUpClips } from "../combat/getUpClips.js"; // AIGEN: temporary get-up clips after a critical hit
+import { removeClipYaw } from "../combat/stunClips.js"; // AIGEN: a parried enemy no longer turns away
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
-import { hitFlash, dissolveDeath, resetDissolve } from "../vfx/ShaderPresets.js"; // AIGEN: hit flash and dissolve death presets
-import { hitSparks } from "../vfx/ParticlePresets.js"; // AIGEN: hit spark burst preset
+import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material for the dissolve
+import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
+import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
-const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18 });
+// AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
+const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18, dissolve: 1.4, dustLinger: 1.6 });
 
 export default class Enemy extends Character {
     /** AIMOD
@@ -282,8 +285,7 @@ export default class Enemy extends Character {
             severity: hitInfo.severity ?? 1.0,
         });
 
-        hitFlash(this); // AIMOD: white flash on every landed hit
-        hitSparks(game.Scene.currentScene, this.model.getPosition().clone().add(new THREE.Vector3(0, 1.2, 0))); // AIMOD: spark burst at chest height
+        this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
 
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
@@ -325,6 +327,22 @@ export default class Enemy extends Character {
         return finalDmg;
     }
 
+    /** AIGEN
+     * prompt: replace the hit flash and sparks with a blood spurt, like the souls games
+     * At the blade's hit point, or the chest when there isn't one. config.bloodColor tints it per enemy.
+     */
+    _spurtBlood(hitInfo = {}, attacker = null, scale = 1) {
+        const scene = game.Scene?.currentScene;
+        if (!scene || !this.model) return;
+        let point = hitInfo.hitPoint?.clone?.() ?? null;
+        if (!point) {
+            const chest = this.model.root?.getObjectByName?.("UpperTorso");
+            point = chest ? chest.getWorldPosition(new THREE.Vector3()) : this.model.getPosition().clone().add(new THREE.Vector3(0, 1.2, 0));
+        }
+        const dir = bloodDirection(hitInfo.hitDirection, this.model.getPosition(), attacker?.model?.getPosition?.());
+        bloodSpurt(scene, point, dir, { color: this.config.bloodColor ?? 0x7a0707, scale });
+    }
+
     onParried() {
         if (this.state === STATES.DEAD || this.isDead) return;
         if (this.behavior.canBeParried === false) return;
@@ -360,6 +378,7 @@ export default class Enemy extends Character {
             hitDirection: hitInfo.hitDirection ?? null,
             severity: hitInfo.severity ?? 1.4,
         });
+        this._spurtBlood(hitInfo, attacker, 1.8); // AIGEN: a bigger spurt on each critical beat
 
         if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 
@@ -444,7 +463,17 @@ export default class Enemy extends Character {
         const fadeStart = useClip ? DEATH.clipFadeStart : DEATH.fadeStart;
         const end = useClip ? DEATH.clipEnd : DEATH.end;
         this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false };
-        dissolveDeath(this); // AIMOD: dissolve death replaces the opacity fade
+
+        // AIMOD: white dissolve with dust blowing away from the killer (the enemy's back without one)
+        const wind = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        if (attacker?.model) {
+            const a = attacker.model.getPosition();
+            const away = new THREE.Vector3(pos.x - a.x, 0, pos.z - a.z);
+            if (away.lengthSq() > 1e-6) wind.copy(away.normalize());
+        }
+        this._death.dissolve = new DeathDissolve(this, {
+            scene: game.Scene?.currentScene, wind, start: fadeStart, duration: DEATH.dissolve, linger: DEATH.dustLinger,
+        });
     }
 
     /** AIGEN
@@ -463,19 +492,9 @@ export default class Enemy extends Character {
             this.model.setPosition(d.x, d.y + DEATH.lift * eased, d.z); // keeps the body above the ground
         }
 
-        const fadeStart = d.fadeStart ?? DEATH.fadeStart;
-        const end = d.end ?? DEATH.end;
-        if (d.time >= fadeStart) {
-            if (!d.fading) {
-                d.fading = true;
-                this._setFading(true);
-            }
-            const k = Math.min(1, (d.time - fadeStart) / Math.max(0.05, end - fadeStart));
-            for (const f of this._fadeMaterials) f.material.opacity = f.opacity * (1 - k);
-        }
-
-        if (d.time >= end) {
-            this.model.root.visible = false;
+        // AIMOD: the dissolve, dust and hiding are DeathDissolve's job; it says when it's finished
+        if (d.dissolve?.update(dt) ?? d.time >= (d.end ?? DEATH.end)) {
+            if (!d.dissolve) this.model.root.visible = false;
             this._death = null;
         }
     }
@@ -521,6 +540,7 @@ export default class Enemy extends Character {
 
         this.hurtboxRig.enabled = true;
         this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
+        this._death?.dissolve?.destroy(); // AIGEN: no stray dust after a respawn
         this._death = null; // AIMOD: cancel any death animation still playing
         this._setFading(false);
         resetDissolve(this); // AIMOD: respawned enemies become visible again after a dissolve death
@@ -609,6 +629,8 @@ export default class Enemy extends Character {
         model.setAnimations(await game.Assets.getAnimations(url));
         if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper
         registerGetUpClips(model); // AIGEN: GetUp_Back and GetUp_Front, unless the model has the real ones
+        const stunClip = config.animations?.stunned;
+        if (stunClip) removeClipYaw(model, stunClip); // AIGEN: the stun clip bends but no longer turns the body sideways
 
         const cc = new CharacterController(`${config.id}_CC`)
             .setOffset(0.02)
@@ -639,6 +661,7 @@ export default class Enemy extends Character {
             configurable: true,
         });
         scene.lockableTargets.push(model);
+        ensureCombatMaterial(enemy); // AIGEN: compile the dissolve shader while loading, not on the first death
 
         return enemy;
     }

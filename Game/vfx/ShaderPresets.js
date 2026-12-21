@@ -1,7 +1,7 @@
 /** AIGEN
  * Reusable shader VFX presets built on Engine ShaderLibrary (three-custom-shader-material):
  * - hitFlash: white flash on hit, tweened with gsap
- * - dissolveDeath / resetDissolve: noise dissolve with a glowing edge, replacing the enemy opacity fade
+ * - setDissolveProgress / resetDissolve: noise dissolve with a glowing white edge, driven by the enemy's death timeline
  * - fogGateWall: animated mist wall plane + fogMist particles for Fog Gates, with dissolve-on-victory
  * - Shader materials copy the original textures so enemies keep their look
  */
@@ -55,11 +55,16 @@ const COMBAT_FRAGMENT = `
     ${NOISE_GLSL}
     void main() {
         if (uProgress > 0.0) {
-            float n = vfxNoise3(vVfxLocalPos * uNoiseScale);
+            // AIMOD: two octaves, gently stretched, so pieces vanish at all different times. Clamping hard put
+            // the last chunk of the body on one value, so it lit up together and vanished at once.
+            float raw = vfxNoise3(vVfxLocalPos * uNoiseScale) * 0.65 + vfxNoise3(vVfxLocalPos * uNoiseScale * 2.3 + 7.1) * 0.35;
+            float n = clamp((raw - 0.1) / 0.8, 0.0, 1.0);
             if (n < uProgress) discard;
             float edge = 1.0 - smoothstep(uProgress, uProgress + uEdgeWidth, n);
-            csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, uEdgeColor, edge);
-            csm_Emissive += uEdgeColor * edge * 4.0;
+            // AIMOD: the white edge dims over the last quarter instead of flaring before the end
+            float glow = edge * (1.0 - smoothstep(0.7, 1.0, uProgress));
+            csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, uEdgeColor, glow);
+            csm_Emissive += uEdgeColor * glow * 1.2;
         }
         float f = clamp(uFlash, 0.0, 1.0);
         csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, uFlashColor, f * 0.6);
@@ -96,13 +101,12 @@ function rootOf(target) {
 }
 
 /** AIGEN
- * prompt: swap an enemy's materials once for a flash + dissolve shader material that keeps the original textures, with shared uniforms driving every mesh
+ * prompt 1: swap an enemy's materials once for a flash + dissolve shader material that keeps the original textures, with shared uniforms driving every mesh
+ * prompt 2: white dissolve edge; can run again to convert meshes attached later (weapons), skipping ones already converted
  */
-export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor = 0xff6a00, edgeWidth = 0.08 } = {}) {
+export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor = 0xf2f4f8, edgeWidth = 0.06 } = {}) {
     const holder = target?.model ? target : rootOf(target);
-    if (holder._vfxUniforms) return holder._vfxUniforms;
-
-    const shared = {
+    const shared = holder._vfxUniforms ?? {
         uFlash: { value: 0 },
         uFlashColor: { value: new THREE.Color(flashColor) },
         uProgress: { value: 0 },
@@ -110,8 +114,10 @@ export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor 
         uEdgeWidth: { value: edgeWidth },
     };
 
-    rootOf(target).traverse((child) => {
+    rootOf(target)?.traverse((child) => {
         if (!child.isMesh || !child.material) return;
+        const current = Array.isArray(child.material) ? child.material[0] : child.material;
+        if (current?.userData?.combatVfx) return;
         if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
         const size = child.geometry.boundingBox.getSize(new THREE.Vector3());
         const noiseScale = 6.0 / Math.max(size.x, size.y, size.z, 0.0001);
@@ -122,6 +128,7 @@ export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor 
             vertexShader: COMBAT_VERTEX,
             fragmentShader: COMBAT_FRAGMENT,
         })));
+        for (const m of next) m.userData.combatVfx = true;
         child.material = Array.isArray(child.material) ? next : next[0];
     });
 
@@ -141,20 +148,13 @@ export function hitFlash(target, { duration = 0.14, strength = 1.0, color } = {}
 }
 
 /** AIGEN
- * prompt: enemy dissolve death effect that replaces the opacity fade, starting where the old fade started and ending the death timer with it
+ * prompt: drive the enemy death dissolve from the game-time death timeline instead of a wall-clock gsap tween, so it never ends early
+ * 0 = whole, 1 = gone. Enemy._updateDeath() calls this every tick.
  */
-export function dissolveDeath(target, { delay, duration = 0.9, edgeColor } = {}) {
+export function setDissolveProgress(target, value) {
     const u = ensureCombatMaterial(target);
-    if (edgeColor !== undefined) u.uEdgeColor.value.set(edgeColor);
-    const death = target?._death;
-    const start = delay ?? death?.fadeStart ?? 0.7;
-    if (death) {
-        death.fadeStart = Infinity;
-        death.end = start + duration + 0.05;
-    }
     gsap.killTweensOf(u.uProgress);
-    u.uProgress.value = 0;
-    gsap.to(u.uProgress, { value: 1.0, duration, delay: start, ease: "power1.in" });
+    u.uProgress.value = THREE.MathUtils.clamp(value, 0, 1.2); // AIMOD: past 1 + edge width, every piece is gone
 }
 
 /** AIGEN

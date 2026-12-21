@@ -11,7 +11,7 @@
 | 2 | Weapon carry poses on the move (sword swings, greatsword holds) | 8 | No | DONE |
 | 3 | Gradual, punishable flask | 1 | No | DONE |
 | 4 | Input buffer | 2 | No | DONE |
-| 5 | Blood instead of hit flash; white dust death dissolve with a clean ending; parried enemies stop turning | 6, 4, + | No | TODO |
+| 5 | Blood instead of hit flash; white dust death dissolve with a clean ending; parried enemies stop turning | 6, 4, + | No | DONE |
 | 6 | Reminiscence Echoes, two ways to acquire, DS2-style HUD with HP limiter, narration update | 3 | No | TODO |
 | 7 | Fog gate push-through with i-frames, opaque wall, handoff | 5 | No | TODO |
 
@@ -238,35 +238,35 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 
 ## Phase 5: Blood and death dissolve
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Enemy.takeDamage()`, `takeCriticalHit()`, `die()`, `_beginDeath()`, `_updateDeath()`, `resetToSpawn()`, `spawn()`; `ShaderPresets.js` (combat material and dissolve); `ParticlePresets.js`; `Player.takeDamage()` unblocked branch; `HurtboxRig` `parts[].boneObj`.
 
 ### Task 5.1: Blood preset (`ParticlePresets.js`)
-- [ ] `bloodSpurt(scene, position, direction, { color = 0x7a0707, scale = 1 })`: two one-shot emitters, both `persistent: true` (world space), `blending: THREE.NormalBlending`, removed like `hitSparks()`:
+- [x] `bloodSpurt(scene, position, direction, { color = 0x7a0707, scale = 1 })`: two one-shot emitters, both `persistent: true` (world space), `blending: THREE.NormalBlending`, removed like `hitSparks()`:
   - droplets: about 22 × scale, size ~0.07, life 0.35–0.7 s, speed 2.5–5.5, spread ~0.45, gravity (0, -12, 0), dark red fading to near black.
   - mist puff: about 8 × scale, size ~0.22, life 0.15–0.3 s, speed 0.6–1.4, spread ~0.9, opacity ~0.6.
-- [ ] Direction helper: normalise `swing * 0.6 + awayFromAttacker * 0.8 + up * 0.35`.
+- [x] Direction helper: normalise `swing * 0.6 + awayFromAttacker * 0.8 + up * 0.35`.
 
 ### Task 5.2: Replace flash and sparks (`Enemy.takeDamage()`, `takeCriticalHit()`, `Player.takeDamage()`)
-- [ ] Remove the `hitFlash(this)` and `hitSparks(...)` calls. Keep the exports (teammates may use them).
-- [ ] Spurt at `hitInfo.hitPoint`; fallback the `UpperTorso` bone's world position, else position + 1.2 m. Colour `this.config.bloodColor ?? 0x7a0707` (new optional top-level enemy field).
-- [ ] Criticals: one spurt per beat with `scale: 1.8`.
-- [ ] Player: spurt only on the unblocked branch of `Player.takeDamage()`. Blocks and parries get none.
+- [x] Remove the `hitFlash(this)` and `hitSparks(...)` calls. Keep the exports (teammates may use them).
+- [x] Spurt at `hitInfo.hitPoint`; fallback the `UpperTorso` bone's world position, else position + 1.2 m. Colour `this.config.bloodColor ?? 0x7a0707` (new optional top-level enemy field).
+- [x] Criticals: one spurt per beat with `scale: 1.8`.
+- [x] Player: spurt only on the unblocked branch of `Player.takeDamage()`. Blocks and parries get none.
 - **Decision:** the player bleeds too, as in the souls games.
 
 ### Task 5.3: Dissolve driven by game time (`ShaderPresets.js`)
 - **Cause of the abrupt end:** the gsap tween uses `power1.in` (slow start, fast finish) and value noise clusters around 0.5, so most of the body vanishes in the last ~0.25 s; the tween also runs on wall time while `_updateDeath()` hides the body on game time.
-- [ ] `COMBAT_FRAGMENT`: remap noise to spread it, `n = clamp((noise - 0.2) / 0.6, 0, 1)`; edge emissive multiplier 4.0 → about 2.5.
-- [ ] `ensureCombatMaterial()`: default `edgeColor` white (`0xf2f4f8`). Convert only meshes whose material isn't converted yet (flag in `material.userData`), so it can run again after the weapon loads.
-- [ ] Replace `dissolveDeath()` with `setDissolveProgress(target, value)` (sets `uProgress`, no gsap). Keep `resetDissolve()`.
-- [ ] `Enemy.spawn()`: call `ensureCombatMaterial(enemy)` once at the end so the shader compiles during loading instead of at the first death.
+- [x] `COMBAT_FRAGMENT`: remap noise to spread it, `n = clamp((noise - 0.2) / 0.6, 0, 1)`; edge emissive multiplier 4.0 → about 2.5.
+- [x] `ensureCombatMaterial()`: default `edgeColor` white (`0xf2f4f8`). Convert only meshes whose material isn't converted yet (flag in `material.userData`), so it can run again after the weapon loads.
+- [x] Replace `dissolveDeath()` with `setDissolveProgress(target, value)` (sets `uProgress`, no gsap). Keep `resetDissolve()`.
+- [x] `Enemy.spawn()`: call `ensureCombatMaterial(enemy)` once at the end so the shader compiles during loading instead of at the first death.
 
 ### Task 5.4: Death timeline and dust (`Enemy.js`, `ParticlePresets.js`)
-- [ ] `DEATH`: add `dissolve: 1.4` and `dustLinger: 1.6`. The dissolve starts at the existing fade start (`fadeStart` / `clipFadeStart`).
-- [ ] `_beginDeath()`: call `ensureCombatMaterial(this)` (picks up the weapon and shield), create the dust emitter, store the wind direction (horizontal, away from the attacker; the enemy's back without one).
-- [ ] `_updateDeath(dt)`: during the dissolve set `setDissolveProgress(smoothstep(t))` with `t = (time - start) / dissolve`, and emit dust: about 90 particles/s, each `setPosition()` at a random hurtbox bone (`hurtboxRig.parts[i].boneObj` world position + small jitter) then `burst(1)`. At `t >= 1` hide the model; keep `_death` alive until `dustLinger` more seconds, then remove the emitter and clear `_death`. Drop the old opacity fade branch.
-- [ ] `createDeathDust(scene, windDir)` in `ParticlePresets.js`: `persistent: true`, `emitting: false`, additive, max ~220, size ~0.07, life 0.8–1.6 s, speed 0.4–1.2, `direction` = wind + up × 0.6, `gravity` = wind × 1.5 + up × 0.4, colour light grey to black.
-- [ ] `resetToSpawn()`: remove any dust emitter and reset the dissolve (already calls `resetDissolve`).
+- [x] `DEATH`: add `dissolve: 1.4` and `dustLinger: 1.6`. The dissolve starts at the existing fade start (`fadeStart` / `clipFadeStart`).
+- [x] `_beginDeath()`: call `ensureCombatMaterial(this)` (picks up the weapon and shield), create the dust emitter, store the wind direction (horizontal, away from the attacker; the enemy's back without one).
+- [x] `_updateDeath(dt)`: during the dissolve set `setDissolveProgress(smoothstep(t))` with `t = (time - start) / dissolve`, and emit dust: about 90 particles/s, each `setPosition()` at a random hurtbox bone (`hurtboxRig.parts[i].boneObj` world position + small jitter) then `burst(1)`. At `t >= 1` hide the model; keep `_death` alive until `dustLinger` more seconds, then remove the emitter and clear `_death`. Drop the old opacity fade branch.
+- [x] `createDeathDust(scene, windDir)` in `ParticlePresets.js`: `persistent: true`, `emitting: false`, additive, max ~220, size ~0.07, life 0.8–1.6 s, speed 0.4–1.2, `direction` = wind + up × 0.6, `gravity` = wind × 1.5 + up × 0.4, colour light grey to black.
+- [x] `resetToSpawn()`: remove any dust emitter and reset the dissolve (already calls `resetDissolve`).
 
 ### Task 5.5: Parried enemies turn about 45° to the player's right (added 2026-12-21)
 - **Reported:** after a successful parry, the enemy rotates roughly 45° to the player's right during the stun, so a riposte lines up badly.
@@ -425,6 +425,16 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 - **Phase 2, review fix 3 (user request):** drinking with a greatsword keeps the sword arm posed. Carry tables take a `heal` key (greatsword 1H and 2H: `"rightArm"`); `tryHeal()` then plays `Heal_Upper_NoRightArm` and the right-arm layer stays on. Added `GreatswordIdle_2H_RightArm`. Phase 3 `startDrink()` must keep this clip choice.
 - **Phase 3 (user request after review):** the flask heals 45 HP instead of 65.
 - **Phase 4, Task 4.3:** the roll press/release tracking (`rollPressedInGameplay`, the tap check and the reset of `sprintButtonDownTime` / `wasSprinting`) moved with the other presses into a new `_capturePresses()` at the top of `updateStates()`, so a roll tapped during a fall, landing or block stun is queued too. The rule for using up a press: it is consumed when it runs, or when the player was free to act and it still failed (stamina, charges, no move); during ATTACK / PARRY a `false` result keeps it queued.
+- **Phase 5, Task 5.5 (diagnosed):** measured in the dev server by calling `onParried()` on each greybox enemy. `facingYaw` and the model rotation stay still; the baked `GuardBreak` clip itself turns `HumanoidRootPart` about 30° and `UpperTorso` up to about 48°, held for about 1.5 s (the hit reaction only leans the torso, its X axis is lateral on this rig). Fix: new `Game/combat/stunClips.js` `removeClipYaw(model, clipName)`, called in `Enemy.spawn()` for `config.animations.stunned`. It rebuilds the clip per model with the twist around each hip/torso bone's up axis removed relative to the first key, keeping the bend. Measured after: within about 8° of the pre-parry facing. The player's own GuardBreak is unchanged.
+- **Phase 5, Task 5.1:** added `bloodDirection(hitDirection, victimPos, attackerPos)` next to `bloodSpurt()` so enemies and the player share it.
+- **Phase 5, Task 5.4:** the old opacity fade (`_setFading`) is no longer started on death; the method stays for `resetToSpawn()`.
+- **Phase 5, review round 1 (user feedback):**
+  - *Dust never moved:* `GameScene.addObject()` only reaches `game.dynamicObjects` when a scene is entered, so every emitter made mid-game (blood, sparks, dust) rendered but never updated. `createEmitter()` now registers such emitters, and MainLoop steps them with `stepRuntimeEmitters(dt)` (after hitstop). No Engine change.
+  - *Bright flare then cut:* the hard noise clamp put the last part of the body on one value. Now two noise octaves with a gentle stretch, the edge glow dims over the last quarter, and the dissolve runs to 1.15 so every piece is gone before the body hides.
+  - *Blood:* fast spray (6–12 m/s, gravity -26, life 0.2–0.42 s, tight spread), a small brief mist.
+  - *Blood, round 2:* about 2.5× the droplets (90 per hit, 162 on a critical) in a tighter stream sprayed back toward the attacker; the blade's swing direction tilts it a little (and leads only when there is no attacker).
+  - *Dust:* stronger (260 motes/s, bigger, wind ×3).
+  - *Player death:* new `Game/vfx/DeathDissolve.js` holds the dissolve and dust for enemies and the player. `Player._enterDeath(attacker)` starts it 1.3 s after death; MainLoop ticks `player.updateDeath(dt)`; the YOU DIED phase is 4.0 s (was 2.8) so it plays before the fade; `respawn()` restores the body.
 
 ## Clarifications
 
