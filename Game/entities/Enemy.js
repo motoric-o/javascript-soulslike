@@ -19,6 +19,7 @@ import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked
 import { registerGetUpClips } from "../combat/getUpClips.js"; // AIGEN: temporary get-up clips after a critical hit
 import { removeClipYaw } from "../combat/stunClips.js"; // AIGEN: a parried enemy no longer turns away
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
+import { getItemTemplate } from "../items/ItemFactory.js"; // AIGEN: to find directDrop items
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material for the dissolve
 import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
@@ -414,9 +415,6 @@ export default class Enemy extends Character {
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
         if (attacker) {
-            if (this.config.isBoss && typeof attacker.releaseSoul === "function") {
-                attacker.releaseSoul(this.config.soulsReward ?? 1);
-            }
             if (typeof attacker.addMemories === "function") {
                 attacker.addMemories(this.config.memoriesReward ?? 150);
             }
@@ -425,7 +423,11 @@ export default class Enemy extends Character {
                 const rolled = this.config.drops
                     .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
                     .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
-                this._lootOrb = LootOrb.spawn(game.Scene?.currentScene, this.model.getPosition(), rolled, this) ?? null;
+                // AIGEN: directDrop items (Geron's echo) go straight into the inventory; bosses list them in drops
+                const direct = rolled.filter((drop) => getItemTemplate(drop.itemId)?.directDrop);
+                const onGround = rolled.filter((drop) => !direct.includes(drop));
+                if (direct.length) LootOrb.grant(attacker, direct);
+                this._lootOrb = LootOrb.spawn(game.Scene?.currentScene, this.model.getPosition(), onGround, this) ?? null;
             }
         }
     }

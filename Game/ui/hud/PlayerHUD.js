@@ -1,4 +1,6 @@
 /** AIGEN
+ * prompt 2: DS2-style top left: a rhombus crest with the released-echo count, and a dark limiter covering the
+ *           max HP lost to released echoes (the bar keeps its length), its edge marked by a slit of light
  * prompt: create Dark Souls 1-inspired PlayerHUD (Released Souls crest, Health/Stamina bars with delayed trails, and Bottom-Left 3-slot quick preview)
  */
 import * as THREE from "three";
@@ -40,17 +42,26 @@ export default class PlayerHUD {
 
         this.rootEl.setHTML(`
             <div class="ds-hud-top-left">
-                <div class="ds-souls-crest" data-ref="soulsCrest">
+                <div class="ds-medallion" data-ref="soulsCrest">
                     <span class="ds-souls-count" data-ref="soulsCount">0</span>
                 </div>
                 <div class="ds-bars">
-                    <div class="ds-bar-track" data-ref="hpTrack">
-                        <div class="ds-bar-trail" data-ref="hpTrail" style="width: 100%"></div>
-                        <div class="ds-bar-fill ds-hp-fill" data-ref="hpFill" style="width: 100%"></div>
+                    <div class="ds-bar-track ds-hp-track" data-ref="hpTrack">
+                        <div class="ds-bar-area">
+                            <div class="ds-bar-inner">
+                                <div class="ds-bar-trail" data-ref="hpTrail" style="width: 100%"></div>
+                                <div class="ds-bar-fill ds-hp-fill" data-ref="hpFill" style="width: 100%"></div>
+                            </div>
+                            <div class="ds-hp-limiter" data-ref="hpLimiter" style="width: 0%"></div>
+                        </div>
                     </div>
                     <div class="ds-bar-track ds-stamina-track" data-ref="staminaTrack">
-                        <div class="ds-bar-trail" data-ref="staminaTrail" style="width: 100%"></div>
-                        <div class="ds-bar-fill ds-stamina-fill" data-ref="staminaFill" style="width: 100%"></div>
+                        <div class="ds-bar-area">
+                            <div class="ds-bar-inner">
+                                <div class="ds-bar-trail" data-ref="staminaTrail" style="width: 100%"></div>
+                                <div class="ds-bar-fill ds-stamina-fill" data-ref="staminaFill" style="width: 100%"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -98,6 +109,7 @@ export default class PlayerHUD {
             hpTrack: el.querySelector('[data-ref="hpTrack"]'),
             hpTrail: el.querySelector('[data-ref="hpTrail"]'),
             hpFill: el.querySelector('[data-ref="hpFill"]'),
+            hpLimiter: el.querySelector('[data-ref="hpLimiter"]'), // AIGEN
             staminaTrack: el.querySelector('[data-ref="staminaTrack"]'),
             staminaTrail: el.querySelector('[data-ref="staminaTrail"]'),
             staminaFill: el.querySelector('[data-ref="staminaFill"]'),
@@ -128,7 +140,7 @@ export default class PlayerHUD {
 
         game.Event?.on("inventory:equipmentChanged", this._onGearOrInvChanged);
         game.Event?.on("inventory:changed", this._onGearOrInvChanged);
-        game.Event?.on("player:soulsChanged", this._onSoulsChanged);
+        game.Event?.on("player:echoesChanged", this._onSoulsChanged); // AIMOD: released echoes replace souls
         game.Event?.on("player:memoriesChanged", this._onMemoriesChanged);
 
         this.refreshQuickSlots();
@@ -160,14 +172,23 @@ export default class PlayerHUD {
 
         const maxHp = Math.max(1, this.player.stats?.maxHealth ?? 100);
         const maxStam = Math.max(1, this.player.stats?.maxStamina ?? 100);
+        // AIGEN: the bar is sized and filled against the levelled max HP; released echoes are covered by the limiter
+        const baseHp = Math.max(maxHp, this.player.stats?.baseMaxHealth ?? maxHp);
 
         // Scale bar widths gently with maxHealth / maxStamina (100 -> 260px, 200 -> 420px)
-        const hpWidthPx = Math.min(480, Math.round(180 + maxHp * 0.9));
-        const stamWidthPx = Math.min(440, Math.round(140 + maxStam * 0.9));
+        // AIMOD: + 30 px for the part tucked behind the crest
+        const hpWidthPx = Math.min(510, Math.round(210 + baseHp * 0.9));
+        const stamWidthPx = Math.min(470, Math.round(170 + maxStam * 0.9));
+        // (the fill starts 12 px in, about 25 px before the crest's right point)
         this.refs.hpTrack.style.width = `${hpWidthPx}px`;
         this.refs.staminaTrack.style.width = `${stamWidthPx}px`;
+        const limiter = `${((1 - maxHp / baseHp) * 100).toFixed(2)}%`;
+        if (limiter !== this._lastLimiter) {
+            this.refs.hpLimiter.style.width = limiter;
+            this._lastLimiter = limiter;
+        }
 
-        this.hpPct = Math.max(0, Math.min(100, (this.player.health / maxHp) * 100));
+        this.hpPct = Math.max(0, Math.min(100, (this.player.health / baseHp) * 100)); // AIMOD: against base
         this.staminaPct = Math.max(0, Math.min(100, (this.player.stamina / maxStam) * 100));
 
         if (this.hpTrailPct < this.hpPct) {
@@ -210,7 +231,7 @@ export default class PlayerHUD {
             this._lastExhausted = exhausted;
         }
 
-        const souls = this.player.releasedSouls ?? 0;
+        const souls = this.player.releasedEchoes?.length ?? 0; // AIMOD: released Reminiscence Echoes
         if (souls !== this._lastSouls) {
             this.refs.soulsCount.textContent = String(souls);
             this._lastSouls = souls;
@@ -335,7 +356,8 @@ export default class PlayerHUD {
     destroy() {
         game?.Event?.off("inventory:equipmentChanged", this._onGearOrInvChanged);
         game?.Event?.off("inventory:changed", this._onGearOrInvChanged);
-        game?.Event?.off("player:soulsChanged", this._onSoulsChanged);
+        game?.Event?.off("player:echoesChanged", this._onSoulsChanged); // AIMOD
+        game?.Event?.off("player:memoriesChanged", this._onMemoriesChanged); // AIGEN: was never removed
         game?.UIManager?.removeElement(this.rootEl);
     }
 }

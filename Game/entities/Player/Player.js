@@ -21,6 +21,7 @@ import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up cos
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
 import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
+import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -52,7 +53,9 @@ export default class Player extends Character {
         /** AIGEN
          * prompt: add releasedSouls counter, starter inventory, and equipment slots for HUD and DS1 menus
          */
-        this.releasedSouls = 0;
+        // AIMOD: Reminiscence Echoes replace the released-souls counter; ids of each echo consumed or released
+        this.releasedEchoes = [];
+        this.consumedEchoes = [];
         this.memories = 250;
         this.isTwoHanding = false;
         this.inventory = new Inventory(this);
@@ -64,7 +67,6 @@ export default class Player extends Character {
         this.inventory.addItem("tower_shield", 1);
         this.inventory.addItem("eucalyptus_flask", 5);
         this.inventory.addItem("memory_shard", 3);
-        this.inventory.addItem("ashen_emblem", 1);
 
         this.inventory.equip("rightHand", "iron_shortsword");
         this.inventory.equip("leftHand", "kite_shield_parry"); // AIMOD
@@ -77,12 +79,40 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: add soul release and delegate combat stats to Inventory
+     * prompt: consuming a Reminiscence Echo gives 2,000 memories and leaves max HP alone
      */
-    releaseSoul(count = 1) {
-        this.releasedSouls += count;
-        game?.Event?.fire("player:soulsChanged", this.releasedSouls);
-        return this.releasedSouls;
+    consumeEcho(item) {
+        if (!item || !this.inventory.getEntry(item.id)) return false;
+        this.consumedEchoes.push(item.id);
+        this.inventory.removeItem(item.id, 1);
+        this.addMemories(item.consumeMemories ?? 2000);
+        game?.Event?.fire("player:echoesChanged", { consumed: this.consumedEchoes.length, released: this.releasedEchoes.length });
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: releasing a Reminiscence Echo raises the HUD counter and lowers max HP for good
+     */
+    releaseEcho(item) {
+        if (!item || !this.inventory.getEntry(item.id)) return false;
+        this.releasedEchoes.push(item.id);
+        this.inventory.removeItem(item.id, 1);
+        this.applyLevels(this.stats.levels); // recomputes max HP with the new cost
+        game?.Event?.fire("player:echoesChanged", { consumed: this.consumedEchoes.length, released: this.releasedEchoes.length });
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: max HP is the levelled value minus the share lost to released echoes (never below 40%)
+     * baseMaxHealth keeps the levelled value for the HUD limiter. releasedEchoes is read with ?? because
+     * the Character constructor calls this before the field exists.
+     */
+    getCalculatedStats(levels) {
+        const stats = super.getCalculatedStats(levels);
+        const lost = (this.releasedEchoes ?? []).reduce((sum, id) => sum + (ECHO_RELEASE_COSTS[id] ?? 0), 0);
+        stats.baseMaxHealth = stats.maxHealth;
+        stats.maxHealth = Math.round(stats.maxHealth * Math.max(0.4, 1 - lost));
+        return stats;
     }
 
     addMemories(amount = 0) {
@@ -117,10 +147,11 @@ export default class Player extends Character {
      */
     applyLevels(levels) {
         const next = { ...this.stats.levels, ...levels };
-        const { maxHealth, maxStamina } = this.getCalculatedStats(next);
+        const { maxHealth, maxStamina, baseMaxHealth } = this.getCalculatedStats(next);
         const addedStamina = Math.max(0, maxStamina - this.stats.maxStamina);
         this.stats.levels = next;
         this.stats.maxHealth = maxHealth;
+        this.stats.baseMaxHealth = baseMaxHealth; // AIGEN: for the HUD's HP limiter
         this.stats.maxStamina = maxStamina;
         this.health = Math.min(maxHealth, this.health); // AIMOD: a higher max HP does not heal
         this.stamina = Math.min(maxStamina, this.stamina + addedStamina);

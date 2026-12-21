@@ -12,7 +12,7 @@
 | 3 | Gradual, punishable flask | 1 | No | DONE |
 | 4 | Input buffer | 2 | No | DONE |
 | 5 | Blood instead of hit flash; white dust death dissolve with a clean ending; parried enemies stop turning | 6, 4, + | No | DONE |
-| 6 | Reminiscence Echoes, two ways to acquire, DS2-style HUD with HP limiter, narration update | 3 | No | TODO |
+| 6 | Reminiscence Echoes, two ways to acquire, DS2-style HUD with HP limiter, narration update | 3 | No | DONE |
 | 7 | Fog gate push-through with i-frames, opaque wall, handoff | 5 | No | TODO |
 
 ---
@@ -289,13 +289,13 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
 
 ## Phase 6: Reminiscence Echoes and DS2-style HUD
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Player.js` (`releaseSoul`, `applyLevels`, `respawn`), `Character.getCalculatedStats()`, `Enemy.die()`, `LootOrb.js`, `Inventory.js`, `InventoryPanel.js`, `ConfirmPrompt.js`, `PlayerHUD.js`, `ui.css` (top-left HUD, ~9–120), `StatusPanel.js`, `LevelUpUI.js` (~164–186), `TargetDummy.js` (~113–122), `MainLoop.js` (snapshot ~92–98, restore ~194–201, greybox spawns ~297–326), `.agents/docs/narration.md` "Reminiscence Echoes".
 
 ### Task 6.1: Echo items
-- [ ] New class `Game/items/ReminiscenceEcho.js` (extends `Item`): fields `releaseCost` (share of base max HP), `consumeMemories` (2000), `directDrop` (bool). `isEquipable()` false, `canUse()` true, `stackable` true, `maxStack` 1, category `"key"`.
-- [ ] `getUseActions(owner)` returns two actions, each with a confirm message: **Consume** ("Consume the echo? You gain 2,000 memories.") calls `owner.consumeEcho(this)`; **Release** ("Release the echo? Your maximum HP falls by N% for good.") calls `owner.releaseEcho(this)`.
-- [ ] New data file `Game/data/items/echoes/reminiscence_echoes.js` with five factories, registered in `data/items/index.js`:
+- [x] New class `Game/items/ReminiscenceEcho.js` (extends `Item`): fields `releaseCost` (share of base max HP), `consumeMemories` (2000), `directDrop` (bool). `isEquipable()` false, `canUse()` true, `stackable` true, `maxStack` 1, category `"key"`.
+- [x] `getUseActions(owner)` returns two actions, each with a confirm message: **Consume** ("Consume the echo? You gain 2,000 memories.") calls `owner.consumeEcho(this)`; **Release** ("Release the echo? Your maximum HP falls by N% for good.") calls `owner.releaseEcho(this)`.
+- [x] New data file `Game/data/items/echoes/reminiscence_echoes.js` with five factories, registered in `data/items/index.js`:
 
 | id | name | releaseCost | directDrop |
 | :--- | :--- | :--- | :--- |
@@ -308,39 +308,39 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
   One-sentence descriptions from the narration. Export `ECHO_RELEASE_COSTS` (id → cost) for `Player`.
 
 ### Task 6.2: Player state (`Player.js`)
-- [ ] Replace `releasedSouls` / `releaseSoul()` with `releasedEchoes = []` and `consumedEchoes = []` (item ids).
-- [ ] `consumeEcho(item)`: `addMemories(item.consumeMemories)`, push the id, `inventory.removeItem(id, 1)`, fire `player:echoesChanged`.
-- [ ] `releaseEcho(item)`: push the id, remove the item, `applyLevels(this.stats.levels)` to recompute max HP, fire `player:echoesChanged`.
-- [ ] Override `getCalculatedStats(levels)`: from `super`, `baseMaxHealth = maxHealth`, then `maxHealth = round(base × max(0.4, 1 - sum of ECHO_RELEASE_COSTS for releasedEchoes))`. Use `this.releasedEchoes ?? []` (the `Character` constructor calls it before the field exists). `applyLevels()` also stores `stats.baseMaxHealth` and already clamps current HP. `LevelUpUI` then shows effective values with no change.
+- [x] Replace `releasedSouls` / `releaseSoul()` with `releasedEchoes = []` and `consumedEchoes = []` (item ids).
+- [x] `consumeEcho(item)`: `addMemories(item.consumeMemories)`, push the id, `inventory.removeItem(id, 1)`, fire `player:echoesChanged`.
+- [x] `releaseEcho(item)`: push the id, remove the item, `applyLevels(this.stats.levels)` to recompute max HP, fire `player:echoesChanged`.
+- [x] Override `getCalculatedStats(levels)`: from `super`, `baseMaxHealth = maxHealth`, then `maxHealth = round(base × max(0.4, 1 - sum of ECHO_RELEASE_COSTS for releasedEchoes))`. Use `this.releasedEchoes ?? []` (the `Character` constructor calls it before the field exists). `applyLevels()` also stores `stats.baseMaxHealth` and already clamps current HP. `LevelUpUI` then shows effective values with no change.
 
 ### Task 6.3: Two acquire modes
-- [ ] `LootOrb`: extract `static grant(player, drops)` from `pickUp()` (add to inventory, fire `loot:acquired` for gained qty); `pickUp()` uses it. Optional constructor options `{ color, pickupId, onPickedUp }` (orb tint; echoes use pale blue `0x9ec5fe`).
-- [ ] `Enemy.die()`: split the rolled drops; items whose template has `directDrop` go through `LootOrb.grant(attacker, ...)` at once, the rest into the orb as today. Remove the `isBoss → releaseSoul` call (bosses will list `reminiscence_geron` in `drops`).
-- [ ] New `Game/scripts/core/WorldPickups.js`: module-level `Set` of collected ids; `spawnWorldPickup(scene, { id, position, drops, color })` skips collected ids and marks the id when picked up; `getCollectedPickups()` / `setCollectedPickups()` for the later save system. This is what teammates call to place the four scattered echoes.
-- [ ] `TargetDummy`: remove the `releaseSoul(1)` call (it would now be free HP loss in the world).
+- [x] `LootOrb`: extract `static grant(player, drops)` from `pickUp()` (add to inventory, fire `loot:acquired` for gained qty); `pickUp()` uses it. Optional constructor options `{ color, pickupId, onPickedUp }` (orb tint; echoes use pale blue `0x9ec5fe`).
+- [x] `Enemy.die()`: split the rolled drops; items whose template has `directDrop` go through `LootOrb.grant(attacker, ...)` at once, the rest into the orb as today. Remove the `isBoss → releaseSoul` call (bosses will list `reminiscence_geron` in `drops`).
+- [x] New `Game/scripts/core/WorldPickups.js`: module-level `Set` of collected ids; `spawnWorldPickup(scene, { id, position, drops, color })` skips collected ids and marks the id when picked up; `getCollectedPickups()` / `setCollectedPickups()` for the later save system. This is what teammates call to place the four scattered echoes.
+- [x] `TargetDummy`: remove the `releaseSoul(1)` call (it would now be free HP loss in the world).
 
 ### Task 6.4: Inventory choice (`InventoryPanel.openActionModal()`)
-- [ ] When the item has `getUseActions()`, list those actions instead of "Use". Running one opens `showConfirm()` inside the modal using `this.modalNav`; on Yes run it, close the modal and re-render; on Cancel go back to the modal.
+- [x] When the item has `getUseActions()`, list those actions instead of "Use". Running one opens `showConfirm()` inside the modal using `this.modalNav`; on Yes run it, close the modal and re-render; on Cancel go back to the modal.
 
 ### Task 6.5: Persistence and status (`MainLoop.js`, `StatusPanel.js`)
-- [ ] Snapshot `releasedEchoes` and `consumedEchoes` (copies) instead of `releasedSouls`; restore them **before** `applyLevels()` so max HP is right on arrival.
-- [ ] Status panel: "Echoes Released" with the count; HP row shows `health / maxHealth`.
+- [x] Snapshot `releasedEchoes` and `consumedEchoes` (copies) instead of `releasedSouls`; restore them **before** `applyLevels()` so max HP is right on arrival.
+- [x] Status panel: "Echoes Released" with the count; HP row shows `health / maxHealth`.
 
 ### Task 6.6: DS2-style HUD (`PlayerHUD.js`, `ui.css`)
-- [ ] Layout like the user's reference: a round ornamental medallion on the left (about 62 px, dark centre, pewter double ring, four small thorn points) with the released-echo count in the centre; the HP bar (red, ~12 px) and stamina bar (green, ~8 px) start behind the medallion's right edge, each in a thin dark-metal frame with a pewter end cap on the right.
-- [ ] Wrap trail and fill in an inner element with `overflow: hidden`; the track itself allows overflow so the limiter clasp can stick out.
-- [ ] Track width, fill % and trail % use `stats.baseMaxHealth ?? stats.maxHealth`. The limiter (new `data-ref="hpLimiter"`) sits at the right end with width `(1 - maxHealth / baseMaxHealth) × 100%`: dark iron with faint diagonal hatching, and a pewter clasp on its left edge taller than the bar. Width transition about 0.6 s.
-- [ ] Listen for `player:echoesChanged` (pulse the medallion), unsubscribe in `destroy()` (the old `player:memoriesChanged` listener is also never removed there; fix it at the same time).
-- [ ] Keep the bottom-left diamond, memories box and lock reticle unchanged.
+- [x] Layout like the user's reference: a round ornamental medallion on the left (about 62 px, dark centre, pewter double ring, four small thorn points) with the released-echo count in the centre; the HP bar (red, ~12 px) and stamina bar (green, ~8 px) start behind the medallion's right edge, each in a thin dark-metal frame with a pewter end cap on the right.
+- [x] Wrap trail and fill in an inner element with `overflow: hidden`; the track itself allows overflow so the limiter clasp can stick out.
+- [x] Track width, fill % and trail % use `stats.baseMaxHealth ?? stats.maxHealth`. The limiter (new `data-ref="hpLimiter"`) sits at the right end with width `(1 - maxHealth / baseMaxHealth) × 100%`: dark iron with faint diagonal hatching, and a pewter clasp on its left edge taller than the bar. Width transition about 0.6 s.
+- [x] Listen for `player:echoesChanged` (pulse the medallion), unsubscribe in `destroy()` (the old `player:memoriesChanged` listener is also never removed there; fix it at the same time).
+- [x] Keep the bottom-left diamond, memories box and lock reticle unchanged.
 
 ### Task 6.7: Greybox test sources (`MainLoop.js`, greybox branch)
-- [ ] Spawn `reminiscence_departed` with `spawnWorldPickup()` at `(8, 0.2, 10)`.
-- [ ] Spawn the greatsword elite with a new config object `{ ...ENEMY_CONFIGS.elite_greatsword, drops: [...its drops, { itemId: "reminiscence_geron" }] }` (never edit the shared one).
+- [x] Spawn `reminiscence_departed` with `spawnWorldPickup()` at `(8, 0.2, 10)`.
+- [x] Spawn the greatsword elite with a new config object `{ ...ENEMY_CONFIGS.elite_greatsword, drops: [...its drops, { itemId: "reminiscence_geron" }] }` (never edit the shared one).
 
 ### Task 6.8: Narration (`.agents/docs/narration.md`)
-- [ ] "Reminiscence Echoes" section: five echoes, four scattered at -5% max HP each and Geron's at -20% (-40% total, 60% left); Consume grants 2,000 Memories; the choice is made from the inventory.
-- [ ] Placements table: add a fifth row for the new scattered echo with name and location marked "to be decided"; fix "4 Total".
-- [ ] Ending I and II conditions: "all 5" and "-40%". Fix the ordinal wording ("first", "second", "fourth and final") at about lines 119, 137, 174, 267 to fit five.
+- [x] "Reminiscence Echoes" section: five echoes, four scattered at -5% max HP each and Geron's at -20% (-40% total, 60% left); Consume grants 2,000 Memories; the choice is made from the inventory.
+- [x] Placements table: add a fifth row for the new scattered echo with name and location marked "to be decided"; fix "4 Total".
+- [x] Ending I and II conditions: "all 5" and "-40%". Fix the ordinal wording ("first", "second", "fourth and final") at about lines 119, 137, 174, 267 to fit five.
 
 ### Checks
 1. `npx vite build` passes.
@@ -436,6 +436,13 @@ None. If a task seems to need one, stop and ask (CLAUDE.md "Engine permission").
   - *Dust:* stronger (260 motes/s, bigger, wind ×3).
   - *Player death:* new `Game/vfx/DeathDissolve.js` holds the dissolve and dust for enemies and the player. `Player._enterDeath(attacker)` starts it 1.3 s after death; MainLoop ticks `player.updateDeath(dt)`; the YOU DIED phase is 4.0 s (was 2.8) so it plays before the fade; `respawn()` restores the body.
 
+- **Phase 6, Task 6.1:** the five echoes live in one file and are spread into `ITEM_FACTORIES` as `ECHO_FACTORIES`; `ReminiscenceEcho.getUseActions()` returns `{ label, confirm, run }`. Short labels EDP/EAB/EUF/ECH/GER.
+- **Phase 6, Task 6.3:** `LootOrb.grant()` is a static; `spawnWorldPickup()` takes no `pickupId` in the orb itself, it passes an `onPickedUp` callback that records the id.
+- **Phase 6, Task 6.4:** the confirm sits inside the item modal (`.ds-modal--confirm` gives it room); Cancel restores the modal's buttons.
+- **Phase 6, Task 6.6:** the HP and stamina bars are 14 px wider, the part hidden behind the medallion; widths still scale from the old formula.
+- **Phase 6, Task 6.8:** the fourth scattered echo (`reminiscence_fourth`) is a placeholder in the code and "To be decided" in the narration; the Sealed Wing echo's text no longer calls itself "fourth and final".
+- **Phase 6, review round 1 (user):** the release confirm is only "Release the echo?" and the item details no longer show the HP cost; the crest is a rhombus like the quick slots with iron studs on its points; the bar end caps and limiter clasp are dark iron rhombus finials (original design, no white); the Status panel shows only max HP and max stamina. Side fixes: `ConsumableItem` defaults to category `"consumable"` so the flask is listed under Consumables; the Ashen Emblem placeholder is no longer registered or given to the player.
+- **Phase 6, review round 2 (user):** the ornaments are removed and the HUD is back to clean black, gray and white: the rhombus crest uses the quick slots' frame, the bars have plain gray borders, and the limiter is a plain dark block whose edge (the current max HP) is a thin glowing white slit.
 ## Clarifications
 
 (See "Clarifications (from the user, 2026-12-21)" above; add new answers here.)

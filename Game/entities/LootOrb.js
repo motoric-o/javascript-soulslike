@@ -14,10 +14,15 @@ const PICKUP_RADIUS = 1.8;
 const HOVER_HEIGHT = 0.55;
 
 export default class LootOrb {
-    /** @param drops array of { itemId, qty } already rolled */
-    constructor(scene, position, drops, owner = null) {
+    /** AIMOD
+     * prompt: echoes placed in the world use a tinted orb and report when they're picked up
+     * @param drops array of { itemId, qty } already rolled
+     * @param options { color, onPickedUp(player) }
+     */
+    constructor(scene, position, drops, owner = null, { color = 0xffffff, onPickedUp = null } = {}) {
         this.scene = scene;
         this.owner = owner;
+        this.onPickedUp = onPickedUp;
         this.position = position.clone();
         this.drops = drops.map((d) => ({
             itemId: d.itemId,
@@ -31,9 +36,9 @@ export default class LootOrb {
         this.group = new THREE.Group();
         this.group.position.copy(this.position);
 
-        this._coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        this._coreMat = new THREE.MeshBasicMaterial({ color }); // AIMOD: tint
         this._haloMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
+            color,
             transparent: true,
             opacity: 0.28,
             blending: THREE.AdditiveBlending,
@@ -50,9 +55,27 @@ export default class LootOrb {
         scene.lootOrbs.push(this);
     }
 
-    static spawn(scene, position, drops, owner = null) {
+    static spawn(scene, position, drops, owner = null, options = {}) {
         if (!scene?.root || !drops?.length) return null;
-        return new LootOrb(scene, position, drops, owner);
+        return new LootOrb(scene, position, drops, owner, options); // AIMOD: options
+    }
+
+    /** AIGEN
+     * prompt: give items straight to the player (directDrop loot such as Geron's echo), with the same popup as an orb
+     */
+    static grant(player, drops) {
+        for (const drop of drops ?? []) {
+            const before = player.inventory.getQuantity(drop.itemId);
+            player.inventory.addItem(drop.itemId, drop.qty ?? 1);
+            const gained = player.inventory.getQuantity(drop.itemId) - before;
+            if (gained > 0) {
+                game.Event?.fire("loot:acquired", {
+                    itemId: drop.itemId,
+                    name: player.inventory.getItem(drop.itemId)?.name ?? drop.name ?? drop.itemId,
+                    qty: gained,
+                });
+            }
+        }
     }
 
     /** Closest orb within pick-up range of the player, or null. */
@@ -126,18 +149,8 @@ export default class LootOrb {
     }
 
     pickUp(player) {
-        for (const drop of this.drops) {
-            const before = player.inventory.getQuantity(drop.itemId);
-            player.inventory.addItem(drop.itemId, drop.qty);
-            const gained = player.inventory.getQuantity(drop.itemId) - before;
-            if (gained > 0) {
-                game.Event?.fire("loot:acquired", {
-                    itemId: drop.itemId,
-                    name: player.inventory.getItem(drop.itemId)?.name ?? drop.name,
-                    qty: gained,
-                });
-            }
-        }
+        LootOrb.grant(player, this.drops); // AIMOD: shared with directDrop loot
+        this.onPickedUp?.(player); // AIGEN: world pickups remember they were taken
         this.remove();
     }
 

@@ -3,6 +3,7 @@
  */
 import { game, INPUT_CONTEXTS } from "../../scripts/Game.js";
 import MenuNavigator from "./MenuNavigator.js";
+import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN: echo choices ask first
 
 const CATEGORIES = [
     { id: "all", label: "All" },
@@ -101,7 +102,19 @@ export default class InventoryPanel {
         backdrop.className = "ds-modal-backdrop";
 
         const actions = [];
-        if (item.canUse(this.player)) {
+        /** AIGEN
+         * prompt: a Reminiscence Echo offers Consume and Release from the inventory, each behind a Yes/Cancel confirm
+         * Items with getUseActions() list those instead of "Use". Cancel returns to this modal.
+         */
+        const choices = item.canUse(this.player) ? item.getUseActions?.(this.player) : null;
+        if (choices?.length) {
+            for (const choice of choices) {
+                actions.push({
+                    label: choice.label,
+                    run: () => this._confirmChoice(choice),
+                });
+            }
+        } else if (item.canUse(this.player)) { // AIMOD: plain "Use" only when there are no choices
             actions.push({
                 label: "Use",
                 run: () => {
@@ -144,6 +157,22 @@ export default class InventoryPanel {
         this.modalEl = backdrop;
         this.modalNav = new MenuNavigator({ cols: navItems.length, onBack: () => this.closeModal() });
         this.modalNav.setItems(navItems, 0);
+        this._modalItems = navItems; // AIGEN: restored when a confirm is cancelled
+    }
+
+    // AIGEN: ask before running an echo choice; Yes runs it and closes the modal, Cancel goes back to the choices
+    _confirmChoice(choice) {
+        const panel = this.modalEl?.querySelector(".ds-modal");
+        if (!panel || !this.modalNav) return;
+        panel.classList.add("ds-modal--confirm");
+        showConfirm(panel, this.modalNav, choice.confirm, () => {
+            choice.run();
+            this.closeModal();
+            this.render();
+        }, () => {
+            panel.classList.remove("ds-modal--confirm");
+            this.modalNav?.setItems(this._modalItems, 0);
+        });
     }
 
     closeModal() {

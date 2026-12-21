@@ -6,7 +6,7 @@ import { BONE_ALIASES } from "../../Engine/Util/AnimationBuilder.js";
 
 export default class ConsumableItem extends Item {
     constructor(data = {}) {
-        super(data);
+        super({ category: "consumable", ...data }); // AIMOD: listed under Consumables in the inventory
         this.slot = data.slot ?? "consumable";
         this.healAmount = data.healAmount ?? 0;
         // AIGEN: the drink heals gradually between these clip times, see PlayerControls._updateDrink()

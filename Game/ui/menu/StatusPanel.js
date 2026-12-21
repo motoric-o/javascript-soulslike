@@ -25,10 +25,12 @@ export default class StatusPanel {
                 <div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Name</span><span class="ds-stat-val">${p.name}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Level</span><span class="ds-stat-val">${totalLevel}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Souls Released</span><span class="ds-stat-val">${p.releasedSouls ?? 0}</span></div>
+                    <!-- AIMOD: released Reminiscence Echoes replace released souls -->
+                    <div class="ds-stat-row"><span class="ds-stat-label">Echoes Released</span><span class="ds-stat-val">${p.releasedEchoes?.length ?? 0}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Memories</span><span class="ds-stat-val">${p.memories ?? 0}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">HP</span><span class="ds-stat-val">${Math.ceil(p.health)} / ${p.stats.maxHealth}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Stamina</span><span class="ds-stat-val">${Math.ceil(p.stamina)} / ${p.stats.maxStamina}</span></div>
+                    <!-- AIMOD: max values only; the HUD already shows current HP and stamina -->
+                    <div class="ds-stat-row"><span class="ds-stat-label">HP</span><span class="ds-stat-val">${p.stats.maxHealth}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Stamina</span><span class="ds-stat-val">${p.stats.maxStamina}</span></div>
                 </div>
                 <div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Vigor</span><span class="ds-stat-val">${lv.vigor ?? 10}</span></div>

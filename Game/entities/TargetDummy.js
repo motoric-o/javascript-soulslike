@@ -115,10 +115,7 @@ export async function createTargetDummy(scene, position = new THREE.Vector3(0, 0
             dummy._respawnTimer = 2.5;
             dummy.hurtboxRig.enabled = false;
             dummy.collider?.setEnabled?.(false); // AIMOD: dead dummy must not block movement
-            root.visible = false;
-            if (attacker && typeof attacker.releaseSoul === "function") {
-                attacker.releaseSoul(1);
-            }
+            root.visible = false; // AIMOD: no longer releases a soul; released echoes now cost max HP
         }
     };
 

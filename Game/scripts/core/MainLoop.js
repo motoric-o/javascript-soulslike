@@ -32,6 +32,7 @@ import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
+import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 
 export let player = null;
@@ -93,7 +94,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const prevSnapshot = player ? {
         inventory: player.inventory?.toJSON?.() ?? null,
         levels: { ...player.stats.levels }, // AIGEN: keep levels across fast travel
-        releasedSouls: player.releasedSouls ?? 0,
+        releasedEchoes: [...(player.releasedEchoes ?? [])], // AIMOD: Reminiscence Echoes replace released souls
+        consumedEchoes: [...(player.consumedEchoes ?? [])],
         memories: player.memories ?? 250,
         isTwoHanding: Boolean(player.isTwoHanding),
     } : null;
@@ -194,7 +196,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     scene.updateShadowTarget?.(spawnPos); // AIGEN: correct shadow area on the very first frame
     if (prevSnapshot) {
         if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
-        player.releasedSouls = prevSnapshot.releasedSouls;
+        // AIMOD: echo lists go back before applyLevels() so max HP includes the released ones
+        player.releasedEchoes = [...prevSnapshot.releasedEchoes];
+        player.consumedEchoes = [...prevSnapshot.consumedEchoes];
         player.memories = prevSnapshot.memories;
         player.applyLevels(prevSnapshot.levels); // AIGEN
         player.health = player.stats.maxHealth; // AIGEN: fast travel still arrives at full HP
@@ -307,7 +311,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const remnantKnight = await Enemy.spawn(scene, Vector3(24, 0.2, -12), remnantKnightConfig, { yaw: 0 });
         enemyCoordinator.register(remnantKnight);
         // AIGEN: greatsword elite for testing, alone (no pack) on the far left
-        const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), ENEMY_CONFIGS.elite_greatsword, { yaw: Math.PI }); // AIMOD: back to the player's spawn so a backstab can be tested
+        // AIMOD: drops Geron's echo for testing directDrop loot; a copy, so the shared config is never changed
+        const geronTestConfig = {
+            ...ENEMY_CONFIGS.elite_greatsword,
+            drops: [...(ENEMY_CONFIGS.elite_greatsword.drops ?? []), { itemId: "reminiscence_geron" }],
+        };
+        const greatswordElite = await Enemy.spawn(scene, Vector3(-12, 0.2, -12), geronTestConfig, { yaw: Math.PI }); // AIMOD: back to the player's spawn so a backstab can be tested
         enemyCoordinator.register(greatswordElite);
         // AIGEN: shield elite for testing, alone (no pack) on the far right
         const shieldElite = await Enemy.spawn(scene, Vector3(12, 0.2, -12), ENEMY_CONFIGS.elite_shield);
@@ -324,6 +333,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          */
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
+        // AIGEN: a scattered echo on the ground for testing; once picked up it doesn't come back
+        spawnWorldPickup(scene, { id: "GREYBOX_ECHO_TEST", position: [8, 0.2, 10], drops: [{ itemId: "reminiscence_departed" }] });
     }
 
     // AIGEN: bring back unrecovered memories and track where the player last stood safely
