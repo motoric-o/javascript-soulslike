@@ -33,14 +33,7 @@ export const AI_STATES = Object.freeze({
 export default class EnemyAI {
     constructor(enemy, config) {
         this.enemy = enemy;
-        this.config = config;
-        this.aiCfg = config.ai ?? {};
-        this.behavior = config.behavior ?? {};
-        this.anims = config.animations ?? { idle: "Idle", walk: "Walk", jog: "Jog" };
-        this.attacks = config.attacks ?? [];
-        this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
-        // AIGEN: winded means it cannot afford its cheapest opening attack
-        this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener && m.rearAngle == null ? Math.min(min, m.staminaCost ?? 20) : min), Infinity); // AIMOD: rear moves are left out
+        this.applyConfig(config); // AIMOD: shared with health phases
 
         this.aiState = AI_STATES.IDLE;
         this.coordinator = null;
@@ -117,6 +110,52 @@ export default class EnemyAI {
         this._tmpDir = new THREE.Vector3();
         this._tmpQuat = new THREE.Quaternion();
         this._yAxis = new THREE.Vector3(0, 1, 0);
+    }
+
+    /** AIMOD
+     * prompt: read everything the AI takes from its config in one place, so a health phase can swap the config in the middle of a fight
+     */
+    applyConfig(config, damageScale = 1) {
+        this.config = config;
+        this.aiCfg = config.ai ?? {};
+        this.behavior = config.behavior ?? {};
+        this.anims = config.animations ?? { idle: "Idle", walk: "Walk", jog: "Jog" };
+        this.attacks = config.attacks ?? [];
+        this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
+        // AIGEN: winded means it cannot afford its cheapest opening attack
+        this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener && m.rearAngle == null ? Math.min(min, m.staminaCost ?? 20) : min), Infinity); // AIMOD: rear moves are left out
+        this.damageScale = damageScale;
+        this.nextOpener = null; // the planned move may not exist in the new phase
+    }
+
+    /** AIGEN
+     * prompt: start the next health phase once HP is at or below its line: new config, full stamina and posture, then the transition clip
+     * Checked each tick after the locked states, so a stun, riposte or get-up always finishes first.
+     * returns true when a phase started
+     */
+    _tryPhaseChange() {
+        const enemy = this.enemy;
+        const next = enemy.baseConfig?.phases?.[enemy.phaseIndex + 1];
+        if (!next || enemy.health > next.at * enemy.stats.maxHealth) return false;
+        if (this.aiState === AI_STATES.IDLE || this.aiState === AI_STATES.RETURN_HOME) return false;
+
+        const wasAttacking = this.aiState === AI_STATES.ATTACK;
+        this._cancelAttack();
+        enemy.setPhase(enemy.phaseIndex + 1);
+        enemy.stamina = enemy.stats.maxStamina;
+        enemy.staminaExhausted = false;
+        this.winded = false;
+        enemy.posture = enemy.stats.maxPosture ?? 95;
+
+        if (next.transition) {
+            this.playScripted(next.transition);
+        } else if (wasAttacking) {
+            this.aiState = AI_STATES.RECOVER;
+            this.stateTimer = 0.25;
+            enemy.setState(STATES.IDLE);
+        }
+        enemy.encounter?.notePhase(enemy.phaseIndex);
+        return true;
     }
 
     _playAnim(clipName, fadeIn = 0.16) {
@@ -1119,6 +1158,12 @@ export default class EnemyAI {
         this._playerPos.z = playerPos.z;
         this._hasPlayerPos = true;
 
+        // AIGEN: a boss crossing a health line changes phase, even in the middle of a swing
+        if (this._tryPhaseChange()) {
+            this._applyPhysics(dt, vel);
+            return;
+        }
+
         if (this.bashPending) this._tryPendingBash(dist); // AIGEN: queued by onBlocked() on an earlier tick
 
         // Execute active attack swing
@@ -1619,7 +1664,7 @@ export default class EnemyAI {
             if (typeof owner.takeDamage === "function") {
                 this.hitTargets.add(owner);
                 hit.rig?.flashPart(hit.part, 0.25);
-                const dealt = owner.takeDamage(Math.round((move.damage ?? 24) * (this._hitWindow?.damage ?? 1)), this.enemy, { // AIMOD: each hit window has its own multiplier
+                const dealt = owner.takeDamage(Math.round((move.damage ?? 24) * (this._hitWindow?.damage ?? 1) * this.damageScale), this.enemy, { // AIMOD: each hit window and health phase has its own multiplier
                     part: hit.part,
                     region: hit.region,
                     boneName: hit.boneName,

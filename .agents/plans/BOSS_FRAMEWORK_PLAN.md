@@ -9,7 +9,7 @@
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Encounter core, dormant bosses, boss HP bar, greybox training boss | No | DONE |
-| 2 | Health phases and transitions | No | TODO |
+| 2 | Health phases and transitions | No | DONE |
 | 3 | Boss moves: several hits per move, shockwave, move cooldowns, boss parry rule | No | TODO |
 | 4 | Grab attacks | No | TODO |
 | 5 | Several forms, defeat presentation, handoff | No | TODO |
@@ -224,11 +224,11 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 2: Health phases
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** Phase 1's code, and in `EnemyAI.js`: the constructor, `_resetBehaviour`, `_pickOpenerMove`, `_pickFollowupMove`, `_applyHits`
 
 ### Task 2.1: Phase data
-- [ ] A boss config can have `phases`. Each entry overrides the form's own config:
+- [x] A boss config can have `phases`. Each entry overrides the form's own config:
   ```js
   phases: [
     { at: 1, moves: ["sweep_1", "sweep_2"] },
@@ -236,25 +236,25 @@ None. If a task seems to need one, stop and ask.
       transition: { clip, duration } },
   ]
   ```
-- [ ] `at` is the share of max HP where the phase begins, in falling order. `moves` lists ids from the form's single `attacks` list, and leaving it out allows all of them. Keeping one list means `scaleEnemyConfig()` still scales every move.
-- [ ] `createBossConfig()` warns in the console about an unknown move id, and about a phase with no opener.
+- [x] `at` is the share of max HP where the phase begins, in falling order. `moves` lists ids from the form's single `attacks` list, and leaving it out allows all of them. Keeping one list means `scaleEnemyConfig()` still scales every move.
+- [x] `createBossConfig()` warns in the console about an unknown move id, and about a phase with no opener.
 
 ### Task 2.2: Switching config (`Enemy.js`, `EnemyAI.js`)
-- [ ] Move the config-reading lines of the `EnemyAI` constructor into `applyConfig(config, damageScale = 1)`. Also clear `nextOpener` there.
-- [ ] `Enemy.setPhase(index)` builds a new object from the stored original config plus the phase's overrides and filtered attacks. It sets `enemy.config` and `enemy.behavior`, calls `ai.applyConfig()` and stores `phaseIndex`.
-- [ ] Call `setPhase(0)` at construction and in `resetToSpawn()` when the config has `phases`.
-- [ ] `_applyHits()` multiplies damage by `damageScale`.
+- [x] Move the config-reading lines of the `EnemyAI` constructor into `applyConfig(config, damageScale = 1)`. Also clear `nextOpener` there.
+- [x] `Enemy.setPhase(index)` builds a new object from the stored original config plus the phase's overrides and filtered attacks. It sets `enemy.config` and `enemy.behavior`, calls `ai.applyConfig()` and stores `phaseIndex`.
+- [x] Call `setPhase(0)` at construction and in `resetToSpawn()` when the config has `phases`.
+- [x] `_applyHits()` multiplies damage by `damageScale`.
 
 **Check:** log `enemy.config.attacks.length` before and after the change, and confirm the original config object is unchanged. Remove the log afterwards.
 
 ### Task 2.3: Changing phase
-- [ ] Add `_tryPhaseChange()` to `EnemyAI`. Call it in `update()` after the locked states and the dead-player branch, and before the attack branch. It only acts while fighting, never in `IDLE` or `RETURN_HOME`.
-- [ ] When HP is at or below the next phase's `at`, call `setPhase()`, refill stamina and posture, and fire `boss:phase`. With a `transition`, start `playScripted()`. Without one, carry on fighting.
+- [x] Add `_tryPhaseChange()` to `EnemyAI`. Call it in `update()` after the locked states and the dead-player branch, and before the attack branch. It only acts while fighting, never in `IDLE` or `RETURN_HOME`.
+- [x] When HP is at or below the next phase's `at`, call `setPhase()`, refill stamina and posture, and fire `boss:phase`. With a `transition`, start `playScripted()`. Without one, carry on fighting.
 
 **Why here:** it's checked each tick instead of inside `takeDamage()`, so it covers normal and critical damage, and never starts a state in the middle of a hit. The locked states return earlier, which gives the "wait until the riposte ends" rule for free.
 
 ### Task 2.4: Training boss
-- [ ] Phase 1 uses only the sweeps. At 50% it adds `overhead` and `leap`, deals 15% more damage, and is faster (`chaseSpeed` and `attackCooldown`). The transition uses `WeaponBlock` for 2 s.
+- [x] Phase 1 uses only the sweeps. At 50% it adds `overhead` and `leap`, deals 15% more damage, and is faster (`chaseSpeed` and `attackCooldown`). The transition uses `WeaponBlock` for 2 s.
 
 ### Checks (greybox)
 1. `npx vite build` passes.
@@ -424,5 +424,11 @@ It's the riposte in reverse: the enemy plays a paired clip while the player is t
 - Task 1.4: when the boss and the player die together, the win counts, but the banner is skipped and the drops wait until the player respawns, so neither covers "YOU DIED".
 - Task 1.9: an already-defeated boss's gate is removed with `gate.destroy()` instead of a fade, because the scene is still loading.
 - Task 1.3: `Enemy.takeDamage()` also skips poise and posture in `SCRIPTED`, as it does in `GET_UP`, for scripted clips with `invulnerable: false`.
+
+**Phase 2**
+- Task 2.2: `Enemy._prepareWeaponGlow()` now checks `baseConfig` (the full move list). It runs when the weapon loads, when a boss is in its first phase, so a boss whose first phase has no telegraphed move would never glow later.
+- Task 2.3: a phase without a `transition` that starts in the middle of a swing goes to `RECOVER` for 0.25 s, because the swing is cancelled.
+- Task 2.3: `boss:phase` counts from 1, so `phase: 2` is the second phase. `Enemy.phaseIndex` counts from 0.
+- Note for real bosses: `comboChance` and `maxRange` defaults are fixed per move when the config is made, so a phase's `ai` or `behavior` doesn't change them.
 
 ## Clarifications

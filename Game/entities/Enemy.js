@@ -37,6 +37,8 @@ export default class Enemy extends Character {
         const normalized = createEnemyConfig(config);
         super(normalized.name, normalized.stats, model, cc);
         this.config = normalized;
+        this.baseConfig = normalized; // AIGEN: never changes; config is replaced when a health phase starts
+        this.phaseIndex = 0;
         this.behavior = normalized.behavior;
         this.spawnPos = spawnPos.clone();
         this.spawnYaw = options.yaw ?? 0; // AIGEN: facing at the post (0 faces +z)
@@ -64,6 +66,7 @@ export default class Enemy extends Character {
         HurtboxRegistry.register(this.hurtboxRig);
         this.hurtAnimator = new ProceduralHurtAnimator(this.model);
         this.ai = new EnemyAI(this, normalized);
+        if (normalized.phases?.length) this.setPhase(0); // AIGEN
 
         this._attachWeapon();
         this._attachShield();
@@ -196,7 +199,7 @@ export default class Enemy extends Character {
      * prompt: remember the weapon's meshes and clone their materials (instances of a loaded model share them), so only this enemy's weapon glows
      */
     _prepareWeaponGlow(weaponRoot) {
-        if (!this.config.attacks?.some((move) => move.telegraph)) return;
+        if (!this.baseConfig.attacks?.some((move) => move.telegraph)) return; // AIMOD: the full move list, because a boss's first phase may have no telegraphed move
         this._weaponMeshes = [];
         weaponRoot.traverse((child) => {
             if (!child.isMesh || !child.material) return;
@@ -412,6 +415,25 @@ export default class Enemy extends Character {
     }
 
     /** AIGEN
+     * prompt: switch a boss to one of its health phases: a new config made from the original plus the phase's overrides and allowed moves (configs are shared, so the original is never edited)
+     */
+    setPhase(index) {
+        const base = this.baseConfig;
+        const phase = base.phases?.[index];
+        if (!phase) return;
+        this.phaseIndex = index;
+        this.config = {
+            ...base,
+            ai: { ...base.ai, ...(phase.ai ?? {}) },
+            behavior: { ...base.behavior, ...(phase.behavior ?? {}) },
+            animations: { ...base.animations, ...(phase.animations ?? {}) },
+            attacks: phase.moves ? base.attacks.filter((move) => phase.moves.includes(move.id)) : base.attacks,
+        };
+        this.behavior = this.config.behavior;
+        this.ai.applyConfig(this.config, phase.damage ?? 1);
+    }
+
+    /** AIGEN
      * prompt: hide or show an enemy completely (model, hurtboxes and collider), for boss forms that wait for their turn
      */
     setPresent(on) {
@@ -549,6 +571,7 @@ export default class Enemy extends Character {
         if (!this.present || this.defeated) return; // AIGEN: hidden boss forms and beaten bosses stay as they are
         this.isDead = false;
         this.state = STATES.IDLE;
+        if (this.baseConfig.phases?.length) this.setPhase(0); // AIGEN: every attempt starts in the first phase
         this.health = this.stats.maxHealth;
         this.stamina = this.stats.maxStamina;
         this.staminaExhausted = false;

@@ -1,5 +1,6 @@
 /** AIGEN
  * prompt: give every boss the same starting rules (never leashes, can't be backstabbed, staggered or pushed, long lock-on range) in one createBossConfig(), so a boss file only lists what is special about it
+ * prompt 2: a boss can have health phases that change its moves, damage, AI values and clips; warn about mistakes in them
  * - Order: enemy defaults, then boss defaults, then the moveset, then the boss's own data; ai and behavior merge field by field
  */
 import { createEnemyConfig } from "../enemies/EnemyConfigSchema.js";
@@ -26,15 +27,38 @@ export const DEFAULT_BOSS_CONFIG = Object.freeze({
 });
 
 /**
+ * phases (optional), in falling order of `at`. Enemy.setPhase() applies one over the form's own config:
+ *   { at: 0.5, moves: ["id"], damage: 1.15, ai: {}, behavior: {}, animations: {}, transition: { clip, duration } }
+ * - at: share of max HP where the phase begins; the first phase uses 1
+ * - moves: ids from the form's single attacks list; leave it out to allow all of them
+ * - damage: multiplier on every hit; transition: a clip played with the boss untouchable; leave it out to switch at once
+ * - A move's own defaults (comboChance, maxRange) are fixed when the config is made, so a phase's ai or behavior doesn't change them
+ *
  * @param {object} data Boss-specific data, the same fields as createEnemyConfig()
  * @param {object|null} [moveset=null] Optional reusable moveset
  * @returns {object} Normalized config for one boss form
  */
 export function createBossConfig(data = {}, moveset = null) {
-    return createEnemyConfig({
+    const config = createEnemyConfig({
         ...DEFAULT_BOSS_CONFIG,
         ...data,
         ai: { ...DEFAULT_BOSS_CONFIG.ai, ...(moveset?.ai ?? {}), ...(data.ai ?? {}) },
         behavior: { ...DEFAULT_BOSS_CONFIG.behavior, ...(moveset?.behavior ?? {}), ...(data.behavior ?? {}) },
     }, moveset);
+    warnAboutPhases(config);
+    return config;
+}
+
+function warnAboutPhases(config) {
+    config.phases?.forEach((phase, i) => {
+        const label = `[BossConfig] ${config.id}, phase ${i + 1}:`;
+        for (const id of phase.moves ?? []) {
+            if (!config.attacks.some((move) => move.id === id)) console.warn(`${label} unknown move "${id}"`);
+        }
+        const moves = phase.moves ? config.attacks.filter((move) => phase.moves.includes(move.id)) : config.attacks;
+        // rear and close-only moves are never picked from a normal distance
+        if (!moves.some((move) => move.isOpener && move.rearAngle == null && !move.closeOnly)) {
+            console.warn(`${label} no opener, so the boss can't start an attack`);
+        }
+    });
 }

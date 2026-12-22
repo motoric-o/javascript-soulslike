@@ -2,7 +2,7 @@
  * prompt: run one boss fight from start to defeat: the boss waits at its post, plays its intro, fights to the end, resets when the player dies or leaves, and stays beaten for good
  * - spawn() places a boss, find() gets a fight from a fog gate, sensor or dialogue script, start() begins it
  * - States: dormant | intro | fighting | defeated
- * - Fires boss:started, boss:reset and boss:defeated with { id, encounter }
+ * - Fires boss:started, boss:phase, boss:reset and boss:defeated with { id, encounter }; boss:phase adds phase (2 for the second phase)
  * - The boss's drops are granted here, never as an orb: a boss doesn't respawn, so an orb left behind would be lost
  */
 import Enemy from "./Enemy.js";
@@ -102,6 +102,13 @@ export default class BossEncounter {
         return true;
     }
 
+    /** AIGEN
+     * prompt: tell listeners (music, VFX, dialogue) that the boss entered a new health phase; called by EnemyAI
+     */
+    notePhase(index) {
+        this._fire("boss:phase", { phase: index + 1 });
+    }
+
     update(dt, player) {
         this._player = player;
         const playerAlive = Boolean(player?.model) && player.state !== STATES.DEAD;
@@ -150,7 +157,7 @@ export default class BossEncounter {
         this._rewardTimer = REWARD_DELAY;
 
         // both can fall at once: "YOU DIED" keeps the screen, but the win still counts
-        if (playerAlive) this.screenBanner?.showBanner(this.def.victoryText ?? "FOE VANQUISHED", "bonfire", REWARD_DELAY - 0.2);
+        if (playerAlive) this.screenBanner?.showBanner(this.def.victoryText ?? "RUMINATION VANQUISHED", "bonfire", REWARD_DELAY - 0.2);
         this._fogGate()?.dissolve();
         this._fire("boss:defeated");
     }
