@@ -15,7 +15,7 @@ import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { ENEMY_CONFIGS } from "../../data/enemies/index.js"; // AIGEN: enemy types by id
 import geronBoss from "../../data/bosses/geron.js"; // AIGEN: greybox boss fight
-import trainingBoss from "../../data/bosses/training_boss.js"; // AIGEN: greybox boss with two forms
+import finalBoss from "../../data/bosses/final_boss.js"; // AIGEN: greybox final boss
 import BossEncounter from "../../entities/BossEncounter.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
@@ -368,9 +368,10 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             screenBanner,
         });
         /** AIGEN
-         * prompt: bring the training boss back to its old corner to test a boss with two forms
+         * prompt 1: bring the training boss back to its old corner to test a boss with two forms
+         * prompt 2: the final boss takes that corner; training_boss.js stays in the project, not spawned
          */
-        await BossEncounter.spawn(scene, trainingBoss, {
+        await BossEncounter.spawn(scene, { ...finalBoss, triggerRadius: 9, arenaRadius: 16 }, {
             position: Vector3(23, 0.2, 19),
             yaw: -2.19, // toward the player's spawn
             coordinator: enemyCoordinator,

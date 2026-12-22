@@ -63,14 +63,15 @@ export function slideCharacter({ model, cc }, x, z, ignored = null) {
 }
 
 // Trims a horizontal velocity so it never leads over a drop deeper than 1.5 m
-export function limitToGround(model, vel, dt) {
+// AIMOD: prompt: a leaping boss keeps moving in the air: lift is how many metres it is above the ground it jumped from
+export function limitToGround(model, vel, dt, lift = 0) {
     if (!game?.Physics) return vel;
     const pos = model.getPosition();
     const safe = (x, z) => {
         const speed = Math.hypot(x, z);
         if (speed < 0.01) return true;
         const reach = (0.3 + speed * dt) / speed;
-        return hasGround(model, pos.x + x * reach, pos.y + 0.5, pos.z + z * reach, 2.0);
+        return hasGround(model, pos.x + x * reach, pos.y + 0.5, pos.z + z * reach, 2.0 + lift);
     };
 
     if (safe(vel.x, vel.z)) return vel;

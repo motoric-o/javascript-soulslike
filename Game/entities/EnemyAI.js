@@ -100,6 +100,7 @@ export default class EnemyAI {
         this._holdLeft = 0;
         this._holdDone = true;
         this._holdLength = 0;
+        this._lift = 0; // AIGEN: metres above the ground during a leap
         this._lastHoldLength = null;
         this._guaranteedChain = false;
         this._rearRolled = false; // the rear move's chance was already rolled for this turn
@@ -1432,7 +1433,8 @@ export default class EnemyAI {
         const from = this.attackTimer;
         if (clipTime <= from) return 0;
         const swingAt = Math.max(from, Math.min(clipTime, move.swing?.at ?? clipTime));
-        return (swingAt - from) / (move.windupSpeed ?? 1) + (clipTime - swingAt) / (move.swing?.speed ?? 1);
+        const hang = move.leap && clipTime > move.hold?.at ? this._holdLeft : 0; // AIGEN: a leap glides in over its whole hang, instead of arriving early and hovering
+        return hang + (swingAt - from) / (move.windupSpeed ?? 1) + (clipTime - swingAt) / (move.swing?.speed ?? 1); // AIMOD
     }
 
     _updateAttack(dt, vel, distToPlayer, targetYaw) {
@@ -1443,7 +1445,8 @@ export default class EnemyAI {
          */
         let step = move.hold && !this._holdDone && this.attackTimer >= move.hold.at ? this._tickHold(dt) : dt;
         this._clipSpeed = 1;
-        if (!this._holdAction && this._speedAction) {
+        const holding = this._holdAction && this.attackTimer >= move.hold.at; // AIGEN: a held move's wind-up can be sped up too, up to its hold
+        if (!holding && this._speedAction) { // AIMOD: was skipped until the hold had ended
             const swung = move.swing && this.attackTimer >= move.swing.at;
             this._clipSpeed = swung ? move.swing.speed : (move.windupSpeed ?? 1);
             this._speedAction.timeScale = this._clipSpeed;
@@ -1553,6 +1556,15 @@ export default class EnemyAI {
             const decay = Math.exp(-12 * dt);
             this.attackTrail.x *= decay;
             this.attackTrail.z *= decay;
+        }
+        /** AIGEN
+         * prompt: a leaping boss never lands on the head of a player who ran under it: it drifts off to its own side of them
+         */
+        if (this._lift > 0 && distToPlayer < 1.3) {
+            const pos = this.enemy.model.getPosition();
+            const away = Math.atan2(pos.x - this._playerPos.x, pos.z - this._playerPos.z);
+            this.attackTrail.x = Math.sin(away) * 5;
+            this.attackTrail.z = Math.cos(away) * 5;
         }
         vel.x = this.attackTrail.x;
         vel.z = this.attackTrail.z;
@@ -1961,6 +1973,19 @@ export default class EnemyAI {
         return step;
     }
 
+    /** AIGEN
+     * prompt: lift the whole body off the ground during a leap, so the locked-on camera looks up; returns the height in metres above the take-off at this moment of the clip
+     */
+    _leapHeight() {
+        const leap = this.aiState === AI_STATES.ATTACK ? this.currentMove?.leap : null;
+        const t = this.attackTimer;
+        if (!leap || t <= leap.from || t >= leap.land) return 0;
+        if (t < leap.peak) return leap.height * Math.sin(((t - leap.from) / (leap.peak - leap.from)) * Math.PI / 2); // slows toward the top
+        if (t < leap.fall) return leap.height;
+        const u = (t - leap.fall) / (leap.land - leap.fall);
+        return leap.height * (1 - u * u); // speeds up toward the ground
+    }
+
     _applyPhysics(dt, velocity) {
         const model = this.enemy.model;
         const cc = this.enemy.cc;
@@ -1982,7 +2007,12 @@ export default class EnemyAI {
 
         // AIGEN: own movement stops at edges; knockback doesn't, so the player can still knock enemies off
         const wanted = { x: velocity.x + sepX, z: velocity.z + sepZ };
-        const own = limitToGround(model, wanted, dt);
+        const lift = this._leapHeight(); // AIGEN
+        const climb = lift - this._lift; // AIGEN: metres up (or down) this tick
+        const leaping = this.aiState === AI_STATES.ATTACK && (lift > 0 || this._lift > 0); // AIGEN: a cancelled leap just falls
+        this._lift = lift;
+        model.lockLift = lift; // AIGEN: the locked-on camera looks up at it
+        const own = limitToGround(model, wanted, dt, lift); // AIMOD
         this.edgeBlocked = own.x === 0 && own.z === 0 && Math.hypot(wanted.x, wanted.z) > 0.5;
         const push = this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.GET_UP || this.aiState === AI_STATES.GRABBING ? null : getLedgePush(model, cc); // AIMOD: no ledge push while rising
 
@@ -1993,13 +2023,13 @@ export default class EnemyAI {
 
         cc.controller.computeColliderMovement(model.collider, {
             x: totalX * dt,
-            y: 0,
+            y: leaping ? climb : 0, // AIMOD: the leap sets the height itself
             z: totalZ * dt,
         }, 8);
         const hMove = cc.controller.computedMovement();
         let dy = hMove.y;
 
-        if (cc.grounded && this.verticalVelocity <= 0) {
+        if (leaping || (cc.grounded && this.verticalVelocity <= 0)) { // AIMOD: no gravity during the leap
             this.verticalVelocity = 0;
         } else {
             this.verticalVelocity += -25 * dt;

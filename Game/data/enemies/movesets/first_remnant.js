@@ -1,0 +1,335 @@
+/** AIGEN
+ * prompt 1: wire the First Remnant's greatsword clips into the game from the timing sheet in ANIMATIONS_PLAN.md (its own clips, its sword, the four combos and the turning sweep)
+ * prompt 2: speed up every swing; the rolling leap really leaves the ground, so the camera looks up, and hangs longer
+ * prompt 3: play the near leap unless the player really is far away, and make the sweeps faster still
+ * - Clips come from Orin.glb (FirstRemnant<Name>); times are the sheet's frames divided by 30
+ * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
+ * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
+ * - Chops and thrusts play about 1.5x faster than their clip and sweeps about 2.4x (swing), after a wind-up close to the clip's own speed
+ * - Weapon numbers are in the hand bone's space, where Orin is 1.8 tall; the game scales him to 3 m, so 1 unit is 1.67 m
+ */
+
+/** AIGEN
+ * prompt: hold the greatsword exactly as in FirstRemnant.blend: 3.5 m from the grip to the tip at his 3 m height
+ */
+const GRIP_Y = 0.167; // the middle of the palm
+export const REMNANT_GREATSWORD = {
+    bone: "RightHand",
+    modelUrl: "/models/Items/RemnantWeapon/RemnantGreatsword.glb",
+    attachConfig: {
+        bone: "RightHand",
+        position: [0, GRIP_Y, 0.462],
+        rotation: [-Math.PI / 2, -Math.PI / 2, 0],
+        scale: 0.402,
+    },
+    bladeBase: [0, GRIP_Y, -0.25], // just past the fist
+    bladeTip: [0, GRIP_Y, -2.11],
+    radius: 0.2,
+};
+
+// the blade plus the hands, for a chop that comes down past a player who hugs it
+const FROM_THE_HANDS = { bone: "RightHand", bladeBase: [0, GRIP_Y, 0.25], bladeTip: REMNANT_GREATSWORD.bladeTip, radius: 0.25 };
+
+export const FIRST_REMNANT_ATTACKS = [
+    {
+        id: "combo1_seq1", // the player's own first swing, with a longer wind-up
+        clip: "GreatswordSeq1",
+        isOpener: true,
+        minRange: 0,
+        maxRange: 3.6,
+        weight: 1.0,
+        nextMoves: ["combo1_seq2"],
+        comboChance: 0.9,
+        parryable: true,
+        damage: 28,
+        poiseDamage: 32,
+        staminaCost: 20,
+        stateDuration: 1.05,
+        windupSpeed: 0.45, // still a longer wind-up than the player's
+        swing: { at: 0.2, speed: 1.5 },
+        lungeStart: 0.2,
+        lungeDuration: 0.2,
+        lungeSpeed: 0,
+        lungeHome: { standoff: 2.5, max: 6 }, // steps in only for a player further away, or the blade would pass over a close one
+        activeStart: 0.38, // an overhead chop: with this long sword it only comes down in front from here
+        activeEnd: 0.483,
+        hitboxDelay: 0,
+        comboWindowStart: 0.75,
+        recovery: 0.9,
+        aimOffset: 0,
+        fadeIn: 0.16,
+        hitbox: FROM_THE_HANDS,
+        severity: 0.45, // a light push, so the next hit still reaches
+    },
+    {
+        id: "combo1_seq2", // spins once to its left, the sword trailing late
+        clip: "FirstRemnantCombo1Seq2",
+        isOpener: false,
+        minRange: 0,
+        maxRange: 4.4,
+        chainRange: 7, // a player who backs off still meets the far slam
+        weight: 1.0,
+        nextMoves: ["combo1_seq3", "combo1_seq3_far"],
+        comboChance: 0.7,
+        parryable: true,
+        damage: 36,
+        poiseDamage: 40,
+        staminaCost: 24,
+        stateDuration: 1.8,
+        windupSpeed: 1.15,
+        swing: { at: 0.5, speed: 2.4 },
+        lungeStart: 0,
+        lungeDuration: 0,
+        lungeSpeed: 0,
+        activeStart: 0.7,
+        activeEnd: 0.95,
+        comboWindowStart: 1.067,
+        recovery: 1.0,
+        fadeIn: 0.12,
+        severity: 0.4, // a light push: a player hit up close stays close enough for the rolling leap
+    },
+    {
+        id: "combo1_seq3", // near: dragging spin into a rolling leap slam
+        clip: "FirstRemnantCombo1Seq3",
+        isOpener: false,
+        minRange: 0,
+        maxRange: 5.5,
+        chainRange: 5.5, // after the second hit a player who stood still is about 4 m away, so only a real retreat gets the far slam
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        parryable: false,
+        freeTurn: true,
+        damage: 52,
+        poiseDamage: 65,
+        staminaCost: 32,
+        stateDuration: 2.1, // the clip is 2.833 s: cut once it has pulled the sword free
+        windupSpeed: 1.15,
+        swing: { at: 1.033, speed: 1.4 }, // the roll and the slam
+        hold: { at: 0.867, lengths: [0.6] }, // hangs lying on the air, always for the same time
+        leap: { from: 0.4, peak: 0.867, fall: 1.033, land: 1.367, height: 2.2 }, // on top of the clip's own jump
+        lungeStart: 0.467,
+        lungeDuration: 0.867,
+        lungeSpeed: 0, // lungeHome does it all, so it never drifts over a close player while it hangs
+        lungeHome: { standoff: 2.6, max: 6 },
+        activeStart: 1.4,
+        activeEnd: 1.533,
+        hitboxDelay: 0,
+        recovery: 1.2,
+        aimOffset: 0,
+        fadeIn: 0.12,
+        severity: 1.6,
+    },
+    {
+        id: "combo1_seq3_far", // far: a quick leaping slam that catches a retreat
+        clip: "FirstRemnantCombo1Seq3Far",
+        isOpener: false,
+        minRange: 5.5,
+        maxRange: 9,
+        chainRange: 9,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        parryable: true,
+        freeTurn: true,
+        damage: 44,
+        poiseDamage: 55,
+        staminaCost: 28,
+        stateDuration: 1.5,
+        windupSpeed: 1.0,
+        swing: { at: 0.5, speed: 1.5 },
+        lungeStart: 0.267,
+        lungeDuration: 0.3,
+        lungeSpeed: 3.0,
+        lungeHome: { standoff: 2.8, max: 14 },
+        activeStart: 0.633,
+        activeEnd: 0.75,
+        hitboxDelay: 0,
+        recovery: 1.0,
+        aimOffset: 0,
+        fadeIn: 0.1,
+        severity: 1.4,
+    },
+    {
+        id: "combo2_seq1", // lunging thrust that closes the gap
+        clip: "FirstRemnantCombo2Seq1",
+        isOpener: true,
+        minRange: 5,
+        maxRange: 8,
+        weight: 2.0,
+        nextMoves: ["combo2_seq2"],
+        comboChance: 0.6,
+        parryable: true,
+        damage: 38,
+        poiseDamage: 42,
+        staminaCost: 26,
+        stateDuration: 1.9,
+        windupSpeed: 1.1,
+        swing: { at: 0.733, speed: 1.5 },
+        lungeStart: 0.2,
+        lungeDuration: 0.633,
+        lungeSpeed: 3.0,
+        lungeHome: { standoff: 3.0, max: 9 },
+        activeStart: 0.9,
+        activeEnd: 1.067,
+        comboWindowStart: 1.233,
+        recovery: 1.0,
+        aimOffset: 0,
+        fadeIn: 0.14,
+        severity: 0.35, // a light push, so the next hit still reaches
+    },
+    {
+        id: "combo2_seq2", // wrenches the blade up into a rising slash
+        clip: "FirstRemnantCombo2Seq2",
+        isOpener: false,
+        minRange: 0,
+        maxRange: 4.2,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        parryable: true,
+        damage: 34,
+        poiseDamage: 40,
+        staminaCost: 24,
+        stateDuration: 1.45,
+        windupSpeed: 0.85,
+        swing: { at: 0.38, speed: 1.5 },
+        lungeStart: 0,
+        lungeDuration: 0,
+        lungeSpeed: 0,
+        activeStart: 0.433,
+        activeEnd: 0.633,
+        hitboxDelay: 0, // it only passes the player at the start of the rise
+        recovery: 1.0,
+        aimOffset: 0,
+        fadeIn: 0.12,
+        severity: 1.2,
+    },
+    {
+        id: "combo3_seq1", // wide sweep, right to left
+        clip: "FirstRemnantCombo3Seq1",
+        isOpener: true,
+        minRange: 0,
+        maxRange: 4.2,
+        weight: 1.0,
+        nextMoves: ["combo3_seq2"],
+        comboChance: 0.75,
+        parryable: true,
+        damage: 36,
+        poiseDamage: 40,
+        staminaCost: 24,
+        stateDuration: 1.8,
+        windupSpeed: 1.15,
+        swing: { at: 0.567, speed: 2.4 },
+        lungeStart: 0.567,
+        lungeDuration: 0.233,
+        lungeSpeed: 3.5,
+        activeStart: 0.767,
+        activeEnd: 1.05,
+        comboWindowStart: 1.133,
+        recovery: 1.0,
+        fadeIn: 0.14,
+        severity: 0.5, // a light push, so the next hit still reaches
+    },
+    {
+        id: "combo3_seq2", // return sweep, left to right, after a short wait
+        clip: "FirstRemnantCombo3Seq2",
+        hold: { at: 0.233, lengths: [0.35] }, // always the same wait, so it can be learned
+        isOpener: false,
+        minRange: 0,
+        maxRange: 4.2,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        parryable: true,
+        damage: 38,
+        poiseDamage: 42,
+        staminaCost: 24,
+        stateDuration: 1.6,
+        windupSpeed: 1.0,
+        swing: { at: 0.4, speed: 2.4 },
+        lungeStart: 0.433,
+        lungeDuration: 0.2,
+        lungeSpeed: 3.0,
+        activeStart: 0.6,
+        activeEnd: 0.883,
+        hitboxDelay: 0.1, // it crosses a close player early in the swing
+        recovery: 1.0,
+        aimOffset: -0.25, // it lands to its right, the opposite of the first sweep
+        fadeIn: 0.12,
+        severity: 1.2,
+    },
+    {
+        id: "combo4_seq1", // two-handed overhead chop
+        clip: "FirstRemnantCombo4Seq1",
+        hold: { at: 0.6, lengths: [0.5] }, // always the same wait at the top
+        isOpener: true,
+        minRange: 0,
+        maxRange: 4.0,
+        weight: 0.7,
+        nextMoves: [],
+        comboChance: 0,
+        parryable: true,
+        freeTurn: true,
+        damage: 48,
+        poiseDamage: 60,
+        staminaCost: 28,
+        stateDuration: 2.0,
+        windupSpeed: 1.1,
+        swing: { at: 0.8, speed: 1.6 },
+        lungeStart: 0.8,
+        lungeDuration: 0.1,
+        lungeSpeed: 3.0,
+        activeStart: 0.933,
+        activeEnd: 1.05,
+        hitboxDelay: 0,
+        recovery: 1.2,
+        aimOffset: 0,
+        fadeIn: 0.16,
+        severity: 1.5,
+    },
+    {
+        id: "turn_sweep", // turns once to its left, for a player beside or behind it
+        clip: "FirstRemnantTurnSweep",
+        isOpener: true,
+        rearAngle: 60,
+        rearChance: 0.6,
+        minRange: 0,
+        maxRange: 4.2,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        parryable: true,
+        damage: 38,
+        poiseDamage: 42,
+        staminaCost: 26,
+        stateDuration: 1.85,
+        windupSpeed: 1.1,
+        swing: { at: 0.45, speed: 2.2 },
+        lungeStart: 0,
+        lungeDuration: 0,
+        lungeSpeed: 0,
+        activeStart: 0.6,
+        activeEnd: 1.217,
+        hitboxDelay: 0.05,
+        recovery: 1.0,
+        fadeIn: 0.14,
+        severity: 1.2,
+    },
+];
+
+export const FIRST_REMNANT_MOVESET = {
+    animations: {
+        idle: "FirstRemnantIdle",
+        walk: "FirstRemnantWalk",
+        jog: "FirstRemnantWalk", // the shared Jog would swing the sword arm
+        stagger: "Stagger",
+        stunned: "GuardBreak",
+        death: "Death", // BossDefeat, once that clip exists
+        criticalVictim: "CriticalVictim",
+    },
+    weapon: { ...REMNANT_GREATSWORD },
+    attacks: FIRST_REMNANT_ATTACKS,
+};
+
+export default FIRST_REMNANT_MOVESET;

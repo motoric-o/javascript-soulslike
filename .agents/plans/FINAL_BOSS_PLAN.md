@@ -1,0 +1,297 @@
+# Final Boss Plan: The King and Orin, The First Remnant
+
+- **Status:** IN PROGRESS (approved 2026-12-22)
+- **Target:** the final boss fight, playable in the greybox: the King, his fall into black fog, and the First Remnant that steps out wearing Orin's body
+- **Written against:** `feat/boss-framework`, after `BOSS_FRAMEWORK_PLAN.md` Phase 5
+- **Issues file:** `.agents/issues/FINAL_BOSS_ISSUES.md` (create only when escalating)
+- **Execution:** same session as the planning. Still one phase at a time, with a review after each.
+
+| Phase | Content | Edits `Engine/`? | Status |
+| :--- | :--- | :--- | :--- |
+| 1 | The First Remnant as a boss of its own: clips, greatsword, the four combos and the turning sweep | No | DONE |
+| 2 | Its special moves: burst, grab, roll slash, punch, mirror dodge, plain roll, and the fight below 30% health | No | TODO |
+| 3 | The King as the first form | No | TODO |
+| 4 | Black fog between the forms, dark blast, defeat, handoff | No | TODO |
+
+The First Remnant comes first because all its clips exist and the King borrows its moves.
+
+---
+
+## Goal
+
+The player will notice that:
+- The King fights slowly and clearly, with long pauses.
+- When he falls, black fog covers him and a tall copy of Orin stands up in his place, with a new HP bar.
+- The First Remnant opens with the player's own greatsword swing, then follows it with something they don't know.
+- Its first combo ends in a different slam depending on how far away they are.
+- It punishes heavy attacks by backstepping out of them.
+- Below 30% health it stops for a moment, then its combos stop ending early and its burst sends out two rings.
+
+## Non-goals
+
+- **Moves and timings.** They are approved in `ANIMATIONS_PLAN.md` (groups D and E, and the timing sheet). This plan wires them. New move ideas go to the user first.
+- **Animations.** Missing clips use stand-ins, listed under **Clips**. Each stand-in is replaced by changing one name.
+- **Teammates' work:** placing the fight in the Main Memory Chamber, its fog gate, dialogue, the final choice and endings, music and sound, and the finished transformation scene (GavMS, together with the user). Phase 4 only makes a stand-in fog.
+- **Geron's damage numbers**, and any other enemy. Everything added to shared code is optional and off by default.
+- **An echo from this boss.** Decided 2026-12-21: this fight decides the ending instead.
+
+## Decisions
+
+Made by the planner. The user can change any of them before approving.
+
+| Topic | Decision |
+| :--- | :--- |
+| King's grab | **Uses the First Remnant's grab clips until his own exist.** Both are now the same idea: leap, hang in the air, run Orin through, dark blast, slam him off the blade. If the user is happy with sharing, `KingGrab`, `KingGrabHit` and `KingGrabVictim` don't need to be animated at all. |
+| Near or far slam | Already works through each move's distance limits (see Context). No new code. |
+| Below 30% | A health phase at 0.3 with `FirstRemnantDesperate` as its transition. The changed combos are separate copies of the moves. |
+| King's speed | The shared moves at 0.85 speed, through `windupSpeed`. The hitbox times follow by themselves. |
+| Killed by a riposte | The King stays in the riposte's fall instead of playing his transformation, and the fog covers him there. |
+| Rewards | None: no memories, no echo. |
+| Health | King 1100, First Remnant 1300. Geron has 1400 for one form. First guesses. |
+| Greybox | Replaces the training boss at `(23, 0.2, 19)`. `training_boss.js` stays in the project, not spawned. Geron stays. |
+| Model height in `King/character.json` | 1.8, the same as Orin, not 3 as `ANIMATIONS_PLAN.md` says. The game scales him to 3 m either way, and with equal heights both forms can share one weapon fit and one set of hitboxes. |
+
+---
+
+## Context
+
+**Read first:** `architecture_and_gotchas.md` Sections 1, 7 and 11. Then `Game/data/bosses/geron.js` and `Game/data/enemies/movesets/geron.js`, which are the pattern to copy, and the timing sheet in `ANIMATIONS_PLAN.md`.
+
+### What already works
+
+| Need | Existing piece |
+| :--- | :--- |
+| Two forms, second HP bar, intro per form | `def.forms`, and `config.intro` on the second form (`BossEncounter._nextForm()`) |
+| Choose a slam by distance | `EnemyAI._pickFollowupMove()` drops a follow-up when the player is closer than its `minRange` or further than its `chainRange` |
+| Moves only used below 30% | `phases[].moves` filters by id, and links to a filtered move are skipped |
+| Turning sweep for a player behind | `rearAngle`, `rearChance` |
+| Leap that lands on the player | `lungeHome: { standoff, max }` |
+| Unblockable grab with paired clips | `grab: { hitClip, victimClip, distance, hits }` |
+| Ring from the burst | `shockwave` |
+| Slowed clips | `windupSpeed` with no `swing` slows the whole clip |
+| Two moves in one, for the roll slash | `nextMoves` with `comboChance: 1` |
+
+### Facts measured for this plan (2026-12-22)
+
+- `FirstRemnant.fbx` has all 17 clips, and their lengths match the timing sheet. The FBX starts at frame 1, the sheet at 0.
+- `FirstRemnantGrab_Paired.fbx` has one action called `Scene` on Orin's rig, 102 frames: the victim clip. It uses the plain filename form in `character.json`, like `GeronGrabVictim`.
+- Both files are in `public/animations/enemies/`, not `combat/` as groups D and E say.
+- `King.glb` has the same bones as `Orin.glb` and only an `Idle` clip.
+- In `FirstRemnant.blend`, the sword hangs on the `RightHand` bone at `(0, 0.45, 1.2486)`, rotation `(-90°, 0, 90°)`, scale 1.0857. The rig there is 4.86 units tall, and `Orin.glb` is 1.8, so multiply lengths by **0.3704**: position about `(0, 0.167, 0.462)` and scale about 0.402. Grip to tip is 5.70 units, so about 2.11 in the hand's space. Three.js axes may differ in sign; compare with `GERON_HALBERD`.
+
+### Clips
+
+| Clip | State | Until it exists |
+| :--- | :--- | :--- |
+| 17 First Remnant clips and the victim clip | Exported, not baked | |
+| `KingIntro` | Missing | `FirstRemnantIdle` for 2.5 s |
+| `KingTransform` | Missing | `Death` |
+| `KingGrab`, `KingGrabHit`, `KingGrabVictim` | Missing | The First Remnant's three grab clips |
+| `BossDefeat` | Missing | `Death` |
+
+### Gotchas
+
+- `createEnemyConfig()` copies attack fields one by one. A new field must be added there or it's silently dropped. `scaleEnemyConfig()` rebuilds `shockwave` and `grab`.
+- The hit check sees the pose about 0.05 s after the sheet's frame, so a fast swing's `activeEnd` is a little later than the sheet's last hit frame.
+- `npm run build:character` overwrites the character's `.glb` and `.blend`. The player, Hollow Knight and one elite also use `Orin.glb`, so check them after rebuilding it.
+- `GreatswordSeq1` was animated with Orin's own sword. Check that the longer Remnant sword doesn't cut through the body.
+- Anything that interrupts an attack goes through `EnemyAI._cancelAttack()`. Configs are shared: never edit one.
+- `createBossConfig()` warns when a phase has no opener or when every opener has a cooldown.
+
+## Engine changes
+
+None. If a task seems to need one, stop and ask.
+
+---
+
+## Phase 1: The First Remnant, basic moves
+
+**Status:** DONE
+**Also read:** group E in `ANIMATIONS_PLAN.md`, `Enemy.spawn()` and `Enemy._attachWeapon()`, `tools/blender/build_character_rig.py` (its header)
+
+### Task 1.1: Bake the clips
+- [x] `public/models/Orin/character.json`: add the 17 clips from `FirstRemnant.fbx`, and `FirstRemnantGrabVictim` from the paired file.
+- [x] Run `npm run build:character -- Orin`. It must print `BUILD_OK` and list the 18 new clips. Note the change in file size.
+
+### Task 1.2: Moveset (`Game/data/enemies/movesets/first_remnant.js`, new)
+- [x] `REMNANT_GREATSWORD`: weapon config from the measurements above. The hitbox runs from just past the front hand to the tip, radius about 0.12 before scaling.
+- [x] `FIRST_REMNANT_ANIMATIONS`: `FirstRemnantIdle`, `FirstRemnantWalk` for walk **and** jog (the shared `Jog` would swing the sword arm), and the shared reactions as in `GERON_MOVESET`.
+- [x] `FIRST_REMNANT_ATTACKS`, with sheet frames divided by 30. Starting values:
+
+| Id | Clip | Opener, range (m) | Next | Damage | Recovery (s) | Notes |
+| :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| `combo1_seq1` | `GreatswordSeq1` | Yes, 0 to 3.6 | `combo1_seq2` at 0.9 | 28 | 0.9 | Times from `knight_greatsword.js` (hit 0.26 to 0.42). Slow the wind-up so the hit lands about 0.6 s in |
+| `combo1_seq2` | `FirstRemnantCombo1Seq2` | No, `chainRange` 7 | `combo1_seq3`, `combo1_seq3_far` at 0.7 | 36 | 1.0 | `chainRange` is long so a player who backs off still meets the far slam |
+| `combo1_seq3` | `FirstRemnantCombo1Seq3` | No, 0 to 3, `chainRange` 3 | | 52 | 1.2 | `lungeHome`, standoff about 2.5. `parryable: false` |
+| `combo1_seq3_far` | `FirstRemnantCombo1Seq3Far` | No, 3 to 7, `chainRange` 7 | | 44 | 1.0 | `lungeHome`, standoff about 2.8 |
+| `combo2_seq1` | `FirstRemnantCombo2Seq1` | Yes, 5 to 8, weight 2 | `combo2_seq2` at 0.6 | 38 | 1.0 | `lungeHome`, standoff about 3 |
+| `combo2_seq2` | `FirstRemnantCombo2Seq2` | No | | 34 | 1.0 | |
+| `combo3_seq1` | `FirstRemnantCombo3Seq1` | Yes, 0 to 4.2 | `combo3_seq2` at 0.75 | 36 | 1.0 | |
+| `combo3_seq2` | `FirstRemnantCombo3Seq2` | No | | 38 | 1.0 | `hold` at frame 7, one fixed length |
+| `combo4_seq1` | `FirstRemnantCombo4Seq1` | Yes, 0 to 4, weight 0.7 | | 48 | 1.2 | `hold` at frame 18, one fixed length. `freeTurn` |
+| `turn_sweep` | `FirstRemnantTurnSweep` | Rear only: `rearAngle` 60, `rearChance` 0.6, 0 to 4.2 | | 38 | 1.0 | Active for the whole turn |
+
+- [x] One fixed `hold` length per move, never random. The user removed random holds from the elite.
+- [x] The time between two hits of a combo must be at least 0.65 s, so a hit player can still dodge the next one.
+
+### Task 1.3: Boss (`Game/data/bosses/final_boss.js`, new)
+- [x] `FIRST_REMNANT_FORM` from `createBossConfig()`: `Orin.glb`, untinted, 3 m, collider radius 0.6, name "Orin, The First Remnant", 1300 health, `intro: { clip: "FirstRemnantRise" }`. Heavy and patient: walk 1.6, chase 3.4, charge 4.2, `attackCooldown` 0.9, `turnRate` 110.
+- [x] Default export: id `final_boss`, `forms: [FIRST_REMNANT_FORM]`, and the same `intro` on the def, because the first form reads its intro there. The King joins in Phase 3.
+- [x] `MainLoop.js`: spawn it at `(23, 0.2, 19)` in place of the training boss, `triggerRadius` 9, `arenaRadius` 16.
+
+### Checks (greybox)
+1. `npx vite build` passes, and there are no console errors or `[BossConfig]` warnings.
+2. The sword sits in the hand and rests on the shoulder while it stands and walks. Both hands meet the grip in the swings.
+3. With `]` on, the hitbox follows the blade in every move.
+4. Stand still: every combo connects, with a gap you can roll in.
+5. After the second hit of combo 1, stay close and you get the rolling leap. Back off and you get the far slam.
+6. Stand behind it: it answers with the turning sweep. Stand 6 m away: it lunges.
+7. The player, Hollow Knight and greatsword elite look and move as before.
+
+---
+
+## Phase 2: Special moves
+
+**Status:** TODO
+**Also read:** `Shockwave.js`, `EnemyAI._sendShockwave()`, `_tryRearMove()`, `_updateAttack()` and the heal punish in `update()`, `PlayerCombat.startStep()`
+
+### Task 2.1: Burst and dark rings
+- [ ] `shockwave` gets three optional fields: `color`, `count` (default 1) and `interval` (seconds). Add them to `createEnemyConfig()`. Geron's ring must look the same as today.
+- [ ] `Shockwave`: additive blending can't show black, so a ring with a dark `color` uses normal blending with a pale edge.
+- [ ] `EnemyAI`: `_shockwaveSent` becomes a counter. Ring `n` leaves at `time + n * interval`. The rings stay tied to the attack, so cancelling the attack cancels the rest.
+- [ ] Only the first ring is harmless to a player the blade already hurt. The second must always be dodged.
+- [ ] `burst`: opener, 0 to 6 m, `cooldown` 10, `parryable: false`, telegraph, ring at 1.2 s, radius 8, damage 30, recovery 1.5.
+
+### Task 2.2: Grab
+- [ ] `grab`: opener, 2.5 to 6 m, `cooldown` 14, telegraph, active from frame 31 to 35, recovery 1.5, `lungeHome` with standoff 2.5. Paired distance **2.5 m**, not Geron's 1.35. Hits at 0 s (20), 1.433 s (20) and 2.1 s (35).
+- [ ] The sword reaches 5 m, but the clip needs the player at 2.5 m. Use a shorter hitbox that ends about 3.3 m from its centre, or a player caught at the tip would visibly slide along the blade.
+- [ ] Keep the hitbox narrow, so a sideways roll clears it.
+
+### Task 2.3: Roll slash and punch
+- [ ] `roll_in`: opener, 4 to 7 m, the shared `Roll` clip, about 3 m forward, no damage. Give it an active window after its `stateDuration`, so the hitbox never opens. Leads to `roll_slash` at `comboChance` 1.
+- [ ] `roll_slash`: `FirstRemnantRollSlash`, damage 36, recovery 1.0.
+- [ ] `punch`: `Punch_Left`, `closeOnly`, up to 1.5 m, `closeChance` 0.5, damage 14, high poise damage, a hitbox on the left hand. Slow its wind-up to at least 0.4 s: the player's own punch lands in 0.09 s, which nobody can react to at a boss's range.
+
+### Task 2.4: Mirror dodge
+- [ ] New optional move field `reactsTo: "heavy"` with `reactChance`. The move has `isOpener: false`, so nothing else ever picks it.
+- [ ] `EnemyAI._tryReaction(player, dist)`: when `player.controls.combat.isHeavy` turns true, roll the chance **once for that swing**. It needs range, cooldown and stamina, and only runs in `CHASE`, `STRAFE` and `CIRCLE_WAIT`. Never in `RECOVER`, or it would dodge out of its own openings.
+- [ ] `mirror_dodge`: `Backstep`, `lungeAngle: 180`, about 3 m back, 0 to 4 m, `reactChance` 0.45, `cooldown` 6, no damage.
+- [ ] Check that a backward step stops at a floor edge and at a wall.
+
+### Task 2.5: Plain roll
+- [ ] `roll`: the shared `Roll` clip with no slash and no damage, like the player's own roll. Separate from `roll_in`, which always leads into the slash.
+- [ ] First Remnant only, at any health. The King never rolls.
+- [ ] Before building it, settle with the user when it rolls (to close in, to dodge, or both) and whether it has i-frames.
+
+### Task 2.6: Below 30% health
+- [ ] Phase 1 lists every normal id. Phase 2 is `{ at: 0.3, transition: { clip: "FirstRemnantDesperate" } }`, lists the changed copies instead, and has a shorter `attackCooldown` (0.6).
+- [ ] The copies: `combo1_seq1` and `combo1_seq2` always continue, `combo2_seq1` always continues, and `burst` sends two rings 0.6 s apart. Build them from the normal moves with a small helper, so a number is only written once.
+- [ ] The AI attacks less below 35% health (`_decideStance()`). Raise `pressChance` in this phase to cancel that out.
+
+### Checks (greybox)
+1. `npx vite build` passes, with no console errors.
+2. The burst's ring is dark and readable on the floor. Roll through it. Geron's slam ring looks the same as before.
+3. The grab: caught at different distances, it never slides you far. Rolling sideways avoids it. Blocking and parrying don't.
+4. Three grab hits: on the thrust, the blast and the slam. You land on your back and get up. Dying in it ends in YOU DIED as usual.
+5. It rolls toward you and slashes without a pause in between.
+6. Hug it: it punches you away, and you can see it coming.
+7. Use heavy attacks near it: it sometimes steps back, never twice in a row, and never while it recovers.
+8. `damage("70%")`: it stops, fog pose, then combo 1 always ends in a slam and the burst sends two rings.
+
+---
+
+## Phase 3: The King
+
+**Status:** TODO
+**Also read:** group D in `ANIMATIONS_PLAN.md`
+
+### Task 3.1: Bake his clips
+- [ ] `public/models/King/character.json`: height 1.8, the shared clips Geron has, the six shared First Remnant attack clips, `FirstRemnantIdle`, `FirstRemnantWalk`, `FirstRemnantGrab` and `FirstRemnantGrabHit`. Add his own clips only if they're exported by then, because a missing action stops the build.
+- [ ] Run `npm run build:character -- King`, then compare a hand bone's world scale with Orin's, so the weapon fit really is shared.
+
+### Task 3.2: Moveset (`Game/data/enemies/movesets/king.js`, new)
+- [ ] Copies of `combo2`, `combo3`, `combo4_seq1` and `turn_sweep` from the First Remnant, with `windupSpeed` 0.85, no `swing`, damage about 10% lower and longer recoveries (+0.3 s). `turn_sweep` has `rearChance` 0.35.
+- [ ] `grab`: as in Task 2.2, `cooldown` 16. The clip names sit together at the top of the file, so his own clips are a one-line change.
+- [ ] No burst, no player moves, no mirror dodge.
+
+### Task 3.3: First form
+- [ ] `KING_FORM` in `final_boss.js`: name "The King", 1100 health, walk 1.3, chase 2.4, charge 2.8, `attackCooldown` 1.5, `pressChance` 0.7, `memoriesReward: 0`, no drops.
+- [ ] `forms: [KING_FORM, FIRST_REMNANT_FORM]`. The def's `intro` becomes the King's. The First Remnant keeps `FirstRemnantRise` as its own.
+- [ ] Death clip `KingTransform`, or `Death` until it exists.
+
+### Checks (greybox)
+1. `npx vite build` passes, with no console errors.
+2. The sword fits his hand, and his cape doesn't cut through it in the wide swings.
+3. He feels clearly slower and more readable than the First Remnant.
+4. His grab works like the other one.
+5. `kill()`: he falls, and the First Remnant rises where he fell, with its own name and a full bar.
+6. Die to the First Remnant: the next attempt starts with the King.
+7. Kill the King with a riposte: the change still works.
+
+---
+
+## Phase 4: Transformation, defeat and handoff
+
+**Status:** TODO
+**Also read:** `DeathDissolve.js`, `ParticlePresets.js`, `EnemyAI._updateGrab()`
+
+### Task 4.1: Black fog
+- [ ] `Game/vfx/BlackFog.js`, new: a dark particle cloud around a spot, with `start` and `stop`. Create it with `createEmitter()`, so `stepRuntimeEmitters()` ticks it.
+- [ ] `def.intermission.fx: "blackFog"`: `BossEncounter` starts it when the King falls and stops it about 1 s into the First Remnant's rise, so it stands up inside the fog. `reset()` and `destroy()` remove it.
+- [ ] Set `intermission.duration` so the King's body is fully gone before the First Remnant appears.
+- [ ] Mark it as a stand-in for the finished scene. GavMS can remove the `fx` line and listen to `boss:intermission` instead.
+
+### Task 4.2: Dark blast
+- [ ] A grab hit can have `fx: "darkBlast"`: a short burst of dark particles at the player's chest, on the second hit. Add the field to `createEnemyConfig()`, and keep it in `scaleEnemyConfig()`.
+
+### Task 4.3: Defeat
+- [ ] The First Remnant's death clip is `BossDefeat`, or `Death` until it exists, with `deathLinger: 6`.
+- [ ] Tell the user how long the body really stays. The final dialogue will probably need longer, and may need the body to wait for it. That depends on GavMS's dialogue system, so it isn't built here.
+
+### Task 4.4: Handoff
+- [ ] After the user confirms the phase: update `SKILL.md` Section 1, the roadmap's Milestone 4 and `architecture_and_gotchas.md` Section 11 (`reactsTo`, ring count and color, `fx`).
+
+### Checks (greybox)
+1. `npx vite build` passes, with no console errors.
+2. The King disappears inside the fog, and you never see him and the First Remnant at once.
+3. Die during the fog, and fast travel during it: no fog is left behind.
+4. The blast shows on the grab's second hit.
+5. Fight it once from start to finish without the console commands.
+
+---
+
+## Risks
+
+| Risk | Look at first |
+| :--- | :--- |
+| The sword sits wrong in the hand | Axis signs in the weapon config. Compare with `FirstRemnant.blend` and `GERON_HALBERD` |
+| The player or Hollow Knight changes after rebuilding `Orin.glb` | The clip list in the build log, against the old one |
+| Leaps land past the player | `lungeHome` standoff, and the hitbox start time |
+| A player caught by the grab slides a long way | The length of the grab's hitbox |
+| Combo 1 never ends in the far slam | `chainRange` of `combo1_seq2`, and `minRange` of the far slam |
+| It never attacks below 30% | Ids missing from the phase's `moves`, or every opener on cooldown |
+| It dodges too much | `reactChance` and `cooldown`, and that the roll happens once per heavy attack |
+
+**Assumptions, not tested:**
+- The baked `Roll`, `Backstep` and `Punch_Left` look right at 3 m with the long sword in hand.
+- An enemy's attack movement stops at floor edges.
+- Particles with normal blending can look like thick black fog in a dark arena. If they can't, add a pale rim.
+- The fight fits the real arena. Leaps cover up to 8 m, and its size hasn't been checked.
+
+## Deviations
+
+**Phase 1**
+- `combo1_seq1`: `GreatswordSeq1` is an overhead chop, and with this sword it only comes down in front from 0.38 s, not 0.26 s as for the player. Its hitbox also covers the hands, and it only steps in for a player further than 2.5 m, or the blade passes over a close one.
+- `combo2_seq2` and `combo3_seq2` use a shorter `hitboxDelay` than the default, because the blade reaches a close player at the very start of the swing.
+- Hits that lead into another one push lightly (`severity` 0.35 to 0.5). With a normal push the rising slash never reached, and the near slam never followed a landed hit.
+- `combo1_seq3` can't be parried, `combo1_seq3_far` can.
+- After the user's review: every swing plays about 1.5x faster than its clip (`swing`).
+- After the user's review: the rolling leap really lifts him 2.2 m (new move field `leap {from, peak, fall, land, height}`, applied in `EnemyAI._applyPhysics`) and hangs 0.6 s at the top (`hold`). The locked-on camera drops and looks up by 0.12 rad per metre (`model.lockLift`, `CameraController.update`). He drifts aside instead of landing on a player under him. A cancelled leap falls with gravity.
+- Second review: the near leap now covers 0 to 5.5 m and the far slam 5.5 to 9 m (they were split at 3 m, but a player who just got hit is about 4 m away). The four sweeps play about 2.4x faster than their clips.
+- The user will tune the swing speeds again later; don't change them unasked.
+- `windupSpeed` and `swing` now also work before a move's hold, not only after it.
+
+## Clarifications
+
+- **Approval (user, 2026-12-22):** the First Remnant can also roll normally, just the roll with no slash. Only in the First Remnant form, not as the King. Added as Task 2.5.
+- **Approval (user, 2026-12-22):** the fight starts with the King's model and changes to Orin's model when he becomes the First Remnant. A cutscene will carry that change later, so the fog in Phase 4 stays a simple stand-in.
