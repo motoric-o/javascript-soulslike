@@ -32,6 +32,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     memoriesReward: 150,
     drops: [],
     respawnDelay: 0,
+    deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves, for a boss with last words
 
     /** AIMOD
      * prompt: make enemies more aggressive with charge, hold-back, stamina and back-off tuning values

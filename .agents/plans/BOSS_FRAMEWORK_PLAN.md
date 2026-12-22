@@ -1,6 +1,6 @@
 # Boss Framework Plan
 
-- **Status:** IN PROGRESS
+- **Status:** DONE
 - **Revised after `CORE_COMPLETION_PLAN.md` (DONE):** souls are gone. A boss gives its Reminiscence Echo by listing it in `drops`, and the encounter grants all boss drops itself. Fog gates are `FogGate` objects; the encounter locks and dissolves its gate (Task 1.9).
 - **Target:** the reusable code that any boss fight runs on: starting and resetting a fight, the boss HP bar, health phases, boss-only attack types, grabs, and bosses with more than one form
 - **Written against:** `development` at `a12585c`
@@ -12,7 +12,7 @@
 | 2 | Health phases and transitions | No | DONE |
 | 3 | Boss moves: several hits per move, shockwave, move cooldowns, boss parry rule | No | DONE |
 | 4 | Grab attacks, and Geron as the greybox boss | No | DONE |
-| 5 | Several forms, defeat presentation, handoff | No | TODO |
+| 5 | Several forms, defeat presentation, handoff | No | DONE |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase.
 
@@ -367,26 +367,26 @@ It's the riposte in reverse: the enemy plays a paired clip while the player is t
 
 ## Phase 5: Several forms and defeat
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Enemy._beginDeath()` and `_updateDeath()`, and the King's transformation in `../docs/narration.md`
 
 ### Task 5.1: More than one form
-- [ ] `BossEncounter.spawn()` spawns every form at the start. Later forms get `setPresent(false)` and aren't registered with the coordinator, or its separation push would move the first form.
-- [ ] When a form dies and another follows: enter `intermission` for `def.intermission.duration` (default 3 s), remember where it died and whether the player was locked on, unregister it, and fire `boss:intermission` with the duration.
-- [ ] Then bring in the next form: `setPresent(true)`, `resetToSpawn()`, move it to the place of death facing the player, register it, play its `config.intro` if it has one, restore the lock-on, and fire `boss:formChanged`.
-- [ ] `reset()` from any form: hide the later forms, then return the first one to its post. Mark it present before calling `resetToSpawn()`.
-- [ ] Only the last form ends the fight. On defeat, mark every form `defeated`.
-- [ ] Earlier forms should have `memoriesReward: 0` and no drops (the boss's echo goes on the last form). Warn in the console if one doesn't.
-- [ ] The HP bar shows the form's own `name` and refills during the new form's intro.
+- [x] `BossEncounter.spawn()` spawns every form at the start. Later forms get `setPresent(false)` and aren't registered with the coordinator, or its separation push would move the first form.
+- [x] When a form dies and another follows: enter `intermission` for `def.intermission.duration` (default 3 s), remember where it died and whether the player was locked on, unregister it, and fire `boss:intermission` with the duration.
+- [x] Then bring in the next form: `setPresent(true)`, `resetToSpawn()`, move it to the place of death facing the player, register it, play its `config.intro` if it has one, restore the lock-on, and fire `boss:formChanged`.
+- [x] `reset()` from any form: hide the later forms, then return the first one to its post. Mark it present before calling `resetToSpawn()`.
+- [x] Only the last form ends the fight. On defeat, mark every form `defeated`.
+- [x] Earlier forms should have `memoriesReward: 0` and no drops (the boss's echo goes on the last form). Warn in the console if one doesn't.
+- [x] The HP bar shows the form's own `name` and refills during the new form's intro.
 
 **Why spawn them early:** loading a model in the middle of a fight can stutter, and the fight could be reset while it loads.
 
 ### Task 5.2: Body stays for the last words
-- [ ] New config field `deathLinger` in seconds (default 0), added to both `fadeStart` and `end` in `_beginDeath()`. Geron speaks after his defeat, and his body shouldn't fade first.
+- [x] New config field `deathLinger` in seconds (default 0), added to both `fadeStart` and `end` in `_beginDeath()`. Geron speaks after his defeat, and his body shouldn't fade first.
 
 ### Task 5.3: Training boss and handoff
-- [ ] Give the training boss a short second form: `Orin.glb` at 3 m, untinted, `SWORD_KNIGHT_MOVESET`, 500 HP. Move the rewards and `deathLinger: 3` to it.
-- [ ] After the user confirms the phase, update the handoff: `SKILL.md` Section 1, the roadmap's Milestone 4, and a new "Bosses" section in `architecture_and_gotchas.md` with the "What teammates will use" table and the defaults of `createBossConfig()`.
+- [x] Give the training boss a short second form: `Orin.glb` at 3 m, untinted, `SWORD_KNIGHT_MOVESET`, 500 HP. Move the rewards and `deathLinger: 3` to it.
+- [x] After the user confirms the phase, update the handoff: `SKILL.md` Section 1, the roadmap's Milestone 4, and a new "Bosses" section in `architecture_and_gotchas.md` with the "What teammates will use" table and the defaults of `createBossConfig()`.
 
 ### Checks (greybox)
 1. `npx vite build` passes.
@@ -445,7 +445,16 @@ It's the riposte in reverse: the enemy plays a paired clip while the player is t
 - Task 4.2: the shield is hidden during `GRABBED`, as in `CRITICAL`, because both hands are on the enemy's wrist.
 - Geron: "phase 1 moves played faster" in phase 2 isn't done. The framework has no per-phase move speed. Phase 2 instead walks faster and waits less between attacks.
 
+**Phase 5**
+- Task 5.1: a new form keeps 1.8 m from a player standing where the last one fell, or they would overlap.
+- Task 5.1: a form that fell off the arena is followed at the boss's post, not where it died.
+- Task 5.1: the encounter remembers the lock-on every tick, because the dying form's lock is cleared before the encounter sees the death.
+- Task 5.1: if the player dies during the intermission, the next form waits, and the fight resets when they respawn.
+- Not in the plan: a boss doesn't start while another boss fight is active. The two greybox arenas overlap.
+- Not in the plan: console commands `kill()`, `damage()` and `god()` in `scripts/core/DebugCommands.js`, dev server only. The user asked for them to test forms and phases faster.
+
 ## Clarifications
 
 - **Phase 4 (user, 2026-12-22):** wire the grab for Geron and replace the training boss in the greybox with him. `data/bosses/geron.js` is now his `BossEncounter` definition: `GeronIntro`, phase 1 (the drill), and phase 2 at 50% HP after `GeronPhase` (every move, the slam's shockwave and the grab). He drops his echo.
 - **Phase 4 review (user, 2026-12-22):** the grab's readability and the camera are fine. Geron's damage numbers stay as first guesses and will be tuned later.
+- **Phase 5 (user, 2026-12-22):** the training boss returns to its old corner at `(23, 0.2, 19)` with the second form. Geron stays as he is.

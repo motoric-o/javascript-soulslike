@@ -515,8 +515,9 @@ export default class Enemy extends Character {
             if (facing < 0) direction = 1;
         }
         model.root.rotation.order = "YXZ";
-        const fadeStart = useClip ? DEATH.clipFadeStart : DEATH.fadeStart;
-        const end = useClip ? DEATH.clipEnd : DEATH.end;
+        const linger = this.config.deathLinger ?? 0; // AIGEN
+        const fadeStart = (useClip ? DEATH.clipFadeStart : DEATH.fadeStart) + linger; // AIMOD
+        const end = (useClip ? DEATH.clipEnd : DEATH.end) + linger; // AIMOD
         this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false };
 
         // AIMOD: white dissolve with dust blowing away from the killer (the enemy's back without one)

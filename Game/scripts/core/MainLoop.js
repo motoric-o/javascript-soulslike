@@ -15,6 +15,7 @@ import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { ENEMY_CONFIGS } from "../../data/enemies/index.js"; // AIGEN: enemy types by id
 import geronBoss from "../../data/bosses/geron.js"; // AIGEN: greybox boss fight
+import trainingBoss from "../../data/bosses/training_boss.js"; // AIGEN: greybox boss with two forms
 import BossEncounter from "../../entities/BossEncounter.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
@@ -36,6 +37,7 @@ import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
+import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 
 export let player = null;
@@ -65,6 +67,8 @@ MemoryEcho.travelRegistry = MEMORY_ECHO_DESTINATIONS;
 MemoryEcho.onSceneTravel = (targetSceneName, targetEchoId) => {
     startMainLoop(targetSceneName, { targetEchoId });
 };
+
+if (import.meta.env.DEV) installDebugCommands(() => player); // AIGEN: dev server only
 
 function cleanupActiveLoop() {
     _loopGeneration += 1;
@@ -360,6 +364,15 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         await BossEncounter.spawn(scene, { ...geronBoss, triggerRadius: 10, arenaRadius: 16 }, {
             position: Vector3(0, 0.2, 24),
             yaw: Math.PI,
+            coordinator: enemyCoordinator,
+            screenBanner,
+        });
+        /** AIGEN
+         * prompt: bring the training boss back to its old corner to test a boss with two forms
+         */
+        await BossEncounter.spawn(scene, trainingBoss, {
+            position: Vector3(23, 0.2, 19),
+            yaw: -2.19, // toward the player's spawn
             coordinator: enemyCoordinator,
             screenBanner,
         });

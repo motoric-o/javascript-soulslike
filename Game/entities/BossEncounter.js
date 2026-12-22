@@ -1,13 +1,17 @@
 /** AIGEN
  * prompt: run one boss fight from start to defeat: the boss waits at its post, plays its intro, fights to the end, resets when the player dies or leaves, and stays beaten for good
+ * prompt 2: a boss can fall and come back as another form with its own HP bar, where the last one fell; only the last form ends the fight
  * - spawn() places a boss, find() gets a fight from a fog gate, sensor or dialogue script, start() begins it
- * - States: dormant | intro | fighting | defeated
- * - Fires boss:started, boss:phase, boss:reset and boss:defeated with { id, encounter }; boss:phase adds phase (2 for the second phase)
+ * - States: dormant | intro | fighting | intermission (between two forms) | defeated
+ * - Fires boss:started, boss:phase, boss:intermission, boss:formChanged, boss:reset and boss:defeated with { id, encounter };
+ *   boss:phase adds phase and boss:formChanged adds form (both count from 1), boss:intermission adds duration in seconds
+ * - Every form is spawned at the start, because loading a model mid-fight can stutter; later forms stay hidden until their turn
  * - The boss's drops are granted here, never as an orb: a boss doesn't respawn, so an orb left behind would be lost
  */
 import Enemy from "./Enemy.js";
 import LootOrb from "./LootOrb.js";
 import Shockwave from "../combat/Shockwave.js";
+import { slideCharacter } from "./groundChecks.js";
 import { STATES } from "./Character.js";
 import { game } from "../scripts/Game.js";
 import { isBossDefeated, markBossDefeated } from "../scripts/core/BossProgress.js";
@@ -15,6 +19,8 @@ import { isBossDefeated, markBossDefeated } from "../scripts/core/BossProgress.j
 const TRIGGER_HEIGHT = 4; // the map is stacked, so distance alone could start a fight on another floor
 const ARENA_HEIGHT = 8;
 const LEAVE_TIME = 3; // seconds outside the arena before the fight resets
+const INTERMISSION = 3; // seconds between two forms, unless def.intermission.duration says otherwise
+const FORM_CLEARANCE = 1.8; // metres a new form keeps from a player standing where the last one fell
 const REWARD_DELAY = 3; // the item popup pauses input and would cover the victory banner
 
 export default class BossEncounter {
@@ -33,6 +39,8 @@ export default class BossEncounter {
         this._player = null;
         this._pendingDrops = null;
         this._rewardTimer = 0;
+        this._intermission = null; // { time, spot, wasLocked } between two forms
+        this._lockedOn = false; // the player was locked onto the boss last tick; a death clears the lock before the encounter sees it
     }
 
     static async spawn(scene, def, options) {
@@ -46,11 +54,20 @@ export default class BossEncounter {
             return encounter;
         }
 
-        const form = await Enemy.spawn(scene, encounter.post, def.forms[0], { yaw: encounter.yaw });
-        form.dormant = true;
-        form.encounter = encounter;
-        encounter.forms.push(form);
-        encounter.coordinator?.register(form);
+        for (const [i, config] of def.forms.entries()) {
+            const form = await Enemy.spawn(scene, encounter.post, config, { yaw: encounter.yaw });
+            form.encounter = encounter;
+            encounter.forms.push(form);
+            if (i === 0) {
+                form.dormant = true;
+                encounter.coordinator?.register(form);
+            } else {
+                form.setPresent(false); // not registered either, or its separation push would move the first form
+            }
+            if (i < def.forms.length - 1 && (form.config.memoriesReward > 0 || form.config.drops?.length)) {
+                console.warn(`[BossEncounter] ${def.id}, form ${i + 1}: only the last form should have a memoriesReward or drops`);
+            }
+        }
         return encounter;
     }
 
@@ -90,14 +107,7 @@ export default class BossEncounter {
             this.state = "fighting";
             form.ai._engage(true);
         } else {
-            this.state = "intro";
-            form.ai.playScripted({
-                clip: intro.clip,
-                duration: intro.duration,
-                onEnd: () => {
-                    if (this.state === "intro") this.state = "fighting";
-                },
-            });
+            this._playIntro(form, intro); // AIMOD: shared with later forms
         }
         this._fire("boss:started");
         return true;
@@ -122,15 +132,24 @@ export default class BossEncounter {
         }
 
         if (this.state === "dormant") {
-            if (this.def.autoStart !== false && playerAlive && this._isWithin(player, this.def.triggerRadius ?? 12, TRIGGER_HEIGHT)) this.start();
+            const busy = this.scene.bossEncounters.some((other) => other !== this && other.active); // one boss fight at a time
+            if (!busy && this.def.autoStart !== false && playerAlive && this._isWithin(player, this.def.triggerRadius ?? 12, TRIGGER_HEIGHT)) this.start();
+            return;
+        }
+
+        if (this.state === "intermission") {
+            this._intermission.time -= dt;
+            if (this._intermission.time <= 0 && playerAlive) this._nextForm(player);
             return;
         }
 
         if (this.currentForm.isDead) {
-            this._finish(playerAlive);
+            if (this.forms[this.formIndex + 1]) this._beginIntermission();
+            else this._finish(playerAlive);
             return;
         }
 
+        this._lockedOn = player?.controls?.cameraController?.lockTarget === this.currentForm.model;
         if (this.state !== "fighting" || !playerAlive) return;
         if (this._isWithin(player, this.def.arenaRadius ?? 28, ARENA_HEIGHT)) {
             this._outsideTime = 0;
@@ -145,11 +164,81 @@ export default class BossEncounter {
         return Math.hypot(pos.x - this.post.x, pos.z - this.post.z) <= radius && Math.abs(pos.y - this.post.y) <= height;
     }
 
+    /** AIGEN
+     * prompt: when a form dies and another follows, wait a moment, then bring the next one in where it fell, facing the player, with its own intro and the lock-on back
+     */
+    _beginIntermission() {
+        const form = this.currentForm;
+        const next = this.forms[this.formIndex + 1];
+        const duration = this.def.intermission?.duration ?? INTERMISSION;
+        this.state = "intermission";
+        Shockwave.clearAll(this.scene);
+        this.coordinator?.unregister(form);
+
+        // a form that fell off the arena is followed at the post instead
+        const pos = form.model.getPosition();
+        const fellOff = Math.abs(pos.y - this.post.y) > ARENA_HEIGHT / 2;
+        const spot = fellOff ? this.post.clone() : pos.clone();
+        next.model.setPosition(spot.x, spot.y, spot.z); // still hidden; moved now so it doesn't slide into view later
+        this._intermission = {
+            time: duration,
+            spot,
+            wasLocked: this._lockedOn,
+        };
+        this._fire("boss:intermission", { duration });
+    }
+
+    _nextForm(player) {
+        const { spot, wasLocked } = this._intermission;
+        this._intermission = null;
+        this.formIndex += 1;
+        this._outsideTime = 0;
+
+        const form = this.currentForm;
+        const model = form.model;
+        form.setPresent(true);
+        form.resetToSpawn();
+        model.setPosition(spot.x, spot.y, spot.z);
+
+        const target = player.model.getPosition();
+        const dx = target.x - spot.x;
+        const dz = target.z - spot.z;
+        const dist = Math.hypot(dx, dz);
+        const yaw = dist > 0.01 ? Math.atan2(dx, dz) : this.yaw;
+        form.ai.facingYaw = yaw;
+        model.setRotation(0, yaw, 0);
+        const back = FORM_CLEARANCE - dist;
+        if (back > 0) slideCharacter(form, -Math.sin(yaw) * back, -Math.cos(yaw) * back, player.model);
+
+        this.coordinator?.register(form);
+        const intro = form.config.intro;
+        if (intro) this._playIntro(form, intro);
+        else {
+            this.state = "fighting";
+            form.ai._engage(true);
+        }
+
+        const camera = player.controls?.cameraController;
+        if (wasLocked && camera && !camera.lockTarget) camera.setLockTarget(model);
+        this._fire("boss:formChanged", { form: this.formIndex + 1 });
+    }
+
+    _playIntro(form, intro) {
+        this.state = "intro";
+        form.ai.playScripted({
+            clip: intro.clip,
+            duration: intro.duration,
+            onEnd: () => {
+                if (this.state === "intro") this.state = "fighting";
+            },
+        });
+    }
+
     _finish(playerAlive) {
         const form = this.currentForm;
         this.state = "defeated";
         markBossDefeated(this.id);
-        form.defeated = true;
+        for (const each of this.forms) each.defeated = true;
         Shockwave.clearAll(this.scene);
 
         // same chance rule as Enemy.die()
@@ -176,8 +265,19 @@ export default class BossEncounter {
         this.state = "dormant";
         this._outsideTime = 0;
         Shockwave.clearAll(this.scene);
-        this.currentForm.resetToSpawn();
-        this.currentForm.dormant = true;
+        this._intermission = null;
+        // later forms go back into hiding, then the first one returns to its post
+        for (const form of this.forms.slice(1)) {
+            if (form.present) form.resetToSpawn();
+            form.setPresent(false);
+            this.coordinator?.unregister(form);
+        }
+        this.formIndex = 0;
+        const first = this.currentForm;
+        first.setPresent(true);
+        this.coordinator?.register(first);
+        first.resetToSpawn();
+        first.dormant = true;
         this._fogGate()?.setLocked(false);
         this._fire("boss:reset");
     }

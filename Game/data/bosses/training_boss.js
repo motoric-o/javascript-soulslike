@@ -2,10 +2,12 @@
  * prompt: a greybox test boss for the boss framework: Orin's model at 3 m with the greatsword knight's moves
  * prompt 2: two health phases: sweeps only, then every move, 15% more damage and faster below half health
  * prompt 3: test moves for phase 2: the overhead sends out a shockwave and has a cooldown, and a flurry hits twice
+ * prompt 4: a short second form to test a boss that falls and comes back; the rewards and the longer death are on it
  * - Greybox only; all numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
 import { GREATSWORD_KNIGHT_MOVESET } from "../enemies/movesets/greatsword_knight.js";
+import { SWORD_KNIGHT_MOVESET } from "../enemies/movesets/sword_knight.js";
 
 const ATTACKS = [
     ...GREATSWORD_KNIGHT_MOVESET.attacks.map((move) => (move.id !== "overhead" ? move : {
@@ -71,14 +73,35 @@ const TRAINING_BOSS_FORM = createBossConfig({
         },
     ],
 
+    memoriesReward: 0, // the last form pays
+}, GREATSWORD_KNIGHT_MOVESET);
+
+const SECOND_FORM = createBossConfig({
+    id: "training_boss_2",
+    name: "Training Boss, Reborn",
+    modelUrl: "./models/Orin/Orin.glb",
+    height: 3.0,
+    colliderRadius: 0.6,
+
+    stats: {
+        maxHealth: 500,
+        maxStamina: 260,
+        maxPoise: 100,
+        maxPosture: 200,
+        postureRegenRate: 4,
+    },
+
+    intro: { clip: "WeaponBlock", duration: 1.5 }, // stand-in
+    deathLinger: 3,
     memoriesReward: 500,
     drops: [{ itemId: "memory_shard", qty: 1, chance: 1.0 }],
-}, GREATSWORD_KNIGHT_MOVESET);
+}, SWORD_KNIGHT_MOVESET);
 
 export default {
     id: "training_boss",
     name: "Training Boss",
-    forms: [TRAINING_BOSS_FORM],
+    forms: [TRAINING_BOSS_FORM, SECOND_FORM],
+    intermission: { duration: 3 },
     intro: { clip: "WeaponBlock", duration: 1.5 }, // stand-in
     autoStart: true,
     triggerRadius: 9,
