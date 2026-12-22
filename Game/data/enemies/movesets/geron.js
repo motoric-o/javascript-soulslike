@@ -2,9 +2,8 @@
  * prompt: wire Geron's halberd clips into the game from the timing sheet in ANIMATIONS_PLAN.md (his own clips, his halberd, phase 1 and phase 2 moves)
  * Geron moveset:
  * - Clips come from Geron.glb (Geron<Name>); times are the sheet's frames divided by 30
- * - GERON_PHASE1_ATTACKS is the drill, GERON_PHASE2_ATTACKS adds the slam, flurry and spin. BOSS_FRAMEWORK_PLAN.md Phase 2
- *   switches between them; until then data/bosses/geron.js uses the second list so every attack can be seen
- * - Not here yet, because they need the boss framework: GeronIntro, GeronPhase, GeronGrab / GeronGrabHit, and the slam's shockwave
+ * prompt 2: give phase 2 his throat grab, and let the slam send out a shockwave
+ * - GERON_PHASE1_ATTACKS is the drill, GERON_PHASE2_ATTACKS adds the slam, flurry, spin and grab. data/bosses/geron.js switches between them by health
  * - The hit check sees the pose about 0.05 s after the sheet's frame (the bake starts one frame late, plus one tick), so a fast
  *   swing's activeEnd is a little later than the sheet's last hit frame
  * - Weapon numbers are metres at his 3 m height (his rig is 4.86 units tall, so 1 unit is 0.617 m)
@@ -30,6 +29,9 @@ export const GERON_HALBERD = {
     bladeTip: [0, GRIP_Y, -4.26],
     radius: 0.24,
 };
+
+// AIGEN: his free hand, for the grab: a loose volume around the open palm
+const GRAB_HAND = { bone: "LeftHand", bladeBase: [0, 0.05, 0], bladeTip: [0, 0.45, 0], radius: 0.3 };
 
 // the butt end, for the jab: from just behind his right hand to the spike
 const HALBERD_BUTT = { bone: "RightHand", bladeBase: [0, GRIP_Y, 0.1], bladeTip: [0, GRIP_Y, 0.78], radius: 0.2 };
@@ -227,6 +229,8 @@ export const GERON_PHASE2_ATTACKS = [
         aimSkew: { distance: 3.5, slope: 0.18 }, // the chop cuts across his body, about 13 degrees off his facing
         fadeIn: 0.16,
         severity: 1.7,
+        cooldown: 6, // AIGEN: as an opener; combos can still end in it
+        shockwave: { time: 1.167, radius: 7, speed: 12, forward: 3.5, damage: 28, poiseDamage: 40 }, // AIGEN: from where the axe lands
     },
     {
         id: "flurry", // three hard thrusts in one clip
@@ -282,6 +286,41 @@ export const GERON_PHASE2_ATTACKS = [
         recovery: 1.2,
         fadeIn: 0.14,
         severity: 1.3,
+    },
+    /** AIGEN
+     * prompt: Geron reaches for the throat with his free hand, lifts Orin and slams him into the floor; it can't be blocked or parried, only rolled
+     * The reach is GeronGrab (hand out from frame 24 to 30), and the same clip covers the miss. GeronGrabHit squeezes at frame 12 and slams at 60.
+     */
+    {
+        id: "grab",
+        clip: "GeronGrab",
+        isOpener: true,
+        minRange: 0,
+        maxRange: 3.0,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        telegraph: true,
+        cooldown: 12,
+        staminaCost: 26,
+        stateDuration: 2.0,
+        lungeStart: 0.533,
+        lungeDuration: 0.2,
+        lungeSpeed: 2.0,
+        lungeHome: { standoff: 1.35, max: 7 },
+        activeStart: 0.8,
+        activeEnd: 1.0,
+        hitboxDelay: 0,
+        recovery: 1.4, // a long opening after a miss
+        aimOffset: 0,
+        fadeIn: 0.16,
+        hitbox: GRAB_HAND,
+        grab: {
+            hitClip: "GeronGrabHit",
+            victimClip: "GeronGrabVictim",
+            distance: 1.35, // the distance the two clips were animated at
+            hits: [{ time: 0.433, damage: 25 }, { time: 2.033, damage: 45 }],
+        },
     },
 ];
 

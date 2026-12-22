@@ -309,7 +309,7 @@ export default class Enemy extends Character {
         }
 
         // AIGEN: damage in the last second of a get-up lands, but poise and posture are skipped so a stagger can't snap the enemy upright
-        if (this.ai.aiState === "get_up" || this.ai.aiState === "scripted") return finalDmg; // AIMOD: nor can one interrupt a scripted clip that can be hit
+        if (this.ai.aiState === "get_up" || this.ai.aiState === "scripted" || this.ai.aiState === "grabbing") return finalDmg; // AIMOD: nor can one interrupt a scripted clip that can be hit
 
         const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
         const allowStagger = this.behavior.canBeStaggered !== false;
@@ -462,6 +462,7 @@ export default class Enemy extends Character {
         this.hurtboxRig.enabled = false;
         this._setColliderEnabled(false);
         this.ai._cancelAttack();
+        this.ai.dropGrab(); // AIGEN: a dying enemy lets go of the player
         this._beginDeath(attacker); // AIMOD: animate the death instead of hiding the model at once
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 

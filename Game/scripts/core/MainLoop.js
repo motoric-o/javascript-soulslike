@@ -14,8 +14,7 @@ import EnemyNavigator from "../../entities/EnemyNavigator.js"; // AIGEN: shared 
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { ENEMY_CONFIGS } from "../../data/enemies/index.js"; // AIGEN: enemy types by id
-import geronConfig from "../../data/bosses/geron.js"; // AIGEN: greybox test spawn
-import trainingBoss from "../../data/bosses/training_boss.js"; // AIGEN: greybox boss for testing the framework
+import geronBoss from "../../data/bosses/geron.js"; // AIGEN: greybox boss fight
 import BossEncounter from "../../entities/BossEncounter.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
@@ -355,16 +354,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
         /** AIGEN
-         * prompt: spawn Geron in the greybox for testing, behind the player's spawn and out of the other enemies' aggro range
+         * prompt 1: spawn Geron in the greybox for testing, behind the player's spawn and out of the other enemies' aggro range
+         * prompt 2: he replaces the training boss as the greybox boss fight, with an arena clear of the other enemies and the Memory Echo
          */
-        const geron = await Enemy.spawn(scene, Vector3(0, 0.2, 24), geronConfig, { yaw: Math.PI });
-        enemyCoordinator.register(geron);
-        /** AIGEN
-         * prompt: spawn the framework's training boss in the greybox, with its arena clear of the other enemies and the Memory Echo
-         */
-        await BossEncounter.spawn(scene, trainingBoss, {
-            position: Vector3(23, 0.2, 19),
-            yaw: -2.19, // toward the player's spawn
+        await BossEncounter.spawn(scene, { ...geronBoss, triggerRadius: 10, arenaRadius: 16 }, {
+            position: Vector3(0, 0.2, 24),
+            yaw: Math.PI,
             coordinator: enemyCoordinator,
             screenBanner,
         });

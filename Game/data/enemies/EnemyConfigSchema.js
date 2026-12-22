@@ -204,7 +204,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         weight: move.weight ?? 1.0,
         nextMoves: Array.isArray(move.nextMoves) ? [...move.nextMoves] : [],
         comboChance: move.comboChance ?? behavior.comboChance,
-        parryable: move.parryable ?? true,
+        parryable: move.grab ? false : (move.parryable ?? true), // AIMOD: a grab can only be rolled
         hitbox: move.hitbox ? { ...move.hitbox } : null,
         damage: move.damage ?? 24,
         poiseDamage: move.poiseDamage ?? 20,
@@ -265,6 +265,15 @@ export function createEnemyConfig(data = {}, moveset = null) {
             poiseDamage: move.shockwave.poiseDamage ?? 30,
         } : null,
         cooldown: move.cooldown ?? 0,
+        /** AIGEN
+         * prompt: a move can grab the player: the move's own clip is the reach and its hitbox the grabbing hand; on a catch both play a paired clip and the hits land at set times (seconds into hitClip)
+         */
+        grab: move.grab ? {
+            hitClip: move.grab.hitClip ?? null,
+            victimClip: move.grab.victimClip ?? null,
+            distance: move.grab.distance ?? 1.35, // metres between the two while they play
+            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage })),
+        } : null,
     }));
 
     return {
@@ -298,6 +307,7 @@ export function scaleEnemyConfig(config, { health = 1, damage = 1, memories = 1 
             ...move,
             damage: Math.round(move.damage * damage),
             shockwave: move.shockwave ? { ...move.shockwave, damage: Math.round(move.shockwave.damage * damage) } : null, // AIGEN
+            grab: move.grab ? { ...move.grab, hits: move.grab.hits.map((hit) => ({ ...hit, damage: Math.round(hit.damage * damage) })) } : null, // AIGEN
         })),
         memoriesReward: Math.round(normalized.memoriesReward * memories),
     };

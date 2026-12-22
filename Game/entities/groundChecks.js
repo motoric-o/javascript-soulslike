@@ -44,6 +44,24 @@ export function getLedgePush(model, cc) {
     return { x: -sumX / length, z: -sumZ / length };
 }
 
+/** AIGEN
+ * prompt: put two characters at a fixed distance for a grab without pushing either into a wall or over an edge
+ * Slides a character by (x, z) metres at once, ignoring the other character's collider. Returns how many metres of it were possible.
+ */
+export function slideCharacter({ model, cc }, x, z, ignored = null) {
+    const length = Math.hypot(x, z);
+    if (length < 0.01 || !cc?.controller || !model?.collider) return 0;
+    const safe = limitToGround(model, { x, z }, 1);
+    if (safe.x !== x || safe.z !== z) return 0;
+    const ignoredHandle = ignored?.collider?.handle;
+    // 8 = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+    cc.controller.computeColliderMovement(model.collider, { x, y: 0, z }, 8, undefined, (other) => other.handle !== ignoredHandle);
+    const move = cc.controller.computedMovement();
+    const pos = model.getPosition();
+    model.setPosition(pos.x + move.x, pos.y + move.y, pos.z + move.z);
+    return (move.x * x + move.z * z) / length;
+}
+
 // Trims a horizontal velocity so it never leads over a drop deeper than 1.5 m
 export function limitToGround(model, vel, dt) {
     if (!game?.Physics) return vel;

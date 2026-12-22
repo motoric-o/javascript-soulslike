@@ -13,6 +13,7 @@ const AGGRO_STATES = new Set([
     AI_STATES.PIVOT, // AIGEN: turning around keeps its attack token
     AI_STATES.STRAFE,
     AI_STATES.ATTACK,
+    AI_STATES.GRABBING, // AIGEN: a grab keeps its attack token
     AI_STATES.RECOVER,
     AI_STATES.CIRCLE_WAIT,
 ]);

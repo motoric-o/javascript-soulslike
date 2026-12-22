@@ -11,7 +11,7 @@
 | 1 | Encounter core, dormant bosses, boss HP bar, greybox training boss | No | DONE |
 | 2 | Health phases and transitions | No | DONE |
 | 3 | Boss moves: several hits per move, shockwave, move cooldowns, boss parry rule | No | DONE |
-| 4 | Grab attacks | No | TODO |
+| 4 | Grab attacks, and Geron as the greybox boss | No | DONE |
 | 5 | Several forms, defeat presentation, handoff | No | TODO |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase.
@@ -31,7 +31,7 @@ The player will notice that:
 
 ## Non-goals
 
-- **The real bosses.** No Geron, King or First Remnant config, moveset or numbers. Each gets its own plan once its clips exist. Today `Geron.glb` and `King.glb` have only `Idle`. The King and the First Remnant are one boss with two forms: the King shares the First Remnant's basic greatsword moves and has his own impaling grab. Geron wields a halberd (moveset approved in `ANIMATIONS_PLAN.md`) and the First Remnant a greatsword (`RemnantWeapon/RemnantGreatsword.glb`).
+- **The real bosses** (changed for Geron, see Clarifications). No Geron, King or First Remnant config, moveset or numbers. Each gets its own plan once its clips exist. Today `Geron.glb` and `King.glb` have only `Idle`. The King and the First Remnant are one boss with two forms: the King shares the First Remnant's basic greatsword moves and has his own impaling grab. Geron wields a halberd (moveset approved in `ANIMATIONS_PLAN.md`) and the First Remnant a greatsword (`RemnantWeapon/RemnantGreatsword.glb`).
 - **Animations.** The user makes them in another session. Every clip this plan plays must be optional, with `Idle` as the fallback.
 - **Teammates' work:** placing fog gates (only the lock and dissolve hooks are here, Task 1.9), sensors, gate G1, placing bosses in the world, dialogue, cutscenes, music, sound and final VFX. This plan only gives them functions and events to hook into.
 - **Not now:** which echo each real boss drops (its own plan; the items already exist), hiding the C05 Memory Echo, saving, bosses with helpers, boss projectiles.
@@ -314,41 +314,41 @@ All of these are optional fields on a move, so any enemy can use them later.
 
 ## Phase 4: Grab attacks
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `combat/getUpClips.js`, `Player.js` (`PLAYER_STATES`, `takeDamage`, `_enterDeath`, `respawn`), `PlayerControls.js` (`update`, `updateStates`, `move`, `applyPhysics`, `syncAnimation`), `PlayerCombat.js` (`startCritical`, `cancelAttack`), `EnemyAI.js` (`_applyHits`, `_updateAttack`, `beginCriticalVictim`), and "Grab attacks" in `ANIMATIONS_PLAN.md`
 
 It's the riposte in reverse: the enemy plays a paired clip while the player is the victim.
 
 ### Task 4.1: Move data
-- [ ] New optional move field, copied by the normalizer:
+- [x] New optional move field, copied by the normalizer:
   ```js
   grab: { hitClip, victimClip, distance, hits: [{ time, damage }] }
   ```
-- [ ] The move's own `clip` is the reach, and its `activeStart` and `activeEnd` are when the hand can catch. Its existing `hitbox` field names the grabbing hand's bone. A move with `grab` is forced to `parryable: false`.
-- [ ] `scaleEnemyConfig()` scales each hit's `damage` too.
+- [x] The move's own `clip` is the reach, and its `activeStart` and `activeEnd` are when the hand can catch. Its existing `hitbox` field names the grabbing hand's bone. A move with `grab` is forced to `parryable: false`.
+- [x] `scaleEnemyConfig()` scales each hit's `damage` too.
 
 ### Task 4.2: Player victim state (`Player.js`, `PlayerControls.js`)
-- [ ] Add `PLAYER_STATES.GRABBED` and `PLAYER_STATES.GET_UP`.
-- [ ] `Player.beginGrabbed({ clip, duration, position, yaw })` returns `false` when the player is invulnerable, dead or already in one of those states. Otherwise: cancel the attack, parry and heal, zero `knockback`, `rollTrail`, `blockStunTimer`, `staggerTimer` and `sprintPivotTimer`, stop overlays, snap to the position and yaw, set `invulnerable`, and play the clip once. With no clip, play `CriticalVictim`.
-- [ ] `Player.takeGrabHit(amount)` lowers HP and plays the hurt reaction, ignoring `invulnerable`. **It never enters death.** The last hit can leave HP at 0.
-- [ ] When the timer ends: at 0 HP, call `_enterDeath()` but hold the lying pose instead of playing `Death`. Otherwise go to `GET_UP` and play `GetUp_Back`, starting 0.7 s in, so the player lies still only briefly. Clear `invulnerable` when it ends, then go to `IDLE`.
-- [ ] Call `registerGetUpClips()` for the player's model, because today only `Enemy.spawn()` does. The temporary clip lies still for 1.2 s, so the same 0.7 s start works.
-- [ ] Both states must be locked everywhere `PLAYER_STATES.CRITICAL` is checked: `updateStates()`, `anchored` in `applyPhysics()`, and the list in `syncAnimation()`. Also make sure `canMove()`, `canAct()`, `canHeal()`, `canBlock()` and `canRoll()` are false, and that head look-at and the carry pose are off.
-- [ ] `respawn()`, `kill()` and `_enterDeath()` clear the grab timer and its data.
+- [x] Add `PLAYER_STATES.GRABBED` and `PLAYER_STATES.GET_UP`.
+- [x] `Player.beginGrabbed({ clip, duration, position, yaw })` returns `false` when the player is invulnerable, dead or already in one of those states. Otherwise: cancel the attack, parry and heal, zero `knockback`, `rollTrail`, `blockStunTimer`, `staggerTimer` and `sprintPivotTimer`, stop overlays, snap to the position and yaw, set `invulnerable`, and play the clip once. With no clip, play `CriticalVictim`.
+- [x] `Player.takeGrabHit(amount)` lowers HP and plays the hurt reaction, ignoring `invulnerable`. **It never enters death.** The last hit can leave HP at 0.
+- [x] When the timer ends: at 0 HP, call `_enterDeath()` but hold the lying pose instead of playing `Death`. Otherwise go to `GET_UP` and play `GetUp_Back`, starting 0.7 s in, so the player lies still only briefly. Clear `invulnerable` when it ends, then go to `IDLE`.
+- [x] Call `registerGetUpClips()` for the player's model, because today only `Enemy.spawn()` does. The temporary clip lies still for 1.2 s, so the same 0.7 s start works.
+- [x] Both states must be locked everywhere `PLAYER_STATES.CRITICAL` is checked: `updateStates()`, `anchored` in `applyPhysics()`, and the list in `syncAnimation()`. Also make sure `canMove()`, `canAct()`, `canHeal()`, `canBlock()` and `canRoll()` are false, and that head look-at and the carry pose are off.
+- [x] `respawn()`, `kill()` and `_enterDeath()` clear the grab timer and its data.
 
 **Why HP waits:** `setState()` is locked once dead, and dying in mid-air would cut the paired clip.
 
 ### Task 4.3: Enemy side (`EnemyAI.js`)
-- [ ] Add `AI_STATES.GRABBING`. In `_applyHits()`, a move with `grab` calls `owner.beginGrabbed()` instead of `takeDamage()`. Only start the grab when it returns `true`.
-- [ ] Skip the point-blank query in `_checkBladeHitbox()` for grab moves, so only the hand can catch.
-- [ ] On a catch: `_cancelAttack()`, zero the attack trail and `knockback`, keep the attack token, and play `hitClip` once. The player's spot is `distance` metres in front, facing the boss. If a wall blocks that spot, move the boss back instead of the player forward.
-- [ ] While `GRABBING`, the timer applies each entry of `hits` once, at its `time`. The boss holds its position and yaw. It can still be hurt, but can't be staggered, stunned or pushed. At the end, go to `RECOVER` with the normal cooldown and release the token.
-- [ ] Handle `GRABBING` in `update()` before the dead-player branch, next to `GET_UP`. `_tryPhaseChange()` comes later in the order, so a phase change waits for the grab to end.
-- [ ] If the boss dies or is reset mid-grab, call `player.endGrab()`: apply no more hits and go straight to `GET_UP`.
-- [ ] After a grab, the boss must not attack until the player is out of `GET_UP`. Check this in `_pickOpenerMove()`.
+- [x] Add `AI_STATES.GRABBING`. In `_applyHits()`, a move with `grab` calls `owner.beginGrabbed()` instead of `takeDamage()`. Only start the grab when it returns `true`.
+- [x] Skip the point-blank query in `_checkBladeHitbox()` for grab moves, so only the hand can catch.
+- [x] On a catch: `_cancelAttack()`, zero the attack trail and `knockback`, keep the attack token, and play `hitClip` once. The player's spot is `distance` metres in front, facing the boss. If a wall blocks that spot, move the boss back instead of the player forward.
+- [x] While `GRABBING`, the timer applies each entry of `hits` once, at its `time`. The boss holds its position and yaw. It can still be hurt, but can't be staggered, stunned or pushed. At the end, go to `RECOVER` with the normal cooldown and release the token.
+- [x] Handle `GRABBING` in `update()` before the dead-player branch, next to `GET_UP`. `_tryPhaseChange()` comes later in the order, so a phase change waits for the grab to end.
+- [x] If the boss dies or is reset mid-grab, call `player.endGrab()`: apply no more hits and go straight to `GET_UP`.
+- [x] After a grab, the boss must not attack until the player is out of `GET_UP`. Check this in `_pickOpenerMove()`.
 
 ### Task 4.4: Training boss
-- [ ] Add a `grab` move to phase 2, with `cooldown: 12` and range 0 to 3 m. Stand-ins until the real clips exist: `Punch_Left` as the reach, slowed with `windup`, `GreatswordRiposte` as `hitClip`, and `CriticalVictim` as the victim clip. Two hits, 25 and 45 damage.
+- [x] Add a `grab` move to phase 2, with `cooldown: 12` and range 0 to 3 m. Stand-ins until the real clips exist: `Punch_Left` as the reach, slowed with `windup`, `GreatswordRiposte` as `hitClip`, and `CriticalVictim` as the victim clip. Two hits, 25 and 45 damage.
 
 **The real clips need no code:** each boss's own plan fills in the clip names, the distance and the hit times noted while animating.
 
@@ -438,4 +438,14 @@ It's the riposte in reverse: the enemy plays a paired clip while the player is t
 - Task 3.4: a boss without `phases` is checked by the console warnings as one phase with every move.
 - Task 3.5: `flurry` has a second hitbox, a volume in front of the hips, plus a light push and a step forward. `SwordSeq1` has only one swing, so in the second window the blade is already past the player. Test move only.
 
+**Phase 4**
+- Task 4.4: the grab is on Geron, not the training boss (see Clarifications). It uses his real clips, so the stand-ins weren't needed. `training_boss.js` is kept but no longer spawned.
+- Task 4.3: "don't attack until the player is up" is a 0.3 s attack cooldown renewed while the player is down, plus a check in `_tryRearMove()`, instead of a check in `_pickOpenerMove()`. With no opener, the boss would switch between chasing and strafing every tick.
+- Task 4.3: when the player can't be pushed back to `distance` because of a wall or an edge, the enemy steps back for the rest (`slideCharacter()` in `groundChecks.js`).
+- Task 4.2: the shield is hidden during `GRABBED`, as in `CRITICAL`, because both hands are on the enemy's wrist.
+- Geron: "phase 1 moves played faster" in phase 2 isn't done. The framework has no per-phase move speed. Phase 2 instead walks faster and waits less between attacks.
+
 ## Clarifications
+
+- **Phase 4 (user, 2026-12-22):** wire the grab for Geron and replace the training boss in the greybox with him. `data/bosses/geron.js` is now his `BossEncounter` definition: `GeronIntro`, phase 1 (the drill), and phase 2 at 50% HP after `GeronPhase` (every move, the slam's shockwave and the grab). He drops his echo.
+- **Phase 4 review (user, 2026-12-22):** the grab's readability and the camera are fine. Geron's damage numbers stay as first guesses and will be tuned later.
