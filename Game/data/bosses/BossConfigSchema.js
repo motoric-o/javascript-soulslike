@@ -10,6 +10,7 @@ export const DEFAULT_BOSS_CONFIG = Object.freeze({
     isBoss: true,
     respawnDelay: 0,
     tint: null,
+    changeAt: null, // AIGEN: share of max HP at which this form turns into the next one, alive; null: it changes when it dies. Ignored for the last form
     lockRange: 30, // metres; arenas are wider than the normal 16 m lock-on range
 
     ai: Object.freeze({

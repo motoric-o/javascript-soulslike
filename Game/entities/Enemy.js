@@ -287,7 +287,7 @@ export default class Enemy extends Character {
         const counterMult = this.state === STATES.STUNNED
             ? (this.behavior.counterDamageMultiplier ?? 1.35)
             : 1.0;
-        const finalDmg = Math.round(amount * counterMult);
+        const finalDmg = Math.min(Math.round(amount * counterMult), this.health - this.healthFloor); // AIMOD: never below the line where a boss changes form
         this.health = Math.max(0, this.health - finalDmg);
         this.lastDamagedTime = performance.now() * 0.001;
         this.recentDamage += finalDmg;
@@ -390,6 +390,7 @@ export default class Enemy extends Character {
         if (hitInfo.keepAlive && this.health - finalDmg < 1) {
             finalDmg = Math.max(0, this.health - 1);
         }
+        finalDmg = Math.min(finalDmg, this.health - this.healthFloor); // AIGEN
 
         this.health = Math.max(0, this.health - finalDmg);
         this.lastDamagedTime = performance.now() * 0.001;
@@ -452,6 +453,15 @@ export default class Enemy extends Character {
         if (this.model?.root) this.model.root.visible = on;
         this.hurtboxRig.enabled = on;
         this._setColliderEnabled(on);
+    }
+
+    /** AIGEN
+     * prompt: a boss form that changes at a share of its health can't be hurt below that line, by any hit; 0 for everything else
+     */
+    get healthFloor() {
+        const share = this.config.changeAt;
+        if (!share || !this.encounter?.hasNextForm(this)) return 0;
+        return Math.min(this.health, Math.ceil(share * this.stats.maxHealth));
     }
 
     // AIMOD: return early if already dead so rewards can't be granted twice; disable collider on death

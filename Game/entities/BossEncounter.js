@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt: run one boss fight from start to defeat: the boss waits at its post, plays its intro, fights to the end, resets when the player dies or leaves, and stays beaten for good
  * prompt 2: a boss can fall and come back as another form with its own HP bar, where the last one fell; only the last form ends the fight
+ * prompt 3: a form can also change while alive, at a share of its health (changeAt): it stops, can't be hurt, and the next form takes its place at full health
  * - spawn() places a boss, find() gets a fight from a fog gate, sensor or dialogue script, start() begins it
  * - States: dormant | intro | fighting | intermission (between two forms) | defeated
  * - Fires boss:started, boss:phase, boss:intermission, boss:formChanged, boss:reset and boss:defeated with { id, encounter };
@@ -84,6 +85,24 @@ export default class BossEncounter {
         return this.forms[this.formIndex] ?? null;
     }
 
+    /** AIGEN
+     * prompt: tell a form whether another one follows it, so only then it stops at its changeAt line
+     */
+    hasNextForm(form) {
+        const i = this.forms.indexOf(form);
+        return i !== -1 && i < this.forms.length - 1;
+    }
+
+    /** AIGEN
+     * prompt: a form at its changeAt line changes at once, except during a riposte and the get-up after it, which finish first
+     */
+    _readyToChange() {
+        const form = this.currentForm;
+        const share = form.config.changeAt;
+        if (!share || !this.hasNextForm(form) || form.health > form.healthFloor) return false;
+        return form.health <= Math.ceil(share * form.stats.maxHealth) && form.ai.aiState !== "critical_victim" && form.ai.aiState !== "get_up";
+    }
+
     // Looked up each time: gates belong to the scene builder, and a boss without one is fine
     _fogGate() {
         const gate = this.def.fogGate ? this.scene.fogGates?.[this.def.fogGate] : null;
@@ -149,6 +168,12 @@ export default class BossEncounter {
             return;
         }
 
+        // AIGEN: a living form that reached its line
+        if (playerAlive && this._readyToChange()) {
+            this._beginIntermission();
+            return;
+        }
+
         this._lockedOn = player?.controls?.cameraController?.lockTarget === this.currentForm.model;
         if (this.state !== "fighting" || !playerAlive) return;
         if (this._isWithin(player, this.def.arenaRadius ?? 28, ARENA_HEIGHT)) {
@@ -172,6 +197,11 @@ export default class BossEncounter {
         const next = this.forms[this.formIndex + 1];
         const duration = this.def.intermission?.duration ?? INTERMISSION;
         this.state = "intermission";
+        // AIGEN: a living form lets go of the player and plays its change, untouchable until the next form hides it
+        if (!form.isDead) {
+            form.ai.dropGrab();
+            form.ai.playScripted({ clip: this.def.intermission?.clip, duration: duration + 5 });
+        }
         Shockwave.clearAll(this.scene);
         this.coordinator?.unregister(form);
 
@@ -191,6 +221,8 @@ export default class BossEncounter {
     _nextForm(player) {
         const { spot, wasLocked } = this._intermission;
         this._intermission = null;
+        const last = this.currentForm; // AIGEN
+        if (!last.isDead) last.setPresent(false); // AIGEN: a dead one fades out by itself
         this.formIndex += 1;
         this._outsideTime = 0;
 
@@ -219,7 +251,8 @@ export default class BossEncounter {
         }
 
         const camera = player.controls?.cameraController;
-        if (wasLocked && camera && !camera.lockTarget) camera.setLockTarget(model);
+        // AIMOD: after a change alive the camera is still locked onto the old form
+        if (camera && (camera.lockTarget === last.model || (wasLocked && !camera.lockTarget))) camera.setLockTarget(model);
         this._fire("boss:formChanged", { form: this.formIndex + 1 });
     }
 

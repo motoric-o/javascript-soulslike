@@ -53,6 +53,7 @@ function findTarget(player, scene) {
     if (locked && !locked.isDead) return locked.ownerEnemy ?? locked;
 
     const encounter = scene.bossEncounters?.find((e) => e.active);
+    if (encounter?.state === "intermission") return null; // AIGEN: a form that changes alive can't be hit
     if (encounter) return encounter.currentForm.isDead ? null : encounter.currentForm; // null between two forms
 
     const from = player.model.getPosition();

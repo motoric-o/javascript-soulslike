@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | The First Remnant as a boss of its own: clips, greatsword, the four combos and the turning sweep | No | DONE |
 | 2 | Its special moves: burst, grab, roll slash, punch, mirror dodge, plain roll, and the fight below 30% health | No | DONE |
-| 3 | The King as the first form | No | TODO |
+| 3 | The King as the first form | No | DONE |
 | 4 | Black fog between the forms, dark blast, defeat, handoff | No | TODO |
 
 The First Remnant comes first because all its clips exist and the King borrows its moves.
@@ -202,30 +202,30 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 3: The King
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** group D in `ANIMATIONS_PLAN.md`
 
 ### Task 3.1: Bake his clips
-- [ ] `public/models/King/character.json`: height 1.8, the shared clips Geron has, the six shared First Remnant attack clips, `FirstRemnantIdle`, `FirstRemnantWalk`, `FirstRemnantGrab` and `FirstRemnantGrabHit`. Add his own clips only if they're exported by then, because a missing action stops the build.
-- [ ] Run `npm run build:character -- King`, then compare a hand bone's world scale with Orin's, so the weapon fit really is shared.
+- [x] `public/models/King/character.json`: height 1.8, the shared clips Geron has, the six shared First Remnant attack clips, `FirstRemnantIdle`, `FirstRemnantWalk`, `FirstRemnantGrab` and `FirstRemnantGrabHit`. Add his own clips only if they're exported by then, because a missing action stops the build.
+- [x] Run `npm run build:character -- King`, then compare a hand bone's world scale with Orin's, so the weapon fit really is shared.
 
 ### Task 3.2: Moveset (`Game/data/enemies/movesets/king.js`, new)
-- [ ] Copies of `combo2`, `combo3`, `combo4_seq1` and `turn_sweep` from the First Remnant, with `windupSpeed` 0.85, no `swing`, damage about 10% lower and longer recoveries (+0.3 s). `turn_sweep` has `rearChance` 0.35.
-- [ ] `grab`: as in Task 2.2, `cooldown` 16. The clip names sit together at the top of the file, so his own clips are a one-line change.
-- [ ] No burst, no player moves, no mirror dodge.
+- [x] Copies of `combo2`, `combo3`, `combo4_seq1` and `turn_sweep` from the First Remnant, with `windupSpeed` 0.85, no `swing`, damage about 10% lower and longer recoveries (+0.3 s). `turn_sweep` has `rearChance` 0.35.
+- [x] `grab`: as in Task 2.2, `cooldown` 16. The clip names sit together at the top of the file, so his own clips are a one-line change.
+- [x] No burst, no player moves, no mirror dodge.
 
 ### Task 3.3: First form
-- [ ] `KING_FORM` in `final_boss.js`: name "The King", 2000 health, walk 1.3, chase 2.4, charge 2.8, `attackCooldown` 1.5, `pressChance` 0.7, `memoriesReward: 0`, no drops.
-- [ ] `forms: [KING_FORM, FIRST_REMNANT_FORM]`. The def's `intro` becomes the King's. The First Remnant keeps `FirstRemnantRise` as its own.
-- [ ] Death clip `Death`, as a fallback only: he normally never dies.
+- [x] `KING_FORM` in `final_boss.js`: name "The King", 2000 health, walk 1.3, chase 2.4, charge 2.8, `attackCooldown` 1.5, `pressChance` 0.7, `memoriesReward: 0`, no drops.
+- [x] `forms: [KING_FORM, FIRST_REMNANT_FORM]`. The def's `intro` becomes the King's. The First Remnant keeps `FirstRemnantRise` as its own.
+- [x] Death clip `Death`, as a fallback only: he normally never dies.
 
 ### Task 3.4: Change at 65% health, with a full heal
-- [ ] New optional form field `changeAt` (a fraction of max health, null by default) in `createBossConfig()`. `KING_FORM` has 0.65. Forms without it still change on death, so the training boss keeps working.
-- [ ] `Enemy.takeDamage()`: health never drops below `changeAt * maxHealth`. Every other way of losing health needs the same limit: ripostes, `damage()` and `kill()`. Falling out of the world still kills.
-- [ ] `BossEncounter.update()`: when the current form is at its line, start the intermission although it is alive. If it is in a riposte, wait until that ends. Interrupt it with `dropGrab()` and `_cancelAttack()`, then `playScripted()` with `KingTransform` (stand-in: `GuardBreak`), invulnerable.
-- [ ] `_nextForm()`: hide the old form with `setPresent(false)` before showing the new one. A dead form hides itself, a living one doesn't.
-- [ ] The boss bar stays up during the change. When the First Remnant rises, it fills from 65% to 100% over about 1.5 s and shows the new name. Check how `BossHPBar` handles a new form first.
-- [ ] `reset()` during and after the change brings the King back at full health.
+- [x] New optional form field `changeAt` (a fraction of max health, null by default) in `createBossConfig()`. `KING_FORM` has 0.65. Forms without it still change on death, so the training boss keeps working.
+- [x] `Enemy.takeDamage()`: health never drops below `changeAt * maxHealth`. Every other way of losing health needs the same limit: ripostes, `damage()` and `kill()`. Falling out of the world still kills.
+- [x] `BossEncounter.update()`: when the current form is at its line, start the intermission although it is alive. If it is in a riposte, wait until that ends. Interrupt it with `dropGrab()` and `_cancelAttack()`, then `playScripted()` with `KingTransform` (stand-in: `GuardBreak`), invulnerable.
+- [x] `_nextForm()`: hide the old form with `setPresent(false)` before showing the new one. A dead form hides itself, a living one doesn't.
+- [x] The boss bar stays up during the change. When the First Remnant rises, it fills from 65% to 100% over about 1.5 s and shows the new name. Check how `BossHPBar` handles a new form first.
+- [x] `reset()` during and after the change brings the King back at full health.
 
 ### Checks (greybox)
 1. `npx vite build` passes, with no console errors.
@@ -307,6 +307,18 @@ None. If a task seems to need one, stop and ask.
 - The changed copies below 30% have ids ending in `_low`.
 - After the user's review: the two rings are 1.2 s apart, not 0.6, because the player's roll takes 0.64 s. The two-ring burst has a recovery of 2.2 s.
 - After the user's review: he rolls often, at any health. `roll_dodge` reacts to 60% of swings with a 2 s cooldown, and also out of his own openings once they are 0.7 s old (`reactsAfter`), so one quick hit always lands. New `roll_side` rolls past the player from any distance. `roll_close` starts at 4.5 m. I-frames are 0.03 to 0.45 s. This replaces the roll numbers above.
+
+**Phase 3**
+- The King's moves keep a `swing`, at 0.7 of the First Remnant's speed, because Phase 1 sped up those swings after this task was written. Without one, the sweeps would be less than half as fast. `windupSpeed` is the First Remnant's times 0.85.
+- The change plays the encounter's `intermission: { clip, duration }`. `clip` is new; `KING_CHANGE` is `GuardBreak` for 3 s. `KING_INTRO` is `FirstRemnantIdle` for 2.5 s. Both are stand-ins.
+- The health limit is `Enemy.healthFloor`, used by `takeDamage()` and `takeCriticalHit()`. `damage()` and `kill()` go through `takeDamage()`.
+- A fall still kills the King: the kill plane in `MainLoop.js` calls `die()` directly, past the health limit. The First Remnant then starts at the boss's post.
+- After a riposte the change waits for the get-up too.
+- The training boss is no longer in the scene. Changing on death was tested on this boss with `changeAt` set to null in the page.
+- After the user's review: the King uses Geron's grab (`GeronGrab`, `GeronGrabHit`, `GeronGrabVictim`), taken from `GERON_PHASE2_ATTACKS` with `cooldown` 16. The First Remnant keeps his own. This replaces the grab in Tasks 3.1 and 3.2.
+- After the user's review: the First Remnant rolls a bit under half as often, about 4.7 times a minute instead of 10.5 against a player who attacks nonstop. `roll_dodge` has a 30% chance and a 4 s cooldown, `roll_side` and `roll_close` weight 0.6 and a 10 s cooldown. This replaces the numbers under Phase 2.
+- At the user's request, Geron and the final boss each have a walled 44 m platform in the greybox, at x = 120 and x = 200, reached by fast travel from any Memory Echo (`BOSS_PLATFORMS` in `GreyboxScene.js`, `GREYBOX_BOSSES` in `MainLoop.js`). This replaces the position in the Greybox row.
+
 
 ## Clarifications
 

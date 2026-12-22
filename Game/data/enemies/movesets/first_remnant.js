@@ -4,6 +4,7 @@
  * prompt 3: play the near leap unless the player really is far away, and make the sweeps faster still
  * prompt 4: its special moves: dark burst, grab, roll slash, punch, backstep out of heavy attacks, plain rolls, and stronger combos when it is nearly beaten
  * prompt 5: space out the two rings so both can be rolled, and make it roll often: out of attacks and at any distance
+ * prompt 6: he rolls too much now, so about half as often
  * - Clips come from Orin.glb (FirstRemnant<Name>); times are the sheet's frames divided by 30
  * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
  * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
@@ -489,11 +490,11 @@ export const FIRST_REMNANT_ATTACKS = [
         clip: "Roll",
         isOpener: false,
         reactsTo: "attack",
-        reactChance: 0.6,
+        reactChance: 0.3,
         reactsAfter: 0.7, // one quick hit after his attack is safe, a second one may be dodged
         minRange: 0,
         maxRange: 4,
-        cooldown: 2,
+        cooldown: 4,
         harmless: true,
         iFrames: ROLL_IFRAMES,
         faceAngle: [95, 145],
@@ -513,10 +514,10 @@ export const FIRST_REMNANT_ATTACKS = [
         isOpener: true,
         minRange: 4.5,
         maxRange: 9,
-        weight: 1.0,
+        weight: 0.6,
         nextMoves: [],
         comboChance: 0,
-        cooldown: 5,
+        cooldown: 10,
         harmless: true,
         iFrames: ROLL_IFRAMES,
         staminaCost: 8,
@@ -535,10 +536,10 @@ export const FIRST_REMNANT_ATTACKS = [
         isOpener: true,
         minRange: 0,
         maxRange: 9,
-        weight: 1.8,
+        weight: 0.6,
         nextMoves: [],
         comboChance: 0,
-        cooldown: 4,
+        cooldown: 10,
         harmless: true,
         iFrames: ROLL_IFRAMES,
         faceAngle: [55, 100],
