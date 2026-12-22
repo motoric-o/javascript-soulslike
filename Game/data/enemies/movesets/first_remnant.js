@@ -2,6 +2,8 @@
  * prompt 1: wire the First Remnant's greatsword clips into the game from the timing sheet in ANIMATIONS_PLAN.md (its own clips, its sword, the four combos and the turning sweep)
  * prompt 2: speed up every swing; the rolling leap really leaves the ground, so the camera looks up, and hangs longer
  * prompt 3: play the near leap unless the player really is far away, and make the sweeps faster still
+ * prompt 4: its special moves: dark burst, grab, roll slash, punch, backstep out of heavy attacks, plain rolls, and stronger combos when it is nearly beaten
+ * prompt 5: space out the two rings so both can be rolled, and make it roll often: out of attacks and at any distance
  * - Clips come from Orin.glb (FirstRemnant<Name>); times are the sheet's frames divided by 30
  * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
  * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
@@ -29,6 +31,14 @@ export const REMNANT_GREATSWORD = {
 
 // the blade plus the hands, for a chop that comes down past a player who hugs it
 const FROM_THE_HANDS = { bone: "RightHand", bladeBase: [0, GRIP_Y, 0.25], bladeTip: REMNANT_GREATSWORD.bladeTip, radius: 0.25 };
+
+// the near part of the blade only: the clip needs the player 2.5 m away, so one caught at the tip would slide along it
+const GRAB_BLADE = { bone: "RightHand", bladeBase: [0, GRIP_Y, 0], bladeTip: [0, GRIP_Y, -1.03], radius: 0.2 };
+
+// his free hand, for the punch
+const LEFT_FIST = { bone: "LeftHand", bladeBase: [0, 0, 0], bladeTip: [0, 0.2, 0], radius: 0.25 };
+
+const ROLL_IFRAMES = { from: 0.03, to: 0.45 }; // like the player's roll
 
 export const FIRST_REMNANT_ATTACKS = [
     {
@@ -316,6 +326,259 @@ export const FIRST_REMNANT_ATTACKS = [
         fadeIn: 0.14,
         severity: 1.2,
     },
+    {
+        id: "burst", // drives the sword into the floor: a black ring to roll through
+        clip: "FirstRemnantBurst",
+        isOpener: true,
+        minRange: 0,
+        maxRange: 6,
+        weight: 0.9,
+        cooldown: 10,
+        telegraph: true,
+        parryable: false,
+        freeTurn: true,
+        damage: 40, // the blade itself, for a player who stands under it
+        poiseDamage: 50,
+        staminaCost: 30,
+        stateDuration: 2.6, // the clip is 3.7 s: cut while it pulls the sword free
+        lungeStart: 0,
+        lungeDuration: 0,
+        lungeSpeed: 0,
+        activeStart: 1.133,
+        activeEnd: 1.25,
+        hitboxDelay: 0,
+        shockwave: { time: 1.2, radius: 8, speed: 10, forward: 1, damage: 30, poiseDamage: 40, color: 0x07040d },
+        recovery: 1.5,
+        aimOffset: 0,
+        fadeIn: 0.16,
+        severity: 1.2,
+    },
+    {
+        id: "grab", // leaps, hangs with the tip aimed at the player, then runs them through
+        clip: "FirstRemnantGrab",
+        isOpener: true,
+        minRange: 2.5,
+        maxRange: 6,
+        weight: 0.9,
+        cooldown: 14,
+        telegraph: true,
+        staminaCost: 30,
+        stateDuration: 2.2,
+        lungeStart: 0.333,
+        lungeDuration: 0.633,
+        lungeSpeed: 0,
+        lungeHome: { standoff: 2.5, max: 9 },
+        activeStart: 1.033,
+        activeEnd: 1.2,
+        hitboxDelay: 0,
+        recovery: 1.5,
+        aimOffset: 0,
+        fadeIn: 0.16,
+        hitbox: GRAB_BLADE,
+        grab: {
+            hitClip: "FirstRemnantGrabHit",
+            victimClip: "FirstRemnantGrabVictim",
+            distance: 2.5, // the distance the two clips were animated at
+            hits: [{ time: 0, damage: 20 }, { time: 1.433, damage: 20 }, { time: 2.1, damage: 35 }], // thrust, dark blast, slam
+        },
+    },
+    {
+        id: "roll_in", // the player's own roll, always followed by a rising slash
+        clip: "Roll",
+        isOpener: true,
+        minRange: 4,
+        maxRange: 7,
+        weight: 1.0,
+        nextMoves: ["roll_slash"],
+        comboChance: 1,
+        cooldown: 6,
+        harmless: true,
+        iFrames: ROLL_IFRAMES,
+        staminaCost: 14,
+        stateDuration: 1.0,
+        lungeStart: 0.05,
+        lungeDuration: 0.5,
+        lungeSpeed: 7.0,
+        activeStart: 0.1, // stops steering here
+        activeEnd: 1.0,
+        comboWindowStart: 0.6,
+        fadeIn: 0.08,
+    },
+    {
+        id: "roll_slash",
+        clip: "FirstRemnantRollSlash",
+        isOpener: false,
+        minRange: 0,
+        maxRange: 5,
+        chainRange: 9,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        parryable: true,
+        damage: 36,
+        poiseDamage: 42,
+        staminaCost: 20,
+        stateDuration: 1.7,
+        swing: { at: 0.5, speed: 1.6 },
+        lungeStart: 0.2,
+        lungeDuration: 0.5,
+        lungeSpeed: 1.0,
+        lungeHome: { standoff: 2.6, max: 9 },
+        activeStart: 0.7,
+        activeEnd: 0.95, // it comes round to the front at 0.84
+        hitboxDelay: 0,
+        recovery: 1.0,
+        aimOffset: 0,
+        fadeIn: 0.14,
+        severity: 1.2,
+    },
+    {
+        id: "punch", // the player's own punch, for a player who hugs it
+        clip: "Punch_Left",
+        isOpener: true,
+        closeOnly: true,
+        closeChance: 0.5,
+        minRange: 0,
+        maxRange: 1.5,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        cooldown: 3,
+        parryable: true,
+        damage: 14,
+        poiseDamage: 60,
+        staminaCost: 10,
+        stateDuration: 0.45,
+        windupSpeed: 0.18, // about 0.45 s to see it coming; the player's own lands in 0.09 s
+        swing: { at: 0.08, speed: 1.0 },
+        lungeStart: 0.05,
+        lungeDuration: 0.1,
+        lungeSpeed: 3.0,
+        activeStart: 0.09,
+        activeEnd: 0.22,
+        hitboxDelay: 0,
+        recovery: 0.6,
+        aimOffset: 0,
+        fadeIn: 0.12,
+        severity: 1.5, // pushes the player out
+        hitbox: LEFT_FIST,
+    },
+    {
+        id: "mirror_dodge", // the player's own backstep, out of a heavy attack
+        clip: "Backstep",
+        isOpener: false,
+        reactsTo: "heavy",
+        reactChance: 0.35, // with roll_dodge after it, about half of all heavy attacks
+        minRange: 0,
+        maxRange: 4,
+        cooldown: 6,
+        harmless: true,
+        staminaCost: 12,
+        stateDuration: 0.65,
+        lungeStart: 0.03,
+        lungeDuration: 0.35,
+        lungeAngle: 180,
+        lungeSpeed: 9.5,
+        activeStart: 0.1,
+        activeEnd: 0.65,
+        nextDelay: 0.3, // it answers the whiff
+        fadeIn: 0.06,
+    },
+    {
+        id: "roll_dodge", // the player's own roll, away or to the side, out of any attack
+        clip: "Roll",
+        isOpener: false,
+        reactsTo: "attack",
+        reactChance: 0.6,
+        reactsAfter: 0.7, // one quick hit after his attack is safe, a second one may be dodged
+        minRange: 0,
+        maxRange: 4,
+        cooldown: 2,
+        harmless: true,
+        iFrames: ROLL_IFRAMES,
+        faceAngle: [95, 145],
+        staminaCost: 8,
+        stateDuration: 0.95,
+        lungeStart: 0.03,
+        lungeDuration: 0.5,
+        lungeSpeed: 9.0,
+        activeStart: 0.1,
+        activeEnd: 0.95,
+        nextDelay: 0.4,
+        fadeIn: 0.06,
+    },
+    {
+        id: "roll_close", // the same roll, just to get closer: nothing follows it
+        clip: "Roll",
+        isOpener: true,
+        minRange: 4.5,
+        maxRange: 9,
+        weight: 1.0,
+        nextMoves: [],
+        comboChance: 0,
+        cooldown: 5,
+        harmless: true,
+        iFrames: ROLL_IFRAMES,
+        staminaCost: 8,
+        stateDuration: 0.95,
+        lungeStart: 0.03,
+        lungeDuration: 0.5,
+        lungeSpeed: 9.0,
+        activeStart: 0.1,
+        activeEnd: 0.95,
+        nextDelay: 0.4,
+        fadeIn: 0.08,
+    },
+    {
+        id: "roll_side", // the same roll past the player, from any distance, so he is hard to pin down
+        clip: "Roll",
+        isOpener: true,
+        minRange: 0,
+        maxRange: 9,
+        weight: 1.8,
+        nextMoves: [],
+        comboChance: 0,
+        cooldown: 4,
+        harmless: true,
+        iFrames: ROLL_IFRAMES,
+        faceAngle: [55, 100],
+        staminaCost: 8,
+        stateDuration: 0.95,
+        lungeStart: 0.03,
+        lungeDuration: 0.5,
+        lungeSpeed: 9.0,
+        activeStart: 0.1,
+        activeEnd: 0.95,
+        nextDelay: 0.25,
+        fadeIn: 0.08,
+    },
+];
+
+/** AIGEN
+ * prompt: below 30% health its combos stop ending early and its burst sends out two rings; made from the normal moves so every number is written once
+ */
+const LOW = "_low";
+function changed(id, changes) {
+    const move = FIRST_REMNANT_ATTACKS.find((m) => m.id === id);
+    return { ...move, ...changes, id: id + LOW };
+}
+const LOW_HEALTH_ATTACKS = [
+    changed("combo1_seq1", { nextMoves: ["combo1_seq2" + LOW], comboChance: 1 }),
+    changed("combo1_seq2", { comboChance: 1 }),
+    changed("combo2_seq1", { comboChance: 1 }),
+    changed("burst", { shockwave: { ...FIRST_REMNANT_ATTACKS.find((m) => m.id === "burst").shockwave, count: 2, interval: 1.2 }, recovery: 2.2 }), // the player's roll takes 0.64 s, so both rings can be rolled
+];
+
+const normalIds = FIRST_REMNANT_ATTACKS.map((move) => move.id);
+const lowIds = LOW_HEALTH_ATTACKS.map((move) => move.id);
+export const FIRST_REMNANT_PHASES = [
+    { at: 1, moves: normalIds },
+    {
+        at: 0.3,
+        moves: [...normalIds.filter((id) => !lowIds.includes(id + LOW)), ...lowIds],
+        ai: { attackCooldown: 0.6, pressChance: 1.0 }, // pressChance cancels out the AI's own caution at low health
+        transition: { clip: "FirstRemnantDesperate" },
+    },
 ];
 
 export const FIRST_REMNANT_MOVESET = {
@@ -329,7 +592,7 @@ export const FIRST_REMNANT_MOVESET = {
         criticalVictim: "CriticalVictim",
     },
     weapon: { ...REMNANT_GREATSWORD },
-    attacks: FIRST_REMNANT_ATTACKS,
+    attacks: [...FIRST_REMNANT_ATTACKS, ...LOW_HEALTH_ATTACKS],
 };
 
 export default FIRST_REMNANT_MOVESET;

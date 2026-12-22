@@ -101,6 +101,10 @@ export default class EnemyAI {
         this._holdDone = true;
         this._holdLength = 0;
         this._lift = 0; // AIGEN: metres above the ground during a leap
+        this._dodging = false; // AIGEN: in the i-frames of its own roll
+        this._faceYaw = null; // AIGEN: the direction of a roll with a faceAngle
+        this._openFor = 0; // AIGEN: seconds the opening after its own attack has lasted
+        this._seenSwing = null; // AIGEN: the player's swing it already chose to dodge or not
         this._lastHoldLength = null;
         this._guaranteedChain = false;
         this._rearRolled = false; // the rear move's chance was already rolled for this turn
@@ -449,6 +453,7 @@ export default class EnemyAI {
         this._moveLanded = false; // AIGEN
         this.enemy.setWeaponGlow?.(0); // AIGEN: a cancelled telegraphed swing stops glowing
         this._setGuardUp(false); // AIGEN: stagger, stun, critical victim and death all cancel the attack first
+        this._setDodging(false); // AIGEN
         this.currentMove = null;
         this.attackTimer = 0;
         this.attackTrail.x = 0;
@@ -711,7 +716,10 @@ export default class EnemyAI {
         this._hasPrevBlade = false;
         this._hitWindow = null; // AIGEN
         this._comboChecked = false;
-        this._shockwaveSent = false; // AIGEN
+        this._shockwavesSent = 0; // AIMOD: a move can send several rings
+        this._setDodging(false); // AIGEN
+        this._openFor = 0; // AIGEN
+        this._faceYaw = this._pickFaceYaw(move); // AIGEN
         this._moveHurt = false; // AIGEN: this move's blade already damaged the player
         if (move.cooldown > 0) this._moveCooldowns.set(move.id, move.cooldown); // AIGEN
         if (this._speedAction) this._speedAction.timeScale = 1; // AIGEN: the last move's clip fades out at normal speed
@@ -775,6 +783,60 @@ export default class EnemyAI {
         this.chargeTimer = 0;
         this.coordinator?.noteSwing(this.enemy);
         return true;
+    }
+
+    /** AIGEN
+     * prompt 1: the First Remnant sometimes backsteps out of a heavy attack and sometimes rolls out of any attack
+     * prompt 2: dodge often enough to matter: also out of the end of its own attacks, but only after a short time, so a quick punish still lands
+     * The chance is rolled once per swing. Returns true when a dodge started.
+     */
+    _tryReaction(player, dist, dt) {
+        const own = this.aiState === AI_STATES.ATTACK ? this.currentMove : null;
+        const opening = own
+            ? !own.harmless && this.attackTimer > own.activeEnd && (this._comboChecked || own.nextMoves.length === 0) && this._shockwavesSent >= (own.shockwave?.count ?? 0)
+            : this.aiState === AI_STATES.RECOVER;
+        if (opening) this._openFor += dt;
+        const combat = player.controls?.combat;
+        if (!combat?.isAttacking) {
+            this._seenSwing = null;
+            return false;
+        }
+        if (this._seenSwing === combat._attackToken) return false;
+        this._seenSwing = combat._attackToken; // whatever comes of it, this swing is decided
+        const free = this.aiState === AI_STATES.CHASE || this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT || this.aiState === AI_STATES.PIVOT;
+        if (!free && !opening) return false;
+        for (const move of this.attacks) {
+            if (!move.reactsTo || (move.reactsTo === "heavy" && !combat.isHeavy)) continue;
+            if (!free && (move.reactsAfter === null || this._openFor < move.reactsAfter)) continue;
+            if (this._onCooldown(move) || dist < move.minRange || dist > move.maxRange) continue;
+            if (Math.random() < move.reactChance && this._startAttackMove(move)) {
+                this.nextOpener = null;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** AIGEN
+     * prompt: during its own roll nothing can hit the enemy; anything that ends the roll early makes it hittable again
+     */
+    _setDodging(on) {
+        if (this._dodging === on) return;
+        this._dodging = on;
+        if (on) this.enemy.hurtboxRig.enabled = false;
+        else if (this.enemy.state !== STATES.DEAD && this.enemy.present !== false) this.enemy.hurtboxRig.enabled = true;
+    }
+
+    /** AIGEN
+     * prompt: a dodge roll goes away from the player, to a random side; returns the direction, or null for a move that faces the player
+     */
+    _pickFaceYaw(move) {
+        if (!move.faceAngle) return null;
+        const pos = this.enemy.model.getPosition();
+        const toPlayer = Math.atan2(this._playerPos.x - pos.x, this._playerPos.z - pos.z);
+        const [min, max] = move.faceAngle;
+        const angle = THREE.MathUtils.degToRad(min + Math.random() * (max - min));
+        return toPlayer + (Math.random() < 0.5 ? angle : -angle);
     }
 
     _startAttack(distOrIndex = 0) {
@@ -1204,6 +1266,12 @@ export default class EnemyAI {
 
         if (this.bashPending) this._tryPendingBash(dist); // AIGEN: queued by onBlocked() on an earlier tick
 
+        // AIGEN: roll or backstep out of the player's swing
+        if (this._tryReaction(player, dist, dt)) {
+            this._applyPhysics(dt, vel);
+            return;
+        }
+
         // Execute active attack swing
         if (this.aiState === AI_STATES.ATTACK && this.currentMove) {
             this._updateAttack(dt, vel, dist, targetYaw);
@@ -1468,7 +1536,11 @@ export default class EnemyAI {
         const isFollowup = this._isFollowup;
         // AIMOD: every sequence, opener or follow-up, keeps steering until just before its swing commits
         const trackUntil = Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04));
-        if (this.attackTimer < trackUntil && move.rearAngle == null) { // AIMOD: a rear move's clip does the turning
+        if (this._faceYaw !== null) {
+            // AIGEN: turn into the roll, then back to the player once the step is over
+            const rolling = this.attackTimer <= lungeStart + (move.lungeDuration ?? 0.28);
+            this._rotateToward(rolling ? this._faceYaw : targetYaw, dt, 60, 0, 0, THREE.MathUtils.degToRad(rolling ? 1400 : 500) * dt);
+        } else if (this.attackTimer < trackUntil && move.rearAngle == null) { // AIMOD: a rear move's clip does the turning
             // AIMOD: a chained follow-up only turns as far as its budget, so a player who got well behind is still missed
             const rate = isFollowup ? (this.aiCfg.chainTurnRate ?? 900) : (this.aiCfg.attackTurnRate ?? 600);
             /** AIMOD
@@ -1579,7 +1651,10 @@ export default class EnemyAI {
             ? hitWindow !== null
             : this.attackTimer >= hitStart && this.attackTimer <= activeEnd;
 
-        if (isActive) {
+        // AIGEN: a roll's i-frames
+        if (move.iFrames) this._setDodging(this.attackTimer >= move.iFrames.from && this.attackTimer <= move.iFrames.to);
+
+        if (isActive && !move.harmless) { // AIMOD: a roll or backstep never hits
             this._checkBladeHitbox(move);
             // AIGEN: the hand caught the player, so this attack is over
             if (this.aiState === AI_STATES.GRABBING) {
@@ -1593,9 +1668,11 @@ export default class EnemyAI {
         }
 
         // AIGEN: the slam's ring leaves once
-        if (move.shockwave && !this._shockwaveSent && this.attackTimer >= move.shockwave.time) {
-            this._shockwaveSent = true;
-            this._sendShockwave(move.shockwave);
+        // AIMOD: or several rings, one every interval; cancelling the attack cancels the rest
+        const wave = move.shockwave;
+        if (wave && this._shockwavesSent < wave.count && this.attackTimer >= wave.time + this._shockwavesSent * wave.interval) {
+            this._sendShockwave(wave, this._shockwavesSent === 0);
+            this._shockwavesSent += 1;
         }
 
         // Optional branching combo chain if player is still in range and stamina suffices
@@ -1613,7 +1690,7 @@ export default class EnemyAI {
 
         if (this.attackTimer >= (move.stateDuration ?? 1.0)) {
             this._cancelAttack();
-            this.attackCooldownTimer = this.aiCfg.attackCooldown ?? 1.0;
+            this.attackCooldownTimer = move.nextDelay ?? this.aiCfg.attackCooldown ?? 1.0; // AIMOD
             this.aiState = AI_STATES.RECOVER;
             // AIGEN: recovery is the total opening counted from activeEnd, and the clip's own tail is part of it
             const baseRecover = this.behavior.recoverDuration ?? 0.35;
@@ -1626,7 +1703,7 @@ export default class EnemyAI {
     /** AIGEN
      * prompt: start a slam's ring in front of the enemy; a player the blade already hurt isn't hit again by the ring of the same swing
      */
-    _sendShockwave(wave) {
+    _sendShockwave(wave, first = true) {
         const scene = game.Scene?.currentScene;
         if (!scene?.root) return;
         const center = this.enemy.model.getPosition().clone();
@@ -1637,7 +1714,8 @@ export default class EnemyAI {
             speed: wave.speed,
             damage: Math.round(wave.damage * this.damageScale),
             poiseDamage: wave.poiseDamage,
-            spent: this._moveHurt,
+            spent: first && this._moveHurt, // AIMOD: later rings always have to be dodged
+            color: wave.color, // AIGEN
         });
     }
 

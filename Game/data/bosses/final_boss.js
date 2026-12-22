@@ -5,7 +5,7 @@
  * - All numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
-import FIRST_REMNANT_MOVESET from "../enemies/movesets/first_remnant.js";
+import FIRST_REMNANT_MOVESET, { FIRST_REMNANT_PHASES } from "../enemies/movesets/first_remnant.js";
 
 const RISE = { clip: "FirstRemnantRise" };
 
@@ -39,6 +39,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
         staminaRegen: 48,
     },
 
+    phases: FIRST_REMNANT_PHASES, // AIGEN: it changes below 30% health
     intro: RISE,
     memoriesReward: 0,
 }, FIRST_REMNANT_MOVESET);

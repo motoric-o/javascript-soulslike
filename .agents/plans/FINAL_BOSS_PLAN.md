@@ -9,7 +9,7 @@
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | The First Remnant as a boss of its own: clips, greatsword, the four combos and the turning sweep | No | DONE |
-| 2 | Its special moves: burst, grab, roll slash, punch, mirror dodge, plain roll, and the fight below 30% health | No | TODO |
+| 2 | Its special moves: burst, grab, roll slash, punch, mirror dodge, plain roll, and the fight below 30% health | No | DONE |
 | 3 | The King as the first form | No | TODO |
 | 4 | Black fog between the forms, dark blast, defeat, handoff | No | TODO |
 
@@ -21,7 +21,7 @@ The First Remnant comes first because all its clips exist and the King borrows i
 
 The player will notice that:
 - The King fights slowly and clearly, with long pauses.
-- When he falls, black fog covers him and a tall copy of Orin stands up in his place, with a new HP bar.
+- At 65% health he stops, black fog covers him, and a tall copy of Orin stands up in his place while the HP bar fills back up to full.
 - The First Remnant opens with the player's own greatsword swing, then follows it with something they don't know.
 - Its first combo ends in a different slam depending on how far away they are.
 - It punishes heavy attacks by backstepping out of them.
@@ -45,9 +45,9 @@ Made by the planner. The user can change any of them before approving.
 | Near or far slam | Already works through each move's distance limits (see Context). No new code. |
 | Below 30% | A health phase at 0.3 with `FirstRemnantDesperate` as its transition. The changed combos are separate copies of the moves. |
 | King's speed | The shared moves at 0.85 speed, through `windupSpeed`. The hitbox times follow by themselves. |
-| Killed by a riposte | The King stays in the riposte's fall instead of playing his transformation, and the fog covers him there. |
+| The King's end | He changes at 65% health and never dies as the King. No hit takes him below that line, a riposte included. The First Remnant starts at full health (user, 2026-12-22). |
 | Rewards | None: no memories, no echo. |
-| Health | King 1100, First Remnant 1300. Geron has 1400 for one form. First guesses. |
+| Health | King 2000, of which the player takes 700 before the change. First Remnant 1300. Geron has 1400 for one form. First guesses. |
 | Greybox | Replaces the training boss at `(23, 0.2, 19)`. `training_boss.js` stays in the project, not spawned. Geron stays. |
 | Model height in `King/character.json` | 1.8, the same as Orin, not 3 as `ANIMATIONS_PLAN.md` says. The game scales him to 3 m either way, and with equal heights both forms can share one weapon fit and one set of hitboxes. |
 
@@ -152,41 +152,41 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 2: Special moves
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Shockwave.js`, `EnemyAI._sendShockwave()`, `_tryRearMove()`, `_updateAttack()` and the heal punish in `update()`, `PlayerCombat.startStep()`
 
 ### Task 2.1: Burst and dark rings
-- [ ] `shockwave` gets three optional fields: `color`, `count` (default 1) and `interval` (seconds). Add them to `createEnemyConfig()`. Geron's ring must look the same as today.
-- [ ] `Shockwave`: additive blending can't show black, so a ring with a dark `color` uses normal blending with a pale edge.
-- [ ] `EnemyAI`: `_shockwaveSent` becomes a counter. Ring `n` leaves at `time + n * interval`. The rings stay tied to the attack, so cancelling the attack cancels the rest.
-- [ ] Only the first ring is harmless to a player the blade already hurt. The second must always be dodged.
-- [ ] `burst`: opener, 0 to 6 m, `cooldown` 10, `parryable: false`, telegraph, ring at 1.2 s, radius 8, damage 30, recovery 1.5.
+- [x] `shockwave` gets three optional fields: `color`, `count` (default 1) and `interval` (seconds). Add them to `createEnemyConfig()`. Geron's ring must look the same as today.
+- [x] `Shockwave`: additive blending can't show black, so a ring with a dark `color` uses normal blending with a pale edge.
+- [x] `EnemyAI`: `_shockwaveSent` becomes a counter. Ring `n` leaves at `time + n * interval`. The rings stay tied to the attack, so cancelling the attack cancels the rest.
+- [x] Only the first ring is harmless to a player the blade already hurt. The second must always be dodged.
+- [x] `burst`: opener, 0 to 6 m, `cooldown` 10, `parryable: false`, telegraph, ring at 1.2 s, radius 8, damage 30, recovery 1.5.
 
 ### Task 2.2: Grab
-- [ ] `grab`: opener, 2.5 to 6 m, `cooldown` 14, telegraph, active from frame 31 to 35, recovery 1.5, `lungeHome` with standoff 2.5. Paired distance **2.5 m**, not Geron's 1.35. Hits at 0 s (20), 1.433 s (20) and 2.1 s (35).
-- [ ] The sword reaches 5 m, but the clip needs the player at 2.5 m. Use a shorter hitbox that ends about 3.3 m from its centre, or a player caught at the tip would visibly slide along the blade.
-- [ ] Keep the hitbox narrow, so a sideways roll clears it.
+- [x] `grab`: opener, 2.5 to 6 m, `cooldown` 14, telegraph, active from frame 31 to 35, recovery 1.5, `lungeHome` with standoff 2.5. Paired distance **2.5 m**, not Geron's 1.35. Hits at 0 s (20), 1.433 s (20) and 2.1 s (35).
+- [x] The sword reaches 5 m, but the clip needs the player at 2.5 m. Use a shorter hitbox that ends about 3.3 m from its centre, or a player caught at the tip would visibly slide along the blade.
+- [x] Keep the hitbox narrow, so a sideways roll clears it.
 
 ### Task 2.3: Roll slash and punch
-- [ ] `roll_in`: opener, 4 to 7 m, the shared `Roll` clip, about 3 m forward, no damage. Give it an active window after its `stateDuration`, so the hitbox never opens. Leads to `roll_slash` at `comboChance` 1.
-- [ ] `roll_slash`: `FirstRemnantRollSlash`, damage 36, recovery 1.0.
-- [ ] `punch`: `Punch_Left`, `closeOnly`, up to 1.5 m, `closeChance` 0.5, damage 14, high poise damage, a hitbox on the left hand. Slow its wind-up to at least 0.4 s: the player's own punch lands in 0.09 s, which nobody can react to at a boss's range.
+- [x] `roll_in`: opener, 4 to 7 m, the shared `Roll` clip, about 3 m forward, no damage. Give it an active window after its `stateDuration`, so the hitbox never opens. Leads to `roll_slash` at `comboChance` 1.
+- [x] `roll_slash`: `FirstRemnantRollSlash`, damage 36, recovery 1.0.
+- [x] `punch`: `Punch_Left`, `closeOnly`, up to 1.5 m, `closeChance` 0.5, damage 14, high poise damage, a hitbox on the left hand. Slow its wind-up to at least 0.4 s: the player's own punch lands in 0.09 s, which nobody can react to at a boss's range.
 
 ### Task 2.4: Mirror dodge
-- [ ] New optional move field `reactsTo: "heavy"` with `reactChance`. The move has `isOpener: false`, so nothing else ever picks it.
-- [ ] `EnemyAI._tryReaction(player, dist)`: when `player.controls.combat.isHeavy` turns true, roll the chance **once for that swing**. It needs range, cooldown and stamina, and only runs in `CHASE`, `STRAFE` and `CIRCLE_WAIT`. Never in `RECOVER`, or it would dodge out of its own openings.
-- [ ] `mirror_dodge`: `Backstep`, `lungeAngle: 180`, about 3 m back, 0 to 4 m, `reactChance` 0.45, `cooldown` 6, no damage.
-- [ ] Check that a backward step stops at a floor edge and at a wall.
+- [x] New optional move field `reactsTo: "heavy"` with `reactChance`. The move has `isOpener: false`, so nothing else ever picks it.
+- [x] `EnemyAI._tryReaction(player, dist)`: when `player.controls.combat.isHeavy` turns true, roll the chance **once for that swing**. It needs range, cooldown and stamina, and only runs in `CHASE`, `STRAFE` and `CIRCLE_WAIT`. Never in `RECOVER`, or it would dodge out of its own openings.
+- [x] `mirror_dodge`: `Backstep`, `lungeAngle: 180`, about 3 m back, 0 to 4 m, `reactChance` 0.45, `cooldown` 6, no damage.
+- [x] Check that a backward step stops at a floor edge and at a wall.
 
 ### Task 2.5: Plain roll
-- [ ] `roll`: the shared `Roll` clip with no slash and no damage, like the player's own roll. Separate from `roll_in`, which always leads into the slash.
-- [ ] First Remnant only, at any health. The King never rolls.
-- [ ] Before building it, settle with the user when it rolls (to close in, to dodge, or both) and whether it has i-frames.
+- [x] `roll`: the shared `Roll` clip with no slash and no damage, like the player's own roll. Separate from `roll_in`, which always leads into the slash.
+- [x] First Remnant only, at any health. The King never rolls.
+- [x] Settled 2026-12-22: it rolls toward the player to close in, and away or to the side to dodge attacks. It can't be hit for a short part of the roll, like the player.
 
 ### Task 2.6: Below 30% health
-- [ ] Phase 1 lists every normal id. Phase 2 is `{ at: 0.3, transition: { clip: "FirstRemnantDesperate" } }`, lists the changed copies instead, and has a shorter `attackCooldown` (0.6).
-- [ ] The copies: `combo1_seq1` and `combo1_seq2` always continue, `combo2_seq1` always continues, and `burst` sends two rings 0.6 s apart. Build them from the normal moves with a small helper, so a number is only written once.
-- [ ] The AI attacks less below 35% health (`_decideStance()`). Raise `pressChance` in this phase to cancel that out.
+- [x] Phase 1 lists every normal id. Phase 2 is `{ at: 0.3, transition: { clip: "FirstRemnantDesperate" } }`, lists the changed copies instead, and has a shorter `attackCooldown` (0.6).
+- [x] The copies: `combo1_seq1` and `combo1_seq2` always continue, `combo2_seq1` always continues, and `burst` sends two rings 0.6 s apart. Build them from the normal moves with a small helper, so a number is only written once.
+- [x] The AI attacks less below 35% health (`_decideStance()`). Raise `pressChance` in this phase to cancel that out.
 
 ### Checks (greybox)
 1. `npx vite build` passes, with no console errors.
@@ -215,18 +215,26 @@ None. If a task seems to need one, stop and ask.
 - [ ] No burst, no player moves, no mirror dodge.
 
 ### Task 3.3: First form
-- [ ] `KING_FORM` in `final_boss.js`: name "The King", 1100 health, walk 1.3, chase 2.4, charge 2.8, `attackCooldown` 1.5, `pressChance` 0.7, `memoriesReward: 0`, no drops.
+- [ ] `KING_FORM` in `final_boss.js`: name "The King", 2000 health, walk 1.3, chase 2.4, charge 2.8, `attackCooldown` 1.5, `pressChance` 0.7, `memoriesReward: 0`, no drops.
 - [ ] `forms: [KING_FORM, FIRST_REMNANT_FORM]`. The def's `intro` becomes the King's. The First Remnant keeps `FirstRemnantRise` as its own.
-- [ ] Death clip `KingTransform`, or `Death` until it exists.
+- [ ] Death clip `Death`, as a fallback only: he normally never dies.
+
+### Task 3.4: Change at 65% health, with a full heal
+- [ ] New optional form field `changeAt` (a fraction of max health, null by default) in `createBossConfig()`. `KING_FORM` has 0.65. Forms without it still change on death, so the training boss keeps working.
+- [ ] `Enemy.takeDamage()`: health never drops below `changeAt * maxHealth`. Every other way of losing health needs the same limit: ripostes, `damage()` and `kill()`. Falling out of the world still kills.
+- [ ] `BossEncounter.update()`: when the current form is at its line, start the intermission although it is alive. If it is in a riposte, wait until that ends. Interrupt it with `dropGrab()` and `_cancelAttack()`, then `playScripted()` with `KingTransform` (stand-in: `GuardBreak`), invulnerable.
+- [ ] `_nextForm()`: hide the old form with `setPresent(false)` before showing the new one. A dead form hides itself, a living one doesn't.
+- [ ] The boss bar stays up during the change. When the First Remnant rises, it fills from 65% to 100% over about 1.5 s and shows the new name. Check how `BossHPBar` handles a new form first.
+- [ ] `reset()` during and after the change brings the King back at full health.
 
 ### Checks (greybox)
 1. `npx vite build` passes, with no console errors.
 2. The sword fits his hand, and his cape doesn't cut through it in the wide swings.
 3. He feels clearly slower and more readable than the First Remnant.
 4. His grab works like the other one.
-5. `kill()`: he falls, and the First Remnant rises where he fell, with its own name and a full bar.
+5. Bring him to 65%: he stops, can't be hurt, and the First Remnant rises in his place. The bar fills back to full under the new name. `kill()` does the same.
 6. Die to the First Remnant: the next attempt starts with the King.
-7. Kill the King with a riposte: the change still works.
+7. Cross 65% with a riposte, and while he holds you in a grab: the change still works, and you are let go.
 
 ---
 
@@ -237,7 +245,7 @@ None. If a task seems to need one, stop and ask.
 
 ### Task 4.1: Black fog
 - [ ] `Game/vfx/BlackFog.js`, new: a dark particle cloud around a spot, with `start` and `stop`. Create it with `createEmitter()`, so `stepRuntimeEmitters()` ticks it.
-- [ ] `def.intermission.fx: "blackFog"`: `BossEncounter` starts it when the King falls and stops it about 1 s into the First Remnant's rise, so it stands up inside the fog. `reset()` and `destroy()` remove it.
+- [ ] `def.intermission.fx: "blackFog"`: `BossEncounter` starts it when the King's change begins and stops it about 1 s into the First Remnant's rise, so it stands up inside the fog. `reset()` and `destroy()` remove it.
 - [ ] Set `intermission.duration` so the King's body is fully gone before the First Remnant appears.
 - [ ] Mark it as a stand-in for the finished scene. GavMS can remove the `fx` line and listen to `boss:intermission` instead.
 
@@ -291,7 +299,18 @@ None. If a task seems to need one, stop and ask.
 - The user will tune the swing speeds again later; don't change them unasked.
 - `windupSpeed` and `swing` now also work before a move's hold, not only after it.
 
+**Phase 2**
+- New move fields: `harmless` (the hitbox never opens, instead of an active window after the move's end), `iFrames { from, to }`, `faceAngle [min, max]`, `reactsTo`, `reactChance` and `nextDelay` (seconds until the next attack). All are optional and explained in `createEnemyConfig()`.
+- The plain roll is two moves: `roll_close` (6 to 9 m, to close in) and `roll_dodge` (out of any player attack, away or to the side). He turns to face the way he rolls, like the player. `roll_in` has the same i-frames, 0.06 to 0.4 s.
+- `mirror_dodge` has `reactChance` 0.35, not 0.45: `roll_dodge` gets a try after it, so he dodges about half of all heavy attacks and a fifth of light ones, before cooldowns.
+- `roll_slash` stays active until 0.95 s. The blade only reaches the front at 0.84 s.
+- The changed copies below 30% have ids ending in `_low`.
+- After the user's review: the two rings are 1.2 s apart, not 0.6, because the player's roll takes 0.64 s. The two-ring burst has a recovery of 2.2 s.
+- After the user's review: he rolls often, at any health. `roll_dodge` reacts to 60% of swings with a 2 s cooldown, and also out of his own openings once they are 0.7 s old (`reactsAfter`), so one quick hit always lands. New `roll_side` rolls past the player from any distance. `roll_close` starts at 4.5 m. I-frames are 0.03 to 0.45 s. This replaces the roll numbers above.
+
 ## Clarifications
 
 - **Approval (user, 2026-12-22):** the First Remnant can also roll normally, just the roll with no slash. Only in the First Remnant form, not as the King. Added as Task 2.5.
 - **Approval (user, 2026-12-22):** the fight starts with the King's model and changes to Orin's model when he becomes the First Remnant. A cutscene will carry that change later, so the fog in Phase 4 stays a simple stand-in.
+- **Phase 3 (user, 2026-12-22):** the change happens at 65% of the King's health, and he heals to full for the First Remnant. Added as Task 3.4.
+- **Task 2.5 (user, 2026-12-22):** the plain roll is used to close in and to dodge, with a short moment where he can't be hit.

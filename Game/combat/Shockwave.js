@@ -1,5 +1,6 @@
 /** AIGEN
  * prompt: a ground slam sends out a ring that the player has to roll through: it hurts once when it reaches them, and a roll's i-frames at that moment avoid it for good
+ * prompt 2: a ring can be black with a pale edge (color); black can't be shown with additive blending, so that one uses normal blending
  * - Lives in scene.shockwaves; MainLoop updates the list after the enemies
  * - A flat ring with an additive material and no light, so it never recompiles shaders
  * - Can be blocked (costs stamina) but not parried
@@ -16,9 +17,9 @@ export default class Shockwave {
      * @param {object} scene
      * @param {THREE.Vector3} center Where the slam landed, at floor height
      * @param {object} enemy The enemy that slammed
-     * @param {object} options { radius, speed, damage, poiseDamage, spent } spent: only show the ring, it hurts nobody
+     * @param {object} options { radius, speed, damage, poiseDamage, spent, color } color: null for the glowing ring; spent: only show the ring, it hurts nobody
      */
-    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false } = {}) {
+    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, color = null } = {}) {
         this.scene = scene;
         this.center = center.clone();
         this.maxRadius = radius;
@@ -33,17 +34,26 @@ export default class Shockwave {
         this.attacker = { model: enemy.model, ai: { isCurrentMoveParryable: () => false } };
 
         this.material = new THREE.MeshBasicMaterial({
-            color: 0xffb27a,
+            color: color ?? 0xffb27a,
             transparent: true,
-            blending: THREE.AdditiveBlending,
+            blending: color === null ? THREE.AdditiveBlending : THREE.NormalBlending, // AIMOD
             depthWrite: false,
             side: THREE.DoubleSide,
         });
-        this.mesh = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), this.material);
+        this.mesh = new THREE.Mesh(new THREE.RingGeometry(color === null ? 0.86 : 0.8, 1, 64), this.material);
         this.mesh.rotation.x = -Math.PI / 2;
         this.mesh.position.copy(this.center);
         this.mesh.position.y += FLOOR_GAP;
         this.mesh.scale.setScalar(0.01);
+        // AIGEN: the pale edge that makes a black ring readable on a dark floor
+        if (color !== null) {
+            this.edgeMaterial = this.material.clone();
+            this.edgeMaterial.color.set(0xd8d0ff);
+            this.edge = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 64), this.edgeMaterial);
+            this.edge.position.z = 0.01; // the ring lies flat, so its own z points up
+            this.edge.renderOrder = 1;
+            this.mesh.add(this.edge);
+        }
         scene.root.add(this.mesh);
 
         if (!Array.isArray(scene.shockwaves)) scene.shockwaves = [];
@@ -60,6 +70,7 @@ export default class Shockwave {
         this.mesh.scale.setScalar(Math.max(0.01, this.radius));
         const share = this.radius / this.maxRadius;
         this.material.opacity = 0.85 * (1 - Math.max(0, (share - FADE_FROM) / (1 - FADE_FROM)));
+        if (this.edgeMaterial) this.edgeMaterial.opacity = this.material.opacity; // AIGEN
 
         if (!this.spent) this._checkPlayer(player);
         if (this.radius >= this.maxRadius) this.remove();
@@ -88,6 +99,8 @@ export default class Shockwave {
         this.mesh.removeFromParent();
         this.mesh.geometry.dispose();
         this.material.dispose();
+        this.edge?.geometry.dispose(); // AIGEN
+        this.edgeMaterial?.dispose(); // AIGEN
         const i = this.scene.shockwaves?.indexOf(this) ?? -1;
         if (i !== -1) this.scene.shockwaves.splice(i, 1);
     }

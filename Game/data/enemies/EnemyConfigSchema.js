@@ -268,8 +268,27 @@ export function createEnemyConfig(data = {}, moveset = null) {
             forward: move.shockwave.forward ?? 1,
             damage: move.shockwave.damage ?? 25,
             poiseDamage: move.shockwave.poiseDamage ?? 30,
+            // AIGEN: prompt: the First Remnant's burst sends out black rings, two of them when it is nearly beaten
+            color: move.shockwave.color ?? null, // a dark ring with a pale edge; null keeps the glowing one
+            count: move.shockwave.count ?? 1,
+            interval: move.shockwave.interval ?? 0.6, // seconds between two rings
         } : null,
         cooldown: move.cooldown ?? 0,
+        /** AIGEN
+         * prompt: let an enemy roll and backstep like the player, to close in or to answer the player's attacks
+         * - harmless: the move never opens its hitbox; iFrames { from, to } (clip time): nothing can hit the enemy
+         * - faceAngle [min, max]: degrees away from the player, to a random side, that the body turns to and moves along; it turns back after its step
+         * - reactsTo "heavy" | "attack" (any) with reactChance: rolled once when the player starts such a swing within minRange..maxRange. Give the move isOpener: false
+         * - reactsAfter: also react this many seconds into the enemy's own opening after an attack; null: never then, so its openings stay safe
+         * - nextDelay: seconds until the next attack, instead of ai.attackCooldown
+         */
+        harmless: move.harmless ?? false,
+        iFrames: move.iFrames ? { ...move.iFrames } : null,
+        faceAngle: move.faceAngle ? [...move.faceAngle] : null,
+        reactsTo: move.reactsTo ?? null,
+        reactChance: move.reactChance ?? 0.4,
+        reactsAfter: move.reactsAfter ?? null,
+        nextDelay: move.nextDelay ?? null,
         /** AIGEN
          * prompt: a move can grab the player: the move's own clip is the reach and its hitbox the grabbing hand; on a catch both play a paired clip and the hits land at set times (seconds into hitClip)
          */
