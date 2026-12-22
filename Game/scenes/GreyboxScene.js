@@ -9,6 +9,38 @@ import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import FogGate from "../entities/FogGate.js"; // AIGEN: test fog gate
 import { Vector3 } from "../../Engine/Util/Math.js";
 
+/** AIGEN
+ * prompt: a separate walled platform for each boss, linked by Memory Echoes, so testing one never wakes or resets another
+ * - Each platform is ARENA_SIZE metres square and far from the main floor. MainLoop.js puts the boss and the echo on it
+ * - A new boss needs an entry here, one in MEMORY_ECHO_DESTINATIONS and one in GREYBOX_BOSSES (both in MainLoop.js)
+ */
+export const BOSS_PLATFORMS = {
+    geron: { x: 120, z: 0, color: 0x3d4230 },
+    final_boss: { x: 200, z: 0, color: 0x3a2b42 },
+};
+const ARENA_SIZE = 44;
+const WALL_HEIGHT = 5;
+const WALL_THICKNESS = 1;
+
+function addBossPlatform(scene, { x, z, color }) {
+    const addBox = (w, h, d, px, py, pz, material) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        mesh.position.set(px, py, pz);
+        mesh.receiveShadow = true;
+        scene.addStaticObject(new PhysicalObject(mesh));
+    };
+    const half = ARENA_SIZE / 2;
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x555b66, roughness: 0.8 });
+    addBox(ARENA_SIZE, 0.5, ARENA_SIZE, x, -0.25, z, new THREE.MeshStandardMaterial({ color }));
+    const y = WALL_HEIGHT / 2 - 0.5; // reaches the bottom of the floor
+    for (const side of [-1, 1]) {
+        const offset = side * (half + WALL_THICKNESS / 2);
+        addBox(WALL_THICKNESS, WALL_HEIGHT, ARENA_SIZE + WALL_THICKNESS * 2, x + offset, y, z, wallMat);
+        addBox(ARENA_SIZE, WALL_HEIGHT, WALL_THICKNESS, x, y, z + offset, wallMat);
+    }
+}
+
+// USER
 export function createGreyboxScene() {
     const camera = new GameCamera();
     camera.root.position.set(0, 3, 7);
@@ -17,7 +49,7 @@ export function createGreyboxScene() {
     const env = new Environment()
         .setBackground(new THREE.Color(0x16162a));
     env.addAmbientLight(0xffffff, 0.55);
-    env.addDirectionalLight(0xffffff, 1.2, Vector3(8, 14, 10), {
+    const sun = env.addDirectionalLight(0xffffff, 1.2, Vector3(8, 14, 10), {
         castShadow: true,
         mapSize: 2048,
         extent: 20,
@@ -35,6 +67,8 @@ export function createGreyboxScene() {
     scene.addStaticObject(new PhysicalObject(groundMesh));
     scene.groundMesh = groundMesh;
 
+    for (const platform of Object.values(BOSS_PLATFORMS)) addBossPlatform(scene, platform); // AIGEN
+
     /** AIGEN
      * prompt: add a ramp and elevated platform in GreyboxScene for testing Fall and Land animations
      */
@@ -51,6 +85,14 @@ export function createGreyboxScene() {
     // AIGEN: a free-standing fog gate for testing the push-through (stored like the world's, so cleanup removes it)
     scene.fogGates = {
         GREYBOX_TEST: new FogGate(scene, { id: "GREYBOX_TEST", position: [-8, 0, 10], yaw: 0, width: 4, height: 4, arched: true, entrySide: -1 }), // AIMOD: entered from the spawn side
+    };
+
+    // AIGEN: the sun's shadow area follows the player, or the boss platforms would have no shadows. MainLoop.js calls it
+    const sunOffset = sun.position.clone();
+    scene.updateShadowTarget = (playerPos) => {
+        sun.target.position.set(Math.round(playerPos.x), 0, Math.round(playerPos.z));
+        sun.target.updateMatrixWorld();
+        sun.position.copy(sun.target.position).add(sunOffset);
     };
 
     return scene;

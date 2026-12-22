@@ -26,7 +26,7 @@ import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
-import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
+import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
 import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
@@ -58,9 +58,18 @@ let _loopGeneration = 0;
 
 export const MEMORY_ECHO_DESTINATIONS = [
     { id: "greybox_echo", name: "Training Grounds (Greybox)", sceneName: "greybox", activated: false },
+    // AIGEN: the greybox boss platforms, open from the start on the dev server
+    { id: "greybox_geron", name: "Boss Test: Geron", sceneName: "greybox", activated: import.meta.env.DEV },
+    { id: "greybox_final_boss", name: "Boss Test: The King", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "rest_f05", name: "Forest Main Rest (F05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
     { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
     { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
+];
+
+// AIGEN: each boss with the echo on its platform (BOSS_PLATFORMS in GreyboxScene.js)
+const GREYBOX_BOSSES = [
+    { boss: geronBoss, echoId: "greybox_geron" },
+    { boss: finalBoss, echoId: "greybox_final_boss" },
 ];
 
 MemoryEcho.travelRegistry = MEMORY_ECHO_DESTINATIONS;
@@ -190,6 +199,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             screenBanner,
             { id: "greybox_echo", name: "Training Grounds (Greybox)", activated: Boolean(echoEntry("greybox_echo")?.activated) }
         );
+        // AIGEN: one echo per boss platform, outside the boss's trigger radius
+        for (const { boss, echoId } of GREYBOX_BOSSES) {
+            const { x, z } = BOSS_PLATFORMS[boss.id];
+            const entry = echoEntry(echoId);
+            await MemoryEcho.spawn(scene, Vector3(x, 0, z + 14), screenBanner, { id: echoId, name: entry.name, activated: Boolean(entry.activated) });
+        }
         // AIGEN: a Spirit for testing in the greybox
         spiritNpc = await SpiritNPC.spawn(scene, Vector3(-5, 0, 5.5), screenBanner, levelUpUI, { yaw: Math.PI * 0.75 });
     }
@@ -358,25 +373,19 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
         /** AIGEN
-         * prompt 1: spawn Geron in the greybox for testing, behind the player's spawn and out of the other enemies' aggro range
-         * prompt 2: he replaces the training boss as the greybox boss fight, with an arena clear of the other enemies and the Memory Echo
+         * prompt 1: spawn Geron and the final boss in the greybox for testing; training_boss.js stays in the project, not spawned
+         * prompt 2: give each boss its own walled platform with a Memory Echo, so testing one never wakes or resets another
          */
-        await BossEncounter.spawn(scene, { ...geronBoss, triggerRadius: 10, arenaRadius: 16 }, {
-            position: Vector3(0, 0.2, 24),
-            yaw: Math.PI,
-            coordinator: enemyCoordinator,
-            screenBanner,
-        });
-        /** AIGEN
-         * prompt 1: bring the training boss back to its old corner to test a boss with two forms
-         * prompt 2: the final boss takes that corner; training_boss.js stays in the project, not spawned
-         */
-        await BossEncounter.spawn(scene, { ...finalBoss, triggerRadius: 9, arenaRadius: 16 }, {
-            position: Vector3(23, 0.2, 19),
-            yaw: -2.19, // toward the player's spawn
-            coordinator: enemyCoordinator,
-            screenBanner,
-        });
+        for (const { boss } of GREYBOX_BOSSES) {
+            const { x, z } = BOSS_PLATFORMS[boss.id];
+            // the walls keep the fight inside, so arenaRadius only has to be larger than the platform
+            await BossEncounter.spawn(scene, { ...boss, triggerRadius: 11, arenaRadius: 40 }, {
+                position: Vector3(x, 0.2, z - 6),
+                yaw: 0, // toward the echo
+                coordinator: enemyCoordinator,
+                screenBanner,
+            });
+        }
         // AIGEN: a scattered echo on the ground for testing; once picked up it doesn't come back
         spawnWorldPickup(scene, { id: "GREYBOX_ECHO_TEST", position: [8, 0.2, 10], drops: [{ itemId: "reminiscence_departed" }] });
     }
