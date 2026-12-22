@@ -25,7 +25,7 @@ You animate a clip once. A character inherits it through one line in its `charac
 
 | Group | Inherited by | Must | Should | Can start now? |
 | :--- | :--- | ---: | ---: | :--- |
-| A. All fighters | Orin, Remnant, Bandit, Guard, Geron, King | 2 | 0 | **Made.** Guard, Geron and King still need the lines |
+| A. All fighters | Orin, Remnant, Bandit, Guard, Geron, King | 2 | 0 | **Made.** Guard and King still need the lines |
 | B. Orin | Player, and every enemy built on `Orin.glb` | 3 | 0 | **Done** |
 | C. Geron | Geron, plus one clip for Orin | 13 | 3 | Yes: halberd moveset approved |
 | D. The King | King only | 5 | 0 | Yes: model and moveset ready |
@@ -58,7 +58,7 @@ Every grab ends in the lying pose that `GetUp_Back` starts with.
 
 Add these lines to `character.json` and rebuild:
 - [ ] **Guard:** copy the Bandit's shared clips (movement, reactions, `GetUp_*`), and add `GreatswordIdle_2H` from `Greatsword.fbx` for the elite. Today it only has `Idle`. Its attacks will be its own.
-- [ ] **Geron:** add `Walk`, `Jog`, `Stagger`, `GuardBreak`, `Death`, `CriticalVictim` and `GetUp_Back`. He doesn't need `BackstabVictim`, because the boss plan makes bosses immune to backstabs.
+- [x] **Geron:** add `Walk`, `Jog`, `Stagger`, `GuardBreak`, `Death`, `CriticalVictim` and `GetUp_Back`. He doesn't need `BackstabVictim`, because the boss plan makes bosses immune to backstabs.
 - [ ] **King:** the same list as Geron, plus his `height` set to 3 m. The model is in `public/models/King/`.
 
 ---
@@ -122,12 +122,12 @@ File: `public/animations/combat/Geron.fbx` (new). Use Geron's rig. In-game heigh
 
 | Clip | Motion | First dangerous frame | Hold | Can chain from |
 | :--- | :--- | :--- | :--- | :--- |
-| `GeronCombo1Seq1` | Straight thrust, 3 to 5 m | about 24 (0.80 s) | No | about 10 frames after the hit |
-| `GeronCombo1Seq2` | Sideways sweep with the axe head | about 18 (0.60 s) | No | about 12 frames after the hit |
+| `GeronCombo1Seq1` | Straight thrust, 3 to 5 m | about 20 (0.67 s) | No | about 10 frames after the hit |
+| `GeronCombo1Seq2` | Very wide sweep with the axe head, right to left (257°) | about 20 (0.67 s) | No | about 12 frames after the hit |
 | `GeronCombo1Seq3` | Overhead chop | about 27 (0.90 s) | Yes | Ends the combo |
 | `GeronCombo2Seq1` | Two steps, then a lunging thrust that closes 6 to 9 m | about 30 (1.00 s) | No | Ends the combo |
-| `GeronCombo3Seq1` | Low sweep at the edge of his reach, rolled through | about 21 (0.70 s) | No | Ends the combo |
-| `GeronCombo4Seq1` | Quick jab with the butt end, close-only (under 1.5 m) | about 15 (0.50 s) | No | Ends the combo |
+| `GeronCombo3Seq1` | Very wide low sweep, left to right (255°), rolled through | about 20 (0.67 s) | No | Chains into `GeronCombo1Seq2`, about 15 frames after the hit |
+| `GeronCombo4Seq1` | Two-handed lunging jab with the butt end, coiled to his left, close-only (reaches 2.2 m) | about 21 (0.70 s) | No | Ends the combo |
 
 **Openings:** about 1.2 s after the lunge (overextended) and about 1 s after the chop. No rear attack in phase 1.
 
@@ -137,7 +137,7 @@ File: `public/animations/combat/Geron.fbx` (new). Use Geron's rig. In-game heigh
 | :--- | :--- | :--- | :--- | :--- |
 | `GeronPhase` | 2 s. Slams the butt end down and roars, then takes a lower, wider stance. Can't be hit while it plays | none | | |
 | `GeronSlam` | Two-handed axe chop into the floor, with a shockwave. Can't be parried | about 33 (1.10 s) | Yes | Ends the combo |
-| `GeronFlurry` | Three quick thrusts in one clip, at least 0.35 s between hits | about 18 (0.60 s) | No | Each hit chains on hit |
+| `GeronFlurry` | Three quick thrusts in one clip, 0.33 s between hits (user, 2026-12-22; was at least 0.35 s) | about 14 (0.47 s) | No | Each hit chains on hit |
 | `GeronSpin` | Full 360° sweep, for a player beside or behind | about 24 (0.80 s) | No | Ends the combo |
 | `GeronGrab` | Plants the halberd and grabs Orin by the throat with the free hand | reach at about 24 (0.80 s) | No | See "Grab attacks" |
 
@@ -147,19 +147,19 @@ File: `public/animations/combat/Geron.fbx` (new). Use Geron's rig. In-game heigh
 
 ### Needed
 
-- [ ] **[MUST] `GeronIdle`**: two-handed guard stance, 2 s loop.
-- [ ] **[MUST] `GeronIntro`**: 2 to 3 s. Plants the halberd, then lowers it into his guard. Ends in `GeronIdle`.
-- [ ] **[MUST] `GeronCombo1Seq1`, `GeronCombo1Seq2`, `GeronCombo1Seq3`**: the drill, his main attack.
-- [ ] **[MUST] `GeronCombo2Seq1`**: the lunge.
-- [ ] **[MUST] `GeronCombo3Seq1`**: the low sweep.
-- [ ] **[MUST] `GeronCombo4Seq1`**: the butt-end jab.
-- [ ] **[MUST] `GeronPhase`** and **`GeronSlam`**.
-- [ ] **[MUST] `GeronGrab`**, **`GeronGrabHit`** and **`GeronGrabVictim`** (3 clips): see "Grab attacks" below.
+- [x] **[MUST] `GeronIdle`**: two-handed guard stance, 2 s loop.
+- [x] **[MUST] `GeronIntro`**: 2 to 3 s. Plants the halberd, then lowers it into his guard. Ends in `GeronIdle`.
+- [x] **[MUST] `GeronCombo1Seq1`, `GeronCombo1Seq2`, `GeronCombo1Seq3`**: the drill, his main attack.
+- [x] **[MUST] `GeronCombo2Seq1`**: the lunge.
+- [x] **[MUST] `GeronCombo3Seq1`**: the low sweep.
+- [x] **[MUST] `GeronCombo4Seq1`**: the butt-end jab.
+- [x] **[MUST] `GeronPhase`** and **`GeronSlam`**.
+- [x] **[MUST] `GeronGrab`**, **`GeronGrabHit`** and **`GeronGrabVictim`** (3 clips): see "Grab attacks" below.
 
 ### Better fight
 
-- [ ] **[SHOULD] `GeronFlurry`** and **`GeronSpin`**: phase 2 only.
-- [ ] **[SHOULD] `GeronWalk`**: slow, heavy walk loop. He walks while circling, so it's on screen a lot.
+- [x] **[SHOULD] `GeronFlurry`** and **`GeronSpin`**: phase 2 only.
+- [x] **[SHOULD] `GeronWalk`**: slow, heavy walk loop. He walks while circling, so it's on screen a lot.
 
 **If time runs short:** drop the flurry and the spin first, then `GeronCombo1Seq3` and `GeronCombo3Seq1`. Phases, the slam and the grab stay.
 
@@ -564,6 +564,33 @@ Nothing is required. Ask the teammates before making any of these, because they 
 | `RemnantCombo3Seq1` | 44 | 15–17 | 23 | 4–14 | 0.96 | no |
 | `RemnantCombo3Seq2` | 42 | 14–17 | none | 10–13 | 1.00 | no |
 | `RemnantCombo4Seq1` | 52 | 14–24 | none | none | 0.92 | no |
+| `GeronCombo1Seq1` | 54 | 20–23 | 29 | 15–19 | 7.82 (4.83 m) | no |
+| `GeronCombo1Seq2` | 72 | 20–26 | 32 | 15–22 | 7.47 (4.61 m) | no |
+| `GeronCombo1Seq3` | 80 | 25–27 | none | none | 8.17 (5.04 m) | 15 |
+| `GeronCombo2Seq1` | 80 | 29–33 | none | 4–28 | 8.95 (5.52 m) | no |
+| `GeronCombo3Seq1` | 64 | 20–27 | none | none | 7.14 (4.41 m) | no |
+| `GeronCombo4Seq1` | 56 | 21–24 | none | 17–22 | 3.59 (2.21 m, butt) | no |
+| `GeronSlam` | 100 | 31–34 | none | 27–29 | 8.11 (5.01 m) | 21 |
+| `GeronFlurry` | 68 | 14–16, 24–26, 34–37 | none (stop at 21/31) | 13–15, 33–35 | 8.48 (5.24 m) | no |
+| `GeronSpin` | 76 | 24–42 | none | none | 7.47 (4.61 m) | no |
+| `GeronGrab` | 60 | 24–30 (catch) | none | 16–22 | 2.23 (1.38 m, L hand) | no |
+
+Geron's rows are on his own rig (4.86 BU tall = 3.0 m in-game, 8.1 BU / 5 m halberd), exported to `public/animations/enemies/Geron.fbx` and wired in by Task 2.10. All 15 Geron rig clips are in `Geron.blend` (`GeronIdle` 60 loop, `GeronWalk` 40 loop, `GeronIntro` 75, `GeronPhase` 60 [slam at f18, roar f24–42], `GeronGrabHit` 90 [hits f12 squeeze, f60 slam], plus the 10 attacks above). Paired `GeronGrabVictim` (90, on unscaled `Orin-Rig.fbx`, ending bone-for-bone identical to `GetUp_Back` frame 1, player placed 1.35 m / 2.19 BU in front facing Geron) is in `GeronGrab_Paired.blend`, exported to `public/animations/enemies/GeronGrab_Victim.fbx`.
+
+| `FirstRemnantCombo1Seq2` | 66 | 18–24 | 30 | none | 7.35 (4.53 m) | no |
+| `FirstRemnantCombo1Seq3` | 70 | 31–34 | none | 10–30 | 7.15 (4.41 m) | no |
+| `FirstRemnantCombo1Seq3Far` | 64 | 19–22 | none | 8–17 | 7.22 (4.45 m) | no |
+| `FirstRemnantCombo2Seq1` | 70 | 27–31 | 37 | 6–25 | 7.42 (4.58 m) | no |
+| `FirstRemnantCombo2Seq2` | 80 | 14–19 | none | none | 7.34 (4.53 m) | no |
+| `FirstRemnantCombo3Seq1` | 76 | 24–30 | 34 | 19–23 | 7.37 (4.55 m) | no |
+| `FirstRemnantCombo3Seq2` | 70 | 18–24 | none | 14–17 | 7.19 (4.44 m) | 6 |
+| `FirstRemnantCombo4Seq1` | 90 | 28–31 | none | 25–27 | 7.24 (4.47 m) | 18 |
+| `FirstRemnantTurnSweep` | 64 | 21–32 | none | none | 6.89 (4.25 m) | no |
+| `FirstRemnantRollSlash` | 64 | 22–26 | none | 18–24 | 7.25 (4.47 m) | no |
+| `FirstRemnantBurst` | 110 | 36–39 (ring) | none | none | 6.98 (4.31 m) | 24 |
+| `FirstRemnantGrab` | 60 | 24–30 (catch) | none | 16–22 | 2.08 (1.28 m, L hand) | no |
+
+First Remnant's rows are on `__Orin_Armature` (4.86 BU tall = 3.0 m in-game, `RemnantGreatsword.glb` 5.70 BU / 3.52 m grip-to-tip), in review, not exported yet. All 17 First Remnant clips are in `Enemies/King/FirstRemnant.blend` (`FirstRemnantIdle` 90 1H loop, `FirstRemnantWalk` 48 gliding loop, `FirstRemnantRise` 90, `FirstRemnantDesperate` 45, `FirstRemnantGrabHit` 90 [hits f12 grip, f40 fog, f60 throw], plus the 12 attacks above; `RemnantGreatsword_PREVIEW` excluded on export). Paired `FirstRemnantGrabVictim` (90, on unscaled `Orin-Rig.fbx`, ending bone-for-bone identical to `GetUp_Back` frame 1, player placed 1.35 m / 2.19 BU in front facing boss) is in `Enemies/King/FirstRemnantGrab_Paired.blend`.
 
 ---
 
@@ -831,6 +858,30 @@ All three fields are optional. An enemy that doesn't use them must behave exactl
 8. One hit from your sword staggers him out of any attack.
 9. Fight two at once: the second doesn't start a swing during the two-claw lock.
 10. Fight every other enemy once: no change.
+
+### Task 2.10: Geron as a normal enemy (`movesets/geron.js`, `data/bosses/geron.js`, both new)
+**Status: IN REVIEW** (2026-12-22)
+- [x] `Geron.glb` rebuilt with 23 clips (15 of his own, 8 shared), `Orin.glb` rebuilt with `GeronGrabVictim`. Orin's other 46 clips are unchanged.
+- [x] `character.json` height is now 3.0 (was 2.8), so the weapon and hitbox numbers are real metres at his in-game height.
+- [x] The victim FBX's action is called `Scene`, and Blender adds a number to it on import, so Orin's line gives only the file name and no `action`.
+- [x] `hitWindows` added to `EnemyAI.js` and `EnemyConfigSchema.js` for the flurry. This is Task 3.1 of `BOSS_FRAMEWORK_PLAN.md`, done early.
+- [x] Test spawn in the greybox at (0, 0.2, 24), behind the player's spawn. He isn't in `ENEMY_CONFIGS`, because he is a boss placed once by his encounter.
+- [x] He uses `GERON_PHASE2_ATTACKS` for now, so every attack can be seen. Switch to `GERON_PHASE1_ATTACKS` when he gets health phases.
+- **Timing:** the hit check sees the pose about 0.05 s after the sheet's frame, so the chop, slam and spin end their windows a little later than the sheet.
+- **Holds (user, 2026-12-22):** no random delays. The chop and the slam always hold for the same time (`lengths: [0.7]`), so the chop hits about 1.5 s in and the slam about 1.6 s in.
+- **Flurry (user, 2026-12-22):** its wind-up plays at half speed (`windupSpeed: 0.5`), so the first thrust lands about 0.93 s in (was 0.52). The thrusts keep their speed.
+- **Slam aim (user, 2026-12-22):** the chop cuts about 13 degrees across his body, so the new `aimSkew: { distance, slope }` corrects the aim by distance. The chop itself plays 1.5 times faster, like the greatsword elite's, and `lungeHome` steps further when the player backed off.
+- **Combo 3 chains into the drill's sweep (user, 2026-12-22):** `combo3_seq1` leads to `combo3_seq2` 70% of the time. That is `GeronCombo1Seq2` started 0.233 s in with the new `clipStart`, because the axe is already out to his right. It then goes on to the chop or the slam like combo 1.
+- **Head spin fixed:** hitting him while he walked made his head spin, because `GeronWalk` never moves the head and the flinch and look-at turned it on top of each other. `EnemyAI.undoHeadLookAt()` now runs before the flinch, for every enemy.
+- **Waiting for the boss framework:** `GeronIntro`, `GeronPhase`, the slam's shockwave, `GeronGrab`, `GeronGrabHit`, `GeronGrabVictim`, faster moves in phase 2, and immunity to being parried into a stun by one parry.
+
+**Checks (greybox)**
+1. Turn around at the spawn: Geron stands 21 m away in his diagonal guard, both hands on the shaft.
+2. Walk up to about 8 m: he often opens with the two-step lunge.
+3. Fight him in front: the drill (thrust, sweep, then chop or slam), the low sweep and the flurry all come up. The slam's halberd glows red and can't be parried.
+4. Stand against him: he jabs with the butt end.
+5. Run circles around him: he sometimes spins.
+6. Parry him: he's stunned. Your normal hits never stagger him.
 
 ### Other enemies
 The spear and tower shield elite (G5) is pending. It gets its own task here once it's approved.

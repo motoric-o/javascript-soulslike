@@ -47,7 +47,8 @@
     "ShieldBash": { "file": "../../animations/combat/Shields.fbx", "action": "ShieldBash" },
     "Parry": { "file": "../../animations/combat/Shields.fbx", "action": "Parry" },
     "Punch_Left": { "file": "../../animations/combat/Fist.fbx", "action": "Punch_Left" },
-    "Punch_Right": { "file": "../../animations/combat/Fist.fbx", "action": "Punch_Right" }
+    "Punch_Right": { "file": "../../animations/combat/Fist.fbx", "action": "Punch_Right" },
+    "GeronGrabVictim": "../../animations/enemies/GeronGrab_Victim.fbx"
   },
   "height": 1.8,
   "idle": null,

@@ -89,6 +89,7 @@ export default class EnemyAI {
         this.attackTrail = { x: 0, z: 0 };
         this.hitTargets = new Set();
         this._hasPrevBlade = false;
+        this._hitWindow = null; // AIGEN: the open entry of the move's hitWindows, or null
         /** AIMOD
          * prompt: a move can have several hitboxes (both hands), each with its own previous position and debug wireframe
          */
@@ -362,6 +363,7 @@ export default class EnemyAI {
         this.attackTrail.z = 0;
         this.hitTargets.clear();
         this._hasPrevBlade = false;
+        this._hitWindow = null; // AIGEN
         this._setDebugBladeVisible(false);
     }
 
@@ -593,11 +595,12 @@ export default class EnemyAI {
         this.enemy.setState(STATES.ATTACK);
         this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
-        this.attackTimer = 0;
+        this.attackTimer = move.clipStart ?? 0; // AIMOD: a chained move can start partway into its clip
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
         this.hitTargets.clear();
         this._hasPrevBlade = false;
+        this._hitWindow = null; // AIGEN
         this._comboChecked = false;
         if (this._speedAction) this._speedAction.timeScale = 1; // AIGEN: the last move's clip fades out at normal speed
         this._speedAction = null;
@@ -616,6 +619,7 @@ export default class EnemyAI {
             const action = this.enemy.model.currentAction;
             if (action) {
                 action.timeScale = move.windup ? move.windup.clipTime / move.windup.duration : 1;
+                if (move.clipStart) action.time = move.clipStart; // AIGEN
                 this._windupAction = action;
                 this._speedAction = !move.windup && (move.swing || (move.windupSpeed ?? 1) !== 1) ? action : null; // AIGEN: windup moves keep their own slowdown
                 // AIGEN: a held attack picks one delay at random, never the one its last held attack used
@@ -1351,7 +1355,8 @@ export default class EnemyAI {
                 let az = pz + oz;
                 // shift the aim point toward its left (perpendicular to the line to the player) to make up for the swing landing right of centre
                 const alen = Math.hypot(ax, az);
-                const offset = move.aimOffset ?? this.aiCfg.aimOffset ?? 0.25;
+                const skew = move.aimSkew ? move.aimSkew.slope * (move.aimSkew.distance - alen) : 0; // AIGEN: a swing that cuts across the body lands off centre by a different amount at each distance
+                const offset = (move.aimOffset ?? this.aiCfg.aimOffset ?? 0.25) + skew; // AIMOD
                 if (alen > 0.5) {
                     const lx = az / alen; // left of the line (dx, dz) is (dz, -dx)
                     const lz = -ax / alen;
@@ -1419,9 +1424,11 @@ export default class EnemyAI {
         /** AIMOD
          * prompt: the hitbox starts a third of the way into the move's active window instead of at its very start, so a swing that has only just begun can't hit
          */
-        const isActive =
-            this.attackTimer >= hitStart &&
-            this.attackTimer <= activeEnd;
+        // AIMOD: a move with hitWindows is only active inside the current window
+        const hitWindow = this._currentHitWindow(move);
+        const isActive = move.hitWindows
+            ? hitWindow !== null
+            : this.attackTimer >= hitStart && this.attackTimer <= activeEnd;
 
         if (isActive) {
             this._checkBladeHitbox(move);
@@ -1453,6 +1460,22 @@ export default class EnemyAI {
             this.stateTimer = move.recovery != null ? Math.max(baseRecover, move.recovery - tail) : baseRecover;
             this.enemy.setState(STATES.IDLE);
         }
+    }
+
+    /** AIGEN
+     * prompt: find the hit window the attack is in; entering a new one lets the move hit again and doesn't sweep the blade across the gap
+     * @returns {{start: number, end: number, damage: number}|null} null between windows, or for a move without hitWindows
+     */
+    _currentHitWindow(move) {
+        if (!move.hitWindows) return null;
+        const delay = move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3;
+        const open = move.hitWindows.find((w) => this.attackTimer >= w.start + (w.end - w.start) * delay && this.attackTimer <= w.end) ?? null;
+        if (open && open !== this._hitWindow) {
+            this.hitTargets.clear();
+            this._hasPrevBlade = false;
+        }
+        this._hitWindow = open;
+        return open;
     }
 
     /** AIMOD
@@ -1515,7 +1538,8 @@ export default class EnemyAI {
         this._hasPrevBlade = true;
 
         // AIGEN: the blade goes first; from mid-swing, also cover the space it passes over at point-blank range
-        const midSwing = ((move.activeStart ?? 0.34) + (move.activeEnd ?? 0.60)) / 2;
+        const window = this._hitWindow; // AIGEN: the middle of the current window, for a move that hits several times
+        const midSwing = ((window?.start ?? move.activeStart ?? 0.34) + (window?.end ?? move.activeEnd ?? 0.60)) / 2; // AIMOD
         if (this.attackTimer >= midSwing) {
             const height = this.config.height ?? 2.2;
             this._applyHits(this._closeRange.query(model.getPosition(), this.facingYaw, height, this.enemy), move);
@@ -1540,7 +1564,7 @@ export default class EnemyAI {
             if (typeof owner.takeDamage === "function") {
                 this.hitTargets.add(owner);
                 hit.rig?.flashPart(hit.part, 0.25);
-                const dealt = owner.takeDamage(move.damage ?? 24, this.enemy, {
+                const dealt = owner.takeDamage(Math.round((move.damage ?? 24) * (this._hitWindow?.damage ?? 1)), this.enemy, { // AIMOD: each hit window has its own multiplier
                     part: hit.part,
                     region: hit.region,
                     boneName: hit.boneName,
@@ -1599,6 +1623,16 @@ export default class EnemyAI {
         for (const blade of this._blades) {
             if (blade.mesh) blade.mesh.visible = visible;
         }
+    }
+
+    /** AIGEN
+     * prompt: fix Geron's head spinning when he is hit while walking: take the look-at turn off before the hit flinch runs, so neither reads the other's turn as the clip's own pose
+     * (the mixer doesn't rewrite a bone whose track never changes, like the head in GeronWalk, so nothing else resets it)
+     */
+    undoHeadLookAt() {
+        if (!this._hasHeadQuatHistory || !this._headBone) return;
+        if (this._headBone.quaternion.equals(this._lastOutputHeadQuat)) this._headBone.quaternion.copy(this._lastBaseHeadQuat);
+        this._hasHeadQuatHistory = false;
     }
 
     /** AIGEN: 240Hz-safe Head bone tracking toward the player during STRAFE (called post-mixer in renderCallbacks) */

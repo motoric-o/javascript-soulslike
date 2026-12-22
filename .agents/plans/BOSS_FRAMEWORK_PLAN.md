@@ -273,9 +273,11 @@ None. If a task seems to need one, stop and ask.
 All of these are optional fields on a move, so any enemy can use them later.
 
 ### Task 3.1: Several hits in one move
-- [ ] New field `hitWindows: [{ start, end, damage }]`, where `damage` is a multiplier (default 1). Without it, the normalizer builds one window from `activeStart` and `activeEnd`. With it, set `activeStart` to the first start and `activeEnd` to the last end, so the telegraph code needs no change.
-- [ ] `_updateAttack()` finds the window for the current time. On entering a new window, clear `hitTargets` and `_hasPrevBlade`, so each window can hit once and the blade doesn't sweep across the gap.
-- [ ] The mid-swing check in `_checkBladeHitbox()` uses the current window, not the whole move.
+**Done early (2026-12-22)** for Geron's flurry, in `EnemyAI.js` (`_currentHitWindow()`) and `EnemyConfigSchema.js`. `hitWindows` is `null` on a move without it, instead of one window built by the normalizer.
+
+- [x] New field `hitWindows: [{ start, end, damage }]`, where `damage` is a multiplier (default 1). Without it, the normalizer builds one window from `activeStart` and `activeEnd`. With it, set `activeStart` to the first start and `activeEnd` to the last end, so the telegraph code needs no change.
+- [x] `_updateAttack()` finds the window for the current time. On entering a new window, clear `hitTargets` and `_hasPrevBlade`, so each window can hit once and the blade doesn't sweep across the gap.
+- [x] The mid-swing check in `_checkBladeHitbox()` uses the current window, not the whole move.
 
 ### Task 3.2: Shockwave
 - [ ] New field `shockwave: { time, radius, speed, forward, damage, poiseDamage }`. `_updateAttack()` spawns it once at `time`, `forward` metres ahead of the enemy. Reset the "already spawned" flag in `_startAttackMove()`.

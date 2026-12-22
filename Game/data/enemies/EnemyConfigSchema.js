@@ -212,8 +212,13 @@ export function createEnemyConfig(data = {}, moveset = null) {
         lungeStart: move.lungeStart ?? 0.25,
         lungeDuration: move.lungeDuration ?? 0.28,
         lungeSpeed: move.lungeSpeed ?? 6.0,
-        activeStart: move.activeStart ?? 0.34,
-        activeEnd: move.activeEnd ?? 0.60,
+        // AIMOD: a move with hitWindows is active from its first window to its last, so the telegraph and recovery need no change
+        activeStart: move.hitWindows?.length ? move.hitWindows[0].start : (move.activeStart ?? 0.34),
+        activeEnd: move.hitWindows?.length ? move.hitWindows[move.hitWindows.length - 1].end : (move.activeEnd ?? 0.60),
+        /** AIGEN
+         * prompt: let one move hit several times (Geron's flurry): [{ start, end, damage }] in clip time, in order, where damage is a multiplier; null keeps the single activeStart..activeEnd window
+         */
+        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1 })) : null,
         windup: move.windup ? { ...move.windup } : null, // AIGEN: slowed start of the clip
         telegraph: move.telegraph ?? false, // AIGEN: the weapon glows red until the active frames
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
@@ -241,6 +246,12 @@ export function createEnemyConfig(data = {}, moveset = null) {
         freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
         hitboxDelay: move.hitboxDelay ?? null, // fraction of the active window before the hitbox starts, instead of ai.hitboxDelay
         aimOffset: move.aimOffset ?? null, // metres toward its left, instead of ai.aimOffset
+        /** AIGEN
+         * prompt 1: aim Geron's slam accurately although it cuts across his body: { distance, slope } shifts the aim point toward its left by slope metres for every metre the player is closer than distance, and to its right when further
+         * prompt 2: chain Geron's low sweep into the return sweep: clipStart begins the move that many seconds into its clip
+         */
+        aimSkew: move.aimSkew ? { ...move.aimSkew } : null,
+        clipStart: move.clipStart ?? 0,
     }));
 
     return {

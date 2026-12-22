@@ -14,6 +14,7 @@ import EnemyNavigator from "../../entities/EnemyNavigator.js"; // AIGEN: shared 
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { ENEMY_CONFIGS } from "../../data/enemies/index.js"; // AIGEN: enemy types by id
+import geronConfig from "../../data/bosses/geron.js"; // AIGEN: greybox test spawn
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
@@ -344,6 +345,11 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          */
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
+        /** AIGEN
+         * prompt: spawn Geron in the greybox for testing, behind the player's spawn and out of the other enemies' aggro range
+         */
+        const geron = await Enemy.spawn(scene, Vector3(0, 0.2, 24), geronConfig, { yaw: Math.PI });
+        enemyCoordinator.register(geron);
         // AIGEN: a scattered echo on the ground for testing; once picked up it doesn't come back
         spawnWorldPickup(scene, { id: "GREYBOX_ECHO_TEST", position: [8, 0.2, 10], drops: [{ itemId: "reminiscence_departed" }] });
     }
@@ -479,6 +485,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const d of extraDummies) d.hurtAnimator?.update(dt); // AIGEN
         banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
+            enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);
         }
