@@ -217,28 +217,28 @@ File: `public/animations/combat/FirstRemnant.fbx` (new), added to **Orin's** `ch
 
 **What the player learns:** "I know this swing, but not what comes after it." Their own timing carries them through the first hit; the rest must be learned.
 
-**Grab tell rule:** only the grab has an **open left hand reaching forward toward Orin**. The left hand also comes off the grip in the rolling leap, but there it swings back, low and away. Keep the two from ever looking alike.
+**Grab tell rule:** only the grab has an **open left hand reaching forward toward Orin**, over a blade that points at him. The left hand also comes off the grip in the rolling leap, but there it swings back, low and away. Keep the two from ever looking alike.
 
 ### Moves
 
 | Clip | Motion | First dangerous frame | Hold | Can chain from |
 | :--- | :--- | :--- | :--- | :--- |
 | `GreatswordSeq1` | The player's own first swing, reused, played slower | existing clip | No | about 10 frames after the hit |
-| `FirstRemnantCombo1Seq2` | Spins with the swing into a reverse sweep from the other side | about 18 (0.60 s) | No | about 12 frames after the hit |
-| `FirstRemnantCombo1Seq3` | Gael-style rolling leap slam, when the player is within about 3 m | about 33 (1.10 s) | No | Ends the combo |
-| `FirstRemnantCombo1Seq3Far` | Quick leaping overhead slam, when the player is 3 to 7 m away | about 21 (0.70 s) | No | Ends the combo |
+| `FirstRemnantCombo1Seq2` | Turns the palm up, spins once to its left with the sword trailing late, and sweeps right to left once it faces the front | about 21 (0.70 s) | No | about 12 frames after the hit |
+| `FirstRemnantCombo1Seq3` | Spins to its left dragging the sword over the floor, then a Gael-style rolling leap slam, when the player is within about 3 m | about 43 (1.43 s) | No | Ends the combo |
+| `FirstRemnantCombo1Seq3Far` | Quick leaping overhead slam, when the player is 3 to 7 m away | about 19 (0.63 s) | No | Ends the combo |
 | `FirstRemnantCombo2Seq1` | Lunging thrust that closes 5 to 8 m | about 27 (0.90 s) | No | about 10 frames after the hit |
 | `FirstRemnantCombo2Seq2` | Wrenches the blade up into a rising slash | about 15 (0.50 s) | No | Ends the combo |
 | `FirstRemnantBurst` | Drives the sword into the pool and sends out a ring of black Memories. Can't be parried | about 36 (1.20 s) | Yes | Ends the combo |
 | `Punch_Left` | The player's own punch, reused. Close-only (under 1.5 m), pushes the player out | existing clip | No | Ends the combo |
-| `FirstRemnantCombo3Seq1` | Wide horizontal sweep, right to left, stepping in. King too | about 24 (0.80 s) | No | about 10 frames after the hit |
+| `FirstRemnantCombo3Seq1` | Wide horizontal sweep, right to left, stepping in. King too | about 23 (0.77 s) | No | about 10 frames after the hit |
 | `FirstRemnantCombo3Seq2` | Return sweep, left to right. King too | about 18 (0.60 s) | Yes | Ends the combo |
-| `FirstRemnantCombo4Seq1` | Two-handed overhead chop, standing still. King too | about 30 (1.00 s) | Yes | Ends the combo |
-| `FirstRemnantTurnSweep` | Turns and sweeps backhanded, for a player beside or behind. King too | about 21 (0.70 s) | No | Ends the combo |
-| `FirstRemnantRollSlash` | The player's own `Roll` (reused) into a rising slash, closing 3 to 5 m. Only the slash is animated | about 24 (0.80 s) after the roll | No | Ends the combo |
-| `FirstRemnantGrab` | Takes the left hand off and grabs Orin's face | reach at about 24 (0.80 s) | No | See "Grab attacks" |
+| `FirstRemnantCombo4Seq1` | Two-handed overhead chop, standing still. King too | about 28 (0.93 s) | Yes | Ends the combo |
+| `FirstRemnantTurnSweep` | Turns once to its left with a forehand sweep, for a player beside or behind. King too | about 18 (0.60 s) | No | Ends the combo |
+| `FirstRemnantRollSlash` | The player's own `Roll` (reused) into a rising slash, closing 3 to 5 m. Only the slash is animated | about 20 (0.67 s) after the roll | No | Ends the combo |
+| `FirstRemnantGrab` | Jumps with the sword held like a spear, **squats in the air** with the tip at Orin and the left hand aiming, then drops into a two-handed thrust that runs him through | catch at about 31 (1.03 s) | No | See "Grab attacks" |
 
-- **`FirstRemnantGrabHit`:** pulls Orin's face close while black fog pours from its hand into him ("become like me"), then throws him down on the spot.
+- **`FirstRemnantGrabHit`:** raises Orin on the blade, lets off a **dark blast** (the code adds the VFX), then slams the sword down so he comes off it on the spot.
 - **Mirror dodge:** when the player starts a heavy attack nearby, it sometimes backsteps out of range with Orin's own `Backstep`. Code only, no animating.
 - **Below 30% health:** the burst sends two rings about 0.6 s apart, combo 2 always continues to its second hit, and combo 1 always ends in a slam (near or far).
 - **Openings:** about 1 s after the return sweep, the turning sweep and the roll slash, about 1.2 s after the overhead chop, about 1.5 s after the burst, about 1.2 s after the rolling leap, about 1 s after the far slam and after the rising slash, and a long one after a missed grab.
@@ -247,12 +247,12 @@ File: `public/animations/combat/FirstRemnant.fbx` (new), added to **Orin's** `ch
 
 Reference: Slave Knight Gael's leaping slam (DS3), the user's screenshot of the pose before the slam.
 
-1. **Crouch (0 to 8):** drops low from the end of the reverse sweep. The sword moves to the right hand only and trails low behind. The left hand comes off and swings back for balance, open and low.
-2. **Take-off (8 to 12):** jumps up and forward off both feet. The code moves it 3 to 4 m forward; leave `HumanoidRootPart` in place, as in the other lunges.
-3. **Lying on the air (12 to 22):** at the top, about 2 m up, the body tips until the torso is level with the ground, side-on to the player. Right leg lifted and bent, left leg hanging straight, right arm holding the sword up above the body with the blade pointing back and down, left arm reaching back. **Hold it almost still for about 6 frames.** This is the tell.
-4. **Roll (22 to 30):** one fast twist around its length, toward the player, carrying the sword overhead.
-5. **Slam (30 to 34):** lands on both feet or the right knee and drives the sword straight down in front. The hit is on frame 33 or 34.
-6. **Stuck (34 to about 70):** the blade stays in the floor while it slowly pulls it free. This is the punish window.
+1. **Dragging spin (0 to 12):** keeps turning to its left out of the sweep over the planted right foot, its back to the player. The left hand lets go and the sword is dragged one-handed, tip on the floor from 4 to 11.
+2. **Turning jump (12 to 26):** jumps off the turning foot while still side-on, without stopping to face the player. The rest of the turn, the rise, the tipping over and the arm swinging up are one movement. The code moves it 3 to 4 m forward from 14; leave `HumanoidRootPart` in place, as in the other lunges.
+3. **Lying on the air (26 to 30):** at the top, about 2 m up, on its left side, legs split wide (the user's own pose), right arm holding the sword up above the body, left arm reaching back. Almost still. This is the tell.
+4. **Roll (31 to 39):** one full turn around its length, toward the player, with the sword and limbs turning along with the body.
+5. **Slam (41 to 44):** lands on the left foot and right knee and chops straight ahead. The hit is on frame 43 or 44.
+6. **Stuck (44 to about 63):** the blade stays in the floor, then it pulls it free. This is the punish window.
 
 ### `FirstRemnantCombo1Seq3Far`
 
@@ -260,8 +260,8 @@ A short hop forward (the code moves it 3 to 5 m) with the sword already raised o
 
 ### Needed
 
-- [ ] **[MUST] `FirstRemnantIdle`**: two-handed stance, 2 to 3 s loop.
-- [ ] **[MUST] `FirstRemnantWalk`**: slow, gliding loop for circling.
+- [ ] **[MUST] `FirstRemnantIdle`**: sword on the right shoulder in one hand, 3 s loop. Head upright.
+- [ ] **[MUST] `FirstRemnantWalk`**: slow, gliding loop for circling, sword on the right shoulder like the player.
 - [ ] **[MUST] `FirstRemnantRise`**: about 3 s. Stands up as the fog clears and ends in `FirstRemnantIdle`. Keep it slow: it's the first time the player sees their own body.
 - [ ] **[MUST] `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3`, `FirstRemnantCombo1Seq3Far`**
 - [ ] **[MUST] `FirstRemnantCombo2Seq1`, `FirstRemnantCombo2Seq2`**
@@ -577,20 +577,20 @@ Nothing is required. Ask the teammates before making any of these, because they 
 
 Geron's rows are on his own rig (4.86 BU tall = 3.0 m in-game, 8.1 BU / 5 m halberd), exported to `public/animations/enemies/Geron.fbx` and wired in by Task 2.10. All 15 Geron rig clips are in `Geron.blend` (`GeronIdle` 60 loop, `GeronWalk` 40 loop, `GeronIntro` 75, `GeronPhase` 60 [slam at f18, roar f24–42], `GeronGrabHit` 90 [hits f12 squeeze, f60 slam], plus the 10 attacks above). Paired `GeronGrabVictim` (90, on unscaled `Orin-Rig.fbx`, ending bone-for-bone identical to `GetUp_Back` frame 1, player placed 1.35 m / 2.19 BU in front facing Geron) is in `GeronGrab_Paired.blend`, exported to `public/animations/enemies/GeronGrab_Victim.fbx`.
 
-| `FirstRemnantCombo1Seq2` | 66 | 18–24 | 30 | none | 7.35 (4.53 m) | no |
-| `FirstRemnantCombo1Seq3` | 70 | 31–34 | none | 10–30 | 7.15 (4.41 m) | no |
-| `FirstRemnantCombo1Seq3Far` | 64 | 19–22 | none | 8–17 | 7.22 (4.45 m) | no |
+| `FirstRemnantCombo1Seq2` | 70 | 21–27 | 32 | none | 7.44 (4.59 m) | no |
+| `FirstRemnantCombo1Seq3` | 85 | 43–44 | none | 14–40 | 7.04 (4.35 m) | no |
+| `FirstRemnantCombo1Seq3Far` | 66 | 19–21 | none | 8–17 | 7.23 (4.46 m) | no |
 | `FirstRemnantCombo2Seq1` | 70 | 27–31 | 37 | 6–25 | 7.42 (4.58 m) | no |
 | `FirstRemnantCombo2Seq2` | 80 | 14–19 | none | none | 7.34 (4.53 m) | no |
-| `FirstRemnantCombo3Seq1` | 76 | 24–30 | 34 | 19–23 | 7.37 (4.55 m) | no |
-| `FirstRemnantCombo3Seq2` | 70 | 18–24 | none | 14–17 | 7.19 (4.44 m) | 6 |
-| `FirstRemnantCombo4Seq1` | 90 | 28–31 | none | 25–27 | 7.24 (4.47 m) | 18 |
-| `FirstRemnantTurnSweep` | 64 | 21–32 | none | none | 6.89 (4.25 m) | no |
-| `FirstRemnantRollSlash` | 64 | 22–26 | none | 18–24 | 7.25 (4.47 m) | no |
+| `FirstRemnantCombo3Seq1` | 76 | 23–30 | 34 | 17–24 | 7.35 (4.54 m) | no |
+| `FirstRemnantCombo3Seq2` | 70 | 18–25 | none | 13–19 | 6.92 (4.27 m) | 7 |
+| `FirstRemnantCombo4Seq1` | 90 | 28–30 | none | 24–27 | 7.27 (4.49 m) | 18 |
+| `FirstRemnantTurnSweep` | 70 | 18–35 | none | none | 7.46 (4.61 m) | no |
+| `FirstRemnantRollSlash` | 66 | 20–25 | none | 15–22 | 7.24 (4.47 m) | no |
 | `FirstRemnantBurst` | 110 | 36–39 (ring) | none | none | 6.98 (4.31 m) | 24 |
-| `FirstRemnantGrab` | 60 | 24–30 (catch) | none | 16–22 | 2.08 (1.28 m, L hand) | no |
+| `FirstRemnantGrab` | 78 | 31–35 (catch) | none | 10–29 | 8.26 (5.10 m, tip) | no |
 
-First Remnant's rows are on `__Orin_Armature` (4.86 BU tall = 3.0 m in-game, `RemnantGreatsword.glb` 5.70 BU / 3.52 m grip-to-tip), in review, not exported yet. All 17 First Remnant clips are in `Enemies/King/FirstRemnant.blend` (`FirstRemnantIdle` 90 1H loop, `FirstRemnantWalk` 48 gliding loop, `FirstRemnantRise` 90, `FirstRemnantDesperate` 45, `FirstRemnantGrabHit` 90 [hits f12 grip, f40 fog, f60 throw], plus the 12 attacks above; `RemnantGreatsword_PREVIEW` excluded on export). Paired `FirstRemnantGrabVictim` (90, on unscaled `Orin-Rig.fbx`, ending bone-for-bone identical to `GetUp_Back` frame 1, player placed 1.35 m / 2.19 BU in front facing boss) is in `Enemies/King/FirstRemnantGrab_Paired.blend`.
+First Remnant's rows are on `__Orin_Armature` (4.86 BU tall = 3.0 m in-game, `RemnantGreatsword.glb` 5.70 BU / 3.52 m grip-to-tip), in review, not exported yet. All 17 First Remnant clips are in `Enemies/King/FirstRemnant.blend` (`FirstRemnantIdle` 90 1H loop, `FirstRemnantWalk` 48 gliding loop, sword on the shoulder, `FirstRemnantRise` 90, `FirstRemnantDesperate` 45, `FirstRemnantGrabHit` 102 [hits f0 thrust, f43 dark blast, f63 slam and release], plus the 12 attacks above; `RemnantGreatsword_PREVIEW` excluded on export). Paired `FirstRemnantGrabVictim` (102, on unscaled `Orin-Rig.fbx`, ending bone-for-bone identical to `GetUp_Back` frame 1, player placed **2.5 m** / 4.05 BU in front facing the boss, not 1.35 m like Geron's) is in `Enemies/King/FirstRemnantGrab_Paired.blend`. **Polished 2026-12-22** after the user's review: no head tilt or snaps in any clip, and the walk, combo 1 to 4, turn sweep, roll slash and grab redone (see the pose sheet). The grab was then replaced with the leaping thrust, and the mid-air pose of `FirstRemnantCombo1Seq3` with the user's own, with a dragging spin before it.
 
 ---
 

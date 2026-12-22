@@ -944,41 +944,46 @@ Both bosses are **3 m tall in the game**, while the player is 1.8 m. The numbers
 
 # Orin, The First Remnant
 
-**Body language:** Orin's body worn by something that isn't Orin. **It's a puppet: the sword moves first and the body follows**, the opposite of the elite, whose feet lead. It holds unnaturally still, then moves all at once. **The head is always tilted about 15° to its left**, curious, as if studying the player. It never breathes visibly.
+**Body language:** Orin's body worn by something that isn't Orin. **It's a puppet: the sword moves first and the body follows**, the opposite of the elite, whose feet lead. It holds unnaturally still, then moves all at once. **The head stays upright: no tilt in any clip, and no snaps** (changed at the user's request, 2026-12-22). It never breathes visibly.
 
 **Greatsword:** `RemnantGreatsword.glb`, about **5.7 BU** long at this size (3.5 m). Two hands on the grip except where a sheet says otherwise.
 - **Level sweeps:** hands at **z 2.1**, blade level: the player's chest.
 - **Slams:** hands come down to **z 1.0**, blade about 10° below level, tip just touching the floor.
 
-**Start pose** (`FirstRemnantIdle`, frame 0): **the same as Orin's `GreatswordIdle_2H`** (both hands at the right shoulder, blade resting back over it, left foot slightly in front), plus the head tilt. This lets the reused `GreatswordSeq1` start cleanly from it.
+**Start pose** (`FirstRemnantIdle`, frame 0): **the same as Orin's `GreatswordIdle_2H`** (both hands at the right shoulder, blade resting back over it, left foot slightly in front). This lets the reused `GreatswordSeq1` start cleanly from it.
 
-**The Remnant's tell for held attacks (3 frames):** the **head snaps upright** from its tilt and **both shoulders jerk up 0.1**, then drop. Nothing else moves. It should look like something waking up inside the body.
+**The Remnant's tell for held attacks:** none in the head or shoulders (the old 3-frame snap was removed). The wind-up freezes at the hold frame, and **the front foot lifting is the only warning**.
 
-**"King too":** clips marked this way are also played by the King, slower. Keep them free of anything that only makes sense in Orin's body. The King also uses the idle and the walk, so keep the head tilt small enough to read as a proud cock of the head on him.
+**Blade rules (every swing):** the cutting edge leads, never the flat. Level sweeps stay level from wind-up to follow-through. Forehand sweeps (right to left) are **palm up** the whole way, the return sweep is **palm down** the whole way. Chops travel in one vertical plane, straight ahead.
+
+**Recovery:** every two-handed clip lifts the sword in front of him and lays it back over the right shoulder, letting go with the left hand last.
+
+**"King too":** clips marked this way are also played by the King, slower. Keep them free of anything that only makes sense in Orin's body. The King also uses the idle and the walk.
 
 ## FirstRemnantIdle: loop
 
-**Reads as:** too still. **Length:** 90, first and last frame identical. Feet never move. King too.
+**Reads as:** too still. **Length:** 90, first and last frame identical. Feet never move. Head upright. King too.
 
-| Frame | Pose | Body | Head and sword |
-| ---: | :--- | :--- | :--- |
-| 0 | Start pose | Still | Tilted 15° left |
-| 30 | Sway | Whole body leans 2° to its left, from the ankles, like something hanging | Tilt grows to 18° |
-| 50 | **Twitch** | Nothing else moves | Head straightens to 5° within 2 frames, then slowly tilts back |
-| 70 | Sway back | Leans 2° to its right | Tilt 15° |
-| 90 | Start pose | Same as frame 0 | Same as frame 0 |
+| Frame | Pose | Body |
+| ---: | :--- | :--- |
+| 0 | Start pose, sword on the right shoulder in one hand | Still |
+| 30 | Sway | Whole body leans 2° to its left, from the ankles |
+| 70 | Sway back | Leans 2° to its right |
+| 90 | Start pose | Same as frame 0 |
 
 ## FirstRemnantWalk: loop
 
-**Reads as:** gliding. The hips don't bob. **Length:** 48, first and last frame identical. In place: planted feet slide back. King too.
+**Reads as:** gliding, like the player walking with a greatsword. The hips don't bob. **Length:** 48, first and last frame identical. In place: planted feet slide back. King too.
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and arms |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | Left contact | **Left foot lands at y -0.9**, sliding in flat, not heel first. Right foot behind at y +0.8. Hips z 1.85 | Upright, head tilted, locked on the player | Sword held low in both hands at its right hip, **tip trailing 0.3 above the floor** behind it |
-| 12 | Pass | Right ankle z 0.5, foot skimming | **Hips stay at z 1.85** | Still |
-| 24 | Right contact | **Right foot lands at y -0.9**, flat | Same | Still |
-| 36 | Pass | Left ankle z 0.5 | Same | Still |
-| 48 | Left contact | Same as frame 0 | Same as frame 0 | Same as frame 0 |
+**Sword:** in the right hand, **resting on the right shoulder** exactly as in the idle, still the whole loop. The left hand is off the grip and swings a little with the opposite leg.
+
+| Frame | Pose | Feet and hips |
+| ---: | :--- | :--- |
+| 0 | Left contact | Left foot lands at y -0.8, right foot behind. Hips z 1.85 |
+| 12 | Pass | Right ankle z 0.5, foot skimming. Hips stay at z 1.85 |
+| 24 | Right contact | Right foot lands at y -0.8 |
+| 36 | Pass | Left ankle z 0.5 |
+| 48 | Left contact | Same as frame 0 |
 
 ## FirstRemnantRise
 
@@ -988,7 +993,7 @@ Both bosses are **3 m tall in the game**, while the player is 1.8 m. The numbers
 | ---: | :--- | :--- | :--- | :--- |
 | 0 | Kneeling | On its right knee, left foot flat in front. Hips z 0.9 | Curled forward, lean 50°, head hanging | Both hands on the grip, **sword point planted in the floor** in front of it, blade upright |
 | 20 | Still | Doesn't move | Doesn't move | Doesn't move |
-| 30 | The head | Still | **Only the head lifts**, slowly, and tilts 15° left, looking at the player | Still |
+| 30 | The head | Still | **Only the head lifts**, slowly, looking at the player | Still |
 | 45 | Chest first | Knees still bent | **The chest rises before the legs push**, as if pulled up by a string | Hands slide up the grip |
 | 60 | Stands | Legs straighten last. Hips z 1.85 | Upright | Sword still planted |
 | 70 | Pulls the sword | Still | Still | Pulls it out of the floor in one clean motion |
@@ -1001,59 +1006,57 @@ The player's own clip, played on the 3 m body and slower. **Nothing to animate.*
 
 ## FirstRemnantCombo1Seq2: spin into a second sweep
 
-**Reads as:** it doesn't stop the player's swing where the player would. It lets the sword pull it all the way round, back turned for a moment, and the blade comes round again. **Length:** about 66. **Chain:** 30.
+**Reads as:** it turns its palm up, spins all the way round with the sword trailing late behind it, and only swings once it faces you again. **Length:** 70. **Hits:** 21 to 27. **Chain:** 32.
 
-The sheet assumes `GreatswordSeq1` ends with the blade out to its **left**. If it ends on the right, mirror this sheet.
+| Frame | Pose | Body | Sword and both arms |
+| ---: | :--- | :--- | :--- |
+| 0 | Chain pose of `GreatswordSeq1` | As copied | Blade to its left |
+| 5 | Palm up | Starts turning to its left | **Turns the palm up** at its left side, blade level at z 2.1 and staying there |
+| 9 | Back turned (the tell) | **Back to the player**, spinning over the right foot | **Blade lags about 45° behind the body** |
+| 13 | Coming round | Left foot passing | Still lagging, more so |
+| 17 | Nearly round | Left foot reaching behind | Blade behind its right shoulder |
+| 20 | Facing front | Hips and head to the front, chest wound 40° right, right foot in front | Blade out to its right and back |
+| **21 to 27** | Swing | Chest unwinds from 40° right to 50° left | Level forehand sweep, palm up. Straight ahead at f24 |
+| 32 | Chain pose | Planted, right foot in front, chest left | Blade level, pointing left |
+| 43 to 60 | Recovery | Rises, steps back | Lifts in front, lies back over the shoulder |
+| 70 | Start pose | | |
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
+The body turns exactly 360° to its left through `LowerTorso` and ends facing the front.
+
+## FirstRemnantCombo1Seq3: dragging spin into Gael's rolling leap slam (LEAP)
+
+**Reads as:** it keeps turning to its left, its back to the player, dragging the sword over the floor. Then it jumps, lies on its side in the air for a moment, rolls over once toward the player and slams the sword down. Used when the player is within about 3 m after the second sweep. **Length:** 85. **Step:** 14 to 40. **Hits:** 43 to 44. **Chain:** none. Opening about 1.2 s. Reference: Slave Knight Gael's leaping slam (DS3), and the user's screenshot.
+
+| Frame | Pose | Body | Right arm (sword) | Left arm |
 | ---: | :--- | :--- | :--- | :--- |
-| 0 | Chain pose of `GreatswordSeq1` | As copied | As copied | Blade to its left |
-| 4 | Carried on | Pivots on the left foot | **The sword pulls the chest on to 120° left**, hips following late | Blade swinging behind it |
-| 8 | Back turned (the tell) | Right foot lifting, ankle z 0.6 | **Back to the player**, head turned over its right shoulder to keep watching | Blade behind it, level, z 2.1 |
-| 12 | Coming round | **Right foot lands at y -0.6**, completing the turn | Chest 70° right of the front | Blade coming round its right side |
-| 15 | Hips lead | Weight onto the right foot | Chest 40° right | Blade out to its right, about (-5.0, -1.5, 2.1) |
-| **18** | Contact | Planted | Chest 20° right, lean 12° | Blade sweeping across at about **(-3.6, -4.0, 2.1)** |
-| 21 | Across | Planted | Chest square | Blade straight ahead, tip (0.0, -5.7, 2.1) |
-| 24 | End | Planted | Chest 50° left | Blade to its left |
-| 30 | Chain pose | Planted, right foot in front | Chest 60° left, head tilted | Blade drifts left and a little back |
-| 66 | Start pose | Steps back | Unwinds | Up onto the shoulder |
+| 0 | Chain pose of `Seq2` | Right foot in front | Both hands, blade left | On the grip |
+| 4 | Turns away | Keeps turning left over the planted right foot | Drops, the tip reaches the floor | Lets go from f1, swings out |
+| 4 to 11 | **Dragging spin** (user, 2026-12-22) | Turning left without a pause, back to the player at about f6, low, left foot swinging around behind | One hand, arm hanging. **The body gets ahead of the blade; the tip stays on the floor** and scrapes an arc from its left to behind it | Out for balance |
+| 12 to 14 | Take-off | **Jumps off the turning foot, still side-on.** No stop, no crouch facing the player | The blade leaves the floor with the jump | Out |
+| 14 to 26 | Turning jump | The rest of the turn, the rise and the tipping onto its left side **all run together** | Swings out to the side and up over the shoulder in one arc | Trails behind |
+| 26 to 30 | **Lying on the air** (the tell) | **The user's own pose** (frame 18, 2026-12-22): body, head and thighs as they set them, legs split wide. Hips z 3.3. Fades in from 12 and out by 38. The one place the head tilts | Arm straight up above the body, blade back. **Almost still** | Reaching back, open |
+| 31 to 39 | Roll | **One full turn around its length, toward the player**, arms, sword and legs turning with it as one piece | Goes round with the body and ends back overhead | Tucks in |
+| 41 | Landing | Left foot flat in front, right knee down. Hips z 1.3 | Overhead, falling | Out for balance |
+| **44** | Slam | Kneeling, lean forward | Chop straight ahead, **tip on the floor at y -7.0** | Out |
+| 44 to 63 | Stuck | Doesn't move | Blade in the floor | Comes back to the grip |
+| 68 to 85 | Recovery | Stands | Lifts in front, back over the shoulder | Lets go last |
 
-**Turn through `LowerTorso`**: the body turns about 360° from frame 0 to 15 and ends facing the front.
-
-## FirstRemnantCombo1Seq3: Gael's rolling leap slam (LEAP)
-
-**Reads as:** it jumps, lies flat on the air for a moment, rolls over and slams the sword down. Used when the player is within about 3 m after the second sweep. **Length:** about 70. **Step:** 10 to 30. **Chain:** none. Opening about 1.2 s. Reference: Slave Knight Gael's leaping slam (DS3), and the user's screenshot.
-
-| Frame | Pose | Feet and hips | Chest and head | Right arm (sword) | Left arm |
-| ---: | :--- | :--- | :--- | :--- | :--- |
-| 0 | Chain pose of `Seq2` | Right foot in front | Chest 60° left | Both hands, blade left | On the grip |
-| 8 | Crouch | **Drops low**, hips z 1.2, both feet flat and apart | Lean 30° | **Sword in the right hand only**, trailing low behind it, tip 0.4 above the floor | **Lets go, swings back** for balance, open, low, behind its hip |
-| 10 | Take-off | **Both legs push**, heels leave first | Rising | Still trailing | Behind |
-| 12 | Rising | **Both feet off the floor**, ankles z 0.8 | Body starts tipping onto its side | Sword lifts above the body | Reaching back |
-| 16 | **Lying on the air** (the tell) | Hips **z 3.2**. **Right leg lifted and bent**, knee high. Left leg hanging straight | **Torso level with the floor, side-on to the player**, face toward the player | **Right arm up above the body, blade pointing back and down** | Reaching back, open |
-| 16 to 22 | Hold | Almost still: drift up 0.1, no more | Still | Still | Still |
-| 26 | Roll | Legs whip over | **Turns over once around its length, toward the player** | Sword carried overhead through the roll | Tucks in |
-| 30 | Landing | **Lands on its right knee**, left foot flat in front at y -0.6. Hips z 1.1 | Lean 30° | Sword overhead, starting down | Out for balance |
-| **33** | Slam | Planted | Lean 45° | Right hand at (-0.2, -1.4, 1.0). **Blade down, tip on the floor at about y -6.5** | Out |
-| 33 to 70 | Stuck | Kneeling, doesn't move | Head tilts, watching the player | Pulls the blade free, slowly, from 55 | Comes back to the grip at 66 |
-| 70 | Rising into start pose | Stands (blend into idle) | | | |
-
-**Must pass:** no foot touches the floor from frame 11 to 29. The left hand never reaches forward: it stays behind the chest the whole clip, so it can't be mistaken for the grab.
+**Must pass:** no foot touches the floor from frame 15 to 39. The tip stays on the floor from 4 to 11. The body never stops turning between 0 and 25. The left hand never reaches forward.
 
 ## FirstRemnantCombo1Seq3Far: quick leaping overhead slam (LEAP)
 
-**Reads as:** you backed off, and it's already in the air with the sword up. **Length:** about 64. **Step:** 8 to 17. **Chain:** none. Opening about 1 s. Used when the player is 3 to 7 m away after the second sweep.
+**Reads as:** you backed off, and it's already in the air with the sword up. **Length:** 66. **Step:** 8 to 17. **Hits:** 19 to 21. **Chain:** none. Opening about 1 s. Used when the player is 3 to 7 m away after the second sweep.
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | Chain pose of `Seq2` | Right foot in front | Chest 60° left | Blade left |
-| 6 | Sword up first (the tell) | Feet haven't moved | **Chest jerks square** | **The sword snaps up overhead before the legs bend**: hands (-0.2, -0.3, 4.6), blade back 30° past vertical |
-| 8 | Hop | Knees bend and push in the same 2 frames | Lean 10° | Overhead |
-| 12 | Flight | **Both feet off the floor**, ankles z 0.8, hips z 2.6 | Lean 15° | Overhead, tipping forward |
-| 17 | Landing | **Both feet land**, left y -0.7, right y +0.3. Hips z 1.5 | Lean 30° | Coming down |
-| **21** | Impact | Knees deep, hips z 1.2 | Lean 45° | Hands (0.0, -1.5, 1.0), **tip on the floor at about y -7.0** |
-| 21 to 45 | Stuck | Still | Head tilts | Blade on the floor |
-| 64 | Start pose | Stands | Rises | Up onto the shoulder |
+| Frame | Pose | Body | Sword and both arms |
+| ---: | :--- | :--- | :--- |
+| 0 | Chain pose of `Seq2` | Right foot in front | Blade left |
+| 6 | Sword up first (the tell) | Feet haven't moved, chest square | **Straight overhead**, edge facing forward, blade tipped back 30°. No sideways lean |
+| 8 | Hop | Knees bend and push | Overhead |
+| 12 | Flight | Both feet off the floor, hips z 2.6 | Overhead, tipping forward |
+| 17 | Landing | Left foot in front. Hips z 1.5 | Coming down in the vertical plane |
+| **21** | Impact | Knees deep, lean 45° | **Tip on the floor straight ahead, y -7.1** |
+| 21 to 45 | Stuck | Still | Blade on the floor |
+| 66 | Start pose | Stands | Over the shoulder |
 
 **Wrong if:** it has an air pose or a roll. This one must feel short and sudden next to the Gael leap.
 
@@ -1064,7 +1067,7 @@ The sheet assumes `GreatswordSeq1` ends with the blade out to its **left**. If i
 | Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
 | ---: | :--- | :--- | :--- | :--- |
 | 0 | Start pose | Start pose | Start pose | On the shoulder |
-| 4 | Point (the tell) | **Feet and hips haven't moved** | Upright, head tilted | **The blade swings down off the shoulder and points level at the player's chest**, hands at its right hip (-0.9, +0.2, 2.1). The body is still in the idle pose |
+| 4 | Point (the tell) | **Feet and hips haven't moved** | Upright | **The blade swings down off the shoulder and points level at the player's chest**, hands at its right hip (-0.9, +0.2, 2.1). The body is still in the idle pose |
 | 8 | First stride | **Left ankle z 1.0**, passing | Lean 15° | Locked on the player |
 | 12 | Left lands | **Left foot y -1.1** | Lean 18° | Locked |
 | 16 | Second stride | **Right ankle z 1.0**, passing | Lean 20° | Locked |
@@ -1085,93 +1088,87 @@ The sheet assumes `GreatswordSeq1` ends with the blade out to its **left**. If i
 | ---: | :--- | :--- | :--- | :--- |
 | 0 | Chain pose of `Seq1` | Left foot in front | Lean 28° | Blade level, pointing at the player |
 | 4 | Twist | Hips drop to z 1.5 | Chest 30° right | **Turns the edge up** and drops the hands to its right knee: (-0.8, -1.0, 1.2). Tip low, about (-0.5, -6.0, 0.4) |
-| 8 | Loaded (the tell) | Still | Head snaps upright, shoulders jerk | Tip just above the floor, still |
+| 8 | Loaded (the tell) | Still | Still | Tip just above the floor, still |
 | **15** | Rising | Legs drive, hips z 1.8 | Chest square, leaning back 5° | Hands rising to (-0.3, -1.5, 2.4). **Blade passing up through (0.0, -5.0, 2.1)** |
 | 20 | Top | On its toes | Leans back 12° | Hands above its head (0.0, -0.6, 4.8), blade vertical |
-| 30 | Hangs | Flat feet | Head tilts | Sword held up, exposed |
+| 30 | Hangs | Flat feet | Still | Sword held up, exposed |
 | 80 | Start pose | Settles | | Lowers onto the shoulder |
 
 ## FirstRemnantCombo3Seq1: wide sweep, right to left
 
-**Reads as:** the plainest swing it has. **Length:** about 76. **Chain:** 34. King too.
+**Reads as:** the plainest swing it has. **Length:** 76. **Hits:** 23 to 30. **Chain:** 34. King too.
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | Start pose | Start pose | Start pose | On the shoulder |
-| 6 | Sword first | Feet still | Still | **Blade lifts off the shoulder and swings out to its right**, level, before the body turns |
-| 15 | Full coil (the tell) | Weight onto the right foot, hips z 1.6 | **Chest follows to 75° right** | Hands (-1.5, +0.2, 2.1), blade level, pointing straight back |
-| 20 | Step | **Right foot in the air**, ankle z 0.6, passing | Hips square, chest 60° right | Blade starts moving |
-| **24** | Contact | **Right foot lands at y -1.0** on frame 23 | Chest 20° right, lean 15° | Hands (-1.2, -1.5, 2.1), blade out to its right and level |
-| 27 | Across | Weight on the right foot | Chest 35° left | Blade straight ahead |
-| 30 | End | Planted | Chest 75° left | Hands (+1.5, -1.1, 2.0), blade pointing left |
-| 34 | Chain pose | Planted, right foot in front | Chest 85° left | Blade left and a little back |
-| 76 | Start pose | Steps back | Unwinds | Up onto the shoulder |
+| Frame | Pose | Body | Sword and both arms |
+| ---: | :--- | :--- | :--- |
+| 0 | Start pose | Start pose | On the shoulder |
+| 7 | Sword first | Feet still | Comes off the shoulder to its right and back, left hand joins the grip |
+| 14 to 17 | Full coil (the tell) | Weight on the right foot, chest 75° right | **Blade level at z 2.1, palm up**, pointing back and right |
+| 20 | Step | Right foot in the air | Starts moving, still level |
+| **23 to 30** | Swing | Right foot lands on 24, chest goes to 72° left | **Level the whole way, no tilt.** Straight ahead at f26 |
+| 34 | Chain pose | Planted, right foot in front | Level, pointing left |
+| 45 to 76 | Recovery | Steps back | Lifts in front, back over the shoulder |
 
 ## FirstRemnantCombo3Seq2: return sweep, left to right (HELD)
 
-**Reads as:** the swing comes back, but you don't know when. **Length:** about 70. **Hold:** 6. **Chain:** none. Opening about 1 s. King too.
+**Reads as:** the swing comes back, but you don't know when. **Length:** 70. **Hold:** 7. **Hits:** 18 to 25. **Chain:** none. Opening about 1 s. King too.
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | Chain pose of `Seq1` | Right foot in front | Chest 85° left | Blade left |
-| 6 | Top of wind-up | Weight back onto the left foot, hips z 1.6 | Chest 92° left, head over its right shoulder | Hands (+1.3, -0.4, 2.1), blade level, pointing back and left |
-| 6 to 9 | **Drift** | Still | Still | Creeps back |
-| 9 to 12 | **Tell** | Still | **Head snaps upright, shoulders jerk up and drop** | Still |
-| 15 | Step | **Left foot in the air**, ankle z 0.6, passing | Hips square | Hands starting |
-| **18** | Contact | **Left foot lands at y -1.0** on frame 17 | Chest 20° left, lean 15° | Hands (+0.9, -1.6, 2.1), blade out to its left and level |
-| 21 | Across | Weight on the left foot | Chest 35° right | Blade straight ahead |
-| 24 | End | Planted | Chest 80° right | Blade pointing right |
-| 30 | Follow-through | Planted | Chest 90° right, head tilted again | Blade drags on right and back |
-| 70 | Start pose | Steps back | Unwinds | Up onto the shoulder |
+| Frame | Pose | Body | Sword and both arms |
+| ---: | :--- | :--- | :--- |
+| 0 | Chain pose of `Seq1` | Right foot in front, chest left | Level, pointing left, palm up |
+| 0 to 7 | Turns the blade over | Weight back | **Palm rolls over to palm down before the swing starts** |
+| 7 to 13 | Hold | Still, head on the player | Blade back and left |
+| 14 to 19 | Step (the tell) | Left foot lifts and steps in | Starts moving |
+| **18 to 25** | Swing | Chest goes to 98° right | **Level and palm down from start to end.** Straight ahead at f20 |
+| 31 | Follow-through | Planted | Blade right and a little back |
+| 41 to 70 | Recovery | Steps back | Up onto the shoulder |
 
 ## FirstRemnantCombo4Seq1: overhead chop (HELD)
 
-**Reads as:** standing still, it lifts the sword straight up and waits. **Length:** about 90. **Hold:** 18. **Chain:** none. Opening about 1.2 s. King too.
+**Reads as:** standing still, it lifts the sword straight up and waits. **Length:** 90. **Hold:** 18. **Hits:** 28 to 30. **Chain:** none. Opening about 1.2 s. King too.
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | Start pose | Start pose | Start pose | On the shoulder |
-| 10 | Raise | Feet don't move | Square | Sword lifts off the shoulder and rises straight up in front of it |
-| 18 | Top of wind-up | Both feet flat, left foot in front | Leans back 8° | Hands above its head (0.0, -0.4, 4.6), **blade tipped back 30° past vertical** |
-| 18 to 21 | **Drift** | Still | Still | Tip creeps back 5° |
-| 21 to 24 | **Tell** | Still | **Head snaps upright, shoulders jerk up and drop** | Still |
-| 27 | Falling | Right foot steps through, lands y -0.8 | Lean 20° | Hands coming forward and down |
-| **30** | Impact | Knees bent, hips z 1.3 | Lean 40° | Hands (0.0, -1.6, 1.0), **tip on the floor at about y -7.0** |
-| 30 to 66 | Stuck | Still | Head tilts, watching | Blade on the floor |
-| 78 | Pulls free | Rocks back | Rises | Blade lifts |
-| 90 | Start pose | Steps back | | Up onto the shoulder |
+| Frame | Pose | Body | Sword and both arms |
+| ---: | :--- | :--- | :--- |
+| 0 | Start pose | Start pose | On the shoulder |
+| 6 | Raise | Feet don't move | Lifts straight up, left hand joins the grip |
+| 18 | Top of wind-up | Both feet flat, chest square, head level | **Straight overhead, no sideways tilt**, edge forward, blade tipped back 30° |
+| 18 to 24 | Hold | Still. **Right foot lifts at the end (the tell)** | Tip creeps back 5° |
+| 27 | Falling | Right foot steps through | Falls in one vertical plane |
+| **30** | Impact | Knees bent | **Tip on the floor straight ahead, y -7.1** |
+| 30 to 66 | Stuck | Still | Blade on the floor |
+| 76 to 90 | Recovery | Steps back | Lifts in front, back over the shoulder |
 
-## FirstRemnantTurnSweep: turning backhand (for a player beside or behind)
+## FirstRemnantTurnSweep: turning sweep to its left (for a player beside or behind)
 
-**Reads as:** it doesn't turn to find you. The sword swings round behind it first, and the body follows. **Length:** about 64. **Chain:** none. Opening about 1 s. King too.
+**Reads as:** a right-handed forehand that doesn't stop: it carries on all the way round. **Length:** 70. **Hits:** 18 to 35. **Chain:** none. Opening about 1 s. King too.
 
-The code plays it when the player is beside or behind. Like `GuardCombo3Seq1`, **the body turns exactly 360° to its right and ends facing the way it started**, with the dangerous part passing its right side and back.
+The code plays it when the player is beside or behind. **The body turns exactly 360° to its LEFT and ends facing the way it started.** The blade passes the front, then its left side, its back, its right side and the front again.
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | Start pose | Start pose | Start pose | On the shoulder |
-| 8 | Counter-coil | Feet wide, hips z 1.6 | Chest 50° **left**, head looking over its right shoulder | Blade lowered across its body to its left, level |
-| 12 | Sword first (the tell) | **Feet still** | Chest still 50° left | **The blade alone swings round to point behind it**, hands at its right hip |
-| 16 | Turning | Pivots on the right ball of the foot | Hips and chest follow the blade | Blade level at z 2.1 |
-| **21** | Right side and back | Left foot stepping round | Facing its right | Blade sweeping through **(-4.5, +3.0, 2.1)**, behind its right shoulder |
-| 26 | Behind | Feet crossing | Back to the front | Blade behind it |
-| 32 | Left side | Uncrossing | Facing its left | Blade at its left. Last dangerous frame |
-| 40 | Front | Left foot plants in front | Facing front | Blade slowing in front |
-| 64 | Start pose | Start pose | Start pose | Up onto the shoulder |
+| Frame | Pose | Body | Sword and both arms |
+| ---: | :--- | :--- | :--- |
+| 0 | Start pose | Start pose | On the shoulder |
+| 6 | Sword first | Feet still | Comes off the shoulder to its right |
+| 12 to 15 | Coil (the tell) | Hips z 1.6, chest 58° right, head already looking left | **Level at z 2.1, palm up**, pointing back and right |
+| 19 | Turning | Pushes off, spins on the left foot | Sweeping, level |
+| **21** | Front | Hips 110° round | Blade straight ahead |
+| **24** | Left side | Back to the front | Blade at its left |
+| **27** | Behind | | Blade straight behind |
+| **31** | Right side | Coming round | Blade at its right |
+| **34** | Front again | Right foot plants in front, facing front | Blade straight ahead, slowing |
+| 43 | Follow-through | Planted, chest left | Blade at its left |
+| 52 to 70 | Recovery | Steps back | Lifts in front, back over the shoulder |
 
 ## FirstRemnantRollSlash: rising slash after the reused roll (SHOULD)
 
-**Reads as:** it dodges the way you dodge, then comes up cutting. The code plays Orin's own `Roll` first (moving it 3 to 5 m), then this clip. **Length:** about 64. **Chain:** none. Opening about 1 s.
+**Reads as:** it dodges the way you dodge, then comes up cutting. The code plays Orin's own `Roll` first (moving it 3 to 5 m), then this clip. **Length:** 66. **Hits:** 20 to 25. **Chain:** none. Opening about 1 s.
 
-| Frame | Pose | Feet and hips | Chest and head | Sword and both arms |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | **Last frame of `Roll`** | As in `Roll` | As in `Roll` | Sword in both hands, low at its right hip, tip trailing behind |
-| 8 | Crouched | Hips z 1.2, left foot in front | Lean 30° | Hands at its right knee (-0.8, -0.6, 1.0), blade pointing back and down |
-| 12 | Tell | Still | **Head snaps upright, shoulders jerk** | Still |
-| 18 | Drives up | Legs push, hips z 1.6 | Chest 40° right | Blade starts forward low |
-| **24** | Contact | Right foot steps through, lands y -0.8 | Chest square | **Blade rising through (0.0, -5.0, 2.1)**, left to right of the player |
-| 28 | Top | On its toes | Leans back 10° | Hands above its left shoulder, blade high |
-| 64 | Start pose | Settles | | Down onto the shoulder |
+| Frame | Pose | Body | Sword and both arms |
+| ---: | :--- | :--- | :--- |
+| 0 | **Last frame of `Roll`** | As in `Roll` | Both hands, low at its right, tip behind |
+| 8 to 15 | Crouched | Hips z 1.3, chest 50° right. **Head and shoulders still** | Tip just above the floor, behind it to the right |
+| 19 | Drives up | Right foot steps through | Starts forward, low |
+| **20 to 25** | Slash | Rises, chest unwinds to the left | **Rises from low right to high left with the edge leading.** Straight ahead at f24 |
+| 30 to 37 | Top | Standing, chest 44° left | Blade high at its left |
+| 46 to 66 | Recovery | Steps back | Over the shoulder |
 
 ## FirstRemnantBurst: sword into the pool (HELD)
 
@@ -1181,64 +1178,71 @@ The code plays it when the player is beside or behind. Like `GuardCombo3Seq1`, *
 | ---: | :--- | :--- | :--- | :--- |
 | 0 | Start pose | Start pose | Start pose | On the shoulder |
 | 10 | Turn the blade | Feet planted wide, x ±0.6 | Square | Swings the sword off the shoulder and **turns it point down**, hands at its chest |
-| 24 | Top of wind-up | Hips z 1.9, on flat feet | Leans back 10°, **head straight up, no tilt**, the only time it looks at the sky | **Hands high (0.0, -0.8, 4.6). Blade pointing forward and down at 45°**, tip about z 0.6 |
+| 24 | Top of wind-up | Hips z 1.9, on flat feet | Leans back 10°, looks up, the only time it looks at the sky | **Hands high (0.0, -0.8, 4.6). Blade pointing forward and down at 45°**, tip about z 0.6 |
 | 24 to 27 | **Drift** | Still | Still | Hands rise 0.05 |
-| 27 to 30 | **Tell** | Still | **Head snaps down to the player, shoulders jerk** | Still |
+| 24 to 30 | Look down (the tell) | Still | Head comes down to the player, smoothly | Still |
 | **36** | Plunge | Knees bend, hips z 1.4 | Lean 25° | Hands drive down to (0.0, -1.2, 3.4). **Tip into the floor at about y -5.0**. The code starts the ring here |
-| 36 to 80 | Stuck | Still, both hands on the grip | Head tilts slowly back to 15° | Doesn't move |
+| 36 to 80 | Stuck | Still, both hands on the grip | Still | Doesn't move |
 | 95 | Pulls free | Rocks back | Rises | Draws the blade up out of the floor |
 | 110 | Start pose | | | Up onto the shoulder |
 
 **Below 30% health** the code sends a second ring 0.6 s later from the same clip. Nothing extra to animate.
 
-## FirstRemnantGrab: the face grab
+## FirstRemnantGrab: leap, squat in the air, impaling thrust (LEAP)
 
-**Reads as:** an open left hand comes for your face, slowly, then fast. **The only clip where the left hand reaches forward.** **Length:** about 60. **Reach:** 24 to 30.
+Replaces the face grab (user, 2026-12-22).
 
-| Frame | Pose | Feet and hips | Chest and head | Right arm (sword) | Left arm (the grab) |
-| ---: | :--- | :--- | :--- | :--- | :--- |
-| 0 | Start pose | Start pose | Start pose | On the shoulder | On the grip |
-| 6 | One hand | Weight onto the right foot | Chest 20° right | **Sword drops to the right hand**, point down at its right side, tip 0.3 above the floor | Lets go |
-| 12 | Open hand (the tell) | Hips z 1.7 | Head tilts **further, to 30°** | Still | **Rises slowly in front of its chest, palm out, fingers spread**, hand (+0.4, -1.0, 2.8). Held there |
-| 18 | Step | **Left foot in the air**, ankle z 0.6 | Lean 10° | Still | Still held |
-| 22 | Plant | **Left foot lands at y -1.0** | Lean 20° | Still | Shoots forward |
-| **24** | Reach | Hips y -0.3 | Lean 25° | Still | **Arm straight, hand at (+0.2, -2.2, 2.6)**, the player's face |
-| 30 | Closes | Still | Still | Still | Fingers close. On a catch, `FirstRemnantGrabHit` takes over here |
-| 36 | Missed | Still | Head tilts, as if puzzled | Still | The closed hand stays out, then opens slowly |
-| 48 | Recovers | Steps back | Upright | Swings the sword up | Takes the grip again |
-| 60 | Start pose | Start pose | Start pose | On the shoulder | On the grip |
+**Reads as:** it jumps with the sword held like a spear, squats in the air with the tip pointing at you, then drops into a thrust. **The only clip where the open left hand reaches forward and the blade points at the player in the air.** **Length:** 78. **Step:** 10 to 29. **Catch:** 31 to 35, tip 8.3 BU (5.1 m) in front, z 1.6. A miss buries the tip in the floor.
 
-## FirstRemnantGrabHit: "become like me"
+| Frame | Pose | Body | Right arm (sword) | Left arm |
+| ---: | :--- | :--- | :--- | :--- |
+| 0 | Start pose | Start pose | On the shoulder | On the grip |
+| 4 | Lifts | Upright | Sword comes up off the shoulder | Lets go |
+| 8 | Crouch | Drops low | **Levels the blade beside its shoulder**, tip at the player | Open, reaching at the player over the blade |
+| 10 to 12 | Take-off | Both feet leave the floor | Same | Same |
+| 16 to 24 | **Squatting in the air** (the tell) | Hips z 3.2 to 3.3, knees wide and tucked. **Almost still** | Drawn back, tip at the player | Open, aiming |
+| 27 | Falling | Legs reach down | Starts forward | Comes down to the grip |
+| 29 | Landing | Left foot in front | Thrusting | Takes the grip by 30 |
+| **31 to 35** | Thrust | Deep lunge, right leg stretched back | **Both hands, blade level at the player's chest.** On a catch, `FirstRemnantGrabHit` takes over at 31 | On the grip |
+| 41 to 56 | Missed | Still, low | Tip stuck in the floor | On the grip |
+| 63 to 78 | Recovery | Stands | Lifts in front, back over the shoulder | Lets go last |
 
-**Reads as:** it pulls your face close to its own, black fog pours from its hand into you, then it throws you down. **Length:** about 90. **Hits:** 12 (grip), 40 (the fog) and 60 (thrown down). **Player placed 1.35 m (2.2 BU) in front, facing it.** Animate with `FirstRemnantGrabVictim` in one scene.
+## FirstRemnantGrabHit: raised, dark blast, slammed off
 
-| Frame | Pose | Feet and hips | Chest and head | Right arm (sword) | Left arm |
-| ---: | :--- | :--- | :--- | :--- | :--- |
-| 0 | Reach pose | Same as `FirstRemnantGrab` frame 24 | Lean 25° | Sword point down at its side | Hand on the player's face |
-| **12** | Grip | Rises, hips z 1.8 | Lean 10° | Still | **Lifts**: hand (+0.2, -1.9, 3.6) |
-| 20 | Pulls close | Still | **Head bends down toward the hand**, face about 1 BU from the player's | Still | Hand (+0.2, -1.7, 3.8) |
-| 20 to 50 | The fog | Still | **Doesn't move at all**, head tilted | Still | Fingers tighten slowly. The code adds the fog from the hand |
-| **40** | Fog hit | Still | Still | Still | One tightening twitch |
-| 54 | Throw | Weight onto the left foot | Lean 30° | Still | Arm swings down and forward |
-| **60** | Thrown down | Knees bend, hips z 1.4 | Lean 40° | Still | **Hand drives down to (+0.2, -2.3, 0.6)** |
-| 66 | Lets go | Still | Watches him | Still | Opens, lifts away |
-| 80 | Stands | Rises | Head tilts back to 15° | Swings the sword up | Takes the grip |
-| 90 | Start pose | Start pose | Start pose | On the shoulder | On the grip |
+**Reads as:** it raises you on the blade, a dark blast goes off, then it slams the sword down and you come off it. **Length:** 102. **Hits:** 0 (the thrust), 43 (the blast) and 63 (the slam). **Player placed 2.5 m (4.05 BU) in front, facing it.** Animate with `FirstRemnantGrabVictim` in one scene.
+
+| Frame | Pose | Body | Sword, both hands |
+| ---: | :--- | :--- | :--- |
+| 0 | Thrust | Same as `FirstRemnantGrab` frame 31 | Level, through the player |
+| 5 | Shove | Pushes in | Pushes deeper |
+| 12 to 17 | Lifting | Right foot steps in, stands up | Swings up |
+| 23 to 34 | **Held high** | Still | Blade 62° up, the player on it |
+| 40 | Gathers | Small dip | Draws in |
+| **43** | **Dark blast** | Jolts up. The code adds the blast at the blade, where the player hangs | Pushes up |
+| 47 to 54 | Holds | Still | Same |
+| 58 | Winds up | Leans back a little | Tips back |
+| **63** | Slam | Drops low | **Blade hits the floor just beside the player** |
+| 63 to 76 | Stuck | Still | Blade on the floor |
+| 84 to 102 | Recovery | Stands | Lifts in front, back over the shoulder |
 
 ## FirstRemnantGrabVictim (on Orin)
 
-**Reads as:** held by the face, filled with fog, thrown down. **Length:** about 90, frame for frame with `FirstRemnantGrabHit`. **Player numbers**, on Orin's rig. Lifting on `HumanoidRootPart` only.
+**Reads as:** run through, raised on the blade, jolted by the blast, slammed down. **Length:** 102, frame for frame with `FirstRemnantGrabHit`. Lifting on `HumanoidRootPart` only. The blade always goes through the same point of the chest, 1.5 BU from the boss's right hand, until he slides off.
 
-| Frame | Pose | Root | Body | Arms and legs |
-| ---: | :--- | :--- | :--- | :--- |
-| 0 | Caught | On the floor | Head forced back | Both hands grab the wrist |
-| 12 | Lifted | Rising | Jolts | Hands on the wrist |
-| 20 | Held up | **Up 2.0** (about 0.75 m) | Back arched, face forward to the Remnant's | Legs hang |
-| 20 to 50 | The fog | Up 2.0 | **Body goes rigid**, small shakes | **Hands drop from the wrist**, arms hang stiff, fingers spread |
-| 40 | Fog hit | Up 2.0 | **Convulses once**, hard | Arms jerk out |
-| **60** | Thrown down | **Back to 0**, moving 0.3 or less sideways | **Lands on his back** | Arms flung out |
-| 66 | Bounce | 0 | Small bounce | Settle |
-| 90 | Lying | 0 | **Exactly `GetUp_Back` frame 0** | Same |
+| Frame | Pose | Body | Arms and legs |
+| ---: | :--- | :--- | :--- |
+| 0 | Run through | Standing on his spot | Arms jerk out |
+| 4 | Doubles over | Folds over the blade | Both hands hold the blade |
+| 12 to 17 | Lifted | Off the floor | Legs hang |
+| 23 to 41 | Held high | Hangs folded forward, small sway | Hands drop from the blade, arms and legs hang |
+| **43** | Dark blast | **Arches back hard** | Arms and legs flung out |
+| 54 | Limp | Folds over again | Hang |
+| 60 | Slides off | Tips backwards as the sword falls | Arms trail |
+| **63** | Slammed down | **Lands on his back** where he was caught | Spread |
+| 68 | Bounce | Small bounce | Settle |
+| 84 to 102 | Lying | **Exactly `GetUp_Back` frame 1** | Same |
+
+**Checked:** at most 0.49 m from the start spot mid-clip, 0.08 m at the end.
 
 ## FirstRemnantDesperate (SHOULD)
 
@@ -1246,11 +1250,11 @@ The code plays it when the player is beside or behind. Like `GuardCombo3Seq1`, *
 
 | Frame | Pose | Body | Head | Sword and arms |
 | ---: | :--- | :--- | :--- | :--- |
-| 0 | Start pose | Start pose | Tilted | On the shoulder |
+| 0 | Start pose | Start pose | Upright | On the shoulder |
 | 8 | Drops | Shoulders slump, knees bend, hips z 1.6 | Head drops forward | Sword slides off the shoulder, point down to the floor at its right side |
 | 8 to 30 | Fog | **Shoulders shake**, small and fast | Hanging | Arms spread slightly from the body. The code adds the fog |
-| 36 | Snaps up | Straightens in 2 frames | **Head snaps up, tilted 30°** | Swings the sword up |
-| 45 | Start pose | Start pose | Back to 15° | On the shoulder |
+| 36 | Snaps up | Straightens in 2 frames | **Head comes up with the body**, straight | Swings the sword up |
+| 45 | Start pose | Start pose | Upright | On the shoulder |
 
 ---
 
@@ -1290,6 +1294,8 @@ The code plays it when the player is beside or behind. Like `GuardCombo3Seq1`, *
 | 90 | Still | Curled | Curled | Curled. The fog covers him |
 
 ## KingGrab: jump, hold, impaling thrust (LEAP)
+
+> **Overlap (2026-12-22):** the First Remnant's grab is now nearly this same move (`FirstRemnantGrab`, `FirstRemnantGrabHit`, `FirstRemnantGrabVictim`). Waiting for the user to choose: the King reuses those clips, or gets a different grab.
 
 **Reads as:** he jumps, hangs in the air with the sword drawn back like a spear, then lands into a thrust. **Length:** about 70. **Step:** 10 to 27. The code moves him 3 to 5 m. **The catch:** 30 to 33. A miss buries the tip in the floor.
 
