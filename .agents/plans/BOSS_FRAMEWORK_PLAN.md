@@ -1,6 +1,6 @@
 # Boss Framework Plan
 
-- **Status:** DRAFT
+- **Status:** IN PROGRESS
 - **Revised after `CORE_COMPLETION_PLAN.md` (DONE):** souls are gone. A boss gives its Reminiscence Echo by listing it in `drops`, and the encounter grants all boss drops itself. Fog gates are `FogGate` objects; the encounter locks and dissolves its gate (Task 1.9).
 - **Target:** the reusable code that any boss fight runs on: starting and resetting a fight, the boss HP bar, health phases, boss-only attack types, grabs, and bosses with more than one form
 - **Written against:** `development` at `a12585c`
@@ -8,7 +8,7 @@
 
 | Phase | Content | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- |
-| 1 | Encounter core, dormant bosses, boss HP bar, greybox training boss | No | TODO |
+| 1 | Encounter core, dormant bosses, boss HP bar, greybox training boss | No | DONE |
 | 2 | Health phases and transitions | No | TODO |
 | 3 | Boss moves: several hits per move, shockwave, move cooldowns, boss parry rule | No | TODO |
 | 4 | Grab attacks | No | TODO |
@@ -130,81 +130,81 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 1: Encounter core
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `EnemyGroupCoordinator.js`, `EnemyHPBar.js`, `LostMemories.js`, `PlayerControls.js` (`toggleLockOn`, `updateLockOn`, `_switchLockTarget`), `PlayerCombat.js` (`findCriticalTarget`)
 
 ### Task 1.1: Boss config and progress
-- [ ] `createBossConfig(data, moveset)` calls `createEnemyConfig()` with boss defaults under the caller's data. Merge `ai` and `behavior` by field, so overriding one value keeps the others.
+- [x] `createBossConfig(data, moveset)` calls `createEnemyConfig()` with boss defaults under the caller's data. Merge `ai` and `behavior` by field, so overriding one value keeps the others.
   - Top level: `isBoss: true`, `respawnDelay: 0`, `tint: null`.
   - `ai`: `leashRange: Infinity`, `leashHeight: Infinity`, `pressChance: 0.9`, `passiveMin: 0.5`, `passiveMax: 1.2`.
   - `behavior`: `canBeBackstabbed: false`, `canBeStaggered: false`, `knockbackResistance: 1`.
-- [ ] `BossProgress.js` holds a module-level `Set` of ids: `isBossDefeated(id)`, `markBossDefeated(id)`, `getDefeatedBosses()` (an array, for the later save system) and `setDefeatedBosses(ids)`.
+- [x] `BossProgress.js` holds a module-level `Set` of ids: `isBossDefeated(id)`, `markBossDefeated(id)`, `getDefeatedBosses()` (an array, for the later save system) and `setDefeatedBosses(ids)`.
 
 **Why:** bosses differ from normal enemies in the same few ways every time, and module state survives fast travel, as `LostMemories.js` does.
 
 ### Task 1.2: Presence, dormancy and permanent defeat (`Enemy.js`)
-- [ ] Add four fields in the constructor: `present = true`, `dormant = false`, `defeated = false` and `encounter = null`.
-- [ ] `setPresent(on)` sets the flag, `model.root.visible`, `hurtboxRig.enabled` and the collider.
-- [ ] `update()`: when not present, call `_setColliderEnabled(false)` and return. Repeating it each tick covers the missing collider at spawn.
-- [ ] `resetToSpawn()`: return at once when `!present` or `defeated`.
-- [ ] The `isDead` getter that `spawn()` defines on the model also returns `true` when not present, so lock-on ignores it.
-- [ ] `die()`: skip the `LootOrb` for `isBoss`. The encounter gives the loot.
-- [ ] In `takeDamage()`, a dormant enemy with an encounter calls `encounter.start({ skipIntro: true })` before damage is applied.
+- [x] Add four fields in the constructor: `present = true`, `dormant = false`, `defeated = false` and `encounter = null`.
+- [x] `setPresent(on)` sets the flag, `model.root.visible`, `hurtboxRig.enabled` and the collider.
+- [x] `update()`: when not present, call `_setColliderEnabled(false)` and return. Repeating it each tick covers the missing collider at spawn.
+- [x] `resetToSpawn()`: return at once when `!present` or `defeated`.
+- [x] The `isDead` getter that `spawn()` defines on the model also returns `true` when not present, so lock-on ignores it.
+- [x] `die()`: skip the `LootOrb` for `isBoss`. The encounter gives the loot.
+- [x] In `takeDamage()`, a dormant enemy with an encounter calls `encounter.start({ skipIntro: true })` before damage is applied.
 
 ### Task 1.3: Dormant and scripted AI (`EnemyAI.js`)
-- [ ] In the `IDLE` branch of `update()`, a dormant enemy only calls `_idleOrPatrol()` and `_applyPhysics()`. It must not tick alerts or sounds, or look for the player.
-- [ ] Add `AI_STATES.SCRIPTED` and `playScripted({ clip, duration, invulnerable = true, onEnd })`:
+- [x] In the `IDLE` branch of `update()`, a dormant enemy only calls `_idleOrPatrol()` and `_applyPhysics()`. It must not tick alerts or sounds, or look for the player.
+- [x] Add `AI_STATES.SCRIPTED` and `playScripted({ clip, duration, invulnerable = true, onEnd })`:
   - Cancel the attack, release the token, zero `knockback` and `moveVel`, and set the enemy's state to `IDLE`.
   - Play the clip once if the model has it, otherwise idle. Without a `duration`, use the clip's real length, or 1.5 s with no clip.
   - `invulnerable` turns the hurtboxes off, as `GET_UP` does.
-- [ ] Handle `SCRIPTED` in `update()` next to the `GET_UP` branch, so it also finishes when the player dies. Turn toward a living player while it runs. At the end, turn the hurtboxes on, call `onEnd`, then `_engage(true)`.
-- [ ] Clear a running script in `_resetBehaviour()` without calling `onEnd`.
-- [ ] Treat `SCRIPTED` like `GET_UP` in: the early returns of `triggerStagger()` and `triggerStunned()`, the separation check in `_applyPhysics()`, `INCAPACITATED_STATES` in the coordinator, and the skip line in `findCriticalTarget()`. That last line must also skip enemies that aren't present.
+- [x] Handle `SCRIPTED` in `update()` next to the `GET_UP` branch, so it also finishes when the player dies. Turn toward a living player while it runs. At the end, turn the hurtboxes on, call `onEnd`, then `_engage(true)`.
+- [x] Clear a running script in `_resetBehaviour()` without calling `onEnd`.
+- [x] Treat `SCRIPTED` like `GET_UP` in: the early returns of `triggerStagger()` and `triggerStunned()`, the separation check in `_applyPhysics()`, `INCAPACITATED_STATES` in the coordinator, and the skip line in `findCriticalTarget()`. That last line must also skip enemies that aren't present.
 
 **Why:** the intro and the phase change are the same thing: the boss plays a clip and can't be hit. One state covers both.
 
 ### Task 1.4: `BossEncounter`
-- [ ] The boss definition is plain data:
+- [x] The boss definition is plain data:
   ```js
   { id, name, forms: [bossConfig], intro: { clip, duration },
     autoStart: true, triggerRadius: 12, arenaRadius: 28, victoryText }
   ```
-- [ ] `static async spawn(scene, def, options)`: create the encounter and add it to `scene.bossEncounters`. If the boss is already defeated, set the state to `defeated` and spawn nothing. Otherwise spawn `forms[0]`, mark it dormant, set its `encounter`, and register it with the coordinator. Phase 5 adds the other forms.
-- [ ] States: `dormant`, `intro`, `fighting`, `defeated`. Phase 5 adds `intermission`. `active` is true for everything except `dormant` and `defeated`. `currentForm` is the living `Enemy`.
-- [ ] `start({ skipIntro = false })`: only from `dormant`. Clear the form's `dormant` flag, fire `boss:started`, then play the intro with `playScripted()`. With `skipIntro`, call `_engage(true)` directly.
-- [ ] `update(dt, player)`:
+- [x] `static async spawn(scene, def, options)`: create the encounter and add it to `scene.bossEncounters`. If the boss is already defeated, set the state to `defeated` and spawn nothing. Otherwise spawn `forms[0]`, mark it dormant, set its `encounter`, and register it with the coordinator. Phase 5 adds the other forms.
+- [x] States: `dormant`, `intro`, `fighting`, `defeated`. Phase 5 adds `intermission`. `active` is true for everything except `dormant` and `defeated`. `currentForm` is the living `Enemy`.
+- [x] `start({ skipIntro = false })`: only from `dormant`. Clear the form's `dormant` flag, fire `boss:started`, then play the intro with `playScripted()`. With `skipIntro`, call `_engage(true)` directly.
+- [x] `update(dt, player)`:
   - `dormant`: if `autoStart`, the player is alive, within `triggerRadius` and within 4 m of height, start.
   - `fighting`: if the form is dead, finish the fight. Otherwise count the time a living player spends outside `arenaRadius` (from the boss's post, or more than 8 m above or below) and `reset()` after 3 s.
-- [ ] Finishing: `markBossDefeated()`, set `defeated` on the form, show `victoryText`, roll the form's `drops` (same `chance` rule as `Enemy.die()`) and fire `boss:defeated`. Grant the rolled drops with `LootOrb.grant(player, drops)` 3 s later, counted with `dt`, because the popup pauses input and would cover the banner. If the encounter is destroyed before then (fast travel), grant them at once in `destroy()` so nothing is lost.
-- [ ] `Enemy.die()`: when `config.isBoss`, skip the drop block (no direct grant, no orb). Memories are still added there.
-- [ ] `reset()`: does nothing when `defeated` or `dormant`. Otherwise call `resetToSpawn()`, make the form dormant, return to the `dormant` state and fire `boss:reset`.
+- [x] Finishing: `markBossDefeated()`, set `defeated` on the form, show `victoryText`, roll the form's `drops` (same `chance` rule as `Enemy.die()`) and fire `boss:defeated`. Grant the rolled drops with `LootOrb.grant(player, drops)` 3 s later, counted with `dt`, because the popup pauses input and would cover the banner. If the encounter is destroyed before then (fast travel), grant them at once in `destroy()` so nothing is lost.
+- [x] `Enemy.die()`: when `config.isBoss`, skip the drop block (no direct grant, no orb). Memories are still added there.
+- [x] `reset()`: does nothing when `defeated` or `dormant`. Otherwise call `resetToSpawn()`, make the form dormant, return to the `dormant` state and fire `boss:reset`.
 
 ### Task 1.5: Boss HP bar
-- [ ] `BossHPBar` follows the first active encounter in `scene.bossEncounters`. It shows the boss's name, HP with the delayed trail, a thin posture bar and the recent damage number.
-- [ ] Bottom centre, `min(720px, 52vw)` wide, about 44 px from the bottom, with a short fade. It must clear the equipment diamond (bottom left, up to 264 px) and the interaction prompt (at 18%). Add the styles to `ui.css`, using the existing `ds-enemy-*` colours.
-- [ ] Hide it when the player dies, because the boss walks home and heals behind "YOU DIED".
-- [ ] `EnemyHPBar.update()` skips enemies whose config has `isBoss`.
+- [x] `BossHPBar` follows the first active encounter in `scene.bossEncounters`. It shows the boss's name, HP with the delayed trail, a thin posture bar and the recent damage number.
+- [x] Bottom centre, `min(720px, 52vw)` wide, about 44 px from the bottom, with a short fade. It must clear the equipment diamond (bottom left, up to 264 px) and the interaction prompt (at 18%). Add the styles to `ui.css`, using the existing `ds-enemy-*` colours.
+- [x] Hide it when the player dies, because the boss walks home and heals behind "YOU DIED".
+- [x] `EnemyHPBar.update()` skips enemies whose config has `isBoss`.
 
 ### Task 1.6: Lock-on range (`PlayerControls.js`, `Enemy.js`)
-- [ ] Give the model a `lockRange` from `config.lockRange`. `toggleLockOn()` uses `t.lockRange ?? 16`. `updateLockOn()` and `_switchLockTarget()` use `lockRange + 2`, or 18 without one.
-- [ ] `createBossConfig()` defaults `lockRange` to 30.
+- [x] Give the model a `lockRange` from `config.lockRange`. `toggleLockOn()` uses `t.lockRange ?? 16`. `updateLockOn()` and `_switchLockTarget()` use `lockRange + 2`, or 18 without one.
+- [x] `createBossConfig()` defaults `lockRange` to 30.
 
 **Why:** the courtyard is about 31 × 32 m, and parts of the King's chamber are up to 22 m from his marker, so lock-on would drop in the middle of a fight.
 
 ### Task 1.7: `MainLoop.js`
-- [ ] Update every encounter after the enemy loop. Create, update and destroy `bossHPBar` beside `enemyHPBar`.
-- [ ] The kill plane calls `enemy.die(enemy.config.isBoss ? player : null)`, so a boss that falls still gives its reward.
-- [ ] While an encounter is active, the interaction target is only the nearest orb, never an Echo or NPC.
-- [ ] On respawn, call `reset()` on every encounter after the `resetToSpawn()` loop.
+- [x] Update every encounter after the enemy loop. Create, update and destroy `bossHPBar` beside `enemyHPBar`.
+- [x] The kill plane calls `enemy.die(enemy.config.isBoss ? player : null)`, so a boss that falls still gives its reward.
+- [x] While an encounter is active, the interaction target is only the nearest orb, never an Echo or NPC.
+- [x] On respawn, call `reset()` on every encounter after the `resetToSpawn()` loop.
 
 ### Task 1.8: Training boss
-- [ ] `training_boss.js`: `Orin.glb` at 3 m (the height of all real bosses), `GREATSWORD_KNIGHT_MOVESET`, 900 HP, 200 posture (`postureRegenRate: 4`), 260 stamina, 500 memories, one `memory_shard` drop. The intro uses `WeaponBlock` for 1.5 s as a stand-in.
-- [ ] Spawn it in the greybox only, at `(0, 0.2, 22)` with `yaw: Math.PI`, `triggerRadius: 9` and `arenaRadius: 14`. That's behind the player's spawn, clear of the other enemies, and keeps the Memory Echo at z 5.5 outside the arena.
+- [x] `training_boss.js`: `Orin.glb` at 3 m (the height of all real bosses), `GREATSWORD_KNIGHT_MOVESET`, 900 HP, 200 posture (`postureRegenRate: 4`), 260 stamina, 500 memories, one `memory_shard` drop. The intro uses `WeaponBlock` for 1.5 s as a stand-in.
+- [x] Spawn it in the greybox only, at `(0, 0.2, 22)` with `yaw: Math.PI`, `triggerRadius: 9` and `arenaRadius: 14`. That's behind the player's spawn, clear of the other enemies, and keeps the Memory Echo at z 5.5 outside the arena.
 
 ### Task 1.9: Fog gate hooks (`BossEncounter.js`)
-- [ ] Optional def field `fogGate`: a key of `scene.fogGates` (for example `"FOG_GATE_C05"`). Look it up when needed, never store it at spawn, because gates are built by the scene builder.
-- [ ] `start()`: `gate.setLocked(true)`. `reset()`: `gate.setLocked(false)`. Finishing: `gate.dissolve()` (it also removes the collider). `spawn()` of an already-defeated boss: dissolve the gate at once.
-- [ ] A missing gate is not an error (the greybox training boss has none).
+- [x] Optional def field `fogGate`: a key of `scene.fogGates` (for example `"FOG_GATE_C05"`). Look it up when needed, never store it at spawn, because gates are built by the scene builder.
+- [x] `start()`: `gate.setLocked(true)`. `reset()`: `gate.setLocked(false)`. Finishing: `gate.dissolve()` (it also removes the collider). `spawn()` of an already-defeated boss: dissolve the gate at once.
+- [x] A missing gate is not an error (the greybox training boss has none).
 - **Why:** `setLocked()` only hides the prompt; the collider stays solid and the gate is one-way (`entrySide`), so a locked gate keeps the player in and stops a second push. Pushing through gives i-frames and ends past the wall, so the `triggerRadius` start still works.
 
 ### Checks (greybox)
@@ -417,5 +417,12 @@ It's the riposte in reverse: the enemy plays a paired clip while the player is t
 - A 3 m boss fits the current camera distance (4.2 m). If it doesn't, put it in the phase summary. Don't change the camera.
 
 ## Deviations
+
+**Phase 1**
+- Task 1.8: the training boss stands at `(23, 0.2, 19)` with `yaw: -2.19`, not `(0, 0.2, 22)`, because Geron was added at `(0, 0.2, 24)` after this plan was written. The arena edge is about 9.5 m from Geron, just outside his 9 m aggro range.
+- Task 1.4: `startMainLoop()` calls `encounter.destroy()` before it takes `prevSnapshot`, not in `cleanupActiveLoop()`. The inventory is copied before the cleanup, so drops granted there would be lost.
+- Task 1.4: when the boss and the player die together, the win counts, but the banner is skipped and the drops wait until the player respawns, so neither covers "YOU DIED".
+- Task 1.9: an already-defeated boss's gate is removed with `gate.destroy()` instead of a fade, because the scene is still loading.
+- Task 1.3: `Enemy.takeDamage()` also skips poise and posture in `SCRIPTED`, as it does in `GET_UP`, for scripted clips with `invulnerable: false`.
 
 ## Clarifications

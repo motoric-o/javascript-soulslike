@@ -644,6 +644,50 @@
     box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
 }
 
+/* AIGEN
+ * prompt: boss HP bar, bottom centre, clear of the equipment diamond and the interaction prompt */
+.ds-boss-hp {
+    position: fixed;
+    left: 50%;
+    bottom: 44px;
+    transform: translateX(-50%);
+    width: min(720px, 52vw);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    pointer-events: none;
+    z-index: 38;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.ds-boss-hp.ds-visible {
+    opacity: 1;
+}
+
+.ds-boss-hp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+
+.ds-boss-name {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 17px;
+    color: #e4e4e7;
+    letter-spacing: 0.06em;
+    text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.95);
+}
+
+.ds-boss-hp .ds-enemy-dmg-text {
+    align-self: flex-end;
+    font-size: 15px;
+}
+
+.ds-boss-hp-track {
+    height: 11px;
+}
+
 /* AIGEN: Souls-like Screen Banner ("YOU DIED" / "BONFIRE RESTED") & Interaction Prompt */
 .ds-screen-layer {
     position: fixed;

@@ -52,6 +52,13 @@ export default class Enemy extends Character {
         this._death = null; // AIGEN: active death animation state
         this._fadeMaterials = null; // AIGEN: cloned materials used for the death fade
         this._lootOrb = null; // AIGEN: unclaimed drop orb, removed when this enemy respawns
+        /** AIGEN
+         * prompt: a boss waits at its post until its encounter starts, can be hidden until it is needed, and never comes back once beaten
+         */
+        this.present = true; // false: hidden, untouchable and not updated
+        this.dormant = false; // true: stands at its post and ignores the player
+        this.defeated = false; // true: resetToSpawn() no longer revives it
+        this.encounter = null; // the BossEncounter it belongs to
 
         this.hurtboxRig = new HurtboxRig(this, this.model, normalized.hurtboxes ?? undefined);
         HurtboxRegistry.register(this.hurtboxRig);
@@ -267,6 +274,7 @@ export default class Enemy extends Character {
      */
     takeDamage(amount, attacker, hitInfo = {}) {
         if (this.state === STATES.DEAD || this.isDead) return 0;
+        if (this.dormant) this.encounter?.start({ skipIntro: true }); // AIGEN: hitting a waiting boss starts its fight at once
 
         // AIGEN: a raised shield blocks hits from the front; hits from behind, criticals and hits with the guard down go through
         if (this.ai.guardUp && this._isInGuardArc(attacker)) return this._blockHit(attacker, hitInfo);
@@ -296,7 +304,7 @@ export default class Enemy extends Character {
         }
 
         // AIGEN: damage in the last second of a get-up lands, but poise and posture are skipped so a stagger can't snap the enemy upright
-        if (this.ai.aiState === "get_up") return finalDmg;
+        if (this.ai.aiState === "get_up" || this.ai.aiState === "scripted") return finalDmg; // AIMOD: nor can one interrupt a scripted clip that can be hit
 
         const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
         const allowStagger = this.behavior.canBeStaggered !== false;
@@ -403,6 +411,16 @@ export default class Enemy extends Character {
         this.model?.collider?.setEnabled?.(enabled);
     }
 
+    /** AIGEN
+     * prompt: hide or show an enemy completely (model, hurtboxes and collider), for boss forms that wait for their turn
+     */
+    setPresent(on) {
+        this.present = on;
+        if (this.model?.root) this.model.root.visible = on;
+        this.hurtboxRig.enabled = on;
+        this._setColliderEnabled(on);
+    }
+
     // AIMOD: return early if already dead so rewards can't be granted twice; disable collider on death
     die(attacker) {
         if (this.isDead) return;
@@ -419,7 +437,8 @@ export default class Enemy extends Character {
                 attacker.addMemories(this.config.memoriesReward ?? 150);
             }
             // AIMOD: drops are left as a pick-up orb (LootOrb) instead of going straight into the inventory
-            if (Array.isArray(this.config.drops) && attacker.inventory && this.model) {
+            // AIMOD: a boss's drops are granted by its BossEncounter
+            if (!this.config.isBoss && Array.isArray(this.config.drops) && attacker.inventory && this.model) {
                 const rolled = this.config.drops
                     .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
                     .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
@@ -527,6 +546,7 @@ export default class Enemy extends Character {
     }
 
     resetToSpawn() {
+        if (!this.present || this.defeated) return; // AIGEN: hidden boss forms and beaten bosses stay as they are
         this.isDead = false;
         this.state = STATES.IDLE;
         this.health = this.stats.maxHealth;
@@ -556,6 +576,12 @@ export default class Enemy extends Character {
     }
 
     update(dt, player) {
+        // AIGEN: repeated each tick because the collider doesn't exist yet when a hidden form is spawned
+        if (!this.present) {
+            this._setColliderEnabled(false);
+            return;
+        }
+
         if (this.recentDamageTimer > 0) {
             this.recentDamageTimer -= dt;
             if (this.recentDamageTimer <= 0) {
@@ -650,6 +676,7 @@ export default class Enemy extends Character {
 
         const enemy = new Enemy(config, model, cc, spawnPos, options);
         model.lockHeightOffset = height * 0.62;
+        model.lockRange = config.lockRange; // AIGEN: bosses can be locked from further away; undefined keeps the normal range
         model.getBone = model.getBone.bind(model);
 
         if (!Array.isArray(scene.enemies)) scene.enemies = [];
@@ -659,7 +686,7 @@ export default class Enemy extends Character {
         model.takeDamage = (amt, atk, info) => enemy.takeDamage(amt, atk, info);
         model.ownerEnemy = enemy;
         Object.defineProperty(model, "isDead", {
-            get: () => enemy.isDead,
+            get: () => enemy.isDead || !enemy.present, // AIMOD: lock-on ignores hidden enemies
             configurable: true,
         });
         scene.lockableTargets.push(model);

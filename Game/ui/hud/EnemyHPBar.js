@@ -70,7 +70,7 @@ export default class EnemyHPBar {
 
         const candidates = [];
         if (Array.isArray(scene.enemies)) {
-            for (const e of scene.enemies) candidates.push(e);
+            for (const e of scene.enemies) if (!e.config?.isBoss) candidates.push(e); // AIMOD: bosses use BossHPBar
         }
         if (scene.targetDummy) {
             candidates.push(scene.targetDummy);

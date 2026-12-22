@@ -15,10 +15,13 @@ import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { ENEMY_CONFIGS } from "../../data/enemies/index.js"; // AIGEN: enemy types by id
 import geronConfig from "../../data/bosses/geron.js"; // AIGEN: greybox test spawn
+import trainingBoss from "../../data/bosses/training_boss.js"; // AIGEN: greybox boss for testing the framework
+import BossEncounter from "../../entities/BossEncounter.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
+import BossHPBar from "../../ui/hud/BossHPBar.js"; // AIGEN
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
@@ -39,6 +42,7 @@ import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: bl
 export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
+export let bossHPBar = null; // AIGEN
 export let screenBanner = null;
 export let systemMenu = null;
 export let reinforceUI = null;
@@ -79,12 +83,14 @@ function cleanupActiveLoop() {
     enemyCoordinator = null;
     playerHUD?.destroy?.();
     enemyHPBar?.destroy?.();
+    bossHPBar?.destroy(); // AIGEN
     screenBanner?.destroy?.();
     systemMenu?.destroy?.();
     reinforceUI?.destroy?.();
     levelUpUI?.destroy?.(); // AIGEN
     playerHUD = null;
     enemyHPBar = null;
+    bossHPBar = null; // AIGEN
     screenBanner = null;
     systemMenu = null;
     reinforceUI = null;
@@ -92,6 +98,9 @@ function cleanupActiveLoop() {
 }
 
 export async function startMainLoop(sceneName = "greybox", options = {}) {
+    // AIGEN: before the snapshot, so boss drops still waiting for their popup travel with the player
+    for (const encounter of [...(activeScene?.bossEncounters ?? [])]) encounter.destroy();
+
     const prevSnapshot = player ? {
         inventory: player.inventory?.toJSON?.() ?? null,
         levels: { ...player.stats.levels }, // AIGEN: keep levels across fast travel
@@ -350,6 +359,15 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          */
         const geron = await Enemy.spawn(scene, Vector3(0, 0.2, 24), geronConfig, { yaw: Math.PI });
         enemyCoordinator.register(geron);
+        /** AIGEN
+         * prompt: spawn the framework's training boss in the greybox, with its arena clear of the other enemies and the Memory Echo
+         */
+        await BossEncounter.spawn(scene, trainingBoss, {
+            position: Vector3(23, 0.2, 19),
+            yaw: -2.19, // toward the player's spawn
+            coordinator: enemyCoordinator,
+            screenBanner,
+        });
         // AIGEN: a scattered echo on the ground for testing; once picked up it doesn't come back
         spawnWorldPickup(scene, { id: "GREYBOX_ECHO_TEST", position: [8, 0.2, 10], drops: [{ itemId: "reminiscence_departed" }] });
     }
@@ -360,6 +378,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
+    bossHPBar = new BossHPBar(player); // AIGEN
 
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
@@ -418,9 +437,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const enemy of scene.enemies ?? []) {
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
-                enemy.die(null); // no attacker: no reward; returns at next rest or player death
+                // no attacker: no reward; returns at next rest or player death
+                enemy.die(enemy.config.isBoss ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
             }
         }
+        // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
+        for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
+        const bossActive = Boolean(scene.bossEncounters?.some((encounter) => encounter.active));
         // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
         const playerPos = player.model.getPosition();
         const nearestOrb = scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
@@ -428,7 +451,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const fogGates = Object.values(scene.fogGates ?? {});
         for (const gate of fogGates) gate.refreshNearest(playerPos);
         const target = nearestOrb
-            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates], playerPos);
+            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates], playerPos)); // AIMOD: no Echoes, NPCs or gates during a boss fight
         for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player, echo === target);
@@ -470,6 +493,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                             enemy.resetToSpawn?.();
                         }
                     }
+                    for (const encounter of scene.bossEncounters ?? []) encounter.reset(); // AIGEN
                     cameraController.smoothedPivot = null;
                     cameraController.resetBehindTarget();
                     screenBanner.setFadeBlack(false);
@@ -508,6 +532,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         cameraController.update(dt);
         playerHUD?.update(dt);
         enemyHPBar?.update(dt);
+        bossHPBar?.update(dt); // AIGEN
     };
     game.renderCallbacks.push(_activeRenderCallback);
 

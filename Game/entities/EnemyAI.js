@@ -26,6 +26,7 @@ export const AI_STATES = Object.freeze({
     STUNNED: "stunned",
     CRITICAL_VICTIM: "critical_victim",
     GET_UP: "get_up", // AIGEN: rising from the ground after a riposte or backstab that left it alive
+    SCRIPTED: "scripted", // AIGEN: playing a boss intro or phase change
     DEAD: "dead",
 });
 
@@ -229,7 +230,7 @@ export default class EnemyAI {
      * prompt: play one-shot Stagger, GuardBreak (clamped on longer stuns), and CriticalVictim/BackstabVictim clips
      */
     triggerStagger(duration = 0.45) {
-        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.GET_UP) return; // AIMOD: a rising enemy can't be staggered
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.GET_UP || this.aiState === AI_STATES.SCRIPTED) return; // AIMOD: a rising or scripted enemy can't be staggered
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 1.0);
         this.aiState = AI_STATES.STAGGER;
@@ -244,7 +245,7 @@ export default class EnemyAI {
     }
 
     triggerStunned(duration = 2.3) {
-        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.GET_UP) return; // AIMOD: nor stunned
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.GET_UP || this.aiState === AI_STATES.SCRIPTED) return; // AIMOD: nor stunned
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 1.8);
         this.aiState = AI_STATES.STUNNED;
@@ -309,6 +310,52 @@ export default class EnemyAI {
         this.enemy.hurtboxRig.enabled = false; // untouchable for getUpIFrames seconds
         model.playOnce(clipName, 0.05);
         return true;
+    }
+
+    /** AIGEN
+     * prompt: one locked state for boss intros and phase changes: the enemy plays a clip once, turns toward the player, normally can't be hit, and then fights
+     * Without a duration it lasts as long as the clip, or 1.5 s when the model doesn't have the clip (it idles instead).
+     */
+    playScripted({ clip = null, duration = null, invulnerable = true, onEnd = null } = {}) {
+        if (this.enemy.state === STATES.DEAD) return false;
+        const model = this.enemy.model;
+        this._cancelAttack();
+        this.coordinator?.releaseToken(this.enemy, 0);
+        this.knockback.set(0, 0, 0);
+        this.moveVel.x = 0;
+        this.moveVel.z = 0;
+        this.aiState = AI_STATES.SCRIPTED;
+        this.enemy.setState(STATES.IDLE);
+
+        const hasClip = Boolean(clip && model?.hasAnimation(clip));
+        if (hasClip) model.playOnce(clip, 0.2);
+        else this._playIdle(0.2);
+        this.stateTimer = duration ?? (hasClip ? model.actions.get(clip)?.getClip?.()?.duration : null) ?? 1.5;
+        this._script = { onEnd };
+        this.enemy.hurtboxRig.enabled = !invulnerable;
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: tick the SCRIPTED state; it also finishes when the player dies, and always makes the enemy hittable again
+     */
+    _updateScripted(dt, player) {
+        this.stateTimer -= dt;
+        let yaw = this.facingYaw;
+        if (player?.model && player.state !== STATES.DEAD) {
+            const pos = this.enemy.model.getPosition();
+            const target = player.model.getPosition();
+            yaw = Math.atan2(target.x - pos.x, target.z - pos.z);
+        }
+        this._rotateToward(yaw, dt);
+        this._applyPhysics(dt, { x: 0, z: 0 });
+        if (this.stateTimer > 0) return;
+
+        const script = this._script;
+        this._script = null;
+        this.enemy.hurtboxRig.enabled = true;
+        script?.onEnd?.();
+        if (this.aiState === AI_STATES.SCRIPTED) this._engage(true); // unless onEnd reset it or started another script
     }
 
     /** AIGEN
@@ -393,6 +440,7 @@ export default class EnemyAI {
         this._victimType = null; // AIGEN: the last critical hit's type and whether its victim clip played
         this._victimClipPlayed = false;
         this._getUpElapsed = 0;
+        this._script = null; // AIGEN: a reset drops a running script without calling its onEnd
         this._pivotRate = 0; // AIGEN: radians per second the current PIVOT turns at
         this._closeRollTimer = 0; // AIGEN
         this._openerTurnLeft = Infinity; // AIGEN
@@ -1020,6 +1068,12 @@ export default class EnemyAI {
             return;
         }
 
+        // AIGEN: a boss intro or phase change
+        if (this.aiState === AI_STATES.SCRIPTED) {
+            this._updateScripted(dt, player);
+            return;
+        }
+
         const playerAlive = player && player.state !== STATES.DEAD && player.model;
         // AIMOD: after the player dies, engaged enemies walk home instead of freezing where they stand
         if (!playerAlive) {
@@ -1126,9 +1180,10 @@ export default class EnemyAI {
         // IDLE -> aggro check
         if (this.aiState === AI_STATES.IDLE) {
             if (
+                this.enemy.dormant || ( // AIMOD: a boss waiting for its fight never looks or listens for the player
                 !this._tickAlert(dt, dist, enemyPos, playerPos) &&
                 !this._tickNotice(dt, dist, enemyPos, playerPos) && // AIGEN: a sound heard behind it a moment ago
-                !this._tryAggro(dist, enemyPos, playerPos, player.model, player)
+                !this._tryAggro(dist, enemyPos, playerPos, player.model, player))
             ) {
                 this._idleOrPatrol(dt, vel, enemyPos); // AIMOD: face the set direction, or walk the patrol route
             }
@@ -1713,6 +1768,7 @@ export default class EnemyAI {
             this.coordinator &&
             this.aiState !== AI_STATES.CRITICAL_VICTIM &&
             this.aiState !== AI_STATES.GET_UP && // AIGEN: no separation push while rising
+            this.aiState !== AI_STATES.SCRIPTED && // AIGEN: nor during a boss intro or phase change
             this.aiState !== AI_STATES.ATTACK
         ) {
             const sep = this.coordinator.getSeparationVector(this.enemy);

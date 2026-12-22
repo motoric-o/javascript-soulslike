@@ -125,7 +125,7 @@ export default class PlayerControls {
             const dx = pos.x - playerPos.x;
             const dz = pos.z - playerPos.z;
             const distSq = dx * dx + dz * dz;
-            if (distSq > 16 * 16) continue;
+            if (distSq > (t.lockRange ?? 16) ** 2) continue; // AIMOD: bosses can be locked from further away
             if (!this._isTargetInSight(t, pos, playerPos)) continue;
 
             let score = distSq;
@@ -186,7 +186,7 @@ export default class PlayerControls {
         const playerPos = this.player.model.getPosition();
         const dx = dummyPos.x - playerPos.x;
         const dz = dummyPos.z - playerPos.z;
-        if (dx * dx + dz * dz > 18 * 18) {
+        if (dx * dx + dz * dz > ((lockTarget.lockRange ?? 16) + 2) ** 2) { // AIMOD: 18 m, or a boss's own range + 2
             this.cameraController.setLockTarget(null);
             return;
         }
@@ -244,7 +244,7 @@ export default class PlayerControls {
             const pos = t.getPosition();
             const dx = pos.x - playerPos.x;
             const dz = pos.z - playerPos.z;
-            if (dx * dx + dz * dz > 18 * 18) continue;
+            if (dx * dx + dz * dz > ((t.lockRange ?? 16) + 2) ** 2) continue; // AIMOD: 18 m, or a boss's own range + 2
             if (!this._isTargetInSight(t, pos, playerPos)) continue;
 
             const candAim = pos.clone().add(new THREE.Vector3(0, t.lockHeightOffset ?? 1.15, 0)).project(threeCam);

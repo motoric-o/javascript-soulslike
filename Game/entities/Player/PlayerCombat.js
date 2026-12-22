@@ -176,7 +176,8 @@ export default class PlayerCombat {
         for (const enemy of candidates) {
             const eModel = enemy.model ?? enemy;
             if (!enemy || enemy.isDead || enemy.state === STATES.DEAD || !eModel?.getPosition) continue;
-            if (enemy.ai?.aiState === "critical_victim" || enemy.ai?.aiState === "get_up") continue; // AIMOD: no critical until a rising enemy stands
+            if (enemy.ai?.aiState === "critical_victim" || enemy.ai?.aiState === "get_up" || enemy.ai?.aiState === "scripted") continue; // AIMOD: no critical until a rising enemy stands, or during a boss intro or phase change
+            if (enemy.present === false) continue; // AIGEN: hidden boss forms
 
             const ePos = eModel.getPosition();
             const dxPtoE = ePos.x - pPos.x;
