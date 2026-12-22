@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | Encounter core, dormant bosses, boss HP bar, greybox training boss | No | DONE |
 | 2 | Health phases and transitions | No | DONE |
-| 3 | Boss moves: several hits per move, shockwave, move cooldowns, boss parry rule | No | TODO |
+| 3 | Boss moves: several hits per move, shockwave, move cooldowns, boss parry rule | No | DONE |
 | 4 | Grab attacks | No | TODO |
 | 5 | Several forms, defeat presentation, handoff | No | TODO |
 
@@ -267,7 +267,7 @@ None. If a task seems to need one, stop and ask.
 
 ## Phase 3: Boss moves
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `EnemyConfigSchema.js` (the attack mapping), `Player.takeDamage()`, and in `EnemyAI.js`: `_startAttackMove`, `_updateAttack`, `_checkBladeHitbox`
 
 All of these are optional fields on a move, so any enemy can use them later.
@@ -280,27 +280,27 @@ All of these are optional fields on a move, so any enemy can use them later.
 - [x] The mid-swing check in `_checkBladeHitbox()` uses the current window, not the whole move.
 
 ### Task 3.2: Shockwave
-- [ ] New field `shockwave: { time, radius, speed, forward, damage, poiseDamage }`. `_updateAttack()` spawns it once at `time`, `forward` metres ahead of the enemy. Reset the "already spawned" flag in `_startAttackMove()`.
-- [ ] `Shockwave` adds itself to `scene.shockwaves`, and `MainLoop` updates that list after the enemies. It's a flat ring with an additive material and no light, removed and disposed at full radius.
-- [ ] It checks the player once, when the ring reaches them, if they're within 1.5 m of its height. A roll's i-frames at that moment avoid it for good.
-- [ ] Deal damage through `player.takeDamage()` with this stand-in attacker, never the enemy itself: `{ model: enemy.model, ai: { isCurrentMoveParryable: () => false } }`.
-- [ ] Clear `scene.shockwaves` when an encounter resets or ends.
-- [ ] `scaleEnemyConfig()` scales `shockwave.damage` too.
+- [x] New field `shockwave: { time, radius, speed, forward, damage, poiseDamage }`. `_updateAttack()` spawns it once at `time`, `forward` metres ahead of the enemy. Reset the "already spawned" flag in `_startAttackMove()`.
+- [x] `Shockwave` adds itself to `scene.shockwaves`, and `MainLoop` updates that list after the enemies. It's a flat ring with an additive material and no light, removed and disposed at full radius.
+- [x] It checks the player once, when the ring reaches them, if they're within 1.5 m of its height. A roll's i-frames at that moment avoid it for good.
+- [x] Deal damage through `player.takeDamage()` with this stand-in attacker, never the enemy itself: `{ model: enemy.model, ai: { isCurrentMoveParryable: () => false } }`.
+- [x] Clear `scene.shockwaves` when an encounter resets or ends.
+- [x] `scaleEnemyConfig()` scales `shockwave.damage` too.
 
 **Why the stand-in:** the ring can arrive after the enemy has started its next move. `takeDamage()` would then ask about that move, and a parry could stun the boss from across the arena.
 
 ### Task 3.3: Move cooldowns
-- [ ] New field `cooldown` in seconds (default 0). Keep the remaining times in a `Map` by move id. Tick them in `update()`, start one in `_startAttackMove()`, and clear them in `_resetBehaviour()`.
-- [ ] `_pickOpenerMove()` skips moves on cooldown. Follow-ups ignore it.
-- [ ] `createBossConfig()` warns when every opener of a phase has a cooldown, because the boss could then run out of attacks.
+- [x] New field `cooldown` in seconds (default 0). Keep the remaining times in a `Map` by move id. Tick them in `update()`, start one in `_startAttackMove()`, and clear them in `_resetBehaviour()`.
+- [x] `_pickOpenerMove()` skips moves on cooldown. Follow-ups ignore it.
+- [x] `createBossConfig()` warns when every opener of a phase has a cooldown, because the boss could then run out of attacks.
 
 ### Task 3.4: Boss parry rule
-- [ ] New `behavior.parryPostureDamage` (schema default `null`). In `Enemy.onParried()`, `null` keeps today's instant stun. A number removes that much posture and starts the regen delay. At 0 the boss is stunned, otherwise call `triggerStagger(0.9)`.
-- [ ] `createBossConfig()` defaults it to 80.
+- [x] New `behavior.parryPostureDamage` (schema default `null`). In `Enemy.onParried()`, `null` keeps today's instant stun. A number removes that much posture and starts the regen delay. At 0 the boss is stunned, otherwise call `triggerStagger(0.9)`.
+- [x] `createBossConfig()` defaults it to 80.
 
 ### Task 3.5: Training boss
-- [ ] Give the phase 2 `overhead` a shockwave: radius 7, speed 12, 1.4 m ahead, 30 damage, at its `activeEnd`. Add `cooldown: 8`.
-- [ ] Add a `flurry` move on `SwordSeq1` with two windows, for testing only. Set the window times by watching the blade in debug view (`]`).
+- [x] Give the phase 2 `overhead` a shockwave: radius 7, speed 12, 1.4 m ahead, 30 damage, at its `activeEnd`. Add `cooldown: 8`.
+- [x] Add a `flurry` move on `SwordSeq1` with two windows, for testing only. Set the window times by watching the blade in debug view (`]`).
 
 ### Checks (greybox)
 1. `npx vite build` passes.
@@ -430,5 +430,12 @@ It's the riposte in reverse: the enemy plays a paired clip while the player is t
 - Task 2.3: a phase without a `transition` that starts in the middle of a swing goes to `RECOVER` for 0.25 s, because the swing is cancelled.
 - Task 2.3: `boss:phase` counts from 1, so `phase: 2` is the second phase. `Enemy.phaseIndex` counts from 0.
 - Note for real bosses: `comboChance` and `maxRange` defaults are fixed per move when the config is made, so a phase's `ai` or `behavior` doesn't change them.
+
+**Phase 3**
+- Task 3.2: a player the blade already damaged isn't hit again by the ring of the same swing. In phase 2 the slam (74) and its ring (35) together would kill a 100 HP player with one mistake. A blocked or dodged slam still sends a dangerous ring.
+- Task 3.2: the phase's `damage` multiplier also applies to the ring, so 30 becomes 35 in phase 2.
+- Task 3.3: rear moves and close-only moves respect cooldowns too, because they also start attacks.
+- Task 3.4: a boss without `phases` is checked by the console warnings as one phase with every move.
+- Task 3.5: `flurry` has a second hitbox, a volume in front of the hips, plus a light push and a step forward. `SwordSeq1` has only one swing, so in the second window the blade is already past the player. Test move only.
 
 ## Clarifications

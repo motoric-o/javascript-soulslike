@@ -108,6 +108,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         aggressiveness: 1.0,
         comboChance: 0.72,
         canBeParried: true,
+        parryPostureDamage: null, // AIGEN: null: a parry stuns at once; a number: a parry only removes this much posture and staggers, and the stun comes at 0 posture
         canBeStaggered: true,
         canBeBackstabbed: true,
         canBeRiposted: true,
@@ -252,6 +253,18 @@ export function createEnemyConfig(data = {}, moveset = null) {
          */
         aimSkew: move.aimSkew ? { ...move.aimSkew } : null,
         clipStart: move.clipStart ?? 0,
+        /** AIGEN
+         * prompt: a slam can send out a ring (shockwave { time, radius, speed, forward, damage, poiseDamage }, time in the move's own seconds), and a strong move can have a cooldown in seconds before it opens an attack again
+         */
+        shockwave: move.shockwave ? {
+            time: move.shockwave.time ?? move.activeEnd ?? 0.60,
+            radius: move.shockwave.radius ?? 6,
+            speed: move.shockwave.speed ?? 12,
+            forward: move.shockwave.forward ?? 1,
+            damage: move.shockwave.damage ?? 25,
+            poiseDamage: move.shockwave.poiseDamage ?? 30,
+        } : null,
+        cooldown: move.cooldown ?? 0,
     }));
 
     return {
@@ -281,7 +294,11 @@ export function scaleEnemyConfig(config, { health = 1, damage = 1, memories = 1 
     return {
         ...normalized,
         stats: { ...normalized.stats, maxHealth: Math.round(normalized.stats.maxHealth * health) },
-        attacks: normalized.attacks.map((move) => ({ ...move, damage: Math.round(move.damage * damage) })),
+        attacks: normalized.attacks.map((move) => ({
+            ...move,
+            damage: Math.round(move.damage * damage),
+            shockwave: move.shockwave ? { ...move.shockwave, damage: Math.round(move.shockwave.damage * damage) } : null, // AIGEN
+        })),
         memoriesReward: Math.round(normalized.memoriesReward * memories),
     };
 }

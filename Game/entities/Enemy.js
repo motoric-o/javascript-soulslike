@@ -29,6 +29,8 @@ import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18, dissolve: 1.4, dustLinger: 1.6 });
 
+const PARRIED_STAGGER = 0.9; // AIGEN: seconds a boss is staggered by a parry that leaves it some posture
+
 export default class Enemy extends Character {
     /** AIMOD
      * prompt: store the spawn options (facing, pack, patrol route) before the AI is created
@@ -355,10 +357,19 @@ export default class Enemy extends Character {
         bloodSpurt(scene, point, dir, { color: this.config.bloodColor ?? 0x7a0707, scale });
     }
 
+    /** AIMOD
+     * prompt: a parry only takes a chunk of a boss's posture and staggers it briefly; the riposte opens when posture runs out. Enemies without parryPostureDamage are stunned at once, as before
+     */
     onParried() {
         if (this.state === STATES.DEAD || this.isDead) return;
         if (this.behavior.canBeParried === false) return;
-        this.posture = 0;
+        const postureDamage = this.behavior.parryPostureDamage;
+        this.posture = postureDamage == null ? 0 : Math.max(0, this.posture - postureDamage);
+        if (this.posture > 0) {
+            this.postureRegenDelay = this.stats.postureRegenDelay ?? 3.5;
+            this.ai.triggerStagger(PARRIED_STAGGER);
+            return;
+        }
         this.ai.triggerStunned(this.behavior.parriedStunDuration ?? 2.4);
     }
 

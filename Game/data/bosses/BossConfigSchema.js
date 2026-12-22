@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt: give every boss the same starting rules (never leashes, can't be backstabbed, staggered or pushed, long lock-on range) in one createBossConfig(), so a boss file only lists what is special about it
  * prompt 2: a boss can have health phases that change its moves, damage, AI values and clips; warn about mistakes in them
+ * prompt 3: one parry no longer stuns a boss, it only takes posture; warn when every opener has a cooldown
  * - Order: enemy defaults, then boss defaults, then the moveset, then the boss's own data; ai and behavior merge field by field
  */
 import { createEnemyConfig } from "../enemies/EnemyConfigSchema.js";
@@ -23,6 +24,7 @@ export const DEFAULT_BOSS_CONFIG = Object.freeze({
         canBeBackstabbed: false,
         canBeStaggered: false,
         knockbackResistance: 1,
+        parryPostureDamage: 80,
     }),
 });
 
@@ -50,15 +52,19 @@ export function createBossConfig(data = {}, moveset = null) {
 }
 
 function warnAboutPhases(config) {
-    config.phases?.forEach((phase, i) => {
+    // a boss without phases is checked as one phase with every move
+    (config.phases ?? [{}]).forEach((phase, i) => {
         const label = `[BossConfig] ${config.id}, phase ${i + 1}:`;
         for (const id of phase.moves ?? []) {
             if (!config.attacks.some((move) => move.id === id)) console.warn(`${label} unknown move "${id}"`);
         }
         const moves = phase.moves ? config.attacks.filter((move) => phase.moves.includes(move.id)) : config.attacks;
         // rear and close-only moves are never picked from a normal distance
-        if (!moves.some((move) => move.isOpener && move.rearAngle == null && !move.closeOnly)) {
+        const openers = moves.filter((move) => move.isOpener && move.rearAngle == null && !move.closeOnly);
+        if (openers.length === 0) {
             console.warn(`${label} no opener, so the boss can't start an attack`);
+        } else if (openers.every((move) => move.cooldown > 0)) {
+            console.warn(`${label} every opener has a cooldown, so the boss can run out of attacks`);
         }
     });
 }

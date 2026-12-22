@@ -12,6 +12,7 @@ import { ACT_STATES, STATES } from "./Character.js";
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
 import { getLedgePush, limitToGround } from "./groundChecks.js"; // AIGEN: ledge checks
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
+import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
@@ -463,6 +464,7 @@ export default class EnemyAI {
         this.passiveTimer = 0;
         this.chargeTimer = 0;
         this.nextOpener = null; // AIMOD: the opener this enemy is closing in to use
+        this._moveCooldowns = new Map(); // AIGEN: move id -> seconds until it may open an attack again
         this.sawHeal = false;
         this.strafeDir = Math.random() < 0.5 ? 1 : -1;
         this.strafeSwitchTimer = this._nextStrafeInterval();
@@ -628,6 +630,20 @@ export default class EnemyAI {
         return candidates[candidates.length - 1];
     }
 
+    /** AIGEN
+     * prompt: a strong move can't open an attack again until its cooldown has passed; combo follow-ups ignore cooldowns
+     */
+    _onCooldown(move) {
+        return this._moveCooldowns.has(move.id);
+    }
+
+    _tickMoveCooldowns(dt) {
+        for (const [id, left] of this._moveCooldowns) {
+            if (left <= dt) this._moveCooldowns.delete(id);
+            else this._moveCooldowns.set(id, left - dt);
+        }
+    }
+
     /** AIMOD
      * prompt: choose between long and short range openers by weight, not by whichever range the player crosses first
      */
@@ -636,6 +652,7 @@ export default class EnemyAI {
         const openers = this.attacks.filter((m) =>
             m.isOpener &&
             m.rearAngle == null && // AIGEN: rear moves are only picked by _tryRearMove()
+            !this._onCooldown(m) && // AIGEN
             !m.closeOnly && // AIGEN: close-only moves are only picked by the chance roll in _updateChase()
             dist >= (m.minRange ?? 0) &&
             this.enemy.stamina >= (m.staminaCost ?? 20)
@@ -689,6 +706,9 @@ export default class EnemyAI {
         this._hasPrevBlade = false;
         this._hitWindow = null; // AIGEN
         this._comboChecked = false;
+        this._shockwaveSent = false; // AIGEN
+        this._moveHurt = false; // AIGEN: this move's blade already damaged the player
+        if (move.cooldown > 0) this._moveCooldowns.set(move.id, move.cooldown); // AIGEN
         if (this._speedAction) this._speedAction.timeScale = 1; // AIGEN: the last move's clip fades out at normal speed
         this._speedAction = null;
         this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
@@ -733,6 +753,7 @@ export default class EnemyAI {
         const off = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
         const candidates = rearMoves.filter((m) =>
             off > THREE.MathUtils.degToRad(m.rearAngle) &&
+            !this._onCooldown(m) && // AIGEN
             dist >= (m.minRange ?? 0) && dist <= (m.maxRange ?? this.aiCfg.attackRange) &&
             this.enemy.stamina >= (m.staminaCost ?? 20)
         );
@@ -1065,6 +1086,7 @@ export default class EnemyAI {
             this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
         }
 
+        this._tickMoveCooldowns(dt); // AIGEN
         this._updateStamina(dt);
         this._updateGuard(); // AIGEN
 
@@ -1331,13 +1353,13 @@ export default class EnemyAI {
         const canSwing = this.hasSight && this.attackCooldownTimer <= 0 && (this.coordinator?.canSwing(this.enemy) ?? true);
         // AIMOD: commit to an opener first, then close to its own range; repick if it no longer fits
         const planned = this.nextOpener;
-        if (!planned || dist < (planned.minRange ?? 0) || this.enemy.stamina < (planned.staminaCost ?? 20)) {
+        if (!planned || this._onCooldown(planned) || dist < (planned.minRange ?? 0) || this.enemy.stamina < (planned.staminaCost ?? 20)) {
             this.nextOpener = this._pickOpenerMove(dist);
         }
         /** AIGEN
          * prompt: a close-only move (the hilt strike) is never planned from afar; once the player stands within its reach it gets one chance roll per approach
          */
-        const closeMove = this.attacks.find((m) => m.closeOnly && m.isOpener && dist <= (m.maxRange ?? 1.3) && this.enemy.stamina >= (m.staminaCost ?? 20));
+        const closeMove = this.attacks.find((m) => m.closeOnly && m.isOpener && !this._onCooldown(m) && dist <= (m.maxRange ?? 1.3) && this.enemy.stamina >= (m.staminaCost ?? 20));
         this._closeRollTimer -= dt;
         if (!closeMove && this.nextOpener?.closeOnly) this.nextOpener = null; // the player stepped away: don't chase for it
         // AIMOD: prompt: rolled every time he is ready to swing while the player stands close, not once per approach (a short timer stops a roll on every frame of a pivot)
@@ -1537,6 +1559,12 @@ export default class EnemyAI {
             this._setDebugBladeVisible(false);
         }
 
+        // AIGEN: the slam's ring leaves once
+        if (move.shockwave && !this._shockwaveSent && this.attackTimer >= move.shockwave.time) {
+            this._shockwaveSent = true;
+            this._sendShockwave(move.shockwave);
+        }
+
         // Optional branching combo chain if player is still in range and stamina suffices
         const comboStart = move.comboWindowStart ?? move.stateDuration ?? 0.9;
         if (!this._comboChecked && this.attackTimer >= comboStart) {
@@ -1560,6 +1588,24 @@ export default class EnemyAI {
             this.stateTimer = move.recovery != null ? Math.max(baseRecover, move.recovery - tail) : baseRecover;
             this.enemy.setState(STATES.IDLE);
         }
+    }
+
+    /** AIGEN
+     * prompt: start a slam's ring in front of the enemy; a player the blade already hurt isn't hit again by the ring of the same swing
+     */
+    _sendShockwave(wave) {
+        const scene = game.Scene?.currentScene;
+        if (!scene?.root) return;
+        const center = this.enemy.model.getPosition().clone();
+        center.x += Math.sin(this.facingYaw) * wave.forward;
+        center.z += Math.cos(this.facingYaw) * wave.forward;
+        new Shockwave(scene, center, this.enemy, {
+            radius: wave.radius,
+            speed: wave.speed,
+            damage: Math.round(wave.damage * this.damageScale),
+            poiseDamage: wave.poiseDamage,
+            spent: this._moveHurt,
+        });
     }
 
     /** AIGEN
@@ -1673,6 +1719,7 @@ export default class EnemyAI {
                     hitDirection: this._swingDir.clone(),
                     severity: move.severity ?? 1.0,
                 });
+                if (dealt > 0) this._moveHurt = true; // AIGEN: read by _sendShockwave()
                 // AIGEN: only a hit that staggered the player counts (not a dodge, parry, block or a powered-through hit)
                 if (dealt > 0 && owner.state === STATES.STAGGER) this._moveLanded = true;
             }

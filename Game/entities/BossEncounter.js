@@ -7,6 +7,7 @@
  */
 import Enemy from "./Enemy.js";
 import LootOrb from "./LootOrb.js";
+import Shockwave from "../combat/Shockwave.js";
 import { STATES } from "./Character.js";
 import { game } from "../scripts/Game.js";
 import { isBossDefeated, markBossDefeated } from "../scripts/core/BossProgress.js";
@@ -149,6 +150,7 @@ export default class BossEncounter {
         this.state = "defeated";
         markBossDefeated(this.id);
         form.defeated = true;
+        Shockwave.clearAll(this.scene);
 
         // same chance rule as Enemy.die()
         this._pendingDrops = (form.config.drops ?? [])
@@ -173,6 +175,7 @@ export default class BossEncounter {
         if (!this.active) return;
         this.state = "dormant";
         this._outsideTime = 0;
+        Shockwave.clearAll(this.scene);
         this.currentForm.resetToSpawn();
         this.currentForm.dormant = true;
         this._fogGate()?.setLocked(false);
