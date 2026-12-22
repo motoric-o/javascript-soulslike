@@ -108,3 +108,26 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **FogGate:** the collider is tagged `fog_gate` but not `camera_ignore`, so the camera stays on Orin's side. `destroy()` / `dissolve()` also unregister the collider. Colliders must be built in scene builders (static objects register on scene entry). During `FOG_TRAVERSE` the position is set directly; the hold freezes `PushThrough` (`timeScale` 0) and `endFogTraverse()` sets it back to 1.
 - **Stow placements:** on `UpperTorso` / `LowerTorso`, +X is Orin's right, +Y up, +Z backward. `stowConfig.scale` defaults to the hand scale.
 - **Light pool:** score is distance only, with a 0.5 m hysteresis; `BUDGET_FADE_BAND` fades a light to zero before it loses its slot.
+
+---
+
+## 11. Bosses
+- **Files:** `entities/BossEncounter.js` (the fight), `data/bosses/` (configs), `combat/Shockwave.js`, `scripts/core/BossProgress.js` (who is beaten), `ui/hud/BossHPBar.js`. A boss form is a normal `Enemy`.
+
+| Piece | Use |
+| :--- | :--- |
+| `BossEncounter.spawn(scene, def, { position, yaw, coordinator, screenBanner })` | Place a boss |
+| `BossEncounter.find(scene, id)` | Get a fight from a fog gate, sensor or dialogue script |
+| `encounter.start()` | Begin the fight. `autoStart: false` in the def turns off the distance trigger |
+| `encounter.active` | `true` from the intro until defeat or reset |
+| `isBossDefeated(id)` | For gates and echoes when a scene loads |
+| `boss:started`, `boss:phase`, `boss:intermission`, `boss:formChanged`, `boss:reset`, `boss:defeated` | Events with `{ id, encounter }`, plus `phase` or `form` (both count from 1) or `duration` in seconds |
+
+- **Listeners:** remove them when the scene is left, or fast travel stacks them.
+- **`createBossConfig()` defaults:** `isBoss`, never respawns, `lockRange` 30, no leash, `pressChance` 0.9, `passiveMin` / `passiveMax` 0.5 / 1.2. Can't be backstabbed, staggered or pushed. A parry takes 80 posture (`parryPostureDamage`), and the riposte opens at 0 posture.
+- **Phases:** `phases: [{ at, moves, damage, ai, behavior, animations, transition }]` filter one shared attack list by move id. A hit that takes the boss from above the line to 0 HP kills it, so no phase is forced. There is no per-phase move speed yet.
+- **Configs are shared:** never edit one. `enemy.baseConfig` is the original and `enemy.config` is the current phase's copy. `createEnemyConfig()` copies attack fields one by one, so a new attack field must be added there too.
+- **Forms:** `def.forms` are all spawned at the start, and later ones stay hidden (`present: false`). Only the last form may have `memoriesReward` and drops. A new form keeps 1.8 m from the player.
+- **Grabs:** `grab: { hitClip, victimClip, distance, hits: [{ time, damage }] }` on a move. The player is `GRABBED`, then `GET_UP`, and safe from other damage until they stand. Interrupt an attack only through `EnemyAI._cancelAttack()`, and a grab through `dropGrab()`.
+- **`deathLinger`:** extra seconds before the body dissolves, for last words.
+- **One fight at a time:** a boss doesn't start by distance while another fight is active.

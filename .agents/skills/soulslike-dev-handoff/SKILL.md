@@ -44,6 +44,13 @@ Use this skill to resume development quickly without re-discovering completed sy
     - *Lights:* the Lower Kingdom light pool picks by distance only and fades a light out before its slot is reused, so turning the camera changes nothing.
     - *Fog gates:* `entities/FogGate.js`, opaque, solid, one-way (`entrySide`), lockable (`setLocked`). Interact pushes through with `PushThrough` and i-frames (`FOG_TRAVERSE` state, timing in `config.json` `fogGate`).
 
+  - **Bosses (`BOSS_FRAMEWORK_PLAN.md`, DONE):**
+    - *Encounters:* `entities/BossEncounter.js` starts, resets and ends a fight, locks its fog gate, pays the rewards and shows the banner. Boss HP bar in `ui/hud/BossHPBar.js`. A beaten boss stays gone (`scripts/core/BossProgress.js`).
+    - *Configs:* `createBossConfig()` in `data/bosses/BossConfigSchema.js`: health phases, shockwaves, move cooldowns, a posture-based parry rule, grabs, several forms, and `deathLinger` for last words.
+    - *Fights:* Geron (`data/bosses/geron.js`) has two phases and a grab. He is only in the greybox, and his damage numbers are first guesses. `training_boss.js` tests two forms with stand-in clips.
+    - *How to use it:* `references/architecture_and_gotchas.md` Section 11.
+  - **Console commands (dev server only):** `kill()`, `damage(100)`, `damage("50%")` and `god()` (`scripts/core/DebugCommands.js`). They hit the locked-on enemy, else the active boss, else the nearest enemy.
+
 - **Open plans:** `.agents/plans/WORLD_POPULATION_PLAN.md` has only Phase 4 left (far enemies sleep, cheaper hit checks). The user is keeping it in case FPS needs it, so don't start it until they say so.
 
 ---
