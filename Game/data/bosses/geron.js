@@ -27,7 +27,7 @@ export const GERON_FORM = createBossConfig({
     },
 
     ai: {
-        attackRange: 4.4,
+        attackRange: 3.8, // AIGEN: was 4.4; he holds the halberd higher, so it reaches less far
         walkSpeed: 1.5,
         backOffSpeed: 1.6,
         chaseSpeed: 2.6,

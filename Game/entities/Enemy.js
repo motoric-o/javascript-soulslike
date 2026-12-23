@@ -88,6 +88,7 @@ export default class Enemy extends Character {
                 if (!meshRoot || !this.model) return;
                 const cfg = wb.attachConfig;
                 if (cfg) {
+                    if (wb.floorEnd) this._floorWeapon = { root: meshRoot, end: new THREE.Vector3(...wb.floorEnd), restZ: cfg.position?.[2] ?? 0, point: new THREE.Vector3() }; // AIGEN: see keepWeaponOffFloor()
                     if (cfg.stretch) stretchAlongY(meshRoot, cfg.stretch);
                     this._prepareWeaponGlow(meshRoot);
                     this.model.attachToBone(cfg.bone ?? boneName, meshRoot, {
@@ -140,6 +141,26 @@ export default class Enemy extends Character {
         group.add(blade, guard);
         this._prepareWeaponGlow(group);
         this.model.attachToBone(boneName, group);
+    }
+
+    /** AIGEN
+     * prompt: with his higher grip, Geron's halberd sank up to 0.6 m into the floor whenever he planted it (intro, grab, roar); let it slide up through his hand instead
+     * - Only for a weapon with `floorEnd` (its lower end, in the hand's space); the shaft must run along the hand's Z
+     * - Called every render frame after the mixer. It is worked out from the rest position each time, so it never adds up
+     * - Only the model moves, not the hitboxes. None of his swings touch the floor with the lower end
+     */
+    keepWeaponOffFloor() {
+        const w = this._floorWeapon;
+        const bone = w?.root.parent;
+        if (!bone || !this.present) return;
+
+        bone.updateWorldMatrix(true, false);
+        const m = bone.matrixWorld.elements;
+        const down = -m[9]; // how far the lower end drops per unit along the shaft: 1 is upright, 0 is lying flat
+        const below = this.model.root.position.y - w.point.copy(w.end).applyMatrix4(bone.matrixWorld).y;
+        // no slide for a shaft that lies nearly flat, as when he falls: that would push it all the way through his hand
+        const slide = below > 0 && down > 0 ? Math.min(below / down, 0.8 * Math.min(1, down * 2)) : 0;
+        w.root.position.z = w.restZ - slide;
     }
 
     /** AIGEN

@@ -137,4 +137,5 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **`farChance`:** chance per second to switch to that move while chasing a player in its range. Without it the AI follows a distant player with a close move planned.
 - **`ai.windedMax`:** the longest time in seconds it stays out of breath.
 - **`deathLinger`:** extra seconds before the body dissolves, for last words.
+- **Geron's grip:** his clips were animated with the right hand 0.74 m from the halberd's butt, but the game and his cutscene hold it at 1.35 m (`GRIP_RAISE` in `movesets/geron.js`). A weapon with `floorEnd` slides up through the hand instead of sinking into the floor (`Enemy.keepWeaponOffFloor()`, called each render frame). It moves only the model, not the hitboxes.
 - **One fight at a time:** a boss doesn't start by distance while another fight is active.

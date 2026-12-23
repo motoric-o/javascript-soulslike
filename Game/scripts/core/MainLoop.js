@@ -541,6 +541,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);
+            enemy.keepWeaponOffFloor?.(); // AIGEN: a planted halberd slides through the hand instead of sinking into the floor
         }
         for (const echo of scene.memoryEchoes ?? []) {
             echo.updateHeadLookAt(dt, player);
