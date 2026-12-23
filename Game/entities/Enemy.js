@@ -23,6 +23,7 @@ import { getItemTemplate } from "../items/ItemFactory.js"; // AIGEN: to find dir
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material for the dissolve
 import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
+import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
@@ -441,6 +442,7 @@ export default class Enemy extends Character {
             animations: { ...base.animations, ...(phase.animations ?? {}) },
             attacks: phase.moves ? base.attacks.filter((move) => phase.moves.includes(move.id)) : base.attacks,
         };
+        this.stats.maxStamina = base.stats.maxStamina * (phase.stamina ?? 1); // AIGEN: a phase can give more stamina
         this.behavior = this.config.behavior;
         this.ai.applyConfig(this.config, phase.damage ?? 1);
     }
@@ -737,6 +739,7 @@ export default class Enemy extends Character {
         });
         scene.lockableTargets.push(model);
         ensureCombatMaterial(enemy); // AIGEN: compile the dissolve shader while loading, not on the first death
+        if (enemy.config.attacks?.some((move) => move.shockwave)) Shockwave.prewarm(scene); // AIGEN: the same for the wave's cloud
 
         return enemy;
     }

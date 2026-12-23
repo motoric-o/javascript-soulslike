@@ -31,10 +31,10 @@ export const DEFAULT_BOSS_CONFIG = Object.freeze({
 
 /**
  * phases (optional), in falling order of `at`. Enemy.setPhase() applies one over the form's own config:
- *   { at: 0.5, moves: ["id"], damage: 1.15, ai: {}, behavior: {}, animations: {}, transition: { clip, duration } }
+ *   { at: 0.5, moves: ["id"], damage: 1.15, stamina: 1.5, ai: {}, behavior: {}, animations: {}, transition: { clip, duration } }
  * - at: share of max HP where the phase begins; the first phase uses 1
  * - moves: ids from the form's single attacks list; leave it out to allow all of them
- * - damage: multiplier on every hit; transition: a clip played with the boss untouchable; leave it out to switch at once
+ * - damage: multiplier on every hit; stamina: multiplier on max stamina; transition: a clip played with the boss untouchable; leave it out to switch at once
  * - A move's own defaults (comboChance, maxRange) are fixed when the config is made, so a phase's ai or behavior doesn't change them
  *
  * @param {object} data Boss-specific data, the same fields as createEnemyConfig()

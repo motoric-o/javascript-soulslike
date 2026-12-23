@@ -65,6 +65,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         staminaRegen: 32,
         staminaRegenDelay: 0.6,
         windedRecoverFraction: 0.7,
+        windedMax: Infinity, // AIGEN: longest time in seconds it stays out of breath
         pressChance: 0.75,
         groupPressPenalty: 0.18,
         passiveMin: 0.8,
@@ -244,9 +245,10 @@ export function createEnemyConfig(data = {}, moveset = null) {
         swing: move.swing ? { at: move.swing.at, speed: move.swing.speed } : null,
         windupSpeed: move.windupSpeed ?? 1,
         /** AIGEN
-         * prompt: lift the whole body off the ground during a leap, so the locked-on camera looks up: rises from `from` to `peak`, stays up until `fall`, is back down at `land` (clip time); height in metres
+         * prompt: lift the whole body off the ground during a leap, so the locked-on camera looks up: rises from `from` to `peak`, stays up until `fall`, is back down at `land` (clip time); height in metres; aim: true tilts the body down at the player while it is up there
          */
         leap: move.leap ? { ...move.leap } : null,
+        farChance: move.farChance ?? 0, // AIGEN: chance per second to open with this move while chasing a player who is within its range
         closeOnly: move.closeOnly ?? false, // AIGEN: prompt: only picked, by chance, when the player stands within maxRange
         closeChance: move.closeChance ?? null,
         freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
@@ -269,7 +271,8 @@ export function createEnemyConfig(data = {}, moveset = null) {
             damage: move.shockwave.damage ?? 25,
             poiseDamage: move.shockwave.poiseDamage ?? 30,
             // AIGEN: prompt: the First Remnant's burst sends out black rings, two of them when it is nearly beaten
-            color: move.shockwave.color ?? null, // a dark ring with a pale edge; null keeps the glowing one
+            color: move.shockwave.color ?? null, // AIMOD: smoke color; null for warm dust
+            glow: move.shockwave.glow ?? null, // AIGEN: color of the light and sparks in the smoke
             count: move.shockwave.count ?? 1,
             interval: move.shockwave.interval ?? 0.6, // seconds between two rings
         } : null,
@@ -296,7 +299,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
             hitClip: move.grab.hitClip ?? null,
             victimClip: move.grab.victimClip ?? null,
             distance: move.grab.distance ?? 1.35, // metres between the two while they play
-            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage })),
+            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s
         } : null,
     }));
 

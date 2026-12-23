@@ -13,6 +13,9 @@ import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path followi
 import { getLedgePush, limitToGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
+import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
+
+const GRAB_FX = Object.freeze({ darkBlast }); // AIGEN: effects a grab hit can name in its fx field
 
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
@@ -132,7 +135,7 @@ export default class EnemyAI {
         this.attacks = config.attacks ?? [];
         this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
         // AIGEN: winded means it cannot afford its cheapest opening attack
-        this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener && m.rearAngle == null ? Math.min(min, m.staminaCost ?? 20) : min), Infinity); // AIMOD: rear moves are left out
+        this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener && !m.harmless && m.rearAngle == null ? Math.min(min, m.staminaCost ?? 20) : min), Infinity); // AIMOD: rear moves and rolls are left out
         this.damageScale = damageScale;
         this.nextOpener = null; // the planned move may not exist in the new phase
     }
@@ -494,6 +497,8 @@ export default class EnemyAI {
         this._script = null; // AIGEN: a reset drops a running script without calling its onEnd
         this._pivotRate = 0; // AIGEN: radians per second the current PIVOT turns at
         this._closeRollTimer = 0; // AIGEN
+        this._farRollTimer = 0; // AIGEN
+        this._windedFor = 0; // AIGEN: seconds it has been out of breath
         this._openerTurnLeft = Infinity; // AIGEN
         this._chainTurnLeft = Infinity; // AIGEN: radians the follow-ups of this combo may still turn in total
         this._isFollowup = false;
@@ -511,6 +516,16 @@ export default class EnemyAI {
     _updateStamina(dt) {
         const enemy = this.enemy;
         const max = enemy.stats.maxStamina;
+        /** AIGEN
+         * prompt: being out of breath can take up to 5 seconds (windedMax), and a roll in that time doesn't drag it out
+         */
+        this._windedFor = this.winded ? this._windedFor + dt : 0;
+        if (this._windedFor >= this.aiCfg.windedMax) {
+            enemy.stamina = Math.max(enemy.stamina, max * this.aiCfg.windedRecoverFraction);
+            enemy.staminaExhausted = false;
+            this.winded = false;
+            this.stance = "press";
+        }
         if (this.aiState === AI_STATES.ATTACK) {
             this.regenDelay = this.aiCfg.staminaRegenDelay;
             return;
@@ -1452,6 +1467,16 @@ export default class EnemyAI {
             if (Math.random() < (closeMove.closeChance ?? 0.35)) this.nextOpener = closeMove;
             else if (this.nextOpener?.closeOnly) this.nextOpener = null;
         }
+        /** AIGEN
+         * prompt: a player who stays far away can be answered with a far move at any time, instead of being followed with a close one planned
+         * Rolled about once a second while he is ready to swing and the player is in the move's range.
+         */
+        this._farRollTimer -= dt;
+        if (canSwing && this._farRollTimer <= 0) {
+            this._farRollTimer = 1;
+            const farMove = this.attacks.find((m) => m.farChance && !this._onCooldown(m) && dist >= m.minRange && dist <= m.maxRange && this.enemy.stamina >= m.staminaCost);
+            if (farMove && Math.random() < farMove.farChance) this.nextOpener = farMove;
+        }
         const opener = this.nextOpener;
         const inRange = opener && dist <= (opener.maxRange ?? this.aiCfg.attackRange);
         // AIGEN: only swing when the player is in front of it
@@ -1590,6 +1615,8 @@ export default class EnemyAI {
             else this._openerTurnLeft -= Math.abs(applied); // AIGEN: an opener has its own budget of the same size
         }
 
+        if (move.leap?.aim) this._aimLeap(move.leap, distToPlayer); // AIGEN
+
         const lungeEnd = lungeStart + (move.lungeDuration ?? 0.28);
         const activeStart = move.activeStart ?? 0.34;
         const activeEnd = move.activeEnd ?? 0.60;
@@ -1716,6 +1743,7 @@ export default class EnemyAI {
             poiseDamage: wave.poiseDamage,
             spent: first && this._moveHurt, // AIMOD: later rings always have to be dodged
             color: wave.color, // AIGEN
+            glow: wave.glow, // AIGEN
         });
     }
 
@@ -1905,7 +1933,9 @@ export default class EnemyAI {
                     severity: last ? 1.6 : 1.0,
                     hitDirection: new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw)),
                 });
-                if (dealt > 0) game.hitstopTimer = last ? 0.09 : 0.05;
+                if (dealt > 0 && !hit.throw) game.hitstopTimer = last ? 0.09 : 0.05; // AIMOD: clips keep playing during hitstop, so the player would hit the floor before being thrown
+                if (hit.fx) this._playGrabFx(hit.fx, grab.target); // AIGEN
+                if (hit.throw) grab.target.throwFromGrab?.(this.enemy, this.facingYaw, hit.throw); // AIGEN
             }
         }
         this._rotateToward(this.facingYaw, dt, null, 0, 0);
@@ -1918,6 +1948,17 @@ export default class EnemyAI {
         this.aiState = AI_STATES.RECOVER;
         this.stateTimer = this.behavior.recoverDuration ?? 0.35;
         this.enemy.setState(STATES.IDLE);
+    }
+
+    /** AIGEN
+     * prompt: a grab hit can show an effect at the held player's chest, like the First Remnant's dark blast
+     */
+    _playGrabFx(name, target) {
+        const fx = GRAB_FX[name];
+        const scene = game.Scene?.currentScene;
+        const chest = target.hurtboxRig?.parts?.find((part) => part.region === "upperTorso")?.boneObj;
+        if (!fx || !scene || !chest) return;
+        fx(scene, chest.getWorldPosition(new THREE.Vector3()));
     }
 
     /** Lets go of the player at once, for an enemy that died or was reset in the middle of a grab. */
@@ -2049,6 +2090,16 @@ export default class EnemyAI {
         this.leanRoll += (targetRoll - this.leanRoll) * leanAlpha;
         model.setRotation(this.leanPitch, this.facingYaw, this.leanRoll);
         return step;
+    }
+
+    /** AIGEN
+     * prompt: during the grab's leap he looks straight down at the player, up and down as well as left and right, so it's clear he is about to thrust at them
+     * The angle follows his height, so he is upright again when he lands.
+     */
+    _aimLeap(leap, distToPlayer) {
+        const rise = Math.max(0, Math.min(1, (this.attackTimer - leap.from) / (leap.peak - leap.from)));
+        this.leanPitch = Math.atan2(this._leapHeight(), Math.max(1, distToPlayer)) * rise;
+        this.enemy.model.setRotation(this.leanPitch, this.facingYaw, this.leanRoll);
     }
 
     /** AIGEN

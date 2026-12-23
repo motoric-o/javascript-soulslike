@@ -56,7 +56,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
 
     stats: {
         maxHealth: 1300,
-        maxStamina: 340,
+        maxStamina: 260, // about three combos
         maxPoise: 100,
         maxPosture: 200,
         postureRegenRate: 4,
@@ -71,14 +71,16 @@ export const FIRST_REMNANT_FORM = createBossConfig({
         backOffSpeed: 1.8,
         chaseSpeed: 3.4,
         chargeSpeed: 4.2,
-        attackCooldown: 0.9,
+        attackCooldown: 1.0, // AIMOD: longer pauses, so the player gets to attack
         pressChance: 0.85,
         turnRate: 110,
-        staminaRegen: 48,
+        staminaRegen: 41,
+        windedMax: 5, // out of breath for up to 5 s
     },
 
-    phases: FIRST_REMNANT_PHASES, // AIGEN: it changes below 30% health
+    phases: FIRST_REMNANT_PHASES, // AIGEN: it changes below 40% health
     intro: RISE,
+    deathLinger: 6, // AIGEN: his body stays a while for last words
     memoriesReward: 0,
 }, FIRST_REMNANT_MOVESET);
 

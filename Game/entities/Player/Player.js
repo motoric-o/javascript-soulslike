@@ -19,7 +19,7 @@ import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
-import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
+import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, slideCharacter } from "../groundChecks.js"; // AIMOD: shared slope limits, and sliding out of a grab
 import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
@@ -1008,9 +1008,31 @@ export default class Player extends Character {
             return;
         }
         grab.time += dt;
+        if (grab.fling) this._updateFling(grab, dt); // AIGEN
         if (grab.time < grab.duration) return;
         if (this.state === PLAYER_STATES.GRABBED) this.endGrab(grab.attacker);
         else this._endGetUp();
+    }
+
+    /** AIGEN
+     * prompt: the last hit of a grab can throw the player quite a distance away from the enemy
+     * Fast at first and slowing down; a wall or an edge stops it. The victim clip keeps playing.
+     */
+    throwFromGrab(attacker, yaw, { distance = 6, time = 0.6, lift = 4 } = {}) {
+        if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return;
+        this.grab.fling = { x: Math.sin(yaw), z: Math.cos(yaw), distance, time, elapsed: 0, body: attacker.model };
+        this.grab.duration = Math.max(this.grab.duration, this.grab.time + time); // never stands up while still flying
+        if (this.controls) this.controls.verticalVelocity = lift;
+    }
+
+    _updateFling(grab, dt) {
+        const fling = grab.fling;
+        const covered = (t) => fling.distance * (1 - (1 - t) ** 2);
+        const from = covered(fling.elapsed / fling.time);
+        fling.elapsed = Math.min(fling.time, fling.elapsed + dt);
+        const step = covered(fling.elapsed / fling.time) - from;
+        slideCharacter(this, fling.x * step, fling.z * step, fling.body);
+        if (fling.elapsed >= fling.time) grab.fling = null;
     }
 
     /** The clip is over, or the enemy died or was reset: die if the grab took the last HP, else get up. */

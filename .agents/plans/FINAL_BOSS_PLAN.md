@@ -1,7 +1,7 @@
 # Final Boss Plan: The King and Orin, The First Remnant
 
-- **Status:** IN PROGRESS (approved 2026-12-22)
-- **Target:** the final boss fight, playable in the greybox: the King, his fall into black fog, and the First Remnant that steps out wearing Orin's body
+- **Status:** DONE (approved 2026-12-22, finished 2026-12-23)
+- **Target:** the final boss fight, playable in the greybox: the King, and the First Remnant that takes his place wearing Orin's body
 - **Written against:** `feat/boss-framework`, after `BOSS_FRAMEWORK_PLAN.md` Phase 5
 - **Issues file:** `.agents/issues/FINAL_BOSS_ISSUES.md` (create only when escalating)
 - **Execution:** same session as the planning. Still one phase at a time, with a review after each.
@@ -11,7 +11,7 @@
 | 1 | The First Remnant as a boss of its own: clips, greatsword, the four combos and the turning sweep | No | DONE |
 | 2 | Its special moves: burst, grab, roll slash, punch, mirror dodge, plain roll, and the fight below 30% health | No | DONE |
 | 3 | The King as the first form | No | DONE |
-| 4 | Black fog between the forms, dark blast, defeat, handoff | No | TODO |
+| 4 | Dark blast, defeat, handoff | No | DONE |
 
 The First Remnant comes first because all its clips exist and the King borrows its moves.
 
@@ -21,17 +21,17 @@ The First Remnant comes first because all its clips exist and the King borrows i
 
 The player will notice that:
 - The King fights slowly and clearly, with long pauses.
-- At 65% health he stops, black fog covers him, and a tall copy of Orin stands up in his place while the HP bar fills back up to full.
+- At 65% health he stops, and a tall copy of Orin stands up in his place while the HP bar fills back up to full.
 - The First Remnant opens with the player's own greatsword swing, then follows it with something they don't know.
 - Its first combo ends in a different slam depending on how far away they are.
 - It punishes heavy attacks by backstepping out of them.
-- Below 30% health it stops for a moment, then its combos stop ending early and its burst sends out two rings.
+- Below 40% health it stops for a moment, then attacks with slightly shorter pauses and more stamina, and its burst sends out two waves.
 
 ## Non-goals
 
 - **Moves and timings.** They are approved in `ANIMATIONS_PLAN.md` (groups D and E, and the timing sheet). This plan wires them. New move ideas go to the user first.
 - **Animations.** Missing clips use stand-ins, listed under **Clips**. Each stand-in is replaced by changing one name.
-- **Teammates' work:** placing the fight in the Main Memory Chamber, its fog gate, dialogue, the final choice and endings, music and sound, and the finished transformation scene (GavMS, together with the user). Phase 4 only makes a stand-in fog.
+- **Teammates' work:** placing the fight in the Main Memory Chamber, its fog gate, dialogue, the final choice and endings, music and sound, and the finished transformation scene (GavMS, together with the user). This plan makes no effects for it.
 - **Geron's damage numbers**, and any other enemy. Everything added to shared code is optional and off by default.
 - **An echo from this boss.** Decided 2026-12-21: this fight decides the ending instead.
 
@@ -43,7 +43,7 @@ Made by the planner. The user can change any of them before approving.
 | :--- | :--- |
 | King's grab | **Uses the First Remnant's grab clips until his own exist.** Both are now the same idea: leap, hang in the air, run Orin through, dark blast, slam him off the blade. If the user is happy with sharing, `KingGrab`, `KingGrabHit` and `KingGrabVictim` don't need to be animated at all. |
 | Near or far slam | Already works through each move's distance limits (see Context). No new code. |
-| Below 30% | A health phase at 0.3 with `FirstRemnantDesperate` as its transition. The changed combos are separate copies of the moves. |
+| Below 40% | A health phase at 0.4 with `FirstRemnantDesperate` as its transition. From 40% health it changes stamina, the pause between attacks and the number of waves (user, 2026-12-23). |
 | King's speed | The shared moves at 0.85 speed, through `windupSpeed`. The hitbox times follow by themselves. |
 | The King's end | He changes at 65% health and never dies as the King. No hit takes him below that line, a riposte included. The First Remnant starts at full health (user, 2026-12-22). |
 | Rewards | None: no memories, no echo. |
@@ -238,33 +238,31 @@ None. If a task seems to need one, stop and ask.
 
 ---
 
-## Phase 4: Transformation, defeat and handoff
+## Phase 4: Dark blast, defeat and handoff
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `DeathDissolve.js`, `ParticlePresets.js`, `EnemyAI._updateGrab()`
 
-### Task 4.1: Black fog
-- [ ] `Game/vfx/BlackFog.js`, new: a dark particle cloud around a spot, with `start` and `stop`. Create it with `createEmitter()`, so `stepRuntimeEmitters()` ticks it.
-- [ ] `def.intermission.fx: "blackFog"`: `BossEncounter` starts it when the King's change begins and stops it about 1 s into the First Remnant's rise, so it stands up inside the fog. `reset()` and `destroy()` remove it.
-- [ ] Set `intermission.duration` so the King's body is fully gone before the First Remnant appears.
-- [ ] Mark it as a stand-in for the finished scene. GavMS can remove the `fx` line and listen to `boss:intermission` instead.
+### Task 4.1: Black fog (moved out of this plan)
+Dropped on 2026-12-23, see **Clarifications**. The fog and every other effect of the change between forms will be made with the cutscene. Until then the King plays his stand-in clip and the First Remnant replaces him at once. The cutscene can listen to `boss:intermission` and `boss:formChanged`.
 
 ### Task 4.2: Dark blast
-- [ ] A grab hit can have `fx: "darkBlast"`: a short burst of dark particles at the player's chest, on the second hit. Add the field to `createEnemyConfig()`, and keep it in `scaleEnemyConfig()`.
+- [x] A grab hit can have `fx: "darkBlast"`: a short burst of dark particles at the player's chest, on the second hit. Add the field to `createEnemyConfig()`, and keep it in `scaleEnemyConfig()`.
 
 ### Task 4.3: Defeat
-- [ ] The First Remnant's death clip is `BossDefeat`, or `Death` until it exists, with `deathLinger: 6`.
-- [ ] Tell the user how long the body really stays. The final dialogue will probably need longer, and may need the body to wait for it. That depends on GavMS's dialogue system, so it isn't built here.
+- [x] The First Remnant's death clip is `BossDefeat`, or `Death` until it exists, with `deathLinger: 6`.
+- [x] Tell the user how long the body really stays. The final dialogue will probably need longer, and may need the body to wait for it. That depends on GavMS's dialogue system, so it isn't built here.
 
 ### Task 4.4: Handoff
-- [ ] After the user confirms the phase: update `SKILL.md` Section 1, the roadmap's Milestone 4 and `architecture_and_gotchas.md` Section 11 (`reactsTo`, ring count and color, `fx`).
+- [x] After the user confirms the phase: update `SKILL.md` Section 1, the roadmap's Milestone 4 and `architecture_and_gotchas.md` Section 11 (`reactsTo`, `farChance`, `windedMax`, `leap.aim`, grab `throw`, phase `stamina`, wave count, color and glow, sphere hitboxes, `fx`).
 
 ### Checks (greybox)
 1. `npx vite build` passes, with no console errors.
-2. The King disappears inside the fog, and you never see him and the First Remnant at once.
-3. Die during the fog, and fast travel during it: no fog is left behind.
-4. The blast shows on the grab's second hit.
-5. Fight it once from start to finish without the console commands.
+2. The dark blast shows at your chest on the second hit of the First Remnant's grab, and nothing is left behind after it.
+3. Geron's grab and the King's grab have no blast.
+4. The First Remnant's body stays on the ground for a while after the banner, then dissolves.
+5. The burst and Geron's slam send out a wall of cloud. It hurts when it touches you, and a roll gets you through.
+6. Fight it once from start to finish without the console commands.
 
 ---
 
@@ -283,7 +281,6 @@ None. If a task seems to need one, stop and ask.
 **Assumptions, not tested:**
 - The baked `Roll`, `Backstep` and `Punch_Left` look right at 3 m with the long sword in hand.
 - An enemy's attack movement stops at floor edges.
-- Particles with normal blending can look like thick black fog in a dark arena. If they can't, add a pale rim.
 - The fight fits the real arena. Leaps cover up to 8 m, and its size hasn't been checked.
 
 ## Deviations
@@ -319,6 +316,16 @@ None. If a task seems to need one, stop and ask.
 - After the user's review: the First Remnant rolls a bit under half as often, about 4.7 times a minute instead of 10.5 against a player who attacks nonstop. `roll_dodge` has a 30% chance and a 4 s cooldown, `roll_side` and `roll_close` weight 0.6 and a 10 s cooldown. This replaces the numbers under Phase 2.
 - At the user's request, Geron and the final boss each have a walled 44 m platform in the greybox, at x = 120 and x = 200, reached by fast travel from any Memory Echo (`BOSS_PLATFORMS` in `GreyboxScene.js`, `GREYBOX_BOSSES` in `MainLoop.js`). This replaces the position in the Greybox row.
 
+**Phase 4**
+- `darkBlast()` in `ParticlePresets.js` is black smoke, a violet flash behind it and pale sparks. Smoke alone couldn't be seen in the dark arena. It removes itself after 1 s of game time.
+- `scaleEnemyConfig()` needed no change: it already copies every field of a grab hit.
+- At the user's request, the wave attack is a wall of rolling cloud (`Game/vfx/WaveCloud.js`) instead of a flat ring. Spheres of 0.75 m that spread outward and overlap decide the hit (`Shockwave.js`; `]` shows them). They can touch a player about 0.75 m past `radius`. The First Remnant's is black and violet, through the new `glow` field next to `color`. Without colors it is warm dust, so Geron's slam changed too. This replaces "Geron's ring must look the same" in Task 2.1.
+- At the user's request, the First Remnant's grab leaps about 4.2 m, higher than combo 1's rolling leap (3.5 m), and hangs 0.4 s at the top. It catches 1.4 s after it starts instead of 1.0 s.
+- At the user's request, the last health phase starts at 40%, not 30%. He has the same moves and dodges at any health, except that the burst sends one wave above 40% and two below (`burst_double`). Below 40% he also gets 1.5x stamina (new phase field `stamina`). The other `_low` copies are gone. This replaces Task 2.6.
+- At the user's request, he attacks with longer pauses: `attackCooldown` is 1 s above 40% and 0.75 s below. His stamina is 260 (390 below 40%), and he is out of breath for at most 5 s (new AI field `windedMax`). Rolls no longer count as an attack he can still afford. `roll_dodge` keeps its 4 s cooldown in both.
+- At the user's request, he tilts down at the player during the grab's leap (`leap.aim`), and its last hit throws the player 7 m (`throw` on a grab hit, `Player.throwFromGrab()`). It starts at 1.87 s, while the sword comes down, and that hit has no hitstop, because clips keep playing during it. Walls and edges stop the throw.
+- At the user's request, the far slam (`combo1_seq3_far`) can also open an attack on a player 5.5 to 9 m away. `farChance` lets him switch to it once a second while he chases.
+- With `deathLinger: 6` the body lies there for about 7.5 s and is gone after 9 s.
 
 ## Clarifications
 
@@ -326,3 +333,4 @@ None. If a task seems to need one, stop and ask.
 - **Approval (user, 2026-12-22):** the fight starts with the King's model and changes to Orin's model when he becomes the First Remnant. A cutscene will carry that change later, so the fog in Phase 4 stays a simple stand-in.
 - **Phase 3 (user, 2026-12-22):** the change happens at 65% of the King's health, and he heals to full for the First Remnant. Added as Task 3.4.
 - **Task 2.5 (user, 2026-12-22):** the plain roll is used to close in and to dodge, with a short moment where he can't be hit.
+- **Phase 4 (user, 2026-12-23):** a cutscene will carry the change between forms, so the black fog and the other transition effects wait for it. Phase 4 is only the dark blast, the defeat and the handoff. This replaces the approval note about a stand-in fog.

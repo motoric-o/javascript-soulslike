@@ -5,6 +5,8 @@
  * prompt 4: its special moves: dark burst, grab, roll slash, punch, backstep out of heavy attacks, plain rolls, and stronger combos when it is nearly beaten
  * prompt 5: space out the two rings so both can be rolled, and make it roll often: out of attacks and at any distance
  * prompt 6: he rolls too much now, so about half as often
+ * prompt 7: the grab leaps higher than combo 1's rolling leap; the same moves and dodging at any health
+ * prompt 8: two waves only below 40% health, longer pauses, a grab that aims down at the player and throws them, and a far slam that can open an attack
  * - Clips come from Orin.glb (FirstRemnant<Name>); times are the sheet's frames divided by 30
  * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
  * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
@@ -132,13 +134,15 @@ export const FIRST_REMNANT_ATTACKS = [
         severity: 1.6,
     },
     {
-        id: "combo1_seq3_far", // far: a quick leaping slam that catches a retreat
+        id: "combo1_seq3_far", // far: a quick leaping slam that catches a retreat, or opens an attack on a player far away
         clip: "FirstRemnantCombo1Seq3Far",
-        isOpener: false,
+        isOpener: true,
         minRange: 5.5,
         maxRange: 9,
         chainRange: 9,
         weight: 1.0,
+        farChance: 0.35,
+        cooldown: 6, // only for opening; a combo ignores it
         nextMoves: [],
         comboChance: 0,
         parryable: true,
@@ -348,7 +352,7 @@ export const FIRST_REMNANT_ATTACKS = [
         activeStart: 1.133,
         activeEnd: 1.25,
         hitboxDelay: 0,
-        shockwave: { time: 1.2, radius: 8, speed: 10, forward: 1, damage: 30, poiseDamage: 40, color: 0x07040d },
+        shockwave: { time: 1.2, radius: 8, speed: 10, forward: 1, damage: 30, poiseDamage: 40, color: 0x07040d, glow: 0x8a5cff },
         recovery: 1.5,
         aimOffset: 0,
         fadeIn: 0.16,
@@ -365,6 +369,8 @@ export const FIRST_REMNANT_ATTACKS = [
         telegraph: true,
         staminaCost: 30,
         stateDuration: 2.2,
+        hold: { at: 0.78, lengths: [0.4] }, // hangs at the top, always for the same time
+        leap: { from: 0.3, peak: 0.72, fall: 0.8, land: 1.0, height: 3.4, aim: true }, // tilts down at the player; on top of the clip's own jump; back down when the blade can catch
         lungeStart: 0.333,
         lungeDuration: 0.633,
         lungeSpeed: 0,
@@ -380,7 +386,7 @@ export const FIRST_REMNANT_ATTACKS = [
             hitClip: "FirstRemnantGrabHit",
             victimClip: "FirstRemnantGrabVictim",
             distance: 2.5, // the distance the two clips were animated at
-            hits: [{ time: 0, damage: 20 }, { time: 1.433, damage: 20 }, { time: 2.1, damage: 35 }], // thrust, dark blast, slam
+            hits: [{ time: 0, damage: 20 }, { time: 1.433, damage: 20, fx: "darkBlast" }, { time: 1.87, damage: 35, throw: { distance: 7, time: 0.7, lift: 7 } }], // thrust, dark blast, and thrown off the blade as it swings down
         },
     },
     {
@@ -556,28 +562,29 @@ export const FIRST_REMNANT_ATTACKS = [
 ];
 
 /** AIGEN
- * prompt: below 30% health its combos stop ending early and its burst sends out two rings; made from the normal moves so every number is written once
+ * prompt: the burst sends out two waves below 40% health; made from the single one so every number is written once
  */
-const LOW = "_low";
-function changed(id, changes) {
-    const move = FIRST_REMNANT_ATTACKS.find((m) => m.id === id);
-    return { ...move, ...changes, id: id + LOW };
-}
-const LOW_HEALTH_ATTACKS = [
-    changed("combo1_seq1", { nextMoves: ["combo1_seq2" + LOW], comboChance: 1 }),
-    changed("combo1_seq2", { comboChance: 1 }),
-    changed("combo2_seq1", { comboChance: 1 }),
-    changed("burst", { shockwave: { ...FIRST_REMNANT_ATTACKS.find((m) => m.id === "burst").shockwave, count: 2, interval: 1.2 }, recovery: 2.2 }), // the player's roll takes 0.64 s, so both rings can be rolled
-];
+const BURST = FIRST_REMNANT_ATTACKS.find((move) => move.id === "burst");
+FIRST_REMNANT_ATTACKS.push({
+    ...BURST,
+    id: "burst_double",
+    shockwave: { ...BURST.shockwave, count: 2, interval: 1.2 }, // the player's roll takes 0.64 s, so both waves can be rolled
+    recovery: 2.2,
+});
 
-const normalIds = FIRST_REMNANT_ATTACKS.map((move) => move.id);
-const lowIds = LOW_HEALTH_ATTACKS.map((move) => move.id);
+/** AIGEN
+ * prompt 1: below 30% health it changes
+ * prompt 2: every move and the same dodging at any health; below 30% it only gets more stamina and shorter pauses between attacks
+ * prompt 3: from 40% health, and only there the burst sends out two waves; the pauses are just a little shorter than before it
+ */
+const allIds = FIRST_REMNANT_ATTACKS.map((move) => move.id);
 export const FIRST_REMNANT_PHASES = [
-    { at: 1, moves: normalIds },
+    { at: 1, moves: allIds.filter((id) => id !== "burst_double") },
     {
-        at: 0.3,
-        moves: [...normalIds.filter((id) => !lowIds.includes(id + LOW)), ...lowIds],
-        ai: { attackCooldown: 0.6, pressChance: 1.0 }, // pressChance cancels out the AI's own caution at low health
+        at: 0.4,
+        moves: allIds.filter((id) => id !== "burst"),
+        stamina: 1.5,
+        ai: { attackCooldown: 0.75, staminaRegen: 62, pressChance: 1.0 }, // pressChance cancels out the AI's own caution at low health
         transition: { clip: "FirstRemnantDesperate" },
     },
 ];
@@ -593,7 +600,7 @@ export const FIRST_REMNANT_MOVESET = {
         criticalVictim: "CriticalVictim",
     },
     weapon: { ...REMNANT_GREATSWORD },
-    attacks: [...FIRST_REMNANT_ATTACKS, ...LOW_HEALTH_ATTACKS],
+    attacks: FIRST_REMNANT_ATTACKS,
 };
 
 export default FIRST_REMNANT_MOVESET;

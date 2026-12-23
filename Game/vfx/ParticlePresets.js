@@ -318,3 +318,78 @@ export function createDeathDust(scene, windDir) {
         opacity: 1.0,
     });
 }
+
+/** AIGEN
+ * prompt: a short burst of dark particles at the player's chest for the First Remnant's grab
+ * - Black smoke needs normal blending; the violet flash and sparks keep it readable in a dark arena
+ * - Fades out and removes itself on game time, so a paused game can't cut it short
+ */
+export function darkBlast(scene, position) {
+    const everyWay = { persistent: true, direction: new THREE.Vector3(0, 0, 0), spread: 1 };
+    const flash = createEmitter(scene, "hitSparks", position, {
+        ...everyWay,
+        maxParticles: 40,
+        lifetimeMin: 0.3,
+        lifetimeMax: 0.5,
+        speedMin: 0.5,
+        speedMax: 4.5,
+        gravity: new THREE.Vector3(0, 0, 0),
+        startColor: 0x8a5cff,
+        endColor: 0x000000,
+        size: 1.5,
+        opacity: 0.5,
+    });
+    const smoke = createEmitter(scene, "hitSparks", position, {
+        ...everyWay,
+        maxParticles: 220,
+        blending: THREE.NormalBlending,
+        lifetimeMin: 0.6,
+        lifetimeMax: 1.0,
+        speedMin: 0.4,
+        speedMax: 2.6,
+        gravity: new THREE.Vector3(0, 0.8, 0),
+        startColor: 0x020104,
+        endColor: 0x0c0616,
+        spawnRadius: 0.25,
+        size: 0.7,
+        opacity: 0.9,
+    });
+    const sparks = createEmitter(scene, "hitSparks", position, {
+        ...everyWay,
+        maxParticles: 110,
+        lifetimeMin: 0.3,
+        lifetimeMax: 0.6,
+        speedMin: 4.0,
+        speedMax: 9.0,
+        gravity: new THREE.Vector3(0, -3, 0),
+        startColor: 0xc9b8ff,
+        endColor: 0x000000,
+        spawnRadius: 0.05,
+        size: 0.1,
+    });
+    flash.root.renderOrder = 1; // behind the smoke, so the black shows against it
+    smoke.root.renderOrder = 2;
+    sparks.root.renderOrder = 3;
+    flash.burst(40);
+    smoke.burst(220);
+    sparks.burst(110);
+    fadeAndRemove(flash, 0.5);
+    fadeAndRemove(smoke, 1.0);
+    fadeAndRemove(sparks, 0.6);
+}
+
+/** AIGEN
+ * prompt: fade a one-shot burst out over its life and remove it when it ends
+ */
+function fadeAndRemove(emitter, life) {
+    const material = emitter.root.material;
+    const opacity = material.opacity;
+    const step = emitter.update.bind(emitter);
+    let age = 0;
+    emitter.update = (dt) => {
+        step(dt);
+        age += dt;
+        material.opacity = opacity * Math.max(0, 1 - (age / life) ** 2);
+        if (age >= life) removeEmitter(emitter);
+    };
+}
