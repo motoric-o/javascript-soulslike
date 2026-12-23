@@ -32,15 +32,15 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 
 ---
 
-## Milestone 4 — Boss Encounters & Boss UI (framework COMPLETE, real fights open)
+## Milestone 4 — Boss Encounters & Boss UI (framework and both fights COMPLETE, placement open)
 - **Done:** the boss framework (`BOSS_FRAMEWORK_PLAN.md`): encounters, boss HP bar, health phases, shockwaves, grabs, several forms and fog gate hooks. Geron is a full fight in the greybox. See [architecture_and_gotchas.md](./architecture_and_gotchas.md) Section 11.
 - **Open for Geron:** tune his damage, place him at `BOSS_GERON` with his fog gate, and gate the C05 Memory Echo behind his defeat.
-- **Open for the final boss:** the King and the First Remnant are one boss with two forms. It needs its own plan. The King's model is in `public/models/King/`, and the First Remnant's clips are exported (`public/animations/enemies/FirstRemnant*.fbx`) but not wired in. The King's own clips (`KingIntro`, `KingTransform`, his grab) are not wired either.
+- **Done:** the final boss (`FINAL_BOSS_PLAN.md`), one fight with two forms, playable in the greybox.
+- **Open for the final boss:** place him at `BOSS_KING` with his fog gate and check that the arena is big enough (leaps cover up to 9 m). The change between the forms needs its cutscene and effects; listen to `boss:intermission` and `boss:formChanged`. `KingIntro`, `KingTransform` and `BossDefeat` replace stand-ins by changing one name each. His body stays about 7.5 s (`deathLinger`), which the last dialogue may need longer.
 - **Map Markers:**
   - **Mid-Boss (A2):** `BOSS_GERON`, `FOG_GATE_C05`, `SENSOR_C05_GERON`.
   - **Final Boss (A3):** `BOSS_KING`, `FOG_GATE_G4`, `SENSOR_L10_01`, `INTERACT_T03_FINAL_CHOICE`.
 - **Scope still open:**
-  - Boss configs and movesets for the King and the First Remnant.
   - Place both bosses and their fog gates in the world.
   - Dialogue, and `INTERACT_T03_FINAL_CHOICE` for the ending.
 

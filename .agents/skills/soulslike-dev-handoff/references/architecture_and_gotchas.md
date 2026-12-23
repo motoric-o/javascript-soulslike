@@ -125,9 +125,16 @@ Read this before modifying rendering, animations, camera collision, input contex
 
 - **Listeners:** remove them when the scene is left, or fast travel stacks them.
 - **`createBossConfig()` defaults:** `isBoss`, never respawns, `lockRange` 30, no leash, `pressChance` 0.9, `passiveMin` / `passiveMax` 0.5 / 1.2. Can't be backstabbed, staggered or pushed. A parry takes 80 posture (`parryPostureDamage`), and the riposte opens at 0 posture.
-- **Phases:** `phases: [{ at, moves, damage, ai, behavior, animations, transition }]` filter one shared attack list by move id. A hit that takes the boss from above the line to 0 HP kills it, so no phase is forced. There is no per-phase move speed yet.
+- **Phases:** `phases: [{ at, moves, damage, ai, behavior, animations, transition }]` filter one shared attack list by move id. A hit that takes the boss from above the line to 0 HP kills it, so no phase is forced. `stamina` multiplies max stamina. There is no per-phase move speed yet.
 - **Configs are shared:** never edit one. `enemy.baseConfig` is the original and `enemy.config` is the current phase's copy. `createEnemyConfig()` copies attack fields one by one, so a new attack field must be added there too.
 - **Forms:** `def.forms` are all spawned at the start, and later ones stay hidden (`present: false`). Only the last form may have `memoriesReward` and drops. A new form keeps 1.8 m from the player.
 - **Grabs:** `grab: { hitClip, victimClip, distance, hits: [{ time, damage }] }` on a move. The player is `GRABBED`, then `GET_UP`, and safe from other damage until they stand. Interrupt an attack only through `EnemyAI._cancelAttack()`, and a grab through `dropGrab()`.
+- **Changing alive:** `changeAt: 0.65` on a form turns it into the next one at that share of its health. No hit takes it below that line, but falling out of the world still kills it.
+- **Grab hits** can also have `fx` (a name from `GRAB_FX` in `EnemyAI.js`) and `throw: { distance, time, lift }`. Clips keep playing during hitstop, so a hit that throws has none.
+- **Waves:** `shockwave` sends out overlapping sphere hitboxes, and `vfx/WaveCloud.js` draws the smoke around them. `color` and `glow` set the look (none: warm dust), `count` and `interval` send several. `]` shows the spheres.
+- **Leaps:** `leap: { from, peak, fall, land, height, aim }` in clip time. Be back down before `activeStart`. `aim` tilts the body down at the player.
+- **Dodges:** `reactsTo: "attack" | "heavy"` with `reactChance` and `reactsAfter` answers the player's swings; `harmless`, `iFrames` and `faceAngle` make a move a roll. Longer pauses between attacks give it more chances to dodge.
+- **`farChance`:** chance per second to switch to that move while chasing a player in its range. Without it the AI follows a distant player with a close move planned.
+- **`ai.windedMax`:** the longest time in seconds it stays out of breath.
 - **`deathLinger`:** extra seconds before the body dissolves, for last words.
 - **One fight at a time:** a boss doesn't start by distance while another fight is active.

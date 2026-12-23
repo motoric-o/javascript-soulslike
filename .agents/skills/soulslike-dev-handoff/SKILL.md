@@ -47,7 +47,9 @@ Use this skill to resume development quickly without re-discovering completed sy
   - **Bosses (`BOSS_FRAMEWORK_PLAN.md`, DONE):**
     - *Encounters:* `entities/BossEncounter.js` starts, resets and ends a fight, locks its fog gate, pays the rewards and shows the banner. Boss HP bar in `ui/hud/BossHPBar.js`. A beaten boss stays gone (`scripts/core/BossProgress.js`).
     - *Configs:* `createBossConfig()` in `data/bosses/BossConfigSchema.js`: health phases, shockwaves, move cooldowns, a posture-based parry rule, grabs, several forms, and `deathLinger` for last words.
-    - *Fights:* Geron (`data/bosses/geron.js`) has two phases and a grab. He is only in the greybox, and his damage numbers are first guesses. `training_boss.js` tests two forms with stand-in clips.
+    - *Fights:* Geron (`data/bosses/geron.js`) has two phases and a grab. He is only in the greybox, and his damage numbers are first guesses. `training_boss.js` tests two forms with stand-in clips and isn't spawned.
+    - *Final boss (`FINAL_BOSS_PLAN.md`, DONE):* `data/bosses/final_boss.js`. The King changes at 65% health into Orin, The First Remnant, at full health. The First Remnant has a last phase below 40%. `KingIntro`, `KingTransform` and `BossDefeat` use stand-in clips, and the effects of the change wait for its cutscene.
+    - *Testing:* each boss has its own walled platform in the greybox, reached by fast travel from any Memory Echo (`BOSS_PLATFORMS`, `GREYBOX_BOSSES`).
     - *How to use it:* `references/architecture_and_gotchas.md` Section 11.
   - **Console commands (dev server only):** `kill()`, `damage(100)`, `damage("50%")` and `god()` (`scripts/core/DebugCommands.js`). They hit the locked-on enemy, else the active boss, else the nearest enemy.
 
