@@ -333,11 +333,27 @@ The king's body begins to distort.
 
 The Memories floating around the chamber are drawn into it, until none are left.
 
+**The King:**
+
+"The same wounds. The same silence."
+
 Black particles emerge from its form, gradually surrounding it in a dark fog. Its original silhouette disappears as the particles gather into a familiar humanoid shape.
+
+From within the fog:
+
+"Every shame, every regret. I built a kingdom out of them."
 
 When the fog dissipates, the figure standing before Orin has his exact appearance.
 
 The First Remnant has taken Orin's form.
+
+**First Remnant:**
+
+"And you would call it foolish to stay."
+
+"Where else would someone like us belong?"
+
+Orin does not answer.
 
 It recognizes that Orin is the only being capable of destroying it. Yet it cannot understand why someone who has experienced hatred and suffering would choose not to be consumed by them.
 
