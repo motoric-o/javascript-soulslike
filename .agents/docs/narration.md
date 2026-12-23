@@ -298,9 +298,24 @@ It is also where the first Gestalt emerged.
 
 Within the Main Memory Chamber, Orin finally encounters the king.
 
-The chamber is vast and circular, with a shallow pool of water at its center. Six Memory pedestals surround the arena, holding the remnants of the kingdom's preserved recollections.
+The chamber is vast and circular, with a shallow pool of water at its center. Twelve columns surround the arena, and the kingdom's remaining Memories float among them.
 
-The king stands before Orin.
+The king kneels at the center of the pool with his back to Orin, his hands resting on his planted sword, as though in prayer.
+
+**The King:**
+"They still whisper. Every sorrow this kingdom ever buried."
+
+"The living chose to forget. Only I stayed to listen."
+
+"Tell me, would silence bring you peace?"
+
+Orin does not answer. The king looks back.
+
+"Then let us settle this."
+
+He rises, sword in hand, and turns to face Orin.
+
+"See where this foolishness takes you."
 
 Their confrontation reveals the truth behind Mnelum's collapse: the king is no longer merely the successor of the original Gestalt.
 
@@ -315,6 +330,8 @@ Orin defeats the king, but the encounter does not end there.
 ### Transformation — Orin, The First Remnant
 
 The king's body begins to distort.
+
+The Memories floating around the chamber are drawn into it, until none are left.
 
 Black particles emerge from its form, gradually surrounding it in a dark fog. Its original silhouette disappears as the particles gather into a familiar humanoid shape.
 
@@ -345,7 +362,7 @@ After its defeat, the First Remnant finally speaks.
 
 "For this kingdom... and for me?"
 
-The player's final choice determines what happens to the remaining Memories.
+The First Remnant now carries all of the remaining Memories. The player's final choice determines what happens to them.
 
 ---
 

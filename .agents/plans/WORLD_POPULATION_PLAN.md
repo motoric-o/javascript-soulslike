@@ -40,7 +40,7 @@ The player will notice that:
 ## Non-goals
 
 - **Teammates:** choosing which enemy stands where, patrol points, spawn markers, loot spots, pickups, lore Memories, horde zones, fog gates, levers, gates, the lift, and navmesh or map files. Don't change the world spawn list in `MainLoop.js`.
-- **On hold:** bosses, Memory Fractions, sound, saving.
+- **On hold:** bosses, Reminiscence Echoes, sound, saving.
 - New Blender animations or models. Use only the models already in `public/models/Items/`.
 - The player's combat numbers, and the timings in `movesets/sword_knight.js`.
 
