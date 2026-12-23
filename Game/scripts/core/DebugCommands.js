@@ -6,10 +6,28 @@
  * - Damage goes through takeDamage() with the player as the attacker, so rewards, drops, phases and the next boss form work as in a real fight
  * - god() switches god mode on or off: health stays full, but hits still stagger, push and grab. Falling out of the world still kills
  * - Only installed on the dev server (see MainLoop.js)
+ * prompt 3: play any cutscene by name, stop it early, and open the final arena with the King in it to watch his
+ * - playCutscene("king_intro"), skipCutscene(), finalArena()
  */
 import { game } from "../Game.js";
+import { playCutscene } from "../../cutscenes/playCutscene.js";
+import { CUTSCENES } from "../../data/cutscenes/index.js";
 
-export function installDebugCommands(getPlayer) {
+export function installDebugCommands(getPlayer, travel) {
+    // AIGEN
+    window.playCutscene = (id) => {
+        if (!CUTSCENES[id]) return `playCutscene: use one of ${Object.keys(CUTSCENES).join(", ")}`;
+        return playCutscene(id) ? `playCutscene: ${id}` : "playCutscene: not now (one is playing, or the player is dead)";
+    };
+    window.skipCutscene = () => {
+        game.Scene?.currentScene?.cutscenes?.skip();
+        return "skipCutscene: ok";
+    };
+    window.finalArena = () => {
+        travel("world", { finalArena: true });
+        return 'finalArena: loading. Then playCutscene("king_intro") or playCutscene("remnant_intro")';
+    };
+
     const hit = (command, getAmount) => {
         const player = getPlayer();
         const scene = game.Scene?.currentScene;

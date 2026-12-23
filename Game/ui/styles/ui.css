@@ -1036,3 +1036,34 @@
 .ds-confirm-text { margin-bottom: 8px; text-align: center; }
 
 .ds-confirm .ds-rest-option { min-width: 200px; text-align: center; }
+
+/* AIGEN: what the plain cutscene screen needs (Game/ui/hud/CutsceneScreen.js). GavMS's screen layer replaces it */
+.ds-cutscene > * {
+    position: fixed;
+    pointer-events: none;
+}
+
+.ds-cutscene {
+    z-index: 70;
+}
+
+.ds-cutscene-black {
+    inset: 0;
+    background: #000000;
+    opacity: 0;
+    transition: opacity 0s linear;
+}
+
+.ds-cutscene-subtitle {
+    left: 12%;
+    right: 12%;
+    bottom: 9%;
+    text-align: center;
+    font-size: clamp(16px, 2.5vh, 30px);
+    line-height: 1.4;
+    text-shadow: 0 0 4px #000000, 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+.ds-in-cutscene :is(.ds-hud, .ds-enemy-hp-layer, .ds-boss-hp, .ds-interact-prompt, .ds-lock-reticle) {
+    visibility: hidden;
+}
