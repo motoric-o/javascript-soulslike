@@ -39,7 +39,7 @@ import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories
 import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
 import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
-
+import { preloadSounds, resetFootsteps, stopAllSfx, updateEnemySounds, updateFootsteps } from "../../audio/SoundFX.js"; // AIGEN: combat and footstep sounds
 export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
@@ -124,6 +124,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     cleanupActiveLoop();
     showLoadingScreen("Loading...");
+    preloadSounds(); // AIGEN
+    stopAllSfx(); // AIGEN: no sounds carried over from the last scene
+    resetFootsteps(); // AIGEN
     const preloadUrls = [playerConfig.model.url];
     if (sceneName === "world") {
         preloadUrls.push(
@@ -439,6 +442,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         stepRuntimeEmitters(dt); // AIGEN: the engine only steps objects that existed when the scene was entered
         player.controls.update(dt);
+        updateFootsteps(player, dt); // AIGEN
         safeSpots.update(dt, player); // AIGEN
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
@@ -452,6 +456,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         enemyCoordinator?.update(dt, player);
         EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
+        updateEnemySounds(scene.enemies, player, dt);
         for (const enemy of scene.enemies ?? []) {
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {

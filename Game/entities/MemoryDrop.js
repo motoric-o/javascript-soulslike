@@ -3,6 +3,7 @@
  */
 import { game } from "../scripts/Game.js";
 import LootOrb from "./LootOrb.js";
+import { playSfx } from "../audio/SoundFX.js";
 
 export default class MemoryDrop extends LootOrb {
     constructor(scene, position, amount, onRecovered) {
@@ -29,6 +30,7 @@ export default class MemoryDrop extends LootOrb {
 
     pickUp(player) {
         player.addMemories(this.amount);
+        playSfx("itemPickup");
         this.remove();
         this.onRecovered?.();
     }

@@ -8,6 +8,7 @@ import EquipmentPanel from "./EquipmentPanel.js";
 import InventoryPanel from "./InventoryPanel.js";
 import SettingsPanel from "./SettingsPanel.js";
 import StatusPanel from "./StatusPanel.js";
+import { playSfx } from "../../audio/SoundFX.js";
 import "../styles/ui.css";
 
 const TABS = [
@@ -82,6 +83,7 @@ export default class SystemMenu {
     open() {
         if (this.isOpen) return;
         this.isOpen = true;
+        playSfx("uiOpen");
         this.inPanel = false;
         this.activeTabIndex = 0;
         this._prevCursorLocked = game.Input.cursorLocked;
@@ -99,6 +101,7 @@ export default class SystemMenu {
     close() {
         if (!this.isOpen) return;
         this.closePanel();
+        playSfx("uiClose");
         this.isOpen = false;
         this.inPanel = false;
         this.rootEl.hide();

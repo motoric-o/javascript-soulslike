@@ -5,6 +5,7 @@ import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
 import { ATTRIBUTES, MAX_ATTRIBUTE, getLevelCost, getPlayerLevel, getTotalCost } from "../../data/progression.js";
 import MenuNavigator from "./MenuNavigator.js";
+import { playSfx } from "../../audio/SoundFX.js";
 import { showConfirm } from "./ConfirmPrompt.js";
 import "../styles/ui.css";
 
@@ -100,6 +101,11 @@ export default class LevelUpUI {
             this.navigator,
             `Reach level ${level} for ${cost} Memories?`,
             () => {
+                if (!this.player.levelUp(this.pending)) {
+                    playSfx("uiError");
+                    return;
+                }
+                playSfx("levelUp"); 
                 if (!this.player.levelUp(this.pending)) return;
                 this.pending = { ...this.player.stats.levels };
                 this.render(0, `Reached level ${level}.`);

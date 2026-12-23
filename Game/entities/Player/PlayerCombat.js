@@ -13,6 +13,7 @@ import { ACT_STATES, STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import CloseRangeHitbox from "../../combat/closeRange.js"; // AIGEN: point-blank hits
 import { UNARMED_ATTACKS } from "../../data/unarmed.js"; // AIGEN: punch steps
+import { playPlayerSwing } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
 
 const DEFAULT_BLADE_HITBOX = {
     bone: "RightHand",
@@ -657,6 +658,13 @@ export default class PlayerCombat {
         const isActive =
             this.stateTimer >= activeStart &&
             this.stateTimer <= activeEnd;
+
+        
+        // AIGEN: one whoosh per attack, as the blade's active window opens
+        if (isActive && this._swingSoundToken !== this._attackToken) {
+            this._swingSoundToken = this._attackToken;
+            playPlayerSwing(step, this.getRightWeapon(), this.isHeavy, this.player.isTwoHanding);
+        }
 
         if (isActive) {
             this._checkBladeHitbox(step);
