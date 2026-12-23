@@ -125,7 +125,7 @@ export default class PlayerControls {
             const dx = pos.x - playerPos.x;
             const dz = pos.z - playerPos.z;
             const distSq = dx * dx + dz * dz;
-            if (distSq > 16 * 16) continue;
+            if (distSq > (t.lockRange ?? 16) ** 2) continue; // AIMOD: bosses can be locked from further away
             if (!this._isTargetInSight(t, pos, playerPos)) continue;
 
             let score = distSq;
@@ -186,7 +186,7 @@ export default class PlayerControls {
         const playerPos = this.player.model.getPosition();
         const dx = dummyPos.x - playerPos.x;
         const dz = dummyPos.z - playerPos.z;
-        if (dx * dx + dz * dz > 18 * 18) {
+        if (dx * dx + dz * dz > ((lockTarget.lockRange ?? 16) + 2) ** 2) { // AIMOD: 18 m, or a boss's own range + 2
             this.cameraController.setLockTarget(null);
             return;
         }
@@ -244,7 +244,7 @@ export default class PlayerControls {
             const pos = t.getPosition();
             const dx = pos.x - playerPos.x;
             const dz = pos.z - playerPos.z;
-            if (dx * dx + dz * dz > 18 * 18) continue;
+            if (dx * dx + dz * dz > ((t.lockRange ?? 16) + 2) ** 2) continue; // AIMOD: 18 m, or a boss's own range + 2
             if (!this._isTargetInSight(t, pos, playerPos)) continue;
 
             const candAim = pos.clone().add(new THREE.Vector3(0, t.lockHeightOffset ?? 1.15, 0)).project(threeCam);
@@ -323,6 +323,38 @@ export default class PlayerControls {
         }
     }
 
+    /** AIGEN
+     * prompt: a grab ends whatever the player was doing: attack, parry, drink, pick-up, roll, sprint and every push
+     */
+    beginGrabbed(yaw = null) {
+        this.combat.cancelAttack();
+        this.combat.isParrying = false;
+        this.inputBuffer.clear();
+        this.drink = null;
+        this.pickUp = null;
+        this.knockback.set(0, 0, 0);
+        this.rollTrail.set(0, 0, 0);
+        this.rollTimer = 0;
+        this.rollStateTimer = 0;
+        this.blockStunTimer = 0;
+        this.staggerTimer = 0;
+        this.sprintPivotTimer = 0;
+        this._sprintPivotPlaying = false;
+        this.sprintButtonDownTime = 0;
+        this.rollPressedInGameplay = false;
+        this.wasSprinting = false;
+        this.leanPitch = 0;
+        this.leanRoll = 0;
+        if (yaw != null) this.facingYaw = yaw;
+        this._idleBodyAligning = false;
+        this.player.model.setRotation(0, this.facingYaw, 0);
+    }
+
+    endGetUp() {
+        this.inputBuffer.clear();
+        this._recoveryBlendTimer = 0.25;
+    }
+
     /** AIMOD
      * prompt: orchestrate modular update pipeline (getMoveDirection -> updateStates -> move -> applyPhysics -> updateStamina -> syncAnimation)
      */
@@ -381,6 +413,16 @@ export default class PlayerControls {
             return;
         }
 
+        // AIGEN: held by a grab or getting up from it: no input counts, only gravity and the timer run
+        if (this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP) {
+            this.player.updateGrab(dt);
+            this.applyPhysics(dt, Vector3(0, 0, 0));
+            this.player.updateStamina(dt, this.config.stamina.regenRate);
+            this.player.updatePostureAndPoise(dt);
+            this.player.syncHandProps();
+            return;
+        }
+
         this._updatePickUp(dt); // AIGEN
         this._updateDrink(dt); // AIGEN
         const moveDir = this.getMoveDirection();
@@ -418,7 +460,8 @@ export default class PlayerControls {
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
         const holdThreshold = this.config.movement.sprintHoldThreshold ?? 0.5;
         if (!skipPressTriggers) this._capturePresses(holdThreshold); // AIGEN: before any lock, so early presses queue
-        if (this.player.state === PLAYER_STATES.CRITICAL || this.player.state === STATES.FALL || this.player.state === PLAYER_STATES.FOG_TRAVERSE) { // AIMOD: + FOG_TRAVERSE
+        if (this.player.state === PLAYER_STATES.CRITICAL || this.player.state === STATES.FALL || this.player.state === PLAYER_STATES.FOG_TRAVERSE
+            || this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP) { // AIMOD: + FOG_TRAVERSE, GRABBED, GET_UP
             return;
         }
         const mag = moveDir.length();
@@ -1106,7 +1149,8 @@ export default class PlayerControls {
         const cc = this.player.cc;
 
         const anchored = this.player.state === PLAYER_STATES.CRITICAL || this.player.state === PLAYER_STATES.BONFIRE_REST
-            || this.player.state === PLAYER_STATES.FOG_TRAVERSE; // AIMOD: no ledge push while traversing
+            || this.player.state === PLAYER_STATES.FOG_TRAVERSE // AIMOD: no ledge push while traversing
+            || this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP; // AIMOD: nor while grabbed or getting up
         const push = anchored ? null : getLedgePush(model, cc);
 
         const totalX = velocity.x + this.knockback.x + (push?.x ?? 0) * 3;
@@ -1180,7 +1224,7 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL, PLAYER_STATES.FOG_TRAVERSE].includes(this.player.state)) { // AIMOD: + FOG_TRAVERSE
+        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.player.state)) { // AIMOD: + FOG_TRAVERSE, GRABBED, GET_UP
             if (this.player.state === STATES.FALL) {
                 m.play("Fall", 0.12);
             }

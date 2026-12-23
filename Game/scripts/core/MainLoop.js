@@ -14,15 +14,19 @@ import EnemyNavigator from "../../entities/EnemyNavigator.js"; // AIGEN: shared 
 import hollowKnightConfig from "../../data/enemies/hollow_knight.js";
 import remnantKnightConfig from "../../data/enemies/remnant_knight.js"; // AIGEN
 import { ENEMY_CONFIGS } from "../../data/enemies/index.js"; // AIGEN: enemy types by id
+import geronBoss from "../../data/bosses/geron.js"; // AIGEN: greybox boss fight
+import finalBoss from "../../data/bosses/final_boss.js"; // AIGEN: greybox final boss
+import BossEncounter from "../../entities/BossEncounter.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
+import BossHPBar from "../../ui/hud/BossHPBar.js"; // AIGEN
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
-import { createGreyboxScene } from "../../scenes/GreyboxScene.js";
+import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
 import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
@@ -33,11 +37,13 @@ import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
+import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 
 export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
+export let bossHPBar = null; // AIGEN
 export let screenBanner = null;
 export let systemMenu = null;
 export let reinforceUI = null;
@@ -52,15 +58,26 @@ let _loopGeneration = 0;
 
 export const MEMORY_ECHO_DESTINATIONS = [
     { id: "greybox_echo", name: "Training Grounds (Greybox)", sceneName: "greybox", activated: false },
+    // AIGEN: the greybox boss platforms, open from the start on the dev server
+    { id: "greybox_geron", name: "Boss Test: Geron", sceneName: "greybox", activated: import.meta.env.DEV },
+    { id: "greybox_final_boss", name: "Boss Test: The King", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "rest_f05", name: "Forest Main Rest (F05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
     { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
     { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
+];
+
+// AIGEN: each boss with the echo on its platform (BOSS_PLATFORMS in GreyboxScene.js)
+const GREYBOX_BOSSES = [
+    { boss: geronBoss, echoId: "greybox_geron" },
+    { boss: finalBoss, echoId: "greybox_final_boss" },
 ];
 
 MemoryEcho.travelRegistry = MEMORY_ECHO_DESTINATIONS;
 MemoryEcho.onSceneTravel = (targetSceneName, targetEchoId) => {
     startMainLoop(targetSceneName, { targetEchoId });
 };
+
+if (import.meta.env.DEV) installDebugCommands(() => player); // AIGEN: dev server only
 
 function cleanupActiveLoop() {
     _loopGeneration += 1;
@@ -78,12 +95,14 @@ function cleanupActiveLoop() {
     enemyCoordinator = null;
     playerHUD?.destroy?.();
     enemyHPBar?.destroy?.();
+    bossHPBar?.destroy(); // AIGEN
     screenBanner?.destroy?.();
     systemMenu?.destroy?.();
     reinforceUI?.destroy?.();
     levelUpUI?.destroy?.(); // AIGEN
     playerHUD = null;
     enemyHPBar = null;
+    bossHPBar = null; // AIGEN
     screenBanner = null;
     systemMenu = null;
     reinforceUI = null;
@@ -91,6 +110,9 @@ function cleanupActiveLoop() {
 }
 
 export async function startMainLoop(sceneName = "greybox", options = {}) {
+    // AIGEN: before the snapshot, so boss drops still waiting for their popup travel with the player
+    for (const encounter of [...(activeScene?.bossEncounters ?? [])]) encounter.destroy();
+
     const prevSnapshot = player ? {
         inventory: player.inventory?.toJSON?.() ?? null,
         levels: { ...player.stats.levels }, // AIGEN: keep levels across fast travel
@@ -177,6 +199,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             screenBanner,
             { id: "greybox_echo", name: "Training Grounds (Greybox)", activated: Boolean(echoEntry("greybox_echo")?.activated) }
         );
+        // AIGEN: one echo per boss platform, outside the boss's trigger radius
+        for (const { boss, echoId } of GREYBOX_BOSSES) {
+            const { x, z } = BOSS_PLATFORMS[boss.id];
+            const entry = echoEntry(echoId);
+            await MemoryEcho.spawn(scene, Vector3(x, 0, z + 14), screenBanner, { id: echoId, name: entry.name, activated: Boolean(entry.activated) });
+        }
         // AIGEN: a Spirit for testing in the greybox
         spiritNpc = await SpiritNPC.spawn(scene, Vector3(-5, 0, 5.5), screenBanner, levelUpUI, { yaw: Math.PI * 0.75 });
     }
@@ -344,6 +372,20 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          */
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
+        /** AIGEN
+         * prompt 1: spawn Geron and the final boss in the greybox for testing; training_boss.js stays in the project, not spawned
+         * prompt 2: give each boss its own walled platform with a Memory Echo, so testing one never wakes or resets another
+         */
+        for (const { boss } of GREYBOX_BOSSES) {
+            const { x, z } = BOSS_PLATFORMS[boss.id];
+            // the walls keep the fight inside, so arenaRadius only has to be larger than the platform
+            await BossEncounter.spawn(scene, { ...boss, triggerRadius: 11, arenaRadius: 40 }, {
+                position: Vector3(x, 0.2, z - 6),
+                yaw: 0, // toward the echo
+                coordinator: enemyCoordinator,
+                screenBanner,
+            });
+        }
         // AIGEN: a scattered echo on the ground for testing; once picked up it doesn't come back
         spawnWorldPickup(scene, { id: "GREYBOX_ECHO_TEST", position: [8, 0.2, 10], drops: [{ itemId: "reminiscence_departed" }] });
     }
@@ -354,6 +396,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
+    bossHPBar = new BossHPBar(player); // AIGEN
 
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
@@ -412,9 +455,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const enemy of scene.enemies ?? []) {
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
-                enemy.die(null); // no attacker: no reward; returns at next rest or player death
+                // no attacker: no reward; returns at next rest or player death
+                enemy.die(enemy.config.isBoss ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
             }
         }
+        for (const wave of [...(scene.shockwaves ?? [])]) wave.update(dt, player); // AIGEN: rings from ground slams
+        // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
+        for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
+        const bossActive = Boolean(scene.bossEncounters?.some((encounter) => encounter.active));
         // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
         const playerPos = player.model.getPosition();
         const nearestOrb = scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
@@ -422,7 +470,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const fogGates = Object.values(scene.fogGates ?? {});
         for (const gate of fogGates) gate.refreshNearest(playerPos);
         const target = nearestOrb
-            ?? findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates], playerPos);
+            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates], playerPos)); // AIMOD: no Echoes, NPCs or gates during a boss fight
         for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player, echo === target);
@@ -464,6 +512,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                             enemy.resetToSpawn?.();
                         }
                     }
+                    for (const encounter of scene.bossEncounters ?? []) encounter.reset(); // AIGEN
                     cameraController.smoothedPivot = null;
                     cameraController.resetBehindTarget();
                     screenBanner.setFadeBlack(false);
@@ -479,6 +528,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const d of extraDummies) d.hurtAnimator?.update(dt); // AIGEN
         banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
+            enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);
         }
@@ -501,6 +551,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         cameraController.update(dt);
         playerHUD?.update(dt);
         enemyHPBar?.update(dt);
+        bossHPBar?.update(dt); // AIGEN
     };
     game.renderCallbacks.push(_activeRenderCallback);
 

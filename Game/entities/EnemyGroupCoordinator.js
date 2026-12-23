@@ -13,6 +13,7 @@ const AGGRO_STATES = new Set([
     AI_STATES.PIVOT, // AIGEN: turning around keeps its attack token
     AI_STATES.STRAFE,
     AI_STATES.ATTACK,
+    AI_STATES.GRABBING, // AIGEN: a grab keeps its attack token
     AI_STATES.RECOVER,
     AI_STATES.CIRCLE_WAIT,
 ]);
@@ -22,6 +23,7 @@ const INCAPACITATED_STATES = new Set([
     AI_STATES.STUNNED,
     AI_STATES.CRITICAL_VICTIM,
     AI_STATES.GET_UP, // AIGEN: rising enemies can't hold a token
+    AI_STATES.SCRIPTED, // AIGEN: nor can a boss during its intro or phase change
     AI_STATES.DEAD,
 ]);
 

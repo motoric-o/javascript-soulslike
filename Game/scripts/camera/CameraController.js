@@ -81,7 +81,8 @@ export default class CameraController {
             const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
             const lockAlpha = 1 - Math.exp(-7 * dt);
             this.yaw += diff * lockAlpha;
-            const desiredLockPitch = clamp(cfg.lockPitch ?? 0.34, cfg.minPitch, cfg.maxPitch);
+            // AIMOD: prompt: the camera drops and looks up while a locked-on boss leaps (0.12 rad per metre it is off the ground)
+            const desiredLockPitch = clamp((cfg.lockPitch ?? 0.34) - (this.lockTarget.lockLift ?? 0) * 0.12, cfg.minPitch, cfg.maxPitch);
             this.pitch += (desiredLockPitch - this.pitch) * lockAlpha;
         } else {
             if (this.resetTargetYaw !== null) {

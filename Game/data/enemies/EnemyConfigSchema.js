@@ -32,6 +32,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     memoriesReward: 150,
     drops: [],
     respawnDelay: 0,
+    deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves, for a boss with last words
 
     /** AIMOD
      * prompt: make enemies more aggressive with charge, hold-back, stamina and back-off tuning values
@@ -64,6 +65,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         staminaRegen: 32,
         staminaRegenDelay: 0.6,
         windedRecoverFraction: 0.7,
+        windedMax: Infinity, // AIGEN: longest time in seconds it stays out of breath
         pressChance: 0.75,
         groupPressPenalty: 0.18,
         passiveMin: 0.8,
@@ -108,6 +110,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
         aggressiveness: 1.0,
         comboChance: 0.72,
         canBeParried: true,
+        parryPostureDamage: null, // AIGEN: null: a parry stuns at once; a number: a parry only removes this much posture and staggers, and the stun comes at 0 posture
         canBeStaggered: true,
         canBeBackstabbed: true,
         canBeRiposted: true,
@@ -203,7 +206,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         weight: move.weight ?? 1.0,
         nextMoves: Array.isArray(move.nextMoves) ? [...move.nextMoves] : [],
         comboChance: move.comboChance ?? behavior.comboChance,
-        parryable: move.parryable ?? true,
+        parryable: move.grab ? false : (move.parryable ?? true), // AIMOD: a grab can only be rolled
         hitbox: move.hitbox ? { ...move.hitbox } : null,
         damage: move.damage ?? 24,
         poiseDamage: move.poiseDamage ?? 20,
@@ -212,8 +215,13 @@ export function createEnemyConfig(data = {}, moveset = null) {
         lungeStart: move.lungeStart ?? 0.25,
         lungeDuration: move.lungeDuration ?? 0.28,
         lungeSpeed: move.lungeSpeed ?? 6.0,
-        activeStart: move.activeStart ?? 0.34,
-        activeEnd: move.activeEnd ?? 0.60,
+        // AIMOD: a move with hitWindows is active from its first window to its last, so the telegraph and recovery need no change
+        activeStart: move.hitWindows?.length ? move.hitWindows[0].start : (move.activeStart ?? 0.34),
+        activeEnd: move.hitWindows?.length ? move.hitWindows[move.hitWindows.length - 1].end : (move.activeEnd ?? 0.60),
+        /** AIGEN
+         * prompt: let one move hit several times (Geron's flurry): [{ start, end, damage }] in clip time, in order, where damage is a multiplier; null keeps the single activeStart..activeEnd window
+         */
+        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1 })) : null,
         windup: move.windup ? { ...move.windup } : null, // AIGEN: slowed start of the clip
         telegraph: move.telegraph ?? false, // AIGEN: the weapon glows red until the active frames
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
@@ -236,11 +244,63 @@ export function createEnemyConfig(data = {}, moveset = null) {
         // AIGEN: prompt: a move can play its swing faster than its wind-up (swing {at, speed}) and its wind-up a little faster (windupSpeed)
         swing: move.swing ? { at: move.swing.at, speed: move.swing.speed } : null,
         windupSpeed: move.windupSpeed ?? 1,
+        /** AIGEN
+         * prompt: lift the whole body off the ground during a leap, so the locked-on camera looks up: rises from `from` to `peak`, stays up until `fall`, is back down at `land` (clip time); height in metres; aim: true tilts the body down at the player while it is up there
+         */
+        leap: move.leap ? { ...move.leap } : null,
+        farChance: move.farChance ?? 0, // AIGEN: chance per second to open with this move while chasing a player who is within its range
         closeOnly: move.closeOnly ?? false, // AIGEN: prompt: only picked, by chance, when the player stands within maxRange
         closeChance: move.closeChance ?? null,
         freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
         hitboxDelay: move.hitboxDelay ?? null, // fraction of the active window before the hitbox starts, instead of ai.hitboxDelay
         aimOffset: move.aimOffset ?? null, // metres toward its left, instead of ai.aimOffset
+        /** AIGEN
+         * prompt 1: aim Geron's slam accurately although it cuts across his body: { distance, slope } shifts the aim point toward its left by slope metres for every metre the player is closer than distance, and to its right when further
+         * prompt 2: chain Geron's low sweep into the return sweep: clipStart begins the move that many seconds into its clip
+         */
+        aimSkew: move.aimSkew ? { ...move.aimSkew } : null,
+        clipStart: move.clipStart ?? 0,
+        /** AIGEN
+         * prompt: a slam can send out a ring (shockwave { time, radius, speed, forward, damage, poiseDamage }, time in the move's own seconds), and a strong move can have a cooldown in seconds before it opens an attack again
+         */
+        shockwave: move.shockwave ? {
+            time: move.shockwave.time ?? move.activeEnd ?? 0.60,
+            radius: move.shockwave.radius ?? 6,
+            speed: move.shockwave.speed ?? 12,
+            forward: move.shockwave.forward ?? 1,
+            damage: move.shockwave.damage ?? 25,
+            poiseDamage: move.shockwave.poiseDamage ?? 30,
+            // AIGEN: prompt: the First Remnant's burst sends out black rings, two of them when it is nearly beaten
+            color: move.shockwave.color ?? null, // AIMOD: smoke color; null for warm dust
+            glow: move.shockwave.glow ?? null, // AIGEN: color of the light and sparks in the smoke
+            count: move.shockwave.count ?? 1,
+            interval: move.shockwave.interval ?? 0.6, // seconds between two rings
+        } : null,
+        cooldown: move.cooldown ?? 0,
+        /** AIGEN
+         * prompt: let an enemy roll and backstep like the player, to close in or to answer the player's attacks
+         * - harmless: the move never opens its hitbox; iFrames { from, to } (clip time): nothing can hit the enemy
+         * - faceAngle [min, max]: degrees away from the player, to a random side, that the body turns to and moves along; it turns back after its step
+         * - reactsTo "heavy" | "attack" (any) with reactChance: rolled once when the player starts such a swing within minRange..maxRange. Give the move isOpener: false
+         * - reactsAfter: also react this many seconds into the enemy's own opening after an attack; null: never then, so its openings stay safe
+         * - nextDelay: seconds until the next attack, instead of ai.attackCooldown
+         */
+        harmless: move.harmless ?? false,
+        iFrames: move.iFrames ? { ...move.iFrames } : null,
+        faceAngle: move.faceAngle ? [...move.faceAngle] : null,
+        reactsTo: move.reactsTo ?? null,
+        reactChance: move.reactChance ?? 0.4,
+        reactsAfter: move.reactsAfter ?? null,
+        nextDelay: move.nextDelay ?? null,
+        /** AIGEN
+         * prompt: a move can grab the player: the move's own clip is the reach and its hitbox the grabbing hand; on a catch both play a paired clip and the hits land at set times (seconds into hitClip)
+         */
+        grab: move.grab ? {
+            hitClip: move.grab.hitClip ?? null,
+            victimClip: move.grab.victimClip ?? null,
+            distance: move.grab.distance ?? 1.35, // metres between the two while they play
+            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s
+        } : null,
     }));
 
     return {
@@ -270,7 +330,12 @@ export function scaleEnemyConfig(config, { health = 1, damage = 1, memories = 1 
     return {
         ...normalized,
         stats: { ...normalized.stats, maxHealth: Math.round(normalized.stats.maxHealth * health) },
-        attacks: normalized.attacks.map((move) => ({ ...move, damage: Math.round(move.damage * damage) })),
+        attacks: normalized.attacks.map((move) => ({
+            ...move,
+            damage: Math.round(move.damage * damage),
+            shockwave: move.shockwave ? { ...move.shockwave, damage: Math.round(move.shockwave.damage * damage) } : null, // AIGEN
+            grab: move.grab ? { ...move.grab, hits: move.grab.hits.map((hit) => ({ ...hit, damage: Math.round(hit.damage * damage) })) } : null, // AIGEN
+        })),
         memoriesReward: Math.round(normalized.memoriesReward * memories),
     };
 }

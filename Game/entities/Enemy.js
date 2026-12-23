@@ -23,11 +23,14 @@ import { getItemTemplate } from "../items/ItemFactory.js"; // AIGEN: to find dir
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material for the dissolve
 import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
+import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18, dissolve: 1.4, dustLinger: 1.6 });
+
+const PARRIED_STAGGER = 0.9; // AIGEN: seconds a boss is staggered by a parry that leaves it some posture
 
 export default class Enemy extends Character {
     /** AIMOD
@@ -37,6 +40,8 @@ export default class Enemy extends Character {
         const normalized = createEnemyConfig(config);
         super(normalized.name, normalized.stats, model, cc);
         this.config = normalized;
+        this.baseConfig = normalized; // AIGEN: never changes; config is replaced when a health phase starts
+        this.phaseIndex = 0;
         this.behavior = normalized.behavior;
         this.spawnPos = spawnPos.clone();
         this.spawnYaw = options.yaw ?? 0; // AIGEN: facing at the post (0 faces +z)
@@ -52,11 +57,19 @@ export default class Enemy extends Character {
         this._death = null; // AIGEN: active death animation state
         this._fadeMaterials = null; // AIGEN: cloned materials used for the death fade
         this._lootOrb = null; // AIGEN: unclaimed drop orb, removed when this enemy respawns
+        /** AIGEN
+         * prompt: a boss waits at its post until its encounter starts, can be hidden until it is needed, and never comes back once beaten
+         */
+        this.present = true; // false: hidden, untouchable and not updated
+        this.dormant = false; // true: stands at its post and ignores the player
+        this.defeated = false; // true: resetToSpawn() no longer revives it
+        this.encounter = null; // the BossEncounter it belongs to
 
         this.hurtboxRig = new HurtboxRig(this, this.model, normalized.hurtboxes ?? undefined);
         HurtboxRegistry.register(this.hurtboxRig);
         this.hurtAnimator = new ProceduralHurtAnimator(this.model);
         this.ai = new EnemyAI(this, normalized);
+        if (normalized.phases?.length) this.setPhase(0); // AIGEN
 
         this._attachWeapon();
         this._attachShield();
@@ -189,7 +202,7 @@ export default class Enemy extends Character {
      * prompt: remember the weapon's meshes and clone their materials (instances of a loaded model share them), so only this enemy's weapon glows
      */
     _prepareWeaponGlow(weaponRoot) {
-        if (!this.config.attacks?.some((move) => move.telegraph)) return;
+        if (!this.baseConfig.attacks?.some((move) => move.telegraph)) return; // AIMOD: the full move list, because a boss's first phase may have no telegraphed move
         this._weaponMeshes = [];
         weaponRoot.traverse((child) => {
             if (!child.isMesh || !child.material) return;
@@ -267,6 +280,7 @@ export default class Enemy extends Character {
      */
     takeDamage(amount, attacker, hitInfo = {}) {
         if (this.state === STATES.DEAD || this.isDead) return 0;
+        if (this.dormant) this.encounter?.start({ skipIntro: true }); // AIGEN: hitting a waiting boss starts its fight at once
 
         // AIGEN: a raised shield blocks hits from the front; hits from behind, criticals and hits with the guard down go through
         if (this.ai.guardUp && this._isInGuardArc(attacker)) return this._blockHit(attacker, hitInfo);
@@ -274,7 +288,7 @@ export default class Enemy extends Character {
         const counterMult = this.state === STATES.STUNNED
             ? (this.behavior.counterDamageMultiplier ?? 1.35)
             : 1.0;
-        const finalDmg = Math.round(amount * counterMult);
+        const finalDmg = Math.min(Math.round(amount * counterMult), this.health - this.healthFloor); // AIMOD: never below the line where a boss changes form
         this.health = Math.max(0, this.health - finalDmg);
         this.lastDamagedTime = performance.now() * 0.001;
         this.recentDamage += finalDmg;
@@ -296,7 +310,7 @@ export default class Enemy extends Character {
         }
 
         // AIGEN: damage in the last second of a get-up lands, but poise and posture are skipped so a stagger can't snap the enemy upright
-        if (this.ai.aiState === "get_up") return finalDmg;
+        if (this.ai.aiState === "get_up" || this.ai.aiState === "scripted" || this.ai.aiState === "grabbing") return finalDmg; // AIMOD: nor can one interrupt a scripted clip that can be hit
 
         const poiseOutcome = this.applyPoiseAndPostureDamage(hitInfo.poiseDamage ?? 0);
         const allowStagger = this.behavior.canBeStaggered !== false;
@@ -344,10 +358,19 @@ export default class Enemy extends Character {
         bloodSpurt(scene, point, dir, { color: this.config.bloodColor ?? 0x7a0707, scale });
     }
 
+    /** AIMOD
+     * prompt: a parry only takes a chunk of a boss's posture and staggers it briefly; the riposte opens when posture runs out. Enemies without parryPostureDamage are stunned at once, as before
+     */
     onParried() {
         if (this.state === STATES.DEAD || this.isDead) return;
         if (this.behavior.canBeParried === false) return;
-        this.posture = 0;
+        const postureDamage = this.behavior.parryPostureDamage;
+        this.posture = postureDamage == null ? 0 : Math.max(0, this.posture - postureDamage);
+        if (this.posture > 0) {
+            this.postureRegenDelay = this.stats.postureRegenDelay ?? 3.5;
+            this.ai.triggerStagger(PARRIED_STAGGER);
+            return;
+        }
         this.ai.triggerStunned(this.behavior.parriedStunDuration ?? 2.4);
     }
 
@@ -368,6 +391,7 @@ export default class Enemy extends Character {
         if (hitInfo.keepAlive && this.health - finalDmg < 1) {
             finalDmg = Math.max(0, this.health - 1);
         }
+        finalDmg = Math.min(finalDmg, this.health - this.healthFloor); // AIGEN
 
         this.health = Math.max(0, this.health - finalDmg);
         this.lastDamagedTime = performance.now() * 0.001;
@@ -403,6 +427,45 @@ export default class Enemy extends Character {
         this.model?.collider?.setEnabled?.(enabled);
     }
 
+    /** AIGEN
+     * prompt: switch a boss to one of its health phases: a new config made from the original plus the phase's overrides and allowed moves (configs are shared, so the original is never edited)
+     */
+    setPhase(index) {
+        const base = this.baseConfig;
+        const phase = base.phases?.[index];
+        if (!phase) return;
+        this.phaseIndex = index;
+        this.config = {
+            ...base,
+            ai: { ...base.ai, ...(phase.ai ?? {}) },
+            behavior: { ...base.behavior, ...(phase.behavior ?? {}) },
+            animations: { ...base.animations, ...(phase.animations ?? {}) },
+            attacks: phase.moves ? base.attacks.filter((move) => phase.moves.includes(move.id)) : base.attacks,
+        };
+        this.stats.maxStamina = base.stats.maxStamina * (phase.stamina ?? 1); // AIGEN: a phase can give more stamina
+        this.behavior = this.config.behavior;
+        this.ai.applyConfig(this.config, phase.damage ?? 1);
+    }
+
+    /** AIGEN
+     * prompt: hide or show an enemy completely (model, hurtboxes and collider), for boss forms that wait for their turn
+     */
+    setPresent(on) {
+        this.present = on;
+        if (this.model?.root) this.model.root.visible = on;
+        this.hurtboxRig.enabled = on;
+        this._setColliderEnabled(on);
+    }
+
+    /** AIGEN
+     * prompt: a boss form that changes at a share of its health can't be hurt below that line, by any hit; 0 for everything else
+     */
+    get healthFloor() {
+        const share = this.config.changeAt;
+        if (!share || !this.encounter?.hasNextForm(this)) return 0;
+        return Math.min(this.health, Math.ceil(share * this.stats.maxHealth));
+    }
+
     // AIMOD: return early if already dead so rewards can't be granted twice; disable collider on death
     die(attacker) {
         if (this.isDead) return;
@@ -411,6 +474,7 @@ export default class Enemy extends Character {
         this.hurtboxRig.enabled = false;
         this._setColliderEnabled(false);
         this.ai._cancelAttack();
+        this.ai.dropGrab(); // AIGEN: a dying enemy lets go of the player
         this._beginDeath(attacker); // AIMOD: animate the death instead of hiding the model at once
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
@@ -419,7 +483,8 @@ export default class Enemy extends Character {
                 attacker.addMemories(this.config.memoriesReward ?? 150);
             }
             // AIMOD: drops are left as a pick-up orb (LootOrb) instead of going straight into the inventory
-            if (Array.isArray(this.config.drops) && attacker.inventory && this.model) {
+            // AIMOD: a boss's drops are granted by its BossEncounter
+            if (!this.config.isBoss && Array.isArray(this.config.drops) && attacker.inventory && this.model) {
                 const rolled = this.config.drops
                     .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
                     .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
@@ -462,8 +527,9 @@ export default class Enemy extends Character {
             if (facing < 0) direction = 1;
         }
         model.root.rotation.order = "YXZ";
-        const fadeStart = useClip ? DEATH.clipFadeStart : DEATH.fadeStart;
-        const end = useClip ? DEATH.clipEnd : DEATH.end;
+        const linger = this.config.deathLinger ?? 0; // AIGEN
+        const fadeStart = (useClip ? DEATH.clipFadeStart : DEATH.fadeStart) + linger; // AIMOD
+        const end = (useClip ? DEATH.clipEnd : DEATH.end) + linger; // AIMOD
         this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false };
 
         // AIMOD: white dissolve with dust blowing away from the killer (the enemy's back without one)
@@ -527,8 +593,10 @@ export default class Enemy extends Character {
     }
 
     resetToSpawn() {
+        if (!this.present || this.defeated) return; // AIGEN: hidden boss forms and beaten bosses stay as they are
         this.isDead = false;
         this.state = STATES.IDLE;
+        if (this.baseConfig.phases?.length) this.setPhase(0); // AIGEN: every attempt starts in the first phase
         this.health = this.stats.maxHealth;
         this.stamina = this.stats.maxStamina;
         this.staminaExhausted = false;
@@ -556,6 +624,12 @@ export default class Enemy extends Character {
     }
 
     update(dt, player) {
+        // AIGEN: repeated each tick because the collider doesn't exist yet when a hidden form is spawned
+        if (!this.present) {
+            this._setColliderEnabled(false);
+            return;
+        }
+
         if (this.recentDamageTimer > 0) {
             this.recentDamageTimer -= dt;
             if (this.recentDamageTimer <= 0) {
@@ -650,6 +724,7 @@ export default class Enemy extends Character {
 
         const enemy = new Enemy(config, model, cc, spawnPos, options);
         model.lockHeightOffset = height * 0.62;
+        model.lockRange = config.lockRange; // AIGEN: bosses can be locked from further away; undefined keeps the normal range
         model.getBone = model.getBone.bind(model);
 
         if (!Array.isArray(scene.enemies)) scene.enemies = [];
@@ -659,11 +734,12 @@ export default class Enemy extends Character {
         model.takeDamage = (amt, atk, info) => enemy.takeDamage(amt, atk, info);
         model.ownerEnemy = enemy;
         Object.defineProperty(model, "isDead", {
-            get: () => enemy.isDead,
+            get: () => enemy.isDead || !enemy.present, // AIMOD: lock-on ignores hidden enemies
             configurable: true,
         });
         scene.lockableTargets.push(model);
         ensureCombatMaterial(enemy); // AIGEN: compile the dissolve shader while loading, not on the first death
+        if (enemy.config.attacks?.some((move) => move.shockwave)) Shockwave.prewarm(scene); // AIGEN: the same for the wave's cloud
 
         return enemy;
     }

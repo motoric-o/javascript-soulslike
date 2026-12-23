@@ -14,11 +14,12 @@ import ModelObject from "../../../Engine/GameObjects/3D/ModelObject.js";
 import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
 import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.js";
 import { registerShieldClips } from "../../combat/shieldClips.js"; // AIMOD: shared masked shield clips
+import { registerGetUpClips } from "../../combat/getUpClips.js"; // AIGEN: stand-in get-up clips, for rising after a grab
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
-import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "../groundChecks.js"; // AIGEN: shared slope limits
+import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, slideCharacter } from "../groundChecks.js"; // AIMOD: shared slope limits, and sliding out of a grab
 import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
@@ -33,6 +34,8 @@ const _turn = new THREE.Quaternion();
 const _aim = new THREE.Quaternion();
 const _handQuat = new THREE.Quaternion();
 
+const GET_UP_START = 0.7; // AIGEN: seconds skipped at the start of GetUp_Back, so the player lies still only briefly
+
 // USER
 export const PLAYER_STATES = Object.freeze({
     ...STATES,
@@ -40,6 +43,7 @@ export const PLAYER_STATES = Object.freeze({
     BONFIRE_REST: "bonfire_rest",
     CRITICAL: "critical",
     FOG_TRAVERSE: "fog_traverse", // AIGEN: pushing through a fog gate
+    GRABBED: "grabbed", // AIGEN: held by an enemy's grab; GET_UP from STATES follows it
 });
 
 export default class Player extends Character {
@@ -59,6 +63,7 @@ export default class Player extends Character {
         this.consumedEchoes = [];
         this.memories = 250;
         this.isTwoHanding = false;
+        this.grab = null; // AIGEN: { time, duration, attacker } while grabbed or getting up
         this.inventory = new Inventory(this);
         this.inventory.addItem("iron_shortsword", 1);
         this.inventory.addItem("knight_greatsword", 1);
@@ -233,7 +238,7 @@ export default class Player extends Character {
         const shield = shieldItem?._attachedObject;
         if (shield) {
             // on the back it stays visible; in the hand it hides while the hand holds the flask or an item
-            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL);
+            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL && this.state !== PLAYER_STATES.GRABBED); // AIMOD: + GRABBED, both hands are on the enemy's wrist
         }
         const weaponItem = this.inventory?.getEquipped?.("rightHand");
         weaponItem?.setStowed?.(this, handsFree);
@@ -350,6 +355,7 @@ export default class Player extends Character {
             });
         }
 
+        registerGetUpClips(m); // AIGEN
         registerShieldClips(m); // AIMOD: the masked shield-arm clips are shared with shield-carrying enemies
 
         // If a baked WeaponBlock clip exists, mask it to UPPER_BODY so lower-body locomotion stays animated
@@ -906,8 +912,10 @@ export default class Player extends Character {
     /** AIGEN
      * prompt 1: single shared death routine so both takeDamage death paths and kill() behave identically
      * prompt 2: play baked Death clip once on player death
+     * prompt 3: a player killed by a grab stays in the lying pose instead of jumping into the Death clip
      */
-    _enterDeath(attacker = null) {
+    _enterDeath(attacker = null, { keepPose = false } = {}) {
+        this.grab = null;
         if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
         this.controls?.endFogTraverse?.(); // AIGEN: and a fog traverse stops
         this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
@@ -916,7 +924,7 @@ export default class Player extends Character {
         this.controls?.combat?.cancelAttack();
         if (this.hurtboxRig) this.hurtboxRig.enabled = false;
         this.model?.stopAllOverlays(0.08);
-        if (this.model?.hasAnimation("Death")) {
+        if (!keepPose && this.model?.hasAnimation("Death")) {
             this.model.playOnce("Death", 0.1);
         }
 
@@ -950,6 +958,108 @@ export default class Player extends Character {
         this.controls?.endFogTraverse?.(); // AIGEN: a scripted death ends a fog traverse
         this.health = 0;
         this._enterDeath();
+    }
+
+    /** AIGEN
+     * prompt: an enemy's grab locks the player in a victim clip, hurts them at set times, leaves them on the ground and lets them get up; nothing else can hurt them until they stand
+     * GRABBED lasts as long as the victim clip, then GET_UP, then IDLE. PlayerControls.update() ticks both with updateGrab().
+     */
+    canBeGrabbed() {
+        return !this.invulnerable && ![STATES.DEAD, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.state);
+    }
+
+    beginGrabbed({ clip = null, duration = null, yaw = null, attacker = null } = {}) {
+        if (!this.canBeGrabbed() || !this.model) return false;
+        const m = this.model;
+        this.controls?.beginGrabbed(yaw);
+        this.setActState(ACT_STATES.IDLE);
+        this.setState(PLAYER_STATES.GRABBED);
+        this.invulnerable = true;
+        m.stopAllOverlays(0.08);
+
+        const name = clip && m.hasAnimation(clip) ? clip : "CriticalVictim";
+        const hasClip = m.hasAnimation(name);
+        if (hasClip) {
+            m.playOnce(name, 0.08);
+            m.currentAction.timeScale = 1; // playOnce() keeps the last timeScale
+        }
+        const length = hasClip ? m.actions.get(name)?.getClip?.()?.duration : null;
+        this.grab = { time: 0, duration: duration ?? length ?? 2, attacker };
+        this.syncHandProps();
+        return true;
+    }
+
+    /** Only the enemy holding the player can hurt them. HP may reach 0 here, but death waits for the end of the clip. */
+    takeGrabHit(amount, attacker, hitInfo = {}) {
+        if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return 0;
+        this.health = Math.max(0, this.health - amount);
+        this.hurtAnimator?.triggerHit({
+            region: hitInfo.region ?? "upperTorso",
+            hitDirection: hitInfo.hitDirection ?? null,
+            severity: hitInfo.severity ?? 1.0,
+        });
+        return amount;
+    }
+
+    updateGrab(dt) {
+        const grab = this.grab;
+        if (!grab) {
+            this._endGetUp(); // never stay locked without a timer
+            return;
+        }
+        grab.time += dt;
+        if (grab.fling) this._updateFling(grab, dt); // AIGEN
+        if (grab.time < grab.duration) return;
+        if (this.state === PLAYER_STATES.GRABBED) this.endGrab(grab.attacker);
+        else this._endGetUp();
+    }
+
+    /** AIGEN
+     * prompt: the last hit of a grab can throw the player quite a distance away from the enemy
+     * Fast at first and slowing down; a wall or an edge stops it. The victim clip keeps playing.
+     */
+    throwFromGrab(attacker, yaw, { distance = 6, time = 0.6, lift = 4 } = {}) {
+        if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return;
+        this.grab.fling = { x: Math.sin(yaw), z: Math.cos(yaw), distance, time, elapsed: 0, body: attacker.model };
+        this.grab.duration = Math.max(this.grab.duration, this.grab.time + time); // never stands up while still flying
+        if (this.controls) this.controls.verticalVelocity = lift;
+    }
+
+    _updateFling(grab, dt) {
+        const fling = grab.fling;
+        const covered = (t) => fling.distance * (1 - (1 - t) ** 2);
+        const from = covered(fling.elapsed / fling.time);
+        fling.elapsed = Math.min(fling.time, fling.elapsed + dt);
+        const step = covered(fling.elapsed / fling.time) - from;
+        slideCharacter(this, fling.x * step, fling.z * step, fling.body);
+        if (fling.elapsed >= fling.time) grab.fling = null;
+    }
+
+    /** The clip is over, or the enemy died or was reset: die if the grab took the last HP, else get up. */
+    endGrab(attacker = null) {
+        if (this.state !== PLAYER_STATES.GRABBED || (attacker && this.grab?.attacker !== attacker)) return;
+        if (this.health <= 0) {
+            this._enterDeath(this.grab?.attacker ?? null, { keepPose: true });
+            return;
+        }
+        const m = this.model;
+        this.setState(STATES.GET_UP);
+        const hasClip = m.hasAnimation("GetUp_Back");
+        if (hasClip) {
+            m.playOnce("GetUp_Back", 0.12);
+            m.currentAction.timeScale = 1;
+            m.currentAction.time = GET_UP_START;
+        }
+        const length = hasClip ? m.actions.get("GetUp_Back").getClip().duration - GET_UP_START : 0;
+        this.grab = { time: 0, duration: length, attacker: null };
+        this.syncHandProps();
+    }
+
+    _endGetUp() {
+        this.grab = null;
+        this.invulnerable = false;
+        this.controls?.endGetUp();
+        this.setState(STATES.IDLE);
     }
 
     /** AIGEN
@@ -1144,6 +1254,7 @@ export default class Player extends Character {
         this.staminaRegenDelay = 0;
         this.poise = this.stats.maxPoise ?? 30;
         this.invulnerable = false;
+        this.grab = null; // AIGEN
         this.state = STATES.IDLE;
         this.actState = ACT_STATES.IDLE;
         if (this.controls) {

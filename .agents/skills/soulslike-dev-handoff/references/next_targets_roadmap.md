@@ -32,17 +32,17 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 
 ---
 
-## Milestone 4 — Boss Encounters & Boss UI
-- **Status:** not started. The branch `origin/new-characters-2` (unmerged, 2026-12-18) adds `Geron.glb`, `Guard.glb` and `Bandit.glb`. Geron and Guard only have an `Idle` clip and need a re-export with the Bandit's clip list. There is no King model yet. Geron's sword (`Items/GeronWeapon/Sword825.glb`) isn't fitted to a hand.
-- **When Geron is planned:** gate the C05 Memory Echo behind his defeat, then plan Memory Fractions.
+## Milestone 4 — Boss Encounters & Boss UI (framework and both fights COMPLETE, placement open)
+- **Done:** the boss framework (`BOSS_FRAMEWORK_PLAN.md`): encounters, boss HP bar, health phases, shockwaves, grabs, several forms and fog gate hooks. Geron is a full fight in the greybox. See [architecture_and_gotchas.md](./architecture_and_gotchas.md) Section 11.
+- **Open for Geron:** tune his damage, place him at `BOSS_GERON` with his fog gate, and gate the C05 Memory Echo behind his defeat.
+- **Done:** the final boss (`FINAL_BOSS_PLAN.md`), one fight with two forms, playable in the greybox.
+- **Open for the final boss:** place him at `BOSS_KING` with his fog gate and check that the arena is big enough (leaps cover up to 9 m). The change between the forms needs its cutscene and effects; listen to `boss:intermission` and `boss:formChanged`. `KingIntro`, `KingTransform` and `BossDefeat` replace stand-ins by changing one name each. His body stays about 7.5 s (`deathLinger`), which the last dialogue may need longer.
 - **Map Markers:**
   - **Mid-Boss (A2):** `BOSS_GERON`, `FOG_GATE_C05`, `SENSOR_C05_GERON`.
   - **Final Boss (A3):** `BOSS_KING`, `FOG_GATE_G4`, `SENSOR_L10_01`, `INTERACT_T03_FINAL_CHOICE`.
-- **Scope:**
-  - Author boss configs (`isBoss: true`, `soulsReward: 1`, higher `knockbackResistance`, unparryable heavy moves with `parryable: false`, optional phase-2 transition).
-  - Create bottom-screen **Boss HP Bar** UI (name + wide crimson bar + damage trail) triggered by boss sensor/aggro.
-  - Implement **Fog Gates** (traversable one-way collider + mist shader/particles, locks arena during boss fight, dissolves on victory).
-  - Give `reminiscence_geron` through the boss's `drops` (`directDrop`) + victory banner on boss defeat, and wire `INTERACT_T03_FINAL_CHOICE` for ending sequence.
+- **Scope still open:**
+  - Place both bosses and their fog gates in the world.
+  - Dialogue, and `INTERACT_T03_FINAL_CHOICE` for the ending.
 
 ---
 

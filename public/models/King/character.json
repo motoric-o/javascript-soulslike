@@ -2,9 +2,26 @@
   "name": "King",
   "base": "King.fbx",
   "clips": {
-    "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" }
+    "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" },
+    "Walk": { "file": "../../animations/BasicMovements.fbx", "action": "Walk" },
+    "Jog": { "file": "../../animations/BasicMovements.fbx", "action": "Jog" },
+    "Stagger": { "file": "../../animations/Actions.fbx", "action": "Stagger" },
+    "GuardBreak": { "file": "../../animations/Actions.fbx", "action": "GuardBreak" },
+    "Death": { "file": "../../animations/Actions.fbx", "action": "Death" },
+    "CriticalVictim": { "file": "../../animations/Actions.fbx", "action": "CriticalVictim" },
+    "GetUp_Back": { "file": "../../animations/Actions.fbx", "action": "GetUp_Back" },
+    "FirstRemnantIdle": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantIdle" },
+    "FirstRemnantWalk": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantWalk" },
+    "FirstRemnantCombo2Seq1": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo2Seq1" },
+    "FirstRemnantCombo2Seq2": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo2Seq2" },
+    "FirstRemnantCombo3Seq1": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo3Seq1" },
+    "FirstRemnantCombo3Seq2": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo3Seq2" },
+    "FirstRemnantCombo4Seq1": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo4Seq1" },
+    "FirstRemnantTurnSweep": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantTurnSweep" },
+    "GeronGrab": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrab" },
+    "GeronGrabHit": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrabHit" }
   },
-  "height": 2.0,
+  "height": 1.8,
   "idle": null,
   "alpha": "opaque"
 }
