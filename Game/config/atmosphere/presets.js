@@ -326,7 +326,7 @@ export const WORLD_BRAZIER_FLAMES = Object.freeze([
 export const WORLD_ACCENT_LIGHTS = Object.freeze([
     { marker: "WATER_C05_FOUNTAIN", offset: [0, 1.6, 0], color: 0x7dd3fc, intensity: 6.0, distance: 16, decay: 1.7 },
     { marker: "BOSS_GERON", offset: [0, 5.5, 0], color: 0xffb36b, intensity: 10.0, distance: 30, decay: 1.5 },
-    { marker: "INTERACT_T03_FINAL_CHOICE", offset: [0, 2.2, 0], color: 0xffe4b5, intensity: 11.0, distance: 20, decay: 1.6 },
+    { marker: "INTERACT_T03_FINAL_CHOICE", offset: [0, 5.5, 0], color: 0xffe4b5, intensity: 11.0, distance: 20, decay: 1.6 }, // AIMOD: raised from 2.2, because the King now waits below it and it would sit inside his body
     { marker: "REST_MEMORY_ECHO_L05", offset: [0, 3.8, 0], color: 0x9ec5fe, intensity: 12.0, distance: 26, decay: 1.5 },
     // Existing baked chandeliers in L09 Archive & T02 Boss King Throne Room
     { position: [228.82, -47.5, -61.34], color: 0xffab5e, intensity: 16.0, distance: 28, decay: 1.45 },
