@@ -39,6 +39,7 @@ import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories
 import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
 import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
+import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories floating around the final arena
 
 export let player = null;
 export let playerHUD = null;
@@ -390,6 +391,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         spawnWorldPickup(scene, { id: "GREYBOX_ECHO_TEST", position: [8, 0.2, 10], drops: [{ itemId: "reminiscence_departed" }] });
     }
 
+    /** AIGEN
+     * prompt: float the remaining Memories around the final arena, and around the greybox platform to test the King's change
+     */
+    const { x: kingX, z: kingZ } = BOSS_PLATFORMS.final_boss;
+    const arenaMemories = new ArenaMemories(scene, sceneName === "world"
+        ? markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49)) // the middle of the pool
+        : Vector3(kingX, 0, kingZ - 6));
+
     // AIGEN: bring back unrecovered memories and track where the player last stood safely
     placeLostMemories(scene, screenBanner);
     const safeSpots = new SafeSpotTracker();
@@ -462,6 +471,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const wave of [...(scene.shockwaves ?? [])]) wave.update(dt, player); // AIGEN: rings from ground slams
         // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
         for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
+        arenaMemories.update(dt, player.model.getPosition()); // AIGEN: after the fights, whose state it follows
         const bossActive = Boolean(scene.bossEncounters?.some((encounter) => encounter.active));
         // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
         const playerPos = player.model.getPosition();

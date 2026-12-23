@@ -41,6 +41,7 @@ Use this skill to resume development quickly without re-discovering completed sy
     - *Stowed gear:* items have a `stowConfig`; `Item.setStowed()` puts the shield on the back (pray, fog, two-handing) and the weapon at the hip or on the back (pray, fog). `Player.syncHandProps()` decides.
     - *Reminiscence Echoes:* five items (`data/items/echoes/`), four scattered (-5% max HP) and Geron's (-20%, `directDrop` straight into the inventory). Consume = +2,000 memories, Release = counter +1 and lower max HP (`Player.releaseEcho`, floor 40%). The HUD shows a rhombus counter and a light-slit limiter over the lost HP. Place scattered ones with `spawnWorldPickup()` (`scripts/core/WorldPickups.js`).
     - *VFX:* blood spurts toward the attacker instead of hit flashes; deaths (enemies and player) dissolve with a white edge and blown dust (`vfx/DeathDissolve.js`).
+    - *Arena Memories:* `vfx/ArenaMemories.js` floats the remaining Memories around the final arena. They stream into the King during his change, stay gone, and return on a reset. It reads the `final_boss` encounter by itself, and its length follows `intermission.duration`.
     - *Lights:* the Lower Kingdom light pool picks by distance only and fades a light out before its slot is reused, so turning the camera changes nothing.
     - *Fog gates:* `entities/FogGate.js`, opaque, solid, one-way (`entrySide`), lockable (`setLocked`). Interact pushes through with `PushThrough` and i-frames (`FOG_TRAVERSE` state, timing in `config.json` `fogGate`).
 
