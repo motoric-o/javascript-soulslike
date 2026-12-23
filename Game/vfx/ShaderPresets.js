@@ -283,3 +283,198 @@ export function fogGateWall(scene, position, { width = 5, height = 4, yaw = 0, m
         },
     };
 }
+
+/** #AI GEN - Prompt: Build a subdivided octagonal water surface geometry in the XZ plane matching the C05 stone basin orientation (vertices at 0, 45, 90... deg) */
+function buildOctagonalWaterGeometry(circumradius = 2.34, radialRings = 14, segsPerSide = 4) {
+    const sides = 8;
+    const ringVerts = sides * segsPerSide;
+    const positions = [0, 0, 0];
+    const normals = [0, 1, 0];
+    const uvs = [0.5, 0.5];
+
+    const corners = [];
+    for (let s = 0; s < sides; s++) {
+        const a = (s * Math.PI * 2) / sides;
+        corners.push([Math.cos(a) * circumradius, Math.sin(a) * circumradius]);
+    }
+
+    for (let r = 1; r <= radialRings; r++) {
+        const tRing = r / radialRings;
+        for (let s = 0; s < sides; s++) {
+            const c0 = corners[s];
+            const c1 = corners[(s + 1) % sides];
+            for (let k = 0; k < segsPerSide; k++) {
+                const tEdge = k / segsPerSide;
+                const x = (c0[0] + (c1[0] - c0[0]) * tEdge) * tRing;
+                const z = (c0[1] + (c1[1] - c0[1]) * tEdge) * tRing;
+                positions.push(x, 0, z);
+                normals.push(0, 1, 0);
+                uvs.push(0.5 + x / (circumradius * 2), 0.5 + z / (circumradius * 2));
+            }
+        }
+    }
+
+    const indices = [];
+    // Inner fan
+    for (let i = 0; i < ringVerts; i++) {
+        const next = (i + 1) % ringVerts;
+        indices.push(0, 1 + next, 1 + i);
+    }
+    // Concentric quads
+    for (let r = 1; r < radialRings; r++) {
+        const innerStart = 1 + (r - 1) * ringVerts;
+        const outerStart = 1 + r * ringVerts;
+        for (let i = 0; i < ringVerts; i++) {
+            const next = (i + 1) % ringVerts;
+            const a = innerStart + i;
+            const b = innerStart + next;
+            const c = outerStart + i;
+            const d = outerStart + next;
+            indices.push(a, b, d, a, d, c);
+        }
+    }
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geom.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    geom.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geom.setIndex(indices);
+    geom.computeBoundingBox();
+    geom.computeBoundingSphere();
+    return geom;
+}
+
+const FOUNTAIN_WATER_VERTEX = `
+    uniform float uTime;
+    uniform float uRadius;
+    uniform float uWaveHeight;
+    uniform float uWaveSpeed;
+    varying vec3 vWaterLocal;
+    varying float vRippleCrest;
+
+    float fountainHeight(vec2 p, float t) {
+        float r = length(p);
+        float edgeDamp = 1.0 - smoothstep(uRadius * 0.72, uRadius * 0.98, r);
+        float radial = sin(r * 10.5 - t * 3.4) * 0.55;
+        float crossW = sin(p.x * 4.2 + t * 1.9) * cos(p.y * 4.2 - t * 1.6) * 0.35;
+        // Subtle impact ripples where the 4 cardinal springs hit the basin (~1.52m from center)
+        float d1 = length(p - vec2(1.52, 0.0));
+        float d2 = length(p - vec2(-1.52, 0.0));
+        float d3 = length(p - vec2(0.0, 1.52));
+        float d4 = length(p - vec2(0.0, -1.52));
+        float impacts =
+            sin(d1 * 18.0 - t * 5.2) * exp(-d1 * 2.2) +
+            sin(d2 * 18.0 - t * 5.2) * exp(-d2 * 2.2) +
+            sin(d3 * 18.0 - t * 5.2) * exp(-d3 * 2.2) +
+            sin(d4 * 18.0 - t * 5.2) * exp(-d4 * 2.2);
+        return (radial + crossW + impacts * 0.5) * uWaveHeight * edgeDamp;
+    }
+
+    void main() {
+        float t = uTime * uWaveSpeed;
+        vec2 p = position.xz;
+        float h = fountainHeight(p, t);
+        float eps = 0.06;
+        float hx = fountainHeight(p + vec2(eps, 0.0), t);
+        float hz = fountainHeight(p + vec2(0.0, eps), t);
+
+        csm_Position.y += h;
+        csm_Normal = normalize(vec3(-(hx - h) / eps, 1.0, -(hz - h) / eps));
+        vWaterLocal = position;
+        vRippleCrest = clamp(h / max(uWaveHeight, 0.001) * 0.5 + 0.5, 0.0, 1.0);
+    }
+`;
+
+const FOUNTAIN_WATER_FRAGMENT = `
+    uniform float uTime;
+    uniform float uRadius;
+    uniform float uWaveSpeed;
+    uniform vec3 uDeepColor;
+    uniform vec3 uShallowColor;
+    uniform vec3 uFoamColor;
+    uniform float uOpacity;
+    varying vec3 vWaterLocal;
+    varying float vRippleCrest;
+    ${NOISE_GLSL}
+
+    void main() {
+        vec2 p = vWaterLocal.xz;
+        float r = length(p);
+        float t = uTime * uWaveSpeed;
+
+        // Animated caustic shimmer & surface movement
+        float n1 = vfxNoise3(vec3(p * 2.4, t * 0.85));
+        float n2 = vfxNoise3(vec3(p * 5.2 + vec2(t * 0.45, -t * 0.35), t * 1.1));
+        float caustic = smoothstep(0.42, 0.86, n1 * 0.6 + n2 * 0.4);
+
+        // Foam around central column, 4 spring impact spots, and stone basin edge
+        float centerFoam = (1.0 - smoothstep(0.45, 0.92, r)) * (0.45 + 0.55 * n2);
+        float edgeFoam = smoothstep(uRadius * 0.8, uRadius * 0.96, r) * (0.4 + 0.6 * n1);
+        float impactDist = min(
+            min(length(p - vec2(1.52, 0.0)), length(p - vec2(-1.52, 0.0))),
+            min(length(p - vec2(0.0, 1.52)), length(p - vec2(0.0, -1.52)))
+        );
+        float impactFoam = (1.0 - smoothstep(0.08, 0.46, impactDist)) * (0.55 + 0.45 * sin(impactDist * 22.0 - t * 6.0));
+
+        float shallowMix = clamp(vRippleCrest * 0.65 + caustic * 0.45, 0.0, 1.0);
+        vec3 col = mix(uDeepColor, uShallowColor, shallowMix);
+        float foam = clamp(centerFoam * 0.55 + edgeFoam * 0.45 + impactFoam * 0.75 + smoothstep(0.76, 1.0, vRippleCrest) * 0.25, 0.0, 1.0);
+        col = mix(col, uFoamColor, foam * 0.72);
+
+        csm_DiffuseColor = vec4(col, uOpacity);
+        csm_Emissive += mix(uShallowColor, uFoamColor, foam) * (0.14 + caustic * 0.16 + impactFoam * 0.22);
+    }
+`;
+
+/** #AI GEN - Prompt: Animated octagonal water surface for C05 Fountain of the four springs driven by shared RenderManager uTime */
+export function fountainWater(
+    scene,
+    position,
+    {
+        circumradius = 2.34,
+        waveHeight = 0.028,
+        waveSpeed = 1.0,
+        deepColor = 0x0b354d,
+        shallowColor = 0x2583a8,
+        foamColor = 0xdbf4ff,
+        opacity = 0.86,
+    } = {}
+) {
+    const pos = Array.isArray(position) ? new THREE.Vector3(...position) : position.clone();
+    const geometry = buildOctagonalWaterGeometry(circumradius);
+    const material = ShaderLibrary.create(game?.Render, {
+        baseMaterial: THREE.MeshStandardMaterial,
+        roughness: 0.14,
+        metalness: 0.12,
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+            uRadius: { value: circumradius },
+            uWaveHeight: { value: waveHeight },
+            uWaveSpeed: { value: waveSpeed },
+            uDeepColor: { value: new THREE.Color(deepColor) },
+            uShallowColor: { value: new THREE.Color(shallowColor) },
+            uFoamColor: { value: new THREE.Color(foamColor) },
+            uOpacity: { value: opacity },
+        },
+        vertexShader: FOUNTAIN_WATER_VERTEX,
+        fragmentShader: FOUNTAIN_WATER_FRAGMENT,
+    });
+
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(pos);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 4;
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    scene.root.add(mesh);
+
+    return {
+        mesh,
+        destroy() {
+            mesh.removeFromParent();
+            geometry.dispose();
+            material.dispose();
+        },
+    };
+}

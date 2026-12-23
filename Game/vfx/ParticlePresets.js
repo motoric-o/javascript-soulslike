@@ -102,6 +102,39 @@ export const PARTICLE_PRESETS = Object.freeze({
         size: 0.2,
         opacity: 1.0,
     },
+    // #AI GEN - Prompt: C05 Fountain of the four springs water jet droplets and basin splash mist
+    fountainStream: {
+        maxParticles: 48,
+        rate: 32,
+        lifetimeMin: 0.42,
+        lifetimeMax: 0.62,
+        speedMin: 1.15,
+        speedMax: 1.55,
+        spread: 0.14,
+        direction: new THREE.Vector3(1, 0.35, 0),
+        gravity: new THREE.Vector3(0, -6.8, 0),
+        startColor: 0xe8f7ff,
+        endColor: 0x38bdf8,
+        spawnRadius: 0.04,
+        size: 0.13,
+        opacity: 0.78,
+    },
+    fountainSplash: {
+        maxParticles: 36,
+        rate: 16,
+        lifetimeMin: 0.65,
+        lifetimeMax: 1.15,
+        speedMin: 0.18,
+        speedMax: 0.45,
+        spread: 0.85,
+        direction: new THREE.Vector3(0, 1, 0),
+        gravity: new THREE.Vector3(0, -0.55, 0),
+        startColor: 0xdbeafe,
+        endColor: 0x0c4a6e,
+        spawnRadius: 0.24,
+        size: 0.26,
+        opacity: 0.36,
+    },
 });
 
 /** AIGEN
@@ -392,4 +425,25 @@ function fadeAndRemove(emitter, life) {
         material.opacity = opacity * Math.max(0, 1 - (age / life) ** 2);
         if (age >= life) removeEmitter(emitter);
     };
+}
+
+/** #AI GEN - Prompt: Four cardinal water jet streams and surface splash mist emitters for C05 Fountain of the four springs */
+export function fountainSprings(scene, position, { spoutRadius = 1.02, spoutHeight = 1.02, splashRadius = 1.52 } = {}) {
+    const base = toVec3(position);
+    const emitters = [];
+    const dirs = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+    ];
+    for (const [dx, dz] of dirs) {
+        const spoutPos = new THREE.Vector3(base.x + dx * spoutRadius, base.y + spoutHeight, base.z + dz * spoutRadius);
+        const dir = new THREE.Vector3(dx, 0.32, dz).normalize();
+        emitters.push(createEmitter(scene, "fountainStream", spoutPos, { direction: dir }));
+
+        const splashPos = new THREE.Vector3(base.x + dx * splashRadius, base.y + 0.06, base.z + dz * splashRadius);
+        emitters.push(createEmitter(scene, "fountainSplash", splashPos));
+    }
+    return emitters;
 }
