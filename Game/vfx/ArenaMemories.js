@@ -3,6 +3,8 @@
  * - Small glowing fragments drift between the columns. When the boss changes form they darken and stream into him with dark trails
  * - Only reads the state of the boss fight, so it works before the boss is placed, during the fight, after a reset and after the win
  * - One draw call, moved entirely in the vertex shader; premultiplied blending, so smoke covers and glow only adds light (like WaveCloud)
+ * prompt 2: a cutscene can drive the stream itself, in time with its shots (set stream, and null to give it back)
+ * prompt 3: they turn red instead of purple while he absorbs them, like his sword
  */
 import * as THREE from "three";
 import BossEncounter from "../entities/BossEncounter.js";
@@ -201,6 +203,7 @@ export default class ArenaMemories {
         this.center = center.clone();
         this.absorbTime = 0;
         this.fade = 1;
+        this.stream = null; // AIGEN: { share: 0 to 1, target: world position } while a cutscene drives it
         this._drawn = false;
         this.material = new THREE.ShaderMaterial({
             vertexShader,
@@ -211,8 +214,8 @@ export default class ArenaMemories {
                 uFade: { value: 1 },
                 uTarget: { value: new THREE.Vector3(0, 1.8, 0) },
                 uLight: { value: new THREE.Color(0x9fd0ff) },
-                uEmber: { value: new THREE.Color(0x7a4cff) },
-                uSmoke: { value: new THREE.Color(0x07040d) },
+                uEmber: { value: new THREE.Color(0xff1f1a) },
+                uSmoke: { value: new THREE.Color(0x0a0405) },
             }]),
             fog: true,
             transparent: true,
@@ -236,7 +239,12 @@ export default class ArenaMemories {
         const absorbing = encounter?.state === "intermission" && encounter.formIndex === 0;
         const gone = encounter && (encounter.state === "defeated" || encounter.formIndex > 0);
 
-        if (absorbing) {
+        if (this.stream) { // AIGEN: a cutscene leads, whatever the fight is doing
+            this.absorbTime = Math.max(this.stream.share, 1e-3); // so they come back afterwards, as after a reset
+            this.fade = 1;
+            u.uAbsorb.value = this.stream.share;
+            u.uTarget.value.copy(this.stream.target).sub(this.center);
+        } else if (absorbing) {
             const duration = encounter.def.intermission?.duration ?? DEFAULT_CHANGE;
             this.absorbTime += dt;
             u.uAbsorb.value = Math.min(1, this.absorbTime / duration);
