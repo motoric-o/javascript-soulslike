@@ -343,7 +343,7 @@ export const WORLD_FOG_GATES = Object.freeze([
         opacity: 1.0, // AIMOD: 0.78 to 1.0, you can't see through a fog gate
         speed: 0.35,
         arched: true,
-        entrySide: 1, // AIGEN: one way; 1 = from the side the wall faces, -1 = the other side (check in game)
+        entrySide: -1, // AIMOD: flipped to -1 so player enters from Castle Town (-X) toward Geron (+X)
     },
     {
         marker: "FOG_GATE_G4",
@@ -354,7 +354,7 @@ export const WORLD_FOG_GATES = Object.freeze([
         opacity: 1.0, // AIMOD: 0.78 to 1.0, you can't see through a fog gate
         speed: 0.42,
         arched: true,
-        entrySide: 1, // AIGEN: one way; 1 = from the side the wall faces, -1 = the other side (check in game)
+        entrySide: -1, // AIMOD: flipped to -1 so player enters from L10 (+Z) toward Boss King (-Z)
     },
 ]);
 
