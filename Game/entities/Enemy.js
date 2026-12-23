@@ -61,6 +61,7 @@ export default class Enemy extends Character {
          * prompt: a boss waits at its post until its encounter starts, can be hidden until it is needed, and never comes back once beaten
          */
         this.present = true; // false: hidden, untouchable and not updated
+        this.sleeping = false; // #AI GEN - Prompt: distance-culled while far from the player to keep FPS high
         this.dormant = false; // true: stands at its post and ignores the player
         this.defeated = false; // true: resetToSpawn() no longer revives it
         this.encounter = null; // the BossEncounter it belongs to
@@ -452,9 +453,19 @@ export default class Enemy extends Character {
      */
     setPresent(on) {
         this.present = on;
-        if (this.model?.root) this.model.root.visible = on;
-        this.hurtboxRig.enabled = on;
-        this._setColliderEnabled(on);
+        if (this.model?.root) this.model.root.visible = on && !this.sleeping;
+        this.hurtboxRig.enabled = on && !this.sleeping;
+        this._setColliderEnabled(on && !this.sleeping);
+    }
+
+    /** #AI GEN - Prompt: pause distant idle enemies (visibility, mixer, hurtbox, collider) so off-area enemies do not burn FPS */
+    setSleeping(sleep) {
+        if (this.sleeping === sleep || !this.present || this.isDead || this.config.isBoss) return;
+        this.sleeping = sleep;
+        if (this.model?.root) this.model.root.visible = !sleep;
+        if (this.model?.mixer) this.model.mixer.timeScale = sleep ? 0 : 1;
+        this.hurtboxRig.enabled = !sleep;
+        this._setColliderEnabled(!sleep);
     }
 
     /** AIGEN
@@ -608,6 +619,8 @@ export default class Enemy extends Character {
         this.recentDamageTimer = 0;
         this.respawnTimer = 0;
 
+        this.sleeping = false;
+        if (this.model?.mixer) this.model.mixer.timeScale = 1;
         this.hurtboxRig.enabled = true;
         this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
         this._death?.dissolve?.destroy(); // AIGEN: no stray dust after a respawn
@@ -676,9 +689,11 @@ export default class Enemy extends Character {
         applyGroundOffset(root, config.groundOffset ?? 0);
 
         const tint = config.tint;
+        // #AI GEN - Prompt: skip cloning materials when tint is a no-op (guard_knight, bandit)
+        const hasTint = Boolean(tint && (tint.multiply !== 1 || tint.hueShift !== 0 || tint.saturationShift !== 0 || tint.lightnessShift !== 0));
         root.traverse((child) => {
             if (child.isMesh && child.material) {
-                if (tint) {
+                if (hasTint) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     const cloned = mats.map((m) => {
                         const c = m.clone();

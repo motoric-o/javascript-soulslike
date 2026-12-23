@@ -29,6 +29,7 @@ import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
 import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
+import { spawnWorldEnemies } from "../../scenes/WorldEnemies.js"; // #AI GEN - Prompt: Forest (F05) & Castle Town (C02) Guard Knight placement
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
@@ -130,7 +131,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             MAP_ASSETS.surfaceVisual,
             MAP_ASSETS.surfaceCollider,
             MAP_ASSETS.lowerVisual,
-            MAP_ASSETS.lowerCollider
+            MAP_ASSETS.lowerCollider,
+            ENEMY_CONFIGS.bandit.modelUrl,
+            ENEMY_CONFIGS.guard_knight.modelUrl
         );
     }
     await loadAssets(preloadUrls);
@@ -313,31 +316,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
-        const worldEnemyMarkers = [
-            "ENEMY_STD_F05_1",
-            "ENEMY_STD_F05_2",
-            "ENEMY_STD_F05_3",
-            "ENEMY_STD_F05_4",
-            "ENEMY_STD_F05_5",
-            "ENEMY_ELITE_F05_1",
-        ];
-        /** AIGEN
-         * prompt: face the six Forest enemies toward the path the player arrives on, so the narrower view cone doesn't let the player walk past them unnoticed
-         */
-        const worldEnemyYaws = { ENEMY_STD_F05_1: -1.77, ENEMY_STD_F05_2: -1.74, ENEMY_STD_F05_3: -0.95, ENEMY_STD_F05_4: -1.52, ENEMY_STD_F05_5: -1.77, ENEMY_ELITE_F05_1: -1.71 };
-        let spawnedCount = 0;
-        for (const mName of worldEnemyMarkers) {
-            const m = scene.getMarker?.(mName);
-            if (!m?.position) continue;
-            const pos = Vector3(m.position[0], m.position[1] + 0.35, m.position[2]);
-            const enemy = await Enemy.spawn(scene, pos, hollowKnightConfig, { yaw: worldEnemyYaws[mName] ?? 0 });
-            enemyCoordinator.register(enemy);
-            spawnedCount++;
-        }
-        if (spawnedCount === 0) {
-            const fallbackEnemy = await Enemy.spawn(scene, Vector3(39.25, -3.85, -2.125), hollowKnightConfig);
-            enemyCoordinator.register(fallbackEnemy);
-        }
+        // #AI GEN - Prompt: spawn Guard Knights & Veteran Guards in Forest (F05) and Castle Town (C02) with patrol routes & packs
+        await spawnWorldEnemies(scene, enemyCoordinator);
     } else {
         // AIMOD: greybox knights moved far from the Memory Echo so resting there never draws aggro
         /** AIMOD
@@ -452,7 +432,23 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         enemyCoordinator?.update(dt, player);
         EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
+        // #AI GEN - Prompt: distance-cull idle non-boss enemies beyond 65m (wake at 55m) to preserve FPS across large maps
+        const cullOrigin = player?.model?.getPosition?.() ?? null;
+        const SLEEP_DIST_SQ = 65 * 65;
+        const WAKE_DIST_SQ = 55 * 55;
         for (const enemy of scene.enemies ?? []) {
+            if (cullOrigin && enemy.present && !enemy.isDead && !enemy.config.isBoss && enemy.ai?.aiState === "idle") {
+                const ePos = enemy.model.getPosition();
+                const dx = ePos.x - cullOrigin.x;
+                const dy = ePos.y - cullOrigin.y;
+                const dz = ePos.z - cullOrigin.z;
+                const dSq = dx * dx + dy * dy + dz * dz;
+                if (!enemy.sleeping && dSq > SLEEP_DIST_SQ) enemy.setSleeping(true);
+                else if (enemy.sleeping && dSq < WAKE_DIST_SQ) enemy.setSleeping(false);
+            } else if (enemy.sleeping) {
+                enemy.setSleeping(false);
+            }
+            if (enemy.sleeping) continue;
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
                 // no attacker: no reward; returns at next rest or player death
@@ -528,6 +524,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const d of extraDummies) d.hurtAnimator?.update(dt); // AIGEN
         banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
+            if (enemy.sleeping || !enemy.present) continue; // #AI GEN - Prompt: skip per-frame bone updates on culled enemies
             enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);
