@@ -48,7 +48,10 @@ export default class SystemMenu {
 
         this.stripNav = new MenuNavigator({
             cols: 1,
-            onBack: () => this.close(),
+            onBack: () => {
+                this.close();
+                return null; // AIGEN: close() plays uiClose
+            },
         });
 
         this.tabButtons = TABS.map((tab, idx) => {

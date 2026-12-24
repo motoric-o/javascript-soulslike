@@ -112,6 +112,14 @@ export const SOUND_BANK = {
     uiOpen: { files: ["UI/Open/ui_menu_open_01.ogg"], volume: 0.6, pitch: [1, 1] },
     uiClose: { files: ["UI/Close/ui_menu_close_01.ogg"], volume: 0.6, pitch: [1, 1] },
     uiError: { files: ["UI/Error/ui_error_01.ogg"], volume: 0.6, pitch: [1, 1] },
+    // AIGEN: sounds for equipping gear and for upgrading a weapon (its file starts with 0.1 s of silence)
+    uiEquip: { files: ["UI/Equip/eminyildirim_confirm_steel_02.ogg"], volume: 0.4, pitch: [1, 1] },
+    weaponUpgrade: {
+        files: ["World/Weapon Upgrade/eminyildirim_aggro_cue_02.ogg"],
+        volume: 0.8,
+        pitch: [1, 1],
+        offset: 0.1,
+    },
     uiStartGame: { files: ["UI/Start Game/ui_start_game_01.ogg"], volume: 0.8, pitch: [1, 1] },
     levelUp: { files: ["UI/Level Up/level_up_01.ogg"], volume: 0.8, pitch: [1, 1] },
     itemAcquired: { files: ["UI/Item Acquired/item_acquired_01.ogg"], volume: 0.7, pitch: [1, 1] },
@@ -182,6 +190,21 @@ const lastPick = new Map();
 const voices = new Set();
 let preloadStarted = false;
 
+/** AIGEN
+ * prompt: mute the scene's audio while the main menu is up
+ * Only menu sounds (the `ui` names) play then; WorldAmbientAudio pauses its loops.
+ */
+let sceneMuted = false;
+
+export function setSceneMuted(muted) {
+    if (muted && !sceneMuted) stopAllSfx();
+    sceneMuted = muted;
+}
+
+export function isSceneMuted() {
+    return sceneMuted;
+}
+
 function loadFile(file) {
     if (buffers.has(file) || !game?.Audio) return;
     buffers.set(file, null);
@@ -225,7 +248,11 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     if (!entry || !audio) return null;
     if (!preloadStarted) preloadSounds();
     if (audio.listener.context.state !== "running" || audio.muted) return null;
+    if (sceneMuted && !name.startsWith("ui")) return null; // AIGEN: the title screen is up
     if (voices.size >= MAX_VOICES) return null;
+    // AIGEN: at 0% play nothing at all, because setVolume() fades down from full and lets a short click through
+    const level = (entry.volume ?? 1) * volume * audio.getChannelVolume("sfx");
+    if (level <= 0) return null;
 
     const file = pickFile(name, entry.files);
     const buffer = buffers.get(file);
@@ -243,7 +270,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     sound.setBuffer(buffer);
     const [lo, hi] = pitch ?? entry.pitch ?? [1, 1];
     sound.setPlaybackRate(lo + Math.random() * (hi - lo));
-    sound.setVolume((entry.volume ?? 1) * volume * audio.getChannelVolume("sfx"));
+    sound.setVolume(level); // AIGEN: worked out above
     if (entry.offset) sound.offset = entry.offset;
     if (loop) sound.setLoop(true);
 

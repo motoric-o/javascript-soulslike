@@ -40,13 +40,21 @@ export default class LevelUpUI {
             detail: el.querySelector('[data-ref="detail"]'),
             status: el.querySelector('[data-ref="status"]'),
         };
-        this.navigator = new MenuNavigator({ cols: 1, wrap: true, onBack: () => this.close() });
+        this.navigator = new MenuNavigator({
+            cols: 1,
+            wrap: true,
+            onBack: () => {
+                this.close();
+                return null; // AIGEN: close() plays uiClose
+            },
+        });
         game.UIManager?.addElement(this.rootEl);
     }
 
     open(player) {
         if (this.isOpen || !player) return;
         this.isOpen = true;
+        playSfx("uiOpen"); // AIGEN
         this.player = player;
         this.pending = { ...player.stats.levels };
         this._prevCursorLocked = game.Input.cursorLocked;
@@ -62,6 +70,7 @@ export default class LevelUpUI {
     close() {
         if (!this.isOpen) return;
         this.isOpen = false;
+        playSfx("uiClose"); // AIGEN
         this.player = null;
         this.pending = null;
         this._dismissConfirm?.();
@@ -74,25 +83,27 @@ export default class LevelUpUI {
         game.UIManager.setCursorVisible(kbm && !this._prevCursorLocked);
     }
 
+    // AIGEN: returns the sound for the navigator: a tick when the value changed, false when refused
     _change(attribute, amount, index) {
         const next = { ...this.pending, [attribute.key]: this.pending[attribute.key] + amount };
-        if (next[attribute.key] < this.player.stats.levels[attribute.key]) return; // can't go below the current value
+        if (next[attribute.key] < this.player.stats.levels[attribute.key]) return false; // can't go below the current value
         if (next[attribute.key] > MAX_ATTRIBUTE) {
             this.refs.status.textContent = `${attribute.label} is at its maximum.`;
-            return;
+            return false;
         }
         if (getTotalCost(this.player.stats.levels, next) > this.player.memories) {
             this.refs.status.textContent = "Not enough Memories.";
-            return;
+            return false;
         }
         this.pending = next;
         this.render(index);
+        return "uiTick";
     }
 
     _confirm() {
         if (getTotalCost(this.player.stats.levels, this.pending) === 0) {
             this.refs.status.textContent = "Raise an attribute first.";
-            return;
+            return false; // AIGEN: refused sound
         }
         const level = getPlayerLevel(this.pending);
         const cost = getTotalCost(this.player.stats.levels, this.pending);
@@ -101,13 +112,11 @@ export default class LevelUpUI {
             this.navigator,
             `Reach level ${level} for ${cost} Memories?`,
             () => {
-                if (!this.player.levelUp(this.pending)) {
-                    playSfx("uiError");
-                    return;
-                }
-                playSfx("levelUp"); // AIMOD: levelUp() was called twice, so the screen never showed the new level
+                // AIMOD: levelUp() was called twice, so the screen never showed the new level
+                if (!this.player.levelUp(this.pending)) return false;
                 this.pending = { ...this.player.stats.levels };
                 this.render(0, `Reached level ${level}.`);
+                return "levelUp"; // AIGEN: played by the navigator
             },
             () => this.render(ATTRIBUTES.length) // back to the Confirm button
         );
@@ -133,7 +142,8 @@ export default class LevelUpUI {
             for (const step of row.querySelectorAll("[data-step]")) {
                 step.addEventListener("click", (e) => {
                     e.stopPropagation(); // the row's own click would raise the attribute too
-                    this._change(attribute, Number(step.dataset.step), index);
+                    // AIGEN: these buttons skip the navigator
+                    this.navigator.playFeedback(this._change(attribute, Number(step.dataset.step), index), "uiTick");
                 });
             }
             this.refs.list.appendChild(row);

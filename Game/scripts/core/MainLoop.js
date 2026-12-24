@@ -35,10 +35,13 @@ import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
+import { isTitleOpen } from "./MainMenu.js"; // AIGEN
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
-import { SafeSpotTracker, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
-import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
+import { SafeSpotTracker, clearLostMemories, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
+import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
+import { setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories floating around the final arena
@@ -72,6 +75,21 @@ export const MEMORY_ECHO_DESTINATIONS = [
     { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
     { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
 ];
+
+// AIGEN: the echoes a new game starts with
+const FIRST_ECHOES = new Set(MEMORY_ECHO_DESTINATIONS.filter((e) => e.activated).map((e) => e.id));
+
+/** AIGEN
+ * prompt: after returning to the title, New Game starts from nothing
+ * Everything that outlives a scene has to be reset here.
+ */
+function resetProgress() {
+    setDefeatedBosses([]);
+    setSeenCutscenes([]);
+    setCollectedPickups([]);
+    clearLostMemories();
+    for (const echo of MEMORY_ECHO_DESTINATIONS) echo.activated = FIRST_ECHOES.has(echo.id);
+}
 
 // AIGEN: each boss with the echo on its platform (BOSS_PLATFORMS in GreyboxScene.js)
 const GREYBOX_BOSSES = [
@@ -121,7 +139,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     // AIGEN: before the snapshot, so boss drops still waiting for their popup travel with the player
     for (const encounter of [...(activeScene?.bossEncounters ?? [])]) encounter.destroy();
 
-    const prevSnapshot = player ? {
+    // AIMOD: options.fresh starts a new game, so nothing travels with the player
+    const prevSnapshot = player && !options.fresh ? {
         inventory: player.inventory?.toJSON?.() ?? null,
         levels: { ...player.stats.levels }, // AIGEN: keep levels across fast travel
         releasedEchoes: [...(player.releasedEchoes ?? [])], // AIMOD: Reminiscence Echoes replace released souls
@@ -131,6 +150,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     } : null;
 
     cleanupActiveLoop();
+    if (options.fresh) resetProgress(); // AIGEN
     showLoadingScreen("Loading...");
     preloadSounds(); // AIGEN
     stopAllSfx(); // AIGEN: no sounds carried over from the last scene
@@ -469,6 +489,16 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene.updateShadowTarget?.(focus); // also picks the lamps that are lit
             arenaMemories.update(dt, focus);
             arenaPool?.update(dt, focus);
+            return;
+        }
+        /** AIGEN
+         * prompt: freeze the game behind the title screen, so nothing happens to the hidden player; only the surroundings go on
+         */
+        if (isTitleOpen()) {
+            const focus = player.model.getPosition();
+            stepRuntimeEmitters(dt);
+            scene.updateLevelCulling?.(focus.y);
+            scene.updateShadowTarget?.(focus);
             return;
         }
         if (game.hitstopTimer > 0) {

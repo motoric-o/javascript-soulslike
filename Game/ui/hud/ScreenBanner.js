@@ -206,14 +206,17 @@ export default class ScreenBanner {
                     const dests = cfg.destinations ?? [];
                     if (dests.length === 0) {
                         this.restRefs.restStatus.textContent = "No other Memory Echoes discovered yet.";
-                        return;
+                        return false; // AIGEN: refused sound
                     }
                     this._renderTravelDestinations(dests);
                 },
             },
             {
                 el: leaveBtn,
-                onConfirm: () => this._leaveRestMenu(),
+                onConfirm: () => {
+                    this._leaveRestMenu();
+                    return "uiBack"; // AIGEN
+                },
             },
         ], 0);
     }
@@ -248,7 +251,10 @@ export default class ScreenBanner {
         this.restRefs.restOptions.appendChild(backBtn);
         navItems.push({
             el: backBtn,
-            onConfirm: () => this._renderMainRestOptions(),
+            onConfirm: () => {
+                this._renderMainRestOptions();
+                return "uiBack"; // AIGEN
+            },
         });
 
         this._restNavigator.setItems(navItems, 0);
