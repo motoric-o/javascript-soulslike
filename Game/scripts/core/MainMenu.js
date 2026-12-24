@@ -9,9 +9,11 @@
  * prompt 3: freeze the game behind the title, and open Settings in the centre
  * prompt 4: come back here from the pause menu, straight to the menu
  * prompt 5: lock the cursor when a controller button leaves the start screen too
+ * prompt 6: take the keys in the legend from the key bindings
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../Game.js";
+import { actionPrompt, menuLegend } from "../../ui/inputLabels.js";
 import MenuNavigator from "../../ui/menu/MenuNavigator.js";
 import SettingsPanel from "../../ui/menu/SettingsPanel.js";
 import { cameraController, playerHUD } from "./MainLoop.js";
@@ -172,16 +174,10 @@ class TitleScreen {
     }
 
     updateLegend() {
-        const isCtrl = game.Input.getInputMode() === "controller";
-        if (this.panel || this.bodyEl.style.display !== "none") {
-            this.legendEl.textContent = isCtrl
-                ? "[D-Pad] Navigate   [A] Confirm   [B] Back"
-                : "[Arrows / Mouse] Navigate   [E / Click] Confirm   [Q] Back";
-        } else {
-            this.legendEl.textContent = isCtrl
-                ? "[D-Pad] Select   [A] Confirm"
-                : "[Arrows / Mouse] Select   [E / Enter / Click] Confirm";
-        }
+        const text = this.panel || this.bodyEl.style.display !== "none"
+            ? `${menuLegend("Navigate", "Confirm")}   ${actionPrompt("uiBack")} Back`
+            : menuLegend("Select", "Confirm");
+        if (this.legendEl.textContent !== text) this.legendEl.textContent = text;
     }
 
     showBody() {
@@ -250,6 +246,7 @@ class TitleScreen {
         }
         if (this.panel) this.panel.update(dt);
         else this.nav.update();
+        this.updateLegend(); // a key may have just been bound in the settings
     }
 }
 

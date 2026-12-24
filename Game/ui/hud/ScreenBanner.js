@@ -4,6 +4,7 @@
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
+import { actionPrompt } from "../inputLabels.js"; // AIGEN
 import MenuNavigator from "../menu/MenuNavigator.js";
 import "../styles/ui.css";
 
@@ -136,7 +137,7 @@ export default class ScreenBanner {
     }
 
     _updateLootHint() {
-        const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+        const key = actionPrompt("interact"); // AIGEN: follows the key binding
         this.refs.lootHint.textContent = `${key} Close`;
     }
 

@@ -9,6 +9,7 @@ import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { memoryEchoEmbers } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: use soft-dot memoryEchoEmbers preset for checkpoints
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
+import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
 
@@ -464,7 +465,7 @@ export default class MemoryEcho {
         }
 
         if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
-            const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+            const key = actionPrompt("interact"); // AIGEN: follows the key binding
             const action = this.activated ? "Rest at Memory Echo" : "Activate Memory Echo";
             this._showingPrompt = true;
             this.screenBanner?.showInteractionPrompt(`${key} ${action}`);

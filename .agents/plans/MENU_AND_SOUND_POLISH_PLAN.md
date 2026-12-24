@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | Every menu makes the same sounds | No | DONE |
 | 2 | Title screen and settings | No | DONE |
-| 3 | On-screen prompts follow the key bindings | No | TODO |
+| 3 | On-screen prompts follow the key bindings | No | DONE |
 | 4 | Combat sounds match what happens | No | TODO |
 
 The phases don't depend on each other. Follow `.claude/CLAUDE.md` and stop for review after every phase.
@@ -203,22 +203,22 @@ Don't change the list of title items or what New Game starts. Credits and the ga
 
 ## Phase 3: On-screen prompts follow the key bindings
 
-- **Status:** TODO
+- **Status:** DONE
 - **Also read:** `Game/ui/menu/KeybindPanel.js`, and the prompt lines of `BlacksmithNPC.js`, `FogGate.js`, `LootOrb.js`, `MemoryDrop.js` and `MemoryEcho.js` in `Game/entities/`, `ScreenBanner._updateLootHint()`, `SystemMenu.updateLegend()`
 
 Interact can be moved to another key, but six places still write `[E]` or `[A]` into the text.
 
 ### Tasks
 
-- [ ] **3.1 New file `Game/ui/inputLabels.js`.** (`CategoryTabs.js` imports `kbmLabel()` and `padLabel()` from `KeybindPanel.js`; point it here too.) Move `KEY_NAMES`, `MOUSE_NAMES`, `PAD_NAMES`, `keyLabel()`, `kbmLabel()` and `padLabel()` there from `KeybindPanel.js`, unchanged, and import them back. Add `actionPrompt(action)`: the first binding of that action for the current input mode, in brackets, such as `[E]`, `[Left Click]` or `[A]`. Read `keybinds` on each call, since it's replaced after every change.
-- [ ] **3.2 Use `actionPrompt("interact")`** instead of the hard-coded text in `BlacksmithNPC` (the Spirit inherits it), `FogGate`, `LootOrb`, `MemoryDrop`, `MemoryEcho` and `ScreenBanner._updateLootHint()`. In each file, change only the line that builds the key text.
-- [ ] **3.3 The pause menu's legend** names the Open Menu key (`H`, and `+` on a controller). Take both from the binding of `menu`. Confirm and Cancel can be rebound since the Phase 1 review, so take E / A and Q / B from `uiConfirm` and `uiBack` too, here, in `TitleScreen.updateLegend()` and in the back hint of `LevelUpUI.open()`. The arrows and D-pad are fixed, so leave them.
+- [x] **3.1 New file `Game/ui/inputLabels.js`.** (`CategoryTabs.js` imports `kbmLabel()` and `padLabel()` from `KeybindPanel.js`; point it here too.) Move `KEY_NAMES`, `MOUSE_NAMES`, `PAD_NAMES`, `keyLabel()`, `kbmLabel()` and `padLabel()` there from `KeybindPanel.js`, unchanged, and import them back. Add `actionPrompt(action)`: the first binding of that action for the current input mode, in brackets, such as `[E]`, `[Left Click]` or `[A]`. Read `keybinds` on each call, since it's replaced after every change.
+- [x] **3.2 Use `actionPrompt("interact")`** instead of the hard-coded text in `BlacksmithNPC` (the Spirit inherits it), `FogGate`, `LootOrb`, `MemoryDrop`, `MemoryEcho` and `ScreenBanner._updateLootHint()`. In each file, change only the line that builds the key text.
+- [x] **3.3 The pause menu's legend** names the Open Menu key (`H`, and `+` on a controller). Take both from the binding of `menu`. Confirm and Cancel can be rebound since the Phase 1 review, so take E / A and Q / B from `uiConfirm` and `uiBack` too, here, in `TitleScreen.updateLegend()` and in the back hint of `LevelUpUI.open()`. The arrows and D-pad are fixed, so leave them.
 
 This changes existing prompts only. The Controls screen and tutorial messages are FerdinandBrian's open tasks, and can use `actionPrompt()` later.
 
 ### Checks
 
-- [ ] `npx vite build`
+- [x] `npx vite build`
 - [ ] Rebind Interact to G. The prompts of a Memory Echo, the Blacksmith, the Spirit, a loot orb, lost Memories, a fog gate and the "Item acquired" popup all show `[G]`, and G works on each.
 - [ ] Rebind Open Menu, Confirm and Cancel: the legends of the pause menu and the title, and the level-up back hint, show the new keys.
 - [ ] Change the input mode to controller: prompts show the controller button.
@@ -275,6 +275,8 @@ The sounds play at the right moments, but some use the wrong file for what happe
 - **1.8, asked by the user in review, `KeybindPanel`:** the Reset to Default and Back buttons are gone. A new action `uiReset` (T / Y, in `game_keybinds.json`) resets the bindings. Confirm (`uiConfirm`) and Cancel (`uiBack`) are rows that can be rebound. The Cancel key (Q) stops a capture instead of Escape, in both input modes. Rows only swap keys with rows that listen at the same time, and an input that two menu actions would share is refused.
 - **2.7, `KeybindPanel`:** it scrolls its list on `wheel` itself, because a locked pointer sends the wheel to the canvas.
 - **Asked by the user in review, `SoundFX.js`, `WorldAmbientAudio.js`, `MainMenu.js`:** the scene is silent while the title is up, until the fade after New Game ends. `setSceneMuted()` lets only sounds whose name starts with `ui` play, and pauses the torch and fountain loops. Phase 2.1 still has to freeze the game; it doesn't replace this, because the loops keep updating.
+- **3.1 / 3.3, `inputLabels.js`:** it also has `actionKey()` (the label without brackets) and `menuLegend()` (the start of a legend, shared by the title and the pause menu). Both legends refresh every tick, because a key can be rebound while they are visible.
+- **3.3:** legends show the first key of each action, so the title no longer lists Enter next to E. The controller button for Open Menu now reads `Start` instead of `+`, as in the Key Bindings screen.
 - **Phase 1 check "SFX volume 0%", `playSfx()`:** it now plays nothing when the volume is 0. Before, `setVolume()` faded from full to 0 over about 10 ms, so a short click could get through. No volume was changed.
 
 ## Risks

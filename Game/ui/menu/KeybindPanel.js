@@ -10,6 +10,7 @@
  */
 import defaultKeybinds from "../../config/game/game_keybinds.json";
 import { bindKeybinds, game, INPUT_CONTEXTS, keybinds, saveGameSettings } from "../../scripts/Game.js";
+import { kbmLabel, keyLabel, MOUSE_NAMES, PAD_NAMES, padLabel } from "../inputLabels.js"; // AIGEN
 import MenuNavigator from "./MenuNavigator.js";
 import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN
 
@@ -59,9 +60,6 @@ const MENU_ACTIONS = ["uiUp", "uiDown", "uiLeft", "uiRight", "uiReset", "uiPrevT
 
 const ROWS = SECTIONS.flatMap((section) => section.rows);
 const PAD_BUTTONS = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "LS", "RS", "DPadUp", "DPadDown", "DPadLeft", "DPadRight", "Home"];
-const MOUSE_NAMES = ["Left Click", "Middle Click", "Right Click", "Mouse 4", "Mouse 5"];
-const KEY_NAMES = { " ": "Space", arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→", escape: "Esc", control: "Ctrl", alt: "Alt", shift: "Shift", enter: "Enter", tab: "Tab", backspace: "Backspace", capslock: "Caps Lock" };
-const PAD_NAMES = { DPadUp: "D-Pad ↑", DPadDown: "D-Pad ↓", DPadLeft: "D-Pad ←", DPadRight: "D-Pad →", LS: "L3", RS: "R3" };
 
 const STYLE_ID = "mk-keybind-style";
 const STYLE = `
@@ -85,25 +83,6 @@ function injectStyle() {
     style.id = STYLE_ID;
     style.textContent = STYLE;
     document.head.appendChild(style);
-}
-
-function keyLabel(key) {
-    if (KEY_NAMES[key]) return KEY_NAMES[key];
-    return key.length === 1 ? key.toUpperCase() : key.charAt(0).toUpperCase() + key.slice(1);
-}
-
-// AIGEN: both labels are also used by CategoryTabs.js
-export function kbmLabel(binding) {
-    const parts = [
-        ...(binding?.keys ?? []).map(keyLabel),
-        ...(binding?.mouseButtons ?? []).map((b) => MOUSE_NAMES[b] ?? `Mouse ${b + 1}`),
-    ];
-    return parts.length ? parts.join(" / ") : "—";
-}
-
-export function padLabel(binding) {
-    const parts = (binding?.buttons ?? []).map((b) => PAD_NAMES[b] ?? b);
-    return parts.length ? parts.join(" / ") : "—";
 }
 
 // AIGEN: rows clash when they listen at the same time. Confirm and Cancel never take the Open Menu key, see assign()

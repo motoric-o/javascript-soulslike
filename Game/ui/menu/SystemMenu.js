@@ -3,6 +3,7 @@
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
+import { actionKey, actionPrompt, menuLegend } from "../inputLabels.js"; // AIGEN
 import MenuNavigator from "./MenuNavigator.js";
 import EquipmentPanel from "./EquipmentPanel.js";
 import InventoryPanel from "./InventoryPanel.js";
@@ -178,17 +179,14 @@ export default class SystemMenu {
         }
     }
 
+    /** AIGEN
+     * prompt: take the keys in the legend from the key bindings
+     */
     updateLegend() {
-        const isCtrl = game.Input.getInputMode() === "controller";
-        if (isCtrl) {
-            this.legendEl.textContent = this.inPanel
-                ? "[D-Pad] Navigate   [A] Confirm   [B] Back"
-                : "[D-Pad] Select   [A] Open   [B / +] Close";
-        } else {
-            this.legendEl.textContent = this.inPanel
-                ? "[Arrows / Mouse] Navigate   [E / Click] Confirm   [Q] Back"
-                : "[Arrows / Mouse] Select   [E / Click] Open   [Q / H] Close";
-        }
+        const text = this.inPanel
+            ? `${menuLegend("Navigate", "Confirm")}   ${actionPrompt("uiBack")} Back`
+            : `${menuLegend("Select", "Open")}   [${actionKey("uiBack")} / ${actionKey("menu")}] Close`;
+        if (this.legendEl.textContent !== text) this.legendEl.textContent = text;
     }
 
     update(dt) {
@@ -199,6 +197,7 @@ export default class SystemMenu {
         } else {
             this.stripNav.update();
         }
+        if (this.isOpen) this.updateLegend(); // AIGEN: a key may have just been bound in the settings
     }
 
     destroy() {

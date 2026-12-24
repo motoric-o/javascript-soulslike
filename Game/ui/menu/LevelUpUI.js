@@ -4,6 +4,7 @@
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
 import { ATTRIBUTES, MAX_ATTRIBUTE, getLevelCost, getPlayerLevel, getTotalCost } from "../../data/progression.js";
+import { actionPrompt } from "../inputLabels.js"; // AIGEN
 import MenuNavigator from "./MenuNavigator.js";
 import { playSfx } from "../../audio/SoundFX.js";
 import { showConfirm } from "./ConfirmPrompt.js";
@@ -63,7 +64,7 @@ export default class LevelUpUI {
         const kbm = game.Input.getInputMode() === "kbm";
         if (kbm) game.Input.setCursorLocked(false);
         game.UIManager.setCursorVisible(kbm);
-        this.refs.back.textContent = kbm ? "[Q] Back" : "[B] Back";
+        this.refs.back.textContent = `${actionPrompt("uiBack")} Back`; // AIGEN: follows the key binding
         this.render(0);
     }
 

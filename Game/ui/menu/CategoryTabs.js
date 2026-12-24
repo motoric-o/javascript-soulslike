@@ -4,7 +4,7 @@
  * - The panel rebuilds the row when the category changes, and asks step() every tick
  */
 import { game, INPUT_CONTEXTS, keybinds } from "../../scripts/Game.js";
-import { kbmLabel, padLabel } from "./KeybindPanel.js";
+import { kbmLabel, padLabel } from "../inputLabels.js";
 
 export default class CategoryTabs {
     /** onSelect(index) runs when a tab is clicked. */
