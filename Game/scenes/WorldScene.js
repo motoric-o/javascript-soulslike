@@ -27,6 +27,8 @@ import {
     colorFromHex,
 } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: Phase 2 atmosphere, lighting, and VFX placement presets
 import { torchFlame } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: landmark torch flame VFX
+import WorldMemories from "../vfx/WorldMemories.js"; // #AI GEN - Prompt: discoverable world Memory VFX
+import { createWorldAmbientAudio } from "./WorldAmbientAudio.js"; // #AI GEN - Prompt: positional torch and fountain ambient audio
 import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
 import { game } from "../scripts/Game.js";
 
@@ -657,6 +659,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     scene.vfxEmitters = [];
     scene.torchPosts = [];
     scene.flameGlows = [];
+    scene.torchAudioPositions = [];
     const flameLocal = new THREE.Vector3(...TORCH_POST_FLAME_LOCAL);
     const upAxis = new THREE.Vector3(0, 1, 0);
 
@@ -690,6 +693,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         });
         scene.vfxEmitters.push(emitter);
         vfxEntries.push({ emitter, pos: flamePos });
+        scene.torchAudioPositions.push(flamePos);
         addFlameGlow(flamePos, 0.85, 0.58, i * 1.9);
 
         if (torchCfg.light !== false) {
@@ -730,6 +734,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
             });
             scene.vfxEmitters.push(emitter);
             vfxEntries.push({ emitter, pos: flamePos });
+            scene.torchAudioPositions.push(flamePos);
             addFlameGlow(flamePos, 0.86, 0.62, (i + 13) * 1.6);
 
             if (cfg.light !== false) {
@@ -809,6 +814,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         });
         scene.vfxEmitters.push(emitter);
         vfxEntries.push({ emitter, pos });
+        scene.torchAudioPositions.push(pos);
         const glowScale = (brazierCfg.size ?? 0.26) >= 0.24 ? 1.28 : 0.84;
         addFlameGlow(pos, glowScale, 0.62, (i + 5) * 1.5);
 
@@ -903,6 +909,17 @@ export async function createWorldScene() {
 
     const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates);
 
+    const worldMemorySites = ["MEMORY_1", "MEMORY_C02_01", "MEMORY_ECHO_L06"]
+        .map((name) => markerWorldPos(markersData, name))
+        .filter(Boolean);
+    scene.worldMemories = new WorldMemories(scene, worldMemorySites);
+
+    const fountainAudioPos = markerWorldPos(markersData, "WATER_C05_FOUNTAIN", [0, 1.0, 0]);
+    const updateAmbientAudio = createWorldAmbientAudio(scene, {
+        torchPositions: scene.torchAudioPositions,
+        fountainPosition: fountainAudioPos,
+    });
+
     scene.updateLevelCulling = (playerY) => {
         if (scene.surfaceVisualRoot) {
             scene.surfaceVisualRoot.visible = playerY > -30;
@@ -919,6 +936,8 @@ export async function createWorldScene() {
         followShadows(playerPos);
         updateAtmosphere(playerPos);
         updateLightsAndVfx(playerPos);
+        scene.worldMemories.update(playerPos);
+        updateAmbientAudio(playerPos);
     };
 
     return scene;
