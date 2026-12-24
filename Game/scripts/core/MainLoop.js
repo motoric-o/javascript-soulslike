@@ -42,6 +42,7 @@ import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: bl
 import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories floating around the final arena
 import ArenaPool from "../../vfx/ArenaPool.js"; // AIGEN: the water in the final arena
 import CutsceneDirector from "../../cutscenes/CutsceneDirector.js"; // AIGEN
+import { BOSS_ARENAS, besideGate } from "./BossArenas.js"; // AIGEN: finalArena() and geronCourt()
 
 export let player = null;
 export let playerHUD = null;
@@ -219,9 +220,10 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const defaultSpawn = sceneName === "world"
         ? markerPos("SPAWN_PLAYER", Vector3(0, 0.35, 0), 0.35)
         : Vector3(0, 0.2, 2.5);
-    const gate = options.finalArena ? markerPos("FOG_GATE_G4", null) : null; // AIGEN: finalArena(), just inside its fog gate
+    const arena = sceneName === "world" ? BOSS_ARENAS[options.bossArena] : null; // AIGEN: finalArena() and geronCourt()
+    const gate = arena ? markerPos(arena.gate, null) : null;
     const spawnPos = gate
-        ? gate.add(Vector3(0, 0.25, -1.75))
+        ? besideGate(arena, gate)
         : arrivalEcho
             ? arrivalEcho.restPoint.clone().add(Vector3(0, 0.25, 0))
             : defaultSpawn;
@@ -346,13 +348,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             enemyCoordinator.register(fallbackEnemy);
         }
         /** AIGEN
-         * prompt: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
-         * Placed as the team checklist says. Does nothing once the world has its own final boss.
+         * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
+         * prompt 2: geronCourt() does the same for Geron
+         * Does nothing once the world has its own.
          */
-        if (options.finalArena && !BossEncounter.find(scene, finalBoss.id)) {
-            await BossEncounter.spawn(scene, { ...finalBoss, fogGate: "FOG_GATE_G4", autoStart: false }, {
-                position: markerPos("BOSS_KING", Vector3(222.06, -52.39, -127.49)),
-                yaw: 0, // toward the entrance
+        if (arena && !BossEncounter.find(scene, arena.def.id)) {
+            await BossEncounter.spawn(scene, { ...arena.def, fogGate: arena.gate, autoStart: false }, {
+                position: markerPos(arena.marker, null),
+                yaw: arena.yaw, // toward the entrance
                 coordinator: enemyCoordinator,
                 screenBanner,
             });
@@ -433,10 +436,10 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
     systemMenu = new SystemMenu(player, cameraController);
-    // AIGEN: finalArena() faces the pool
+    // AIGEN: finalArena() and geronCourt() face the boss
     if (gate) {
-        player.controls.facingYaw = Math.PI;
-        player.model.setRotation(0, Math.PI, 0);
+        player.controls.facingYaw = arena.yaw + Math.PI;
+        player.model.setRotation(0, arena.yaw + Math.PI, 0);
         cameraController.resetBehindTarget();
     }
 
@@ -574,9 +577,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
     });
 
-    // AIGEN: the dark clouds around the final boss, also while a cutscene poses him
+    // AIGEN: the dark clouds around the final boss and his shining eyes, also while a cutscene poses him
     const updateAuras = (dt) => {
-        for (const enemy of scene.enemies ?? []) enemy.aura?.update(dt);
+        for (const enemy of scene.enemies ?? []) enemy.updateAura(dt);
     };
 
     _activeRenderCallback = (dt) => {

@@ -1,6 +1,7 @@
 """
 AIGEN
-prompt: export a cutscene's camera, cuts, body positions and poses from its Blender file, so the shots designed in Blender play in the game exactly as they are
+prompt 1: export a cutscene's camera, cuts, body positions and poses from its Blender file, so the shots designed in Blender play in the game exactly as they are
+prompt 2: a file saved in Pose Mode exports too
 
 Writes into <outDir>:
   shots.json     cuts, and the camera and every character's position and rotation for each frame, in the game's axes
@@ -19,6 +20,17 @@ Run it again after changing a shot (Git Bash, from the javascript-soulslike fold
   "$BLENDER" -b --factory-startup "$SHOTS/01_RemnantIntro.blend" --python tools/blender/export_cutscene.py -- \\
       public/cutscenes/remnant_intro \\
       king=RIG_King:public/models/King/King.glb remnant=RIG_FirstRemnant:public/models/Orin/Orin.glb player=RIG_Orin:public/models/Orin/Orin.glb
+
+The endings and Geron's intro need no king:
+
+  ORIN=player=RIG_Orin:public/models/Orin/Orin.glb
+  EXPORT="--python tools/blender/export_cutscene.py --"
+
+  "$BLENDER" -b --factory-startup "$SHOTS/03_EndingVerdant.blend" $EXPORT public/cutscenes/ending_verdant $ORIN
+  "$BLENDER" -b --factory-startup "$SHOTS/04_EndingAshen.blend" $EXPORT public/cutscenes/ending_ashen $ORIN
+  "$BLENDER" -b --factory-startup "$SHOTS/05_EndingEnduringKingdom.blend" $EXPORT public/cutscenes/ending_enduring_kingdom $ORIN
+  "$BLENDER" -b --factory-startup "$SHOTS/06_GeronIntro.blend" $EXPORT public/cutscenes/geron_intro $ORIN \\
+      geron=RIG_Geron:public/models/Geron/Geron.glb
 
 What the .blend needs:
   - a camera bound to a timeline marker for every cut. A camera named CAM_BLACK is a black screen
@@ -118,6 +130,8 @@ for frame in range(scene.frame_start, scene.frame_end + 1):
         shots["actors"][name]["root"] += flat((TO_GAME @ world).translation, turned.to_quaternion())
 
 # --- poses ---
+if bpy.context.object and bpy.context.object.mode != "OBJECT":
+    bpy.ops.object.mode_set(mode="OBJECT")  # the file may have been saved in Pose Mode
 for name, (armature, model) in actors.items():
     rig = bpy.data.objects[armature]
     bpy.ops.object.select_all(action="DESELECT")

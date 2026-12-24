@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: read the camera, cuts and character positions exported from Blender, and give their values for any moment
  * prompt 2: no twitch when the camera or a character jumps inside a shot, like the King's intro at frame 34
+ * prompt 3: no twitch at the cuts: a clip keeps Blender's own times, so frame 1 is at 1/30 s and not at 0
  * The files come from tools/blender/export_cutscene.py: 7 numbers per frame, position x y z and rotation x y z w.
  */
 import * as THREE from "three";
@@ -24,8 +25,8 @@ export default class Shots {
         if (!cache.has(folder)) {
             const loading = Promise.all([
                 fetch(`${folder}/shots.json`).then((response) => response.json()),
-                ...actorNames.map((name) => game.Assets.getAnimations(`${folder}/${name}.glb`)),
-            ]).then(([data, ...clips]) => ({
+                Promise.all(actorNames.map((name) => game.Assets.getAnimations(`${folder}/${name}.glb`))),
+            ]).then(([data, clips]) => ({
                 shots: new Shots(data),
                 clips: Object.fromEntries(actorNames.map((name, i) => [name, clips[i][0]])),
             }));
@@ -43,7 +44,7 @@ export default class Shots {
         const blend = this._cuts.has(index + 1 + start) || index + start >= end ? 0 : frame - Math.floor(frame);
         const shown = index + start;
         const shot = this.data.shots.findLast((each) => each.frame <= shown);
-        return { frame, index, blend, shot, seconds: (index + blend) / fps };
+        return { frame, index, blend, shot, clipTime: (start + index + blend) / fps };
     }
 
     /** The first and last moment of every shot, in seconds. */
@@ -65,7 +66,7 @@ export default class Shots {
     /** The same moment for one character: they stay on their frame until they jump, body and clip together. */
     forTrack(values, moment) {
         if (moment.blend === 0 || !this.jumpsAfter(values, moment.index)) return moment;
-        return { ...moment, blend: 0, seconds: moment.index / this.data.fps };
+        return { ...moment, blend: 0, clipTime: (this.data.start + moment.index) / this.data.fps };
     }
 
     /** Writes the value of a track (the camera or a character) into position and quaternion. */

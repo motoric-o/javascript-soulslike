@@ -3,11 +3,13 @@
  * prompt 2: it starts as the King, who changes at 65% health; the First Remnant rises in his place, healed to full
  * prompt 3: his intro and the change play as cutscenes the first time; the clips here are the short versions for retries and the greybox
  * prompt 4: his sword only starts to glow when he becomes the First Remnant, who is darker than the player; thin dark clouds drift around him in both forms
+ * prompt 5: in both forms his eyes are two shining red particles, like Orin's at the end of the enduring kingdom ending
  * - The default export is the fight, for BossEncounter.spawn()
  * - No memories and no echo: this fight decides the ending instead
  * - All numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
+import { KING_EYES, ORIN_EYES } from "../../vfx/ShiningEyes.js";
 import KING_MOVESET from "../enemies/movesets/king.js";
 import FIRST_REMNANT_MOVESET, { FIRST_REMNANT_PHASES } from "../enemies/movesets/first_remnant.js";
 
@@ -22,6 +24,7 @@ export const KING_FORM = createBossConfig({
     modelUrl: "./models/King/King.glb",
     weapon: { glow: 0 }, // the same sword, not lit yet
     aura: CLOUDS,
+    eyes: KING_EYES,
     height: 3.0,
     colliderRadius: 0.6,
 
@@ -58,6 +61,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
     modelUrl: "./models/Orin/Orin.glb",
     tint: { multiply: 0.35, hueShift: 0, saturationShift: 0, lightnessShift: 0 }, // the player in the same armor stays lighter
     aura: CLOUDS,
+    eyes: ORIN_EYES, // vfx/ShiningEyes.js
     height: 3.0,
     colliderRadius: 0.6,
 

@@ -9,6 +9,7 @@
  * prompt 3: play any cutscene by name, stop it early, and open the final arena with the King in it to watch his
  * - playCutscene("king_intro"), skipCutscene(), finalArena()
  * prompt 4: forgetCutscenes() lets the boss cutscenes play again in the next fight
+ * prompt 5: geronCourt() is finalArena() for Geron, whose intro needs him in the scene
  */
 import { game } from "../Game.js";
 import { playCutscene } from "../../cutscenes/playCutscene.js";
@@ -27,11 +28,15 @@ export function installDebugCommands(getPlayer, travel) {
     };
     window.forgetCutscenes = () => {
         setSeenCutscenes([]);
-        return "forgetCutscenes: ok. Run finalArena() again to see them in the fight";
+        return "forgetCutscenes: ok. Run finalArena() or geronCourt() again to see them in the fight";
     };
     window.finalArena = () => {
-        travel("world", { finalArena: true });
+        travel("world", { bossArena: "final_boss" });
         return 'finalArena: loading. Walk forward to start the fight, and damage("40%") for the change';
+    };
+    window.geronCourt = () => {
+        travel("world", { bossArena: "geron" });
+        return 'geronCourt: loading. Walk forward to start the fight, or playCutscene("geron_intro")';
     };
 
     const hit = (command, getAmount) => {

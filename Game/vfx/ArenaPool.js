@@ -221,6 +221,13 @@ export default class ArenaPool {
         this.drops.visible = !this._compiled || (near && this._drops < DROP_LIFE);
     }
 
+    /** AIGEN
+     * prompt: falling stones splash in the pool and raise dust next to it
+     */
+    contains(position) {
+        return this._isInside(position, 0);
+    }
+
     _isInside(position, margin) {
         return Math.hypot(position.x - this.center.x, position.z - this.center.z) < RADIUS + margin;
     }

@@ -1,32 +1,65 @@
 /** AIGEN
  * prompt: the effects of a cutscene, timed by the same Blender frames as its shots: black fog around a character, the arena's Memories streaming into him, splashes, ripples and camera shake
  * prompt 2: a character's weapon can light up gradually
- * What happens when is in data/cutscenes; how it looks is in vfx/BlackFog.js, vfx/ArenaPool.js and vfx/ArenaMemories.js.
+ * prompt 3: the endings and Geron's intro: the glowing echo and the dust it turns into, falling stones, the ash-covered world, red light and glowing eyes, and dust under a slammed halberd
+ * prompt 4: the eyes are two shining particles instead of a glowing mesh inside the helmet
+ * What happens when is in data/cutscenes; how it looks is in vfx/ (BlackFog, ArenaPool, ArenaMemories, EchoOrb, MemoryDust, Rockfall, AshenWorld, DustPuffs, ShiningEyes, StageLight).
  */
 import * as THREE from "three";
+import AshenWorld from "../vfx/AshenWorld.js";
 import BlackFog from "../vfx/BlackFog.js";
+import DustPuffs from "../vfx/DustPuffs.js";
+import EchoOrb from "../vfx/EchoOrb.js";
+import MemoryDust from "../vfx/MemoryDust.js";
+import Rockfall from "../vfx/Rockfall.js";
+import ShiningEyes, { ORIN_EYES } from "../vfx/ShiningEyes.js";
+import StageLight from "../vfx/StageLight.js";
+import { placeAt, valueAt } from "./tracks.js";
 
 const SHAKE_FADE = 11; // how fast a shake dies down, per second
 
+const _place = new THREE.Vector3();
+
 export default class CutsceneEffects {
-    constructor(scene, { fog = null, memories = null, hits = [], glow = null } = {}, { actors, arenaMemories, arenaPool }) {
+    constructor(scene, def = {}, { actors, arenaMemories, arenaPool }) {
+        const { fog = null, memories = null, hits = [], glow = null } = def;
+        const { orbs = [], dust = null, stones = null, puffs = null, lights = [], fill = null, ashenFrom = null, eyes = null } = def;
         this.actors = actors;
         this.arenaMemories = arenaMemories;
         this.arenaPool = arenaPool;
         this.fogTracks = fog;
         this.fog = fog ? new BlackFog(scene.root) : null;
-        this.memories = memories;
+        this.memories = memories?.withDust ? { ...memories, flight: dust } : memories;
         this.glow = glow;
         this.hits = hits.map((hit) => ({ ...hit, done: false }));
         this.shake = { strength: 0, time: 0 };
         this.offset = new THREE.Vector3();
+
+        this.orbs = orbs.map((orb) => ({ ...orb, orb: new EchoOrb(scene, orb.look) }));
+        this.dustInto = dust?.into ?? null;
+        this.dust = dust ? new MemoryDust(scene.root, dust) : null;
+        this.stones = stones ? new Rockfall(scene.root, stones, arenaPool) : null;
+        this.puffs = puffs ? new DustPuffs(scene.root, puffs.hits, puffs.look) : null;
+        this.lights = lights.map((light) => ({ ...light, light: new StageLight(scene, light) }));
+        this.fill = fill ? { ...fill, offset: new THREE.Vector3(...fill.offset), light: new StageLight(scene, fill) } : null;
+        this.ashenFrom = ashenFrom;
+        this.ashen = ashenFrom === null ? null : new AshenWorld(scene);
+        this.eyes = eyes ? { ...eyes, shine: new ShiningEyes(scene.root, actors[eyes.of].model, { ...ORIN_EYES, ...eyes.look }) } : null;
+    }
+
+    /** The picture cuts to another camera: the borrowed lamps may be in it now, so others are picked. */
+    cut() {
+        for (const { orb } of this.orbs) orb.light.release();
+        for (const { light } of this.lights) light.release();
+        this.fill?.light.release();
     }
 
     /**
      * Returns how far the camera is shaken away from its shot.
      * @param {boolean} rehearsing Drawn behind the black screen: nothing may splash, shake or ripple yet
+     * @param {{ position: THREE.Vector3, quaternion: THREE.Quaternion }} view The camera of this moment
      */
-    update(dt, frame, rehearsing = false) {
+    update(dt, frame, rehearsing, view) {
         if (this.fog) {
             const { around, body, clear, ground, specks } = this.fogTracks;
             const actor = around.map((name) => this.actors[name]).find((each) => each.model.root.visible);
@@ -39,13 +72,18 @@ export default class CutsceneEffects {
             });
         }
         if (this.memories && this.arenaMemories) {
-            const { into, from, to } = this.memories;
-            this.arenaMemories.stream = {
+            const { into, from, to, flight, gray } = this.memories;
+            this.arenaMemories.stream = flight ? { flight, frame, gray: gray ? valueAt(gray, frame) : 0 } : {
                 share: THREE.MathUtils.clamp((frame - from) / (to - from), 0, 1),
                 target: this.actors[into].boneAt("UpperTorso", new THREE.Vector3()),
             };
         }
         if (this.glow) this._glowing.setOwnGlow(valueAt(this.glow.share, frame));
+        this._updateScenery(dt, frame, rehearsing, view);
+        if (this.fill) { // moves with the camera, so faces turned away from the world's light aren't black
+            const { light, offset, strength } = this.fill;
+            light.set(_place.copy(offset).applyQuaternion(view.quaternion).add(view.position), strength, view);
+        }
         if (rehearsing) return this.offset;
         this.arenaPool?.follow(Object.values(this.actors).filter((actor) => actor.model.root.visible).map((actor) => actor.model));
 
@@ -55,6 +93,22 @@ export default class CutsceneEffects {
             this._hit(hit);
         }
         return this._shakeOffset(dt);
+    }
+
+    _updateScenery(dt, frame, rehearsing, view) {
+        this.ashen?.update(frame, frame >= this.ashenFrom); // first: it puts out every lamp, also the borrowed ones
+        for (const { orb, place, size, gray, light } of this.orbs) {
+            orb.update(dt, placeAt(place, frame, this.actors, _place), {
+                size: valueAt(size, frame),
+                gray: gray ? valueAt(gray, frame) : 0,
+                light: light ? valueAt(light, frame) : 0,
+            }, view);
+        }
+        for (const { light, place, strength } of this.lights) light.set(placeAt(place, frame, this.actors, _place), valueAt(strength, frame), view);
+        this.dust?.update(frame, this.dustInto && placeAt(this.dustInto, frame, this.actors, _place));
+        this.stones?.update(frame, rehearsing);
+        this.puffs?.update(frame);
+        this.eyes?.shine.update(dt, valueAt(this.eyes.strength, frame));
     }
 
     get _glowing() {
@@ -77,20 +131,11 @@ export default class CutsceneEffects {
     }
 
     destroy() {
-        this.fog?.destroy();
+        for (const part of [this.fog, this.dust, this.stones, this.puffs, this.ashen]) part?.destroy();
+        this.cut(); // gives the lamps back
+        for (const { orb } of this.orbs) orb.destroy();
+        this.eyes?.shine.destroy();
         if (this.glow) this._glowing.setOwnGlow(); // also after a skip
         if (this.memories && this.arenaMemories) this.arenaMemories.stream = null;
     }
-}
-
-/** A [[frame, value], ...] track, straight lines between its points. */
-function valueAt(track, frame) {
-    if (frame <= track[0][0]) return track[0][1];
-    for (let i = 1; i < track.length; i++) {
-        const [toFrame, to] = track[i];
-        if (frame > toFrame) continue;
-        const [fromFrame, from] = track[i - 1];
-        return from + (to - from) * ((frame - fromFrame) / (toFrame - fromFrame));
-    }
-    return track.at(-1)[1];
 }
