@@ -320,8 +320,9 @@ export function createDeathDust(scene, windDir) {
 }
 
 /** AIGEN
- * prompt: a short burst of dark particles at the player's chest for the First Remnant's grab
- * - Black smoke needs normal blending; the violet flash and sparks keep it readable in a dark arena
+ * prompt 1: a short burst of dark particles at the player's chest for the First Remnant's grab
+ * prompt 2: red instead of purple, like his sword
+ * - Black smoke needs normal blending; the red flash and sparks keep it readable in a dark arena
  * - Fades out and removes itself on game time, so a paused game can't cut it short
  */
 export function darkBlast(scene, position) {
@@ -334,7 +335,7 @@ export function darkBlast(scene, position) {
         speedMin: 0.5,
         speedMax: 4.5,
         gravity: new THREE.Vector3(0, 0, 0),
-        startColor: 0x8a5cff,
+        startColor: 0xff1f1a,
         endColor: 0x000000,
         size: 1.5,
         opacity: 0.5,
@@ -348,8 +349,8 @@ export function darkBlast(scene, position) {
         speedMin: 0.4,
         speedMax: 2.6,
         gravity: new THREE.Vector3(0, 0.8, 0),
-        startColor: 0x020104,
-        endColor: 0x0c0616,
+        startColor: 0x040102,
+        endColor: 0x160606,
         spawnRadius: 0.25,
         size: 0.7,
         opacity: 0.9,
@@ -362,7 +363,7 @@ export function darkBlast(scene, position) {
         speedMin: 4.0,
         speedMax: 9.0,
         gravity: new THREE.Vector3(0, -3, 0),
-        startColor: 0xc9b8ff,
+        startColor: 0xff9a85,
         endColor: 0x000000,
         spawnRadius: 0.05,
         size: 0.1,

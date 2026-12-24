@@ -137,4 +137,47 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **`farChance`:** chance per second to switch to that move while chasing a player in its range. Without it the AI follows a distant player with a close move planned.
 - **`ai.windedMax`:** the longest time in seconds it stays out of breath.
 - **`deathLinger`:** extra seconds before the body dissolves, for last words.
+- **Geron's grip:** his clips were animated with the right hand 0.74 m from the halberd's butt, but the game and his cutscene hold it at 1.35 m (`GRIP_RAISE` in `movesets/geron.js`). A weapon with `floorEnd` slides up through the hand instead of sinking into the floor (`Enemy.keepWeaponOffFloor()`, called each render frame). It moves only the model, not the hitboxes.
 - **One fight at a time:** a boss doesn't start by distance while another fight is active.
+
+---
+
+## 12. Cutscenes
+- **Files:** `cutscenes/playCutscene.js` (the only thing other code imports), `cutscenes/CutsceneDirector.js` (one per scene, `scene.cutscenes`), `data/cutscenes/` (lines, characters, effects), `public/cutscenes/<id>/` (exported shots and clips), `ui/hud/CutsceneScreen.js` (HUD, black, subtitles).
+- **State:** `king_intro` and `remnant_intro` have their real shots and effects. Both are connected to the final boss. The other five play as a short fade with their lines as text.
+
+| Piece | Use |
+| :--- | :--- |
+| `playCutscene(id, { onComplete })` | Play one. Returns `false` if another is playing or the player is dead |
+| `onComplete({ skipped, marks })` | Runs once, also after a skip, while the screen is black. Not when the scene is left. `marks` is where the last frame leaves everyone |
+| `scene.cutscenes.active` | `true` while one plays. The main loop then freezes everything else |
+| `scene.cutscenes.preload(id)` | Load the files early |
+| `cutscene:started` `{ id, duration }`, `cutscene:ended` `{ id, skipped }` | Events, for music |
+| `finalArena()`, `playCutscene("id")`, `skipCutscene()`, `forgetCutscenes()` | Console, dev server only. Run `finalArena()` first for the two finished ones |
+
+- **Ids:** `prologue`, `geron_intro`, `king_intro`, `remnant_intro`, `ending_verdant`, `ending_ashen`, `ending_enduring_kingdom`.
+- **It never blocks the game:** an unknown id, a missing file or a missing character gives the short text version and a console warning.
+- **Endings** (`endsBlack`) stay black after `onComplete`, until the scene is left. Without an `onComplete` they fade back.
+- **Change a shot:** edit the `.blend` in `../soulslike assets/Cutscene Shots/`, save it, and run the command in the header of `tools/blender/export_cutscene.py` again. No code changes, unless lines or effects move to other frames.
+- **Add a cutscene:** export it, give it its own file like `data/cutscenes/king_intro.js`, add it to `index.js`, and remove it from `unfinished.js`. All times are Blender frames at 30 fps.
+- **Characters are moved only as a picture.** Their physics bodies stay where they were, and everything is restored at the end. To really move someone, call `placeOnMark(character, position, yaw)` in `onComplete`. `setPosition()` alone isn't enough: the engine restores the position from `_currPos` each tick.
+- **In a boss fight:** name them in the boss data, `intro.cutscene` (with `intro.triggerRadius`) and `intermission.cutscene` (`data/bosses/final_boss.js`). They play once (`scripts/core/SeenCutscenes.js`, with a getter and setter for saving) and only in the scene their shots belong to. Otherwise the `clip` next to them plays. Until the intro has been seen, the boss is held in its first frame (`cutscenes.hold()`, `enemy.posed`).
+- **Look of an enemy, from its config:** `weapon.glow` scales the light the weapon's model has by itself (0: none, as on the King's sword), `tint` darkens the body but not the weapon, and `aura: { clouds, trail, sparks }` puts thin dark clouds around it, lets it leave a trail of them and throws off a few red sparks now and then (`vfx/CloudAura.js`). They show in cutscenes too.
+- **Lamps:** only the 8 nearest to the player are lit. A cutscene passes its own `focus` to `updateShadowTarget()`.
+- **Crown or head vanishing in a close-up:** three.js keeps the bounds of an older pose. `CutsceneActor` turns off `frustumCulled` while it poses someone.
+- **Spawn bosses while the scene loads.** One spawned later is never ticked by the engine, and its clips don't run.
+- **An error thrown in the fixed update stops the game loop for good.** The engine doesn't ask for another frame. Catch errors around callbacks that come from other code.
+- **Effects:** `vfx/BlackFog.js` (smoke around any posed character, `color` and `edge` can be set; looks like the clouds behind the Memories in `ArenaMemories.js`), `vfx/ArenaPool.js` (the final arena's water: `ripple()`, `splash()`, `follow(models)`), and `ArenaMemories.stream` (a cutscene leads the Memories).
+
+### For the team
+Notes from 2026-12-24 that aren't in the sprint checklist.
+
+- **GavMS, cutscene screen:** replace the inside of `ui/hud/CutsceneScreen.js` and keep its calls (listed at the top of the file). The stand-in only hides the HUD and shows plain text: no bars, no skip key, no hint. Two limits:
+  - Black bars of at most 5.5% of the screen height each. The shots fill the whole 16:9 picture, and taller bars cut off heads.
+  - Subtitles stay readable on top of black. The First Remnant's last line is spoken over a black screen.
+- **GavMS, console commands:** `playCutscene("id")` exists. Only the jump to the final choice is left.
+- **GavMS, endings:** `playCutscene("ending_verdant", { onComplete })` already works as text. Open the ending screen in `onComplete`.
+- **GavMS, placing the final boss:** do it as in the checklist, with `autoStart: false`. The intro cutscene starts by itself 15 m from him. `finalArena()` places its own King only while the world has none, so that part of `MainLoop.js` can go afterwards.
+- **FerdinandBrian, the King's transformation:** play the 19.5 s track in `Music/Boss - First Remnant/Phase Transition` on `cutscene:started` when the id is `remnant_intro`, and stop it on `cutscene:ended`. No boss roar right after that cutscene, because it ends on a quiet line.
+- **FerdinandBrian, fight music:** `boss:started` is sent when the King's intro cutscene ends, so the music doesn't play over his lines.
+- **Merging:** the final arena's fog gate opens only from the inside until Hans-Maulana's `feat/sprint4-fountain-and-guards` is merged. `feat/sprint4-menu-sounds` has one small conflict with this work, in the imports of `MainLoop.js`: keep both lines.

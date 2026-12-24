@@ -7,6 +7,7 @@
  * prompt 6: he rolls too much now, so about half as often
  * prompt 7: the grab leaps higher than combo 1's rolling leap; the same moves and dodging at any health
  * prompt 8: two waves only below 40% health, longer pauses, a grab that aims down at the player and throws them, and a far slam that can open an attack
+ * prompt 9: his effects are red instead of purple, like his sword
  * - Clips come from Orin.glb (FirstRemnant<Name>); times are the sheet's frames divided by 30
  * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
  * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
@@ -352,7 +353,7 @@ export const FIRST_REMNANT_ATTACKS = [
         activeStart: 1.133,
         activeEnd: 1.25,
         hitboxDelay: 0,
-        shockwave: { time: 1.2, radius: 8, speed: 10, forward: 1, damage: 30, poiseDamage: 40, color: 0x07040d, glow: 0x8a5cff },
+        shockwave: { time: 1.2, radius: 8, speed: 10, forward: 1, damage: 30, poiseDamage: 40, color: 0x0a0405, glow: 0xff1f1a },
         recovery: 1.5,
         aimOffset: 0,
         fadeIn: 0.16,

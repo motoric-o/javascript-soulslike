@@ -40,6 +40,8 @@ import { spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Ech
 import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories floating around the final arena
+import ArenaPool from "../../vfx/ArenaPool.js"; // AIGEN: the water in the final arena
+import CutsceneDirector from "../../cutscenes/CutsceneDirector.js"; // AIGEN
 
 export let player = null;
 export let playerHUD = null;
@@ -78,7 +80,7 @@ MemoryEcho.onSceneTravel = (targetSceneName, targetEchoId) => {
     startMainLoop(targetSceneName, { targetEchoId });
 };
 
-if (import.meta.env.DEV) installDebugCommands(() => player); // AIGEN: dev server only
+if (import.meta.env.DEV) installDebugCommands(() => player, startMainLoop); // AIGEN: dev server only
 
 function cleanupActiveLoop() {
     _loopGeneration += 1;
@@ -92,6 +94,7 @@ function cleanupActiveLoop() {
     for (const enemy of activeScene?.enemies ?? []) {
         if (enemy?.hurtboxRig) HurtboxRegistry.unregister(enemy.hurtboxRig);
     }
+    activeScene?.cutscenes?.destroy(); // AIGEN: first, so it gives the characters and the camera back
     enemyCoordinator?.clear?.();
     enemyCoordinator = null;
     playerHUD?.destroy?.();
@@ -216,9 +219,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const defaultSpawn = sceneName === "world"
         ? markerPos("SPAWN_PLAYER", Vector3(0, 0.35, 0), 0.35)
         : Vector3(0, 0.2, 2.5);
-    const spawnPos = arrivalEcho
-        ? arrivalEcho.restPoint.clone().add(Vector3(0, 0.25, 0))
-        : defaultSpawn;
+    const gate = options.finalArena ? markerPos("FOG_GATE_G4", null) : null; // AIGEN: finalArena(), just inside its fog gate
+    const spawnPos = gate
+        ? gate.add(Vector3(0, 0.25, -1.75))
+        : arrivalEcho
+            ? arrivalEcho.restPoint.clone().add(Vector3(0, 0.25, 0))
+            : defaultSpawn;
 
     player = await Player.spawn(scene, spawnPos);
     scene.updateLevelCulling?.(spawnPos.y);
@@ -339,6 +345,18 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             const fallbackEnemy = await Enemy.spawn(scene, Vector3(39.25, -3.85, -2.125), hollowKnightConfig);
             enemyCoordinator.register(fallbackEnemy);
         }
+        /** AIGEN
+         * prompt: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
+         * Placed as the team checklist says. Does nothing once the world has its own final boss.
+         */
+        if (options.finalArena && !BossEncounter.find(scene, finalBoss.id)) {
+            await BossEncounter.spawn(scene, { ...finalBoss, fogGate: "FOG_GATE_G4", autoStart: false }, {
+                position: markerPos("BOSS_KING", Vector3(222.06, -52.39, -127.49)),
+                yaw: 0, // toward the entrance
+                coordinator: enemyCoordinator,
+                screenBanner,
+            });
+        }
     } else {
         // AIMOD: greybox knights moved far from the Memory Echo so resting there never draws aggro
         /** AIMOD
@@ -398,6 +416,11 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const arenaMemories = new ArenaMemories(scene, sceneName === "world"
         ? markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49)) // the middle of the pool
         : Vector3(kingX, 0, kingZ - 6));
+    // AIGEN
+    // prompt: put the water back into the final arena's pool, and let any part of the game play a cutscene in this scene
+    const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49))) : null;
+    const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
+    scene.cutscenes = cutscenes;
 
     // AIGEN: bring back unrecovered memories and track where the player last stood safely
     placeLostMemories(scene, screenBanner);
@@ -410,6 +433,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
     systemMenu = new SystemMenu(player, cameraController);
+    // AIGEN: finalArena() faces the pool
+    if (gate) {
+        player.controls.facingYaw = Math.PI;
+        player.model.setRotation(0, Math.PI, 0);
+        cameraController.resetBehindTarget();
+    }
 
     const gen = _loopGeneration;
     let deathFlowActive = false;
@@ -442,6 +471,19 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         systemMenu?.update(dt);
         reinforceUI?.update(dt);
         levelUpUI?.update(dt); // AIGEN
+        /** AIGEN
+         * prompt: freeze the game while a cutscene plays: enemies, the boss fight and the player wait, only the surroundings go on
+         */
+        if (cutscenes.active) {
+            cutscenes.update(dt);
+            const focus = cutscenes.focus ?? player.model.getPosition();
+            stepRuntimeEmitters(dt);
+            scene.updateLevelCulling?.(focus.y);
+            scene.updateShadowTarget?.(focus); // also picks the lamps that are lit
+            arenaMemories.update(dt, focus);
+            arenaPool?.update(dt, focus);
+            return;
+        }
         if (game.hitstopTimer > 0) {
             game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
             return;
@@ -472,6 +514,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
         for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
         arenaMemories.update(dt, player.model.getPosition()); // AIGEN: after the fights, whose state it follows
+        arenaPool?.update(dt, player.model.getPosition()); // AIGEN
         const bossActive = Boolean(scene.bossEncounters?.some((encounter) => encounter.active));
         // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
         const playerPos = player.model.getPosition();
@@ -531,17 +574,31 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
     });
 
+    // AIGEN: the dark clouds around the final boss, also while a cutscene poses him
+    const updateAuras = (dt) => {
+        for (const enemy of scene.enemies ?? []) enemy.aura?.update(dt);
+    };
+
     _activeRenderCallback = (dt) => {
+        if (cutscenes.active) { // AIGEN: a cutscene poses the characters and the camera itself
+            cutscenes.render(dt);
+            updateAuras(dt);
+            return;
+        }
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
         remnantDummy?.hurtAnimator?.update(dt);
         for (const d of extraDummies) d.hurtAnimator?.update(dt); // AIGEN
         banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
+            if (enemy.posed) continue; // AIGEN: a cutscene pose holds it
             enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);
+            enemy.keepWeaponOffFloor?.(); // AIGEN: a planted halberd slides through the hand instead of sinking into the floor
         }
+        cutscenes.renderHeld(); // AIGEN: the King kneels while he waits
+        updateAuras(dt); // AIGEN
         for (const echo of scene.memoryEchoes ?? []) {
             echo.updateHeadLookAt(dt, player);
         }
@@ -558,6 +615,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 : `I-FRAMES: ${player.invulnerable ? "ACTIVE" : "off"} | State: ${player.state}`;
             game.Debug.setStatus(status, Boolean(player.invulnerable || parryActive));
         }
+        arenaPool?.follow([player.model, ...(BossEncounter.find(scene, finalBoss.id)?.forms ?? []).filter((form) => form.present).map((form) => form.model)]); // AIGEN: ripples under their feet
         cameraController.update(dt);
         playerHUD?.update(dt);
         enemyHPBar?.update(dt);
