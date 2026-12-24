@@ -1226,6 +1226,7 @@ export default class Player extends Character {
             this._enterDeath(attacker); // AIMOD: use shared death path; the dust blows away from the killer
             return amount;
         }
+        playSfx("playerHurt"); // AIGEN: a grunt, only for a hit the player survives
 
         // Hyper-armor poise only resists stagger while attacking; otherwise any direct hit staggers.
         // Only apply knockback when the hit actually staggers or stuns the player.

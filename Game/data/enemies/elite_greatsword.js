@@ -39,6 +39,7 @@ export default createEnemyConfig({
         knockbackResistance: 0.5,
     },
 
+    hitSound: "hitMetal", // AIGEN: full armor
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 450,

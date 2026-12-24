@@ -30,6 +30,7 @@ export default createEnemyConfig({
         ...GUARD_AI,
     },
 
+    hitSound: "hitMetal", // AIGEN: full armor
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 240,

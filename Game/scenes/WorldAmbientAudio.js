@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import AudioObject from "../../Engine/GameObjects/Audio/AudioObject.js";
 import { game } from "../scripts/Game.js";
+import { isSceneMuted } from "../audio/SoundFX.js"; // AIGEN
 
 export const WORLD_AMBIENT_SOUNDS = Object.freeze({
     torch: "/sounds/World/Torch/torch_loop_01.ogg",
@@ -110,6 +111,18 @@ export function createWorldAmbientAudio(scene, { torchPositions = [], fountainPo
 
     return (playerPos) => {
         if (!playerPos) return;
+        /** AIGEN
+         * prompt: mute the scene's audio while the main menu is up
+         */
+        if (isSceneMuted()) {
+            for (const slot of [...torchSlots, fountainSlot]) {
+                if (!slot || slot.obj.destroyed) continue;
+                if (slot.obj.volume > 0) slot.obj.setVolume(0);
+                if (slot.obj.isPlaying()) slot.obj.pause();
+                else audioManager.pendingPlay.delete(slot.obj);
+            }
+            return;
+        }
 
         // 1. Update pooled positional torch loops (nearest 2 active flames within range)
         if (torchSlots.length > 0 && torchSlots[0].ready) {

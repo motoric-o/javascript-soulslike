@@ -32,6 +32,7 @@ export default createEnemyConfig({
 
     attacks: GUARD_MOVESET.attacks.filter((move) => move.id !== "combo4_seq1"), // the slam is the veteran's
 
+    hitSound: "hitMetal", // AIGEN: full armor
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 150,

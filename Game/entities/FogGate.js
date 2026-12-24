@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
+import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { fogGateWall } from "../vfx/ShaderPresets.js";
 import { STATES } from "./Character.js";
 
@@ -95,7 +96,7 @@ export default class FogGate {
             this._hidePrompt(screenBanner);
             return;
         }
-        const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+        const key = actionPrompt("interact"); // AIGEN: follows the key binding
         this._showingPrompt = true;
         screenBanner?.showInteractionPrompt(`${key} Traverse the fog`);
         if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {

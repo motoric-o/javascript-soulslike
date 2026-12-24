@@ -1,7 +1,7 @@
 /** AIGEN
  * prompt: dropped memories lie in the world as a larger blue orb that can be recovered once
  */
-import { game } from "../scripts/Game.js";
+import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import LootOrb from "./LootOrb.js";
 import { playSfx } from "../audio/SoundFX.js";
 
@@ -16,7 +16,7 @@ export default class MemoryDrop extends LootOrb {
     }
 
     _promptText() {
-        const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+        const key = actionPrompt("interact"); // AIGEN: follows the key binding
         return `${key} Recover lost Memories`;
     }
 

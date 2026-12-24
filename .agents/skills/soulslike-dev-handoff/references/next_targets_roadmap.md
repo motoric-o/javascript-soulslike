@@ -66,9 +66,9 @@ Enemies path on both navmeshes through `EnemyNavigator.js`. Still open: enemy sp
 ---
 
 ## Milestone 7 — Full Game Loop, Save/Load, Audio & Art Polish
-- **Title Screen / Main Menu:** Replace stub in `Game/scripts/core/MainMenu.js` with Play / Continue / New Game / Settings UI.
+- **Title Screen / Main Menu:** done, except Continue, which waits for saving, and Credits.
 - **Save / Load System:** Wire `Engine/Core/SaveManager.js` to persist full player progress (levels, `memories`, `releasedEchoes`, `consumedEchoes`, `inventory.toJSON()`, `getCollectedPickups()`, activated `MEMORY_ECHO_DESTINATIONS`, defeated bosses, opened gates/levers, collected pickups).
-- **Audio (SFX & BGM):** Wire `Engine/Core/AudioManager.js` for footsteps, weapon swings, hit impacts, parry clang, shield block thud, guard break, Memory Echo chime, UI navigation, and area/boss BGM.
+- **Audio (SFX & BGM):** combat, movement, menu and Memory Echo sounds are done. Left: music, area ambience, dying, resting, Reminiscence Echoes, fog gates, bosses, doors, gates, levers and the lift.
 - **Remaining Blender Animations (`public/models/Orin/character.json`):**
   - Currently baked: `Idle`, `Walk`, `Jog`, `Sprint`, `Fall`, `Land`, `SprintPivot`, `Roll`, `Backstep`, `Stagger`, `GuardBreak`, `Death`, `Heal`, `CriticalVictim`, `BackstabVictim`, `SwordSeq1`, `SwordSeq2`, `SwordSeq1_2H`, `SwordSeq2_2H`, `WeaponBlock`, `SwordHeavy`, `SwordHeavy_2H`, `SwordIdle`, `SwordIdle_2H`, `Riposte`, `GreatswordSeq1`, `GreatswordSeq2`, `GreatswordSeq1_2H`, `GreatswordSeq2_2H`, `GreatswordHeavy`, `GreatswordHeavy_2H`, `GreatswordIdle`, `GreatswordIdle_2H`, `ShieldBlock`, `ShieldBash`, `Parry`.
   - Still using procedural fallbacks or shared clips in `Player.js`: `Punch_Right`, `Punch_Left`, optional `Backstab` if distinct from `Riposte`. Temporary stand-ins that a clip with the exact name replaces: `Roll_Heavy` (plays `Roll` at 0.85 speed, config `rollHeavy.clip`), `GetUp_Back` and `GetUp_Front` (built in code by `combat/getUpClips.js` from the victim clips). `Greatsword.fbx` also has `WeaponBlock` and `Riposte` clips that aren't wired: those names are hardcoded in `PlayerControls`, `PlayerCombat` and `Player`, so per-weapon versions need a code change. The greatsword elite enemy still uses the straight sword clips. `GetUp_*` are needed in every enemy model (`Orin.glb`, `Remnant.glb`).

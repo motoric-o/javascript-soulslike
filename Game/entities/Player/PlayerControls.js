@@ -7,6 +7,7 @@ import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
 import { getLedgePush } from "../groundChecks.js"; // AIGEN: slide off ledge corners
 import { Vector3 } from "../../../Engine/Util/Math.js";
+import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
 /** AIMOD
  * prompt: switch Game.js to named imports (game, settings, INPUT_CONTEXTS)
  */
@@ -657,6 +658,7 @@ export default class PlayerControls {
         // playOnce() keeps the action's timeScale and the Roll clip is shared, so set it on every roll
         const action = this.player.model.currentAction;
         if (action) action.timeScale = hasOwnClip ? 1 : (cfg.fallbackSpeed ?? 1);
+        playRoll(cfg === this.config.rollHeavy); // AIGEN: heard as the body lands
     }
 
     /** AIGEN: neutral-input Souls-like backstep dodge (hops backward while keeping forward facing) */
@@ -904,6 +906,11 @@ export default class PlayerControls {
         }
         drink.time += dt;
         const { healAmount, healStart, healEnd } = drink.item;
+        // AIGEN: heard once the flask is at the mouth, so a drink stopped before that stays silent
+        if (!drink.heard && drink.time >= healStart - 0.05) {
+            drink.heard = true;
+            playSfx("flaskDrink");
+        }
         const k = THREE.MathUtils.clamp((drink.time - healStart) / Math.max(healEnd - healStart, 0.001), 0, 1);
         const target = Math.round(healAmount * k);
         if (target > drink.healed) {

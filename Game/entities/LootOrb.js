@@ -7,6 +7,7 @@
  */
 import * as THREE from "three";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
+import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { createItem } from "../items/ItemFactory.js";
 import { STATES, ACT_STATES } from "./Character.js";
 import { playSfx } from "../audio/SoundFX.js";
@@ -98,7 +99,7 @@ export default class LootOrb {
     }
 
     _promptText() {
-        const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+        const key = actionPrompt("interact"); // AIGEN: follows the key binding
         const names = this.drops.map((d) => d.name).join(", ");
         return `${key} Pick up ${names}`;
     }

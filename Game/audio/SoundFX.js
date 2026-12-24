@@ -14,6 +14,7 @@ import { STATES } from "../entities/Character.js";
 
 const ROOT = "/sounds/";
 const MAX_VOICES = 32;
+const POSITIONAL_LEVEL = 0.45; // AIGEN: sounds placed in the world come out about twice as loud as the others
 
 export const SOUND_BANK = {
     swingSword: {
@@ -27,7 +28,7 @@ export const SOUND_BANK = {
         pitch: [0.92, 1.1],
     },
     swingHeavy: {
-        files: ["Combat/Swings/Greatsword/eminyildirim_swing_heavy_3.ogg"],
+        files: ["Combat/Swings/Greatsword/squirrel404_greatsword_ring.ogg"], // AIMOD: eminyildirim_swing_heavy_3 sounded like the straight sword
         volume: 1.4,
         pitch: [0.82, 1.0],
     },
@@ -48,6 +49,35 @@ export const SOUND_BANK = {
         ],
         volume: 0.9,
         pitch: [0.9, 1.08],
+        layer: "hitThud",
+    },
+    // AIGEN: hits on armor. An enemy picks it with hitSound in its config
+    hitMetal: {
+        files: [
+            "Combat/Hits/Metal/alert_steel_draw_01.ogg",
+            "Combat/Hits/Metal/alert_steel_draw_02.ogg",
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_01.ogg",
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_02.ogg",
+        ],
+        volume: 0.9,
+        pitch: [0.9, 1.08],
+        layer: "hitThud",
+    },
+    // AIGEN: the two beats of a riposte or backstab: the stab, then pulling the blade out
+    criticalImpale: {
+        files: ["Combat/Critical Hit/Impale/ripout_bone_crunch_01.ogg"],
+        volume: 0.7,
+        pitch: [0.95, 1.05],
+        offset: 0.3, // its loudest point is 0.36 s into the file
+        layer: "hitThud",
+    },
+    criticalRipOut: {
+        files: [
+            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_crunch_1.ogg",
+            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_slam_1.ogg",
+        ],
+        volume: 0.8,
+        pitch: [0.95, 1.05],
         layer: "hitThud",
     },
     hitThud: {
@@ -85,9 +115,21 @@ export const SOUND_BANK = {
             "Combat/Parry/parry_ring_03.ogg",
             "Combat/Parry/parry_high_steel_01.ogg",
             "Combat/Parry/parry_high_steel_02.ogg",
+            "Combat/Parry/parry_chime.ogg", // AIGEN
         ],
         volume: 1.0,
         pitch: [0.96, 1.04],
+    },
+    // AIGEN: an enemy's posture is gone and it can be riposted
+    postureBreak: { files: ["Combat/Posture Break/eminyildirim_stagger_slam_2.ogg"], volume: 0.7, pitch: [0.94, 1.06] },
+    // AIGEN: an enemy starts an attack that makes its weapon glow
+    attackWarning: {
+        files: [
+            "Combat/Attack Telegraph/eminyildirim_telegraph_windup_01.ogg",
+            "Combat/Attack Telegraph/eminyildirim_telegraph_windup_02.ogg",
+        ],
+        volume: 0.6,
+        pitch: [0.95, 1.05],
     },
     stepStone: {
         files: [
@@ -95,7 +137,7 @@ export const SOUND_BANK = {
             "Player/Footsteps/Stone/minetest_greave_step_02.ogg",
             "Player/Footsteps/Stone/minetest_greave_step_03.ogg",
         ],
-        volume: 0.55,
+        volume: 0.28, // AIMOD: half, the steps were too loud
         pitch: [0.9, 1.1],
     },
     stepGrass: {
@@ -103,7 +145,7 @@ export const SOUND_BANK = {
             "Player/Footsteps/Grass/minetest_dirt_step_01.ogg",
             "Player/Footsteps/Grass/minetest_dirt_step_02.ogg",
         ],
-        volume: 0.9,
+        volume: 0.45, // AIMOD: half, the steps were too loud
         pitch: [0.88, 1.12],
     },
     uiTick: { files: ["UI/Tick/ui_tick_ceramic_01.ogg"], volume: 0.35, pitch: [0.97, 1.03] },
@@ -112,6 +154,14 @@ export const SOUND_BANK = {
     uiOpen: { files: ["UI/Open/ui_menu_open_01.ogg"], volume: 0.6, pitch: [1, 1] },
     uiClose: { files: ["UI/Close/ui_menu_close_01.ogg"], volume: 0.6, pitch: [1, 1] },
     uiError: { files: ["UI/Error/ui_error_01.ogg"], volume: 0.6, pitch: [1, 1] },
+    // AIGEN: sounds for equipping gear and for upgrading a weapon (its file starts with 0.1 s of silence)
+    uiEquip: { files: ["UI/Equip/eminyildirim_confirm_steel_02.ogg"], volume: 0.4, pitch: [1, 1] },
+    weaponUpgrade: {
+        files: ["World/Weapon Upgrade/eminyildirim_aggro_cue_02.ogg"],
+        volume: 0.8,
+        pitch: [1, 1],
+        offset: 0.1,
+    },
     uiStartGame: { files: ["UI/Start Game/ui_start_game_01.ogg"], volume: 0.8, pitch: [1, 1] },
     levelUp: { files: ["UI/Level Up/level_up_01.ogg"], volume: 0.8, pitch: [1, 1] },
     itemAcquired: { files: ["UI/Item Acquired/item_acquired_01.ogg"], volume: 0.7, pitch: [1, 1] },
@@ -125,16 +175,57 @@ export const SOUND_BANK = {
         volume: 0.9,
         pitch: [0.9, 1.05],
     },
-    backstep: {
-        files: [
-            "Player/Backstep/backstep_cloth_01.ogg",
-            "Player/Backstep/backstep_cloth_02.ogg",
-            "Player/Backstep/backstep_cloth_03.ogg",
-        ],
-        volume: 0.8,
-        pitch: [0.92, 1.08],
+    /** AIGEN
+     * prompt 1: a roll is a whoosh, then a thud when the body meets the ground
+     * prompt 2: always layer three sounds: the whoosh, the body drop, then the armor rustling
+     * prompt 3: the whoosh comes with the landing, not at the button press
+     * prompt 4: lower the whole roll; the three volumes were always scaled together
+     * Played together by playRoll(). The two heavy drops start with silence, which the offset skips.
+     */
+    rollWhoosh: {
+        files: ["Player/Roll/Whoosh/davedes_quick_chop.ogg", "Player/Roll/Whoosh/davedes_thrust_pierce.ogg"],
+        volume: 0.08,
+        pitch: [0.9, 1.05],
     },
-    armorRattle: { files: ["Player/Armor Rattle/armor_rattle_01.ogg"], volume: 0.45, pitch: [0.9, 1.1] },
+    rollDrop: {
+        files: [
+            { file: "Player/Roll/Layer 1/impale_flesh_pierce_02.ogg", offset: 0.08, volume: 0.45 },
+            { file: "Player/Roll/Layer 1/player_death_heavy_drop_01.ogg", offset: 0.62 },
+            { file: "Player/Roll/Layer 1/player_death_heavy_drop_02.ogg", offset: 0.72 },
+        ],
+        volume: 0.145,
+        pitch: [0.95, 1.08],
+    },
+    rollArmor: { files: ["Player/Roll/Layer 2/Dogde Roll Armor.ogg"], volume: 0.07, pitch: [0.94, 1.06] }, // AIMOD: as loud as the sprint's armorRattle
+    /** AIGEN
+     * prompt 1: a drink, with the healing on top
+     * prompt 2: only the ember healing sound, without the herbal one
+     */
+    flaskDrink: {
+        files: ["Player/Flask/Layer 2/Flask Drink 1.ogg"],
+        volume: 0.6,
+        pitch: [0.95, 1.05],
+        layer: "flaskEmber",
+    },
+    flaskEmber: {
+        files: ["Player/Flask/Layer 1/flask_heal_ember_01.ogg"],
+        volume: 0.5,
+        pitch: [0.97, 1.03],
+    },
+    // AIGEN: only the first grunt, and not on every hit of a combo. Grunt 2 is one long recording, unused for now
+    playerHurt: { files: ["Player/Hurt/Grunt 1.ogg"], volume: 0.8, pitch: [0.94, 1.06], cooldown: 2 },
+    /** AIMOD
+     * prompt 1: heard on every sprint step, at a very low volume
+     * prompt 2: a different pitch for every rustle, but not too far off
+     * One file at five pitches; the same one never comes twice in a row.
+     */
+    armorRattle: {
+        files: [0.92, 0.96, 1, 1.04, 1.08].map((pitch) => ({
+            file: "Player/Armor Rattle/armor_rattle_01.ogg",
+            pitch: [pitch, pitch],
+        })),
+        volume: 0.07,
+    },
     playerAttackVoice: {
         files: ["Player/Attack Voice/player_attack_voice_01.ogg", "Player/Attack Voice/player_attack_voice_02.ogg"],
         volume: 0.6,
@@ -165,6 +256,15 @@ export const SOUND_BANK = {
         volume: 1.2,
         pitch: [0.95, 1.05],
     },
+    // AIGEN: lighting a Memory Echo, and travelling between two
+    echoActivate: { files: ["World/Memory Echo/Activate/pray_chime_copper_bells_01.ogg"], volume: 0.7, pitch: [1, 1] },
+    fastTravel: {
+        files: ["World/Memory Echo/Fast Travel/rest_whoosh_transition_01.ogg"],
+        volume: 0.5,
+        pitch: [1, 1],
+        layer: "fastTravelMist",
+    },
+    fastTravelMist: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 0.9, pitch: [1, 1] },
     doorOpen: { files: ["World/Door/Open/door_open_01.ogg", "World/Door/Open/door_open_02.ogg"], volume: 1, pitch: [0.95, 1.05] },
     doorClose: { files: ["World/Door/Close/door_close_01.ogg", "World/Door/Close/door_close_02.ogg"], volume: 1, pitch: [0.95, 1.05] },
     doorLocked: { files: ["World/Door/Locked/door_locked_01.ogg"], volume: 0.9, pitch: [1, 1] },
@@ -197,8 +297,24 @@ export const SOUND_BANK = {
 
 const buffers = new Map();
 const lastPick = new Map();
+const lastPlayed = new Map(); // AIGEN: for cooldowns
 const voices = new Set();
 let preloadStarted = false;
+
+/** AIGEN
+ * prompt: mute the scene's audio while the main menu is up
+ * Only menu sounds (the `ui` names) play then; WorldAmbientAudio pauses its loops.
+ */
+let sceneMuted = false;
+
+export function setSceneMuted(muted) {
+    if (muted && !sceneMuted) stopAllSfx();
+    sceneMuted = muted;
+}
+
+export function isSceneMuted() {
+    return sceneMuted;
+}
 
 function loadFile(file) {
     if (buffers.has(file) || !game?.Audio) return;
@@ -215,7 +331,7 @@ export function preloadSounds() {
     if (preloadStarted) return;
     preloadStarted = true;
     for (const entry of Object.values(SOUND_BANK)) {
-        for (const file of entry.files) loadFile(file);
+        for (const item of entry.files) loadFile(item.file ?? item); // AIMOD: an item can be a part of a file
     }
 }
 
@@ -237,20 +353,51 @@ function worldPosition(at) {
     return new THREE.Vector3(pos.x, pos.y + (at.model ? 1.2 : 0), pos.z);
 }
 
-export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false } = {}) {
+/** AIGEN
+ * prompt: enemy hits and ripostes are barely hearable
+ * Three.js only moves a new sound to its place on the next frame. Until then it would play from the middle of the map, and a hit is loudest in that first moment.
+ */
+function placePanner(sound) {
+    const { x, y, z } = sound.getWorldPosition(new THREE.Vector3());
+    const { panner } = sound;
+    if (!panner.positionX) return panner.setPosition(x, y, z);
+    const now = sound.context.currentTime;
+    panner.positionX.setValueAtTime(x, now);
+    panner.positionY.setValueAtTime(y, now);
+    panner.positionZ.setValueAtTime(z, now);
+}
+
+/** AIMOD
+ * prompt 1: skip the silence at the start of a file, and start a sound a moment later, for the silent moments that already have files
+ * prompt 2: a cooldown, so the player doesn't grunt on every hit
+ * - An item in `files` is a path, or { file, offset, volume, pitch } to change the entry for that file only
+ * - `cooldown` in an entry is the least time in seconds between two plays
+ * - `delay` is in seconds, for a sound that belongs to a later moment of an animation
+ */
+export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false, delay = 0 } = {}) {
     const entry = SOUND_BANK[name];
     const audio = game?.Audio;
     if (!entry || !audio) return null;
     if (!preloadStarted) preloadSounds();
     if (audio.listener.context.state !== "running" || audio.muted) return null;
+    if (sceneMuted && !name.startsWith("ui")) return null; // AIGEN: the title screen is up
     if (voices.size >= MAX_VOICES) return null;
+    // AIGEN: at 0% play nothing at all, because setVolume() fades down from full and lets a short click through
+    const level = (entry.volume ?? 1) * volume * audio.getChannelVolume("sfx");
+    if (level <= 0) return null;
 
-    const file = pickFile(name, entry.files);
+    const now = audio.listener.context.currentTime;
+    if (entry.cooldown && now - (lastPlayed.get(name) ?? -Infinity) < entry.cooldown) return null;
+
+    const item = pickFile(name, entry.files);
+    const file = item.file ?? item;
     const buffer = buffers.get(file);
     if (!buffer) {
         loadFile(file);
         return null;
     }
+
+    lastPlayed.set(name, now);
 
     const position = worldPosition(at);
     const scene = game.Scene?.currentScene?.root;
@@ -259,18 +406,19 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
         : new THREE.Audio(audio.listener);
 
     sound.setBuffer(buffer);
-    const [lo, hi] = pitch ?? entry.pitch ?? [1, 1];
+    const [lo, hi] = pitch ?? item.pitch ?? entry.pitch ?? [1, 1];
     sound.setPlaybackRate(lo + Math.random() * (hi - lo));
-    sound.setVolume((entry.volume ?? 1) * volume * audio.getChannelVolume("sfx"));
-    if (entry.offset) sound.offset = entry.offset;
+    sound.setVolume(level * (item.volume ?? 1) * (sound.panner ? POSITIONAL_LEVEL : 1)); // AIGEN: level is worked out above
+    sound.offset = item.offset ?? entry.offset ?? 0;
     if (loop) sound.setLoop(true);
 
-    if (sound.isPositionalAudio) {
+    if (sound.panner) { // AIMOD: was isPositionalAudio, which Three.js doesn't have, so every enemy sound stayed in the middle of the map
         sound.setRefDistance(3);
         sound.setMaxDistance(45);
         sound.setRolloffFactor(1.2);
         sound.position.copy(position);
         scene.add(sound);
+        placePanner(sound); // AIGEN
     }
 
     sound.onEnded = function onEnded() {
@@ -280,9 +428,9 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
         try { this.disconnect(); } catch { }
     };
     voices.add(sound);
-    sound.play();
+    sound.play(delay);
 
-    if (entry.layer) playSfx(entry.layer, { at, volume });
+    if (entry.layer) playSfx(entry.layer, { at, volume, delay });
     return sound;
 }
 
@@ -302,6 +450,15 @@ export function playPlayerSwing(step, weapon, isHeavy = false, isTwoHanding = fa
     if (isHeavy && Math.random() < 0.5) playSfx("playerAttackVoice");
     if (heavyWeapon || (isHeavy && isTwoHanding)) return playSfx("swingHeavy");
     return playSfx("swingSword", { pitch: isHeavy ? [0.84, 0.94] : null });
+}
+
+/** AIGEN
+ * prompt: claws, shoves, hilt strikes and shield bashes must not sound like a blade
+ * A move with its own hitbox doesn't hit with the weapon. Bosses are left out: they get their own attack sounds.
+ */
+function isBladeless(enemy, move) {
+    if (enemy?.config?.isBoss) return false;
+    return !enemy?.config?.weapon || Boolean(move?.hitbox || move?.hitboxes?.length);
 }
 
 const BOSS_VOICES = {
@@ -359,72 +516,99 @@ export function playEnemySwing(enemy, move) {
     const weaponName = `${weapon?.id ?? ""} ${weapon?.modelUrl ?? ""} ${move?.id ?? ""} ${move?.name ?? ""}`;
     playAttackVoice(enemy);
     if (REMNANT.test(enemy?.config?.id ?? "") && !weapon) return playSfx("remnantClaw", { at: enemy });
-    if (move?.punch) return playSfx("swingPunch", { at: enemy });
+    if (move?.punch || isBladeless(enemy, move)) return playSfx("swingPunch", { at: enemy }); // AIGEN
     if (HEAVY_WEAPON.test(weaponName) || move?.heavy) return playSfx("swingHeavy", { at: enemy });
     return playSfx("swingSword", { at: enemy });
 }
 
-const STRIDE = {
-    [STATES.WALK]: 1.0,
-    [STATES.JOG]: 1.55,
-    [STATES.SPRINT]: 2.1,
-    [STATES.CLIMB]: 0.9,
-    [STATES.DESCEND]: 0.9,
-};
+/** AIGEN
+ * prompt 1: rolling makes a sound: a whoosh at once, and a thud when the body meets the ground
+ * prompt 2: always layer the whoosh, the body drop, then the armor rustling
+ * prompt 3: the whoosh comes with the landing, not at the button press
+ * The head touches the ground at about 0.32 s in Roll and 0.43 s in Roll_Heavy. The whoosh and the drop start a little earlier, because they need a moment to reach their loudest point.
+ */
+export function playRoll(heavy = false) {
+    const landing = heavy ? 0.36 : 0.25;
+    playSfx("rollWhoosh", { delay: landing });
+    playSfx("rollDrop", { delay: landing, volume: heavy ? 1.25 : 1, pitch: heavy ? [0.82, 0.9] : null });
+    playSfx("rollArmor", { delay: landing + 0.08 });
+}
 
-const stepState = { last: null, travelled: 0, wasAirborne: false, lastState: null };
+/** AIGEN
+ * prompt: a backstep sounds like the roll's whoosh and rustling with a footstep, at similar volumes
+ * The feet are back on the ground about 0.28 s after the button press.
+ */
+function playBackstep(player) {
+    const landing = 0.28;
+    playSfx("rollWhoosh", { delay: landing - 0.05 }); // it needs a moment to reach its loudest point
+    playSfx(surfaceAt(player.model.getPosition()), { delay: landing });
+    playSfx("rollArmor", { delay: landing + 0.04 });
+}
+
+const WALKING_STATES = new Set([STATES.WALK, STATES.JOG, STATES.SPRINT, STATES.CLIMB, STATES.DESCEND]);
+
+/** AIMOD
+ * prompt 1: play each footstep when a foot really touches the ground, not after a distance walked
+ * prompt 2: grass or stone comes from the ground under the player, not from the height
+ * Ankle height above the player's origin, in metres. A planted foot is at 0.11 in every movement clip, and a lifted one goes well above 0.2.
+ */
+const FOOT_DOWN = 0.135;
+const FOOT_LIFTED = 0.18;
+const stepState = { model: null, feet: [], wasAirborne: false, lastState: null };
 
 function surfaceAt(pos) {
-    const sceneName = game.Scene?.currentScene?.name;
-    if (sceneName === "world" && pos.x < 114 && pos.y > -12) return "stepGrass";
-    return "stepStone";
+    return game.Scene?.currentScene?.isOnSoil?.(pos) ? "stepGrass" : "stepStone";
+}
+
+function findFeet(model) {
+    return ["LeftFoot", "RightFoot"]
+        .map((name) => ({ bone: model.root?.getObjectByName(name), lifted: false }))
+        .filter((foot) => foot.bone);
 }
 
 export function updateFootsteps(player, dt) {
     const model = player?.model;
     if (!model) return;
-    const pos = model.getPosition();
     const grounded = player.cc?.grounded ?? true;
 
-    if (!stepState.last) {
-        stepState.last = pos.clone();
+    if (stepState.model !== model) {
+        stepState.model = model;
+        stepState.feet = findFeet(model);
         return;
     }
 
     if (grounded && stepState.wasAirborne && player.state !== STATES.DEAD) {
         playSfx("land");
-        playSfx(surfaceAt(pos), { volume: 1.2, pitch: [0.8, 0.9] });
-        stepState.travelled = 0;
+        playSfx(surfaceAt(model.getPosition()), { volume: 1.2, pitch: [0.8, 0.9] });
     }
     if (player.state !== stepState.lastState) {
-        if (player.state === STATES.BACKSTEP) playSfx("backstep");
+        if (player.state === STATES.BACKSTEP) playBackstep(player); // AIMOD
         stepState.lastState = player.state;
     }
     stepState.wasAirborne = !grounded && player.state === STATES.FALL;
 
-    const dx = pos.x - stepState.last.x;
-    const dz = pos.z - stepState.last.z;
-    stepState.last.copy(pos);
-
-    const stride = STRIDE[player.state];
-    if (!grounded || !stride) {
-        stepState.travelled = Math.min(stepState.travelled, stride ? stride * 0.5 : 0);
-        return;
-    }
-
-    const moved = Math.hypot(dx, dz);
-    if (moved > 3) return;
-    stepState.travelled += moved;
-    if (stepState.travelled >= stride) {
-        stepState.travelled -= stride;
-        playSfx(surfaceAt(pos), { volume: player.state === STATES.SPRINT ? 1.15 : 1 });
-        if (player.state === STATES.SPRINT && Math.random() < 0.35) playSfx("armorRattle");
+    const audible = grounded && WALKING_STATES.has(player.state);
+    const floor = model.root.matrixWorld.elements[13];
+    for (const foot of stepState.feet) {
+        const height = foot.bone.matrixWorld.elements[13] - floor;
+        if (height > FOOT_LIFTED) {
+            foot.lifted = true;
+        } else if (foot.lifted && height < FOOT_DOWN) {
+            foot.lifted = false;
+            if (audible) playStep(player);
+        }
     }
 }
 
+function playStep(player) {
+    const sprinting = player.state === STATES.SPRINT;
+    playSfx(surfaceAt(player.model.getPosition()), { volume: sprinting ? 1.15 : 1 });
+    if (sprinting) playSfx("armorRattle"); // AIMOD: on every step, not at random
+}
+
 export function resetFootsteps() {
-    stepState.last = null;
-    stepState.travelled = 0;
+    stepState.model = null;
+    stepState.feet = [];
     stepState.wasAirborne = false;
     stepState.lastState = null;
     enemyState.clear();

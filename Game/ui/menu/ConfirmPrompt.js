@@ -1,9 +1,11 @@
 /** AIGEN
- * prompt: add a confirmation prompt for both weapon upgrades and leveling up
+ * prompt 1: add a confirmation prompt for both weapon upgrades and leveling up
+ * prompt 2: Yes sounds like what its callback returns, Cancel and back make the back sound
  */
 
 /**
  * Cover a menu panel with a Yes / Cancel question and hand the navigator to it.
+ * onYes may return a sound, as MenuNavigator describes.
  * Returns a function that removes the prompt (call it if the menu closes while the prompt is up).
  */
 export function showConfirm(panel, navigator, message, onYes, onNo) {
@@ -19,10 +21,14 @@ export function showConfirm(panel, navigator, message, onYes, onNo) {
     };
     const answer = (callback) => () => {
         dismiss();
-        callback();
+        return callback();
+    };
+    const cancel = () => {
+        onNo();
+        return "uiBack";
     };
 
-    const items = [["Yes", onYes], ["Cancel", onNo]].map(([label, callback]) => {
+    const items = [["Yes", onYes], ["Cancel", cancel]].map(([label, callback]) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "ds-rest-option";
@@ -32,7 +38,7 @@ export function showConfirm(panel, navigator, message, onYes, onNo) {
     });
 
     panel.appendChild(overlay);
-    navigator.onBack = answer(onNo);
+    navigator.onBack = answer(cancel);
     navigator.setItems(items, 1); // Cancel first, so a double press can't spend anything
     return dismiss;
 }

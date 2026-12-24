@@ -9,9 +9,10 @@ import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { memoryEchoEmbers } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: use soft-dot memoryEchoEmbers preset for checkpoints
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
+import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
-import { playSfx, stopSfx } from "../audio/SoundFX.js"; // AIGEN: rest sounds
+import { playSfx, stopSfx } from "../audio/SoundFX.js"; // AIGEN: activation, rest and fast travel sounds
 
 const DEFAULT_ECHO_GHOST_URL = "./models/Ghost2/Ghost2.glb";
 
@@ -209,6 +210,7 @@ export default class MemoryEcho {
         }
         this.motes.emitting = true;
         this.motes.burst(32);
+        playSfx("echoActivate", { at: this.position }); // AIGEN: as the echo lights up
         if (this.echoNpc?.root) {
             this.echoNpc.root.visible = true;
         }
@@ -323,6 +325,7 @@ export default class MemoryEcho {
             player,
             timer: 0.45,
         };
+        playSfx("fastTravel"); // AIGEN: rises while the screen fades to black
         this.screenBanner?.setFadeBlack(true);
     }
 
@@ -474,7 +477,7 @@ export default class MemoryEcho {
         }
 
         if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
-            const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+            const key = actionPrompt("interact"); // AIGEN: follows the key binding
             const action = this.activated ? "Rest at Memory Echo" : "Activate Memory Echo";
             this._showingPrompt = true;
             this.screenBanner?.showInteractionPrompt(`${key} ${action}`);
