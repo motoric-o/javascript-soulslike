@@ -8,6 +8,7 @@ import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../Game.js";
 import MenuNavigator from "../../ui/menu/MenuNavigator.js";
 import SettingsPanel from "../../ui/menu/SettingsPanel.js";
+import CreditsScreen from "../../ui/menu/CreditsScreen.js";
 import { cameraController, playerHUD } from "./MainLoop.js";
 import { playSfx, preloadSounds } from "../../audio/SoundFX.js";
 import "../../ui/styles/ui.css";
@@ -71,6 +72,7 @@ class TitleScreen {
         this.items = [
             { label: "New Game", action: () => this.newGame() },
             { label: "Settings", action: () => this.openSettings() },
+            { label: "Credits", action: () => this.openCredits() },
         ].map(({ label, action }) => {
             const btn = document.createElement("button");
             btn.className = "mk-title-btn ui";
@@ -101,7 +103,9 @@ class TitleScreen {
 
     updateLegend() {
         const isCtrl = game.Input.getInputMode() === "controller";
-        if (this.panel || this.bodyEl.style.display !== "none") {
+        if (this.panel?.legend) {
+            this.legendEl.textContent = isCtrl ? this.panel.legend.controller : this.panel.legend.kbm;
+        } else if (this.panel || this.bodyEl.style.display !== "none") {
             this.legendEl.textContent = isCtrl
                 ? "[D-Pad] Navigate   [A] Confirm   [B] Back"
                 : "[Arrows / Mouse] Navigate   [E / Click] Confirm   [Q] Back";
@@ -139,6 +143,15 @@ class TitleScreen {
         this.updateLegend();
     }
 
+    /** AIGEN: full-screen credits roll; Back returns to the title */
+    openCredits() {
+        this.logoEl.style.display = "none";
+        this.listEl.style.display = "none";
+        const el = this.rootEl.getElement();
+        this.panel = new CreditsScreen(el, () => this.backToList());
+        el.appendChild(this.legendEl);
+        this.updateLegend();
+    }
     newGame() {
         if (this.closing) return;
         this.closing = true;
