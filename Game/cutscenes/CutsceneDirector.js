@@ -216,7 +216,7 @@ export default class CutsceneDirector {
     async _load(def) {
         if (!def.folder) return null;
         if (def.scene !== this.scene.name) throw new Error(`its shots are made for the scene "${def.scene}", not "${this.scene.name}"`);
-        const files = await Shots.load(def.folder, Object.keys(def.actors), def.props);
+        const files = await Shots.load(def.folder, Object.keys(def.actors));
         for (const [name, clip] of Object.entries(files.clips)) if (!clip) throw new Error(`no clip for "${name}"`);
         return files;
     }
@@ -258,7 +258,6 @@ export default class CutsceneDirector {
         run.camera = { fov: camera.fov, near: camera.near };
         run.effects = new CutsceneEffects(this.scene, run.def.effects, {
             actors: run.actors,
-            props: run.loaded.props,
             arenaMemories: this.arenaMemories,
             arenaPool: this.arenaPool,
         });

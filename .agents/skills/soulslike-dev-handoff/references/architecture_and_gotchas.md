@@ -165,7 +165,6 @@ Read this before modifying rendering, animations, camera collision, input contex
   - `gear`: stands the equipped sword and shield somewhere else. It gives the place of the hand that would hold them, so any weapon works.
   - `fades`: fades inside a shot.
   - `focus` as a list of `[from frame, place]`: the cutscene moves to another part of the map, as in `ending_ashen`.
-  - `props`: meshes from the cutscene's folder. No cutscene uses one at the moment.
 - **What the endings share** is in `data/cutscenes/stage.js`.
 - **Add a cutscene:** export it, give it its own file like `data/cutscenes/king_intro.js`, add it to `index.js`, and remove it from `unfinished.js`. All times are Blender frames at 30 fps.
 - **Characters are moved only as a picture.** Their physics bodies stay where they were, and everything is restored at the end. To really move someone, call `placeOnMark(character, position, yaw)` in `onComplete`. `setPosition()` alone isn't enough: the engine restores the position from `_currPos` each tick.

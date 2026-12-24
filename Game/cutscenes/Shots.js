@@ -20,17 +20,15 @@ export default class Shots {
         this._cuts = new Set(data.shots.map((shot) => shot.frame));
     }
 
-    /** The shot file, one clip per character, and the props (AIMOD: like the glowing eyes of an ending). Loaded once, then kept. */
-    static load(folder, actorNames, propNames = []) {
+    /** The shot file and one clip per character. Loaded once, then kept. */
+    static load(folder, actorNames) {
         if (!cache.has(folder)) {
             const loading = Promise.all([
                 fetch(`${folder}/shots.json`).then((response) => response.json()),
                 Promise.all(actorNames.map((name) => game.Assets.getAnimations(`${folder}/${name}.glb`))),
-                Promise.all(propNames.map((name) => game.Assets.instantiate(`${folder}/${name}.glb`))),
-            ]).then(([data, clips, props]) => ({
+            ]).then(([data, clips]) => ({
                 shots: new Shots(data),
                 clips: Object.fromEntries(actorNames.map((name, i) => [name, clips[i][0]])),
-                props: Object.fromEntries(propNames.map((name, i) => [name, props[i]])),
             }));
             loading.catch(() => cache.delete(folder)); // a failed load may be tried again
             cache.set(folder, loading);
