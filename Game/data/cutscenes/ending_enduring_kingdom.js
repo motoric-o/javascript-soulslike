@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: the enduring kingdom ending from 05_EndingEnduringKingdom.blend: Orin takes the First Remnant's Memories into himself; they circle him, turn red and go into his chest, and his eyes light up red
  * prompt 2: the Memories floating around him go into him together with the dust
+ * prompt 3: his eyes are two shining particles instead of a glowing texture inside the helmet
  * All times are Blender frames. The camera, cuts and poses are in public/cutscenes/ending_enduring_kingdom (tools/blender/export_cutscene.py).
  */
 import { ARENA, ENDING, FRONT_LIGHT } from "./stage.js";
@@ -9,7 +10,6 @@ export default {
     ...ENDING,
     folder: "./cutscenes/ending_enduring_kingdom",
     focus: ARENA,
-    props: ["eyes"],
     lines: [
         { from: 25, to: 88, text: "Then you would preserve it?" },
         { from: 92, to: 164, text: "Even knowing what it has become?" },
@@ -41,6 +41,6 @@ export default {
             { frame: 620, by: ["player", "LeftLowerLeg"], splash: 1.1 },
             { frame: 627, by: ["player", "RightHand"], splash: 0.8 },
         ],
-        eyes: { prop: "eyes", on: ["player", "Head"], strength: [[694, 0], [700, 0.7], [704, 0.12], [718, 1], [766, 1.25]] },
+        eyes: { of: "player", strength: [[694, 0], [700, 0.7], [704, 0.12], [718, 1], [766, 1.25]] },
     },
 };

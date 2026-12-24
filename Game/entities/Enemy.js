@@ -25,12 +25,14 @@ import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; /
 import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
 import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
+import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18, dissolve: 1.4, dustLinger: 1.6 });
 
+const EYES_OUT = 1.2; // AIGEN: seconds until shining eyes have gone out after a death
 const PARRIED_STAGGER = 0.9; // AIGEN: seconds a boss is staggered by a parry that leaves it some posture
 
 export default class Enemy extends Character {
@@ -261,6 +263,17 @@ export default class Enemy extends Character {
         if (!this._weaponMeshes || share === this._ownGlow) return;
         this._ownGlow = share;
         this._applyWeaponGlow();
+    }
+
+    /** AIGEN
+     * prompt: the final boss's eyes shine in his fight and in his cutscenes, and go out when he falls
+     * Called every frame, also while a cutscene poses him.
+     */
+    updateAura(dt) {
+        this.aura?.update(dt);
+        if (!this.eyes) return;
+        this._eyeLight = this.isDead ? Math.max(0, (this._eyeLight ?? 1) - dt / EYES_OUT) : 1;
+        this.eyes.update(dt, this._eyeLight);
     }
 
     _applyWeaponGlow() {
@@ -778,6 +791,7 @@ export default class Enemy extends Character {
 
         const enemy = new Enemy(config, model, cc, spawnPos, options);
         if (config.aura) enemy.aura = new CloudAura(scene, enemy, config.aura); // AIGEN
+        if (config.eyes) enemy.eyes = new ShiningEyes(scene.root, model, config.eyes); // AIGEN
         model.lockHeightOffset = height * 0.62;
         model.lockRange = config.lockRange; // AIGEN: bosses can be locked from further away; undefined keeps the normal range
         model.getBone = model.getBone.bind(model);

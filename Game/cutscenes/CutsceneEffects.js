@@ -2,7 +2,8 @@
  * prompt: the effects of a cutscene, timed by the same Blender frames as its shots: black fog around a character, the arena's Memories streaming into him, splashes, ripples and camera shake
  * prompt 2: a character's weapon can light up gradually
  * prompt 3: the endings and Geron's intro: the glowing echo and the dust it turns into, falling stones, the ash-covered world, red light and glowing eyes, and dust under a slammed halberd
- * What happens when is in data/cutscenes; how it looks is in vfx/ (BlackFog, ArenaPool, ArenaMemories, EchoOrb, MemoryDust, Rockfall, AshenWorld, DustPuffs, StageLight).
+ * prompt 4: the eyes are two shining particles instead of a glowing mesh inside the helmet
+ * What happens when is in data/cutscenes; how it looks is in vfx/ (BlackFog, ArenaPool, ArenaMemories, EchoOrb, MemoryDust, Rockfall, AshenWorld, DustPuffs, ShiningEyes, StageLight).
  */
 import * as THREE from "three";
 import AshenWorld from "../vfx/AshenWorld.js";
@@ -11,16 +12,16 @@ import DustPuffs from "../vfx/DustPuffs.js";
 import EchoOrb from "../vfx/EchoOrb.js";
 import MemoryDust from "../vfx/MemoryDust.js";
 import Rockfall from "../vfx/Rockfall.js";
+import ShiningEyes, { ORIN_EYES } from "../vfx/ShiningEyes.js";
 import StageLight from "../vfx/StageLight.js";
 import { placeAt, valueAt } from "./tracks.js";
 
 const SHAKE_FADE = 11; // how fast a shake dies down, per second
-const EYE_RED = new THREE.Color(1, 0.004, 0.004);
 
 const _place = new THREE.Vector3();
 
 export default class CutsceneEffects {
-    constructor(scene, def = {}, { actors, props = {}, arenaMemories, arenaPool }) {
+    constructor(scene, def = {}, { actors, arenaMemories, arenaPool }) {
         const { fog = null, memories = null, hits = [], glow = null } = def;
         const { orbs = [], dust = null, stones = null, puffs = null, lights = [], fill = null, ashenFrom = null, eyes = null } = def;
         this.actors = actors;
@@ -43,7 +44,7 @@ export default class CutsceneEffects {
         this.fill = fill ? { ...fill, offset: new THREE.Vector3(...fill.offset), light: new StageLight(scene, fill) } : null;
         this.ashenFrom = ashenFrom;
         this.ashen = ashenFrom === null ? null : new AshenWorld(scene);
-        this.eyes = eyes ? { ...eyes, mesh: lightEyes(props[eyes.prop], actors[eyes.on[0]], eyes.on[1]) } : null;
+        this.eyes = eyes ? { ...eyes, shine: new ShiningEyes(scene.root, actors[eyes.of].model, { ...ORIN_EYES, ...eyes.look }) } : null;
     }
 
     /** The picture cuts to another camera: the borrowed lamps may be in it now, so others are picked. */
@@ -107,11 +108,7 @@ export default class CutsceneEffects {
         this.dust?.update(frame, this.dustInto && placeAt(this.dustInto, frame, this.actors, _place));
         this.stones?.update(frame, rehearsing);
         this.puffs?.update(frame);
-        if (this.eyes?.mesh) {
-            const strength = valueAt(this.eyes.strength, frame);
-            this.eyes.mesh.visible = strength > 0;
-            this.eyes.mesh.material.color.copy(EYE_RED).multiplyScalar(strength);
-        }
+        this.eyes?.shine.update(dt, valueAt(this.eyes.strength, frame));
     }
 
     get _glowing() {
@@ -137,21 +134,8 @@ export default class CutsceneEffects {
         for (const part of [this.fog, this.dust, this.stones, this.puffs, this.ashen]) part?.destroy();
         this.cut(); // gives the lamps back
         for (const { orb } of this.orbs) orb.destroy();
-        this.eyes?.mesh?.removeFromParent();
-        this.eyes?.mesh?.material.dispose();
+        this.eyes?.shine.destroy();
         if (this.glow) this._glowing.setOwnGlow(); // also after a skip
         if (this.memories && this.arenaMemories) this.arenaMemories.stream = null;
     }
-}
-
-/** The openings of the visor as a glowing mesh, from the cutscene's folder (a prop of tools/blender/export_cutscene.py), on the character's head. */
-function lightEyes(prop, actor, boneName) {
-    const bone = actor.model.getBone(boneName);
-    let mesh = null;
-    prop?.traverse((child) => { mesh ??= child.isMesh ? child : null; });
-    if (!mesh || !bone) return null;
-    mesh.material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false });
-    mesh.frustumCulled = false;
-    bone.add(mesh);
-    return mesh;
 }

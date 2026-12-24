@@ -577,9 +577,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
     });
 
-    // AIGEN: the dark clouds around the final boss, also while a cutscene poses him
+    // AIGEN: the dark clouds around the final boss and his shining eyes, also while a cutscene poses him
     const updateAuras = (dt) => {
-        for (const enemy of scene.enemies ?? []) enemy.aura?.update(dt);
+        for (const enemy of scene.enemies ?? []) enemy.updateAura(dt);
     };
 
     _activeRenderCallback = (dt) => {
