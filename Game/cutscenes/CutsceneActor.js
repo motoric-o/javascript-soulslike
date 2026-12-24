@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: let a cutscene pose a character of the game, and give the character back exactly as it was
+ * prompt 1: let a cutscene pose a character of the game, and give the character back exactly as it was
+ * prompt 2: also for holding one pose while nothing plays, like the King kneeling before the fight
  * Only the picture moves: the body in the physics world stays where it is.
  */
 import * as THREE from "three";
@@ -37,9 +38,24 @@ export default class CutsceneActor {
             child.frustumCulled = false;
             this._before.culled.push(child);
         });
+        this._useClip();
+    }
+
+    get posing() {
+        return Boolean(this._before);
+    }
+
+    _useClip() {
+        const { model } = this;
         model.stopAnimations();
         model.playOnce(this.clipName, 0);
         model.currentAction.paused = true; // the engine advances every mixer by itself
+    }
+
+    /** The pose of a moment while the game goes on around it, where something else may start a clip of its own. */
+    hold(shots, moment) {
+        if (this.model.currentAnimation !== this.clipName) this._useClip();
+        this.pose(shots, moment, true);
     }
 
     pose(shots, shotMoment, visible) {

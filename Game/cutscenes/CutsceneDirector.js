@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: play a cutscene in the game with the shots, poses and timing designed in Blender, and never leave the game stuck when something is missing
+ * prompt 1: play a cutscene in the game with the shots, poses and timing designed in Blender, and never leave the game stuck when something is missing
+ * prompt 2: connect it to the boss fight: hold a waiting boss in his first pose, and tell onComplete where everyone ended up
  * - One per scene (scene.cutscenes). Start a cutscene with playCutscene(), not with this class
  * - Order: fade to black, take over the characters, play, black, give everything back, onComplete, fade back
  * - A cutscene without shots, or whose files or characters are missing here, is a short fade with its lines as text
@@ -24,6 +25,8 @@ const RETURN_TIME = 0.5;
 const FADE_MARGIN = 0.07; // the browser starts a fade a few frames late; wait until it is really black
 const NEAR = 0.05; // some shots are closer to a character than the gameplay camera ever is
 const FRAMED_ASPECT = 16 / 9;
+const HOLD_DISTANCE = 45; // metres; further away a held character isn't posed
+const HOLD_HEIGHT = 20; // the map is stacked
 
 // a line without frames, read as text
 const PER_LETTER = 0.06;
@@ -41,6 +44,7 @@ export default class CutsceneDirector {
         this.arenaPool = arenaPool;
         this.screen = new CutsceneScreen();
         this._run = null;
+        this._holds = new Map(); // enemy -> { actor, shots }, or null while its files load
     }
 
     /** True from the first fade to black until the game goes on. */
@@ -90,6 +94,51 @@ export default class CutsceneDirector {
         return def ? this._load(def).catch(() => null) : Promise.resolve(null);
     }
 
+    /** True if this cutscene's shots belong to the current scene. */
+    hasShots(id) {
+        const def = CUTSCENES[id];
+        return Boolean(def?.folder) && def.scene === this.scene.name;
+    }
+
+    /** Keep an enemy in the first pose of a cutscene until release(), like the King kneeling before his fight. Only the picture: its body stays at its post. */
+    async hold(id, enemy) {
+        if (!this.hasShots(id) || this._holds.has(enemy)) return;
+        this._holds.set(enemy, null);
+        const files = await this.preload(id);
+        const name = Object.entries(CUTSCENES[id].actors).find(([, who]) => this._findModel(who) === enemy.model)?.[0];
+        if (!files || !name || !this._holds.has(enemy)) {
+            this._holds.delete(enemy);
+            return;
+        }
+        const actor = new CutsceneActor(enemy.model, files.clips[name], `cutscene:${id}:${name}`, files.shots.data.actors[name]);
+        this._holds.set(enemy, { actor, shots: files.shots });
+        enemy.posed = true;
+    }
+
+    release(enemy) {
+        const held = this._holds.get(enemy);
+        this._holds.delete(enemy);
+        enemy.posed = false;
+        held?.actor.release();
+    }
+
+    /** Every frame, after the engine's own animation. */
+    renderHeld() {
+        if (!this._holds.size) return;
+        const viewer = this.player.model.getPosition();
+        for (const held of this._holds.values()) {
+            if (!held) continue;
+            const { actor, shots } = held;
+            const [x, y, z] = actor.track.root;
+            const near = Math.hypot(viewer.x - x, viewer.z - z) < HOLD_DISTANCE && Math.abs(viewer.y - y) < HOLD_HEIGHT;
+            if (near !== actor.posing) {
+                if (near) actor.takeOver();
+                else actor.release();
+            }
+            if (near) actor.hold(shots, shots.at(0));
+        }
+    }
+
     skip() {
         const run = this._run;
         if (!run || run.skipped || run.stage === "closing") return;
@@ -122,7 +171,10 @@ export default class CutsceneDirector {
         const run = this._run;
         if (!run) return;
         if (run.stage === "playing") this._updateLine(run);
-        if (!run.actors) return;
+        if (!run.actors) {
+            this.renderHeld(); // still fading to black
+            return;
+        }
 
         const rehearsing = run.stage === "settling";
         const moment = run.shots.at((rehearsing && run.rehearsal.shift()) || run.clock.time);
@@ -146,6 +198,7 @@ export default class CutsceneDirector {
             if (run.stage === "playing") game.Cutscene.stop();
             this._giveBack(run);
         }
+        for (const enemy of [...this._holds.keys()]) this.release(enemy);
         this.screen.destroy();
     }
 
@@ -178,6 +231,7 @@ export default class CutsceneDirector {
             return;
         }
 
+        for (const held of this._holds.values()) held?.actor.release(); // renderHeld() takes them again afterwards, unless they were released
         const { shots, clips } = run.loaded;
         const { fps, start } = shots.data;
         run.shots = shots;
@@ -231,7 +285,7 @@ export default class CutsceneDirector {
         game.Event?.fire("cutscene:ended", { id: run.id, skipped: run.skipped });
         let endsBlack = Boolean(run.def.endsBlack && run.onComplete); // without onComplete nothing follows it
         try {
-            run.onComplete?.({ skipped: run.skipped });
+            run.onComplete?.({ skipped: run.skipped, marks: marksOf(run) });
         } catch (err) { // an uncaught error here would stop the game loop behind a black screen
             console.error(`[Cutscene] onComplete of "${run.id}" failed:`, err);
             endsBlack = false;
@@ -279,6 +333,18 @@ export default class CutsceneDirector {
     }
 }
 
+/** Where the last frame leaves everyone, also after a skip: [{ who, position, yaw }]. Empty for the short version. */
+function marksOf({ def, loaded }) {
+    if (!loaded) return [];
+    const { data } = loaded.shots;
+    return Object.entries(def.actors).map(([name, who]) => {
+        const position = new THREE.Vector3();
+        loaded.shots.sample(data.actors[name].root, { index: data.end - data.start, blend: 0 }, position, _quaternion);
+        const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(_quaternion);
+        return { who, position, yaw: Math.atan2(facing.x, facing.z) };
+    });
+}
+
 function readingTimes(lines) {
     let at = LINE_GAP;
     return lines.map(({ text }) => {
@@ -296,6 +362,8 @@ function settlePlayer(player) {
     controls.endFogTraverse();
     player.setActState(ACT_STATES.IDLE);
     player.setState(STATES.IDLE);
+    player.invulnerable = false; // a roll keeps it through cancelAttack()
+    controls.rollTimer = 0;
     player.model.stopAllOverlays(0.1);
     controls.inputBuffer.clear();
     controls.drink = null;

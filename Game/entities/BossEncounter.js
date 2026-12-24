@@ -2,10 +2,12 @@
  * prompt: run one boss fight from start to defeat: the boss waits at its post, plays its intro, fights to the end, resets when the player dies or leaves, and stays beaten for good
  * prompt 2: a boss can fall and come back as another form with its own HP bar, where the last one fell; only the last form ends the fight
  * prompt 3: a form can also change while alive, at a share of its health (changeAt): it stops, can't be hurt, and the next form takes its place at full health
+ * prompt 4: the intro and a change alive can be cutscenes, the first time they are seen; afterwards and in other scenes the short clips play
  * - spawn() places a boss, find() gets a fight from a fog gate, sensor or dialogue script, start() begins it
  * - States: dormant | intro | fighting | intermission (between two forms) | defeated
  * - Fires boss:started, boss:phase, boss:intermission, boss:formChanged, boss:reset and boss:defeated with { id, encounter };
- *   boss:phase adds phase and boss:formChanged adds form (both count from 1), boss:intermission adds duration in seconds
+ *   boss:phase adds phase and boss:formChanged adds form (both count from 1), boss:intermission adds duration in seconds (null for a cutscene)
+ * - With a cutscene, boss:started is sent when it ends, so the fight music doesn't play over its lines
  * - Every form is spawned at the start, because loading a model mid-fight can stutter; later forms stay hidden until their turn
  * - The boss's drops are granted here, never as an orb: a boss doesn't respawn, so an orb left behind would be lost
  */
@@ -16,12 +18,15 @@ import { slideCharacter } from "./groundChecks.js";
 import { STATES } from "./Character.js";
 import { game } from "../scripts/Game.js";
 import { isBossDefeated, markBossDefeated } from "../scripts/core/BossProgress.js";
+import { hasSeen, markSeen } from "../scripts/core/SeenCutscenes.js";
+import { placeOnMark } from "../cutscenes/placeOnMark.js";
 
 const TRIGGER_HEIGHT = 4; // the map is stacked, so distance alone could start a fight on another floor
 const ARENA_HEIGHT = 8;
 const LEAVE_TIME = 3; // seconds outside the arena before the fight resets
 const INTERMISSION = 3; // seconds between two forms, unless def.intermission.duration says otherwise
 const FORM_CLEARANCE = 1.8; // metres a new form keeps from a player standing where the last one fell
+const CUTSCENE_GRACE = 1.5; // AIGEN: seconds before a boss may attack after a cutscene; the screen is still fading in
 const REWARD_DELAY = 3; // the item popup pauses input and would cover the victory banner
 
 export default class BossEncounter {
@@ -41,6 +46,7 @@ export default class BossEncounter {
         this._pendingDrops = null;
         this._rewardTimer = 0;
         this._intermission = null; // { time, spot, wasLocked } between two forms
+        this._prepared = false; // AIGEN: files of the cutscenes requested, boss in its waiting pose
         this._lockedOn = false; // the player was locked onto the boss last tick; a death clears the lock before the encounter sees it
     }
 
@@ -122,6 +128,17 @@ export default class BossEncounter {
         this._fogGate()?.setLocked(true);
 
         const intro = this.def.intro;
+        // AIGEN: untouchable without a clip until the cutscene is over; its last frame is where the fight starts
+        if (!skipIntro && this._playCutscene(intro?.cutscene, (marks) => {
+            this._release(form);
+            this._takeMarks(marks);
+            form.ai.endScripted();
+            this._fire("boss:started");
+        })) {
+            this._playIntro(form, { duration: Infinity });
+            return true;
+        }
+        this._release(form); // AIGEN
         if (skipIntro || !intro) {
             this.state = "fighting";
             form.ai._engage(true);
@@ -130,6 +147,51 @@ export default class BossEncounter {
         }
         this._fire("boss:started");
         return true;
+    }
+
+    /** AIGEN
+     * prompt: play a cutscene of this fight if this scene has its shots and nobody has seen it yet
+     * It counts as seen when it starts, so skipping counts too.
+     * @returns false if it doesn't play: use the short version
+     */
+    _playCutscene(id, onEnd) {
+        const { cutscenes } = this.scene;
+        if (!id || hasSeen(id) || !cutscenes?.hasShots(id)) return false;
+        if (!cutscenes.play(id, { onComplete: ({ marks }) => onEnd(marks) })) return false;
+        markSeen(id);
+        return true;
+    }
+
+    _release(form) {
+        if (form.posed) this.scene.cutscenes?.release(form);
+    }
+
+    /** AIGEN
+     * prompt: the fight goes on where the cutscene left everyone, with the camera behind the player
+     */
+    _takeMarks(marks) {
+        for (const { who, position, yaw } of marks) {
+            if (who === "player") {
+                placeOnMark(this._player, position, yaw);
+                this._player.controls.cameraController?.snapBehindTarget();
+            } else if (who.boss === this.id && this.forms[who.form] === this.currentForm) {
+                placeOnMark(this.currentForm, position, yaw);
+                this.currentForm.ai.attackCooldownTimer = CUTSCENE_GRACE;
+            }
+        }
+    }
+
+    /** AIGEN
+     * prompt: load the cutscenes of the fight before they are needed, and let the boss wait in the first pose of its intro
+     * Not in spawn(): the scene's CutsceneDirector doesn't exist yet when a boss is placed.
+     */
+    _prepare() {
+        const { cutscenes } = this.scene;
+        if (this._prepared || !cutscenes) return;
+        this._prepared = true;
+        const wanted = [this.def.intro?.cutscene, this.def.intermission?.cutscene].filter((id) => id && !hasSeen(id) && cutscenes.hasShots(id));
+        for (const id of wanted) cutscenes.preload(id);
+        if (wanted.includes(this.def.intro?.cutscene)) cutscenes.hold(this.def.intro.cutscene, this.currentForm);
     }
 
     /** AIGEN
@@ -151,8 +213,13 @@ export default class BossEncounter {
         }
 
         if (this.state === "dormant") {
+            this._prepare(); // AIGEN
+            // AIGEN: an intro with shots here starts by its own distance, also when something else would start the fight (autoStart: false)
+            const { intro } = this.def;
+            const staged = Boolean(intro?.cutscene && this.scene.cutscenes?.hasShots(intro.cutscene));
+            const radius = (staged && intro.triggerRadius) || (this.def.triggerRadius ?? 12);
             const busy = this.scene.bossEncounters.some((other) => other !== this && other.active); // one boss fight at a time
-            if (!busy && this.def.autoStart !== false && playerAlive && this._isWithin(player, this.def.triggerRadius ?? 12, TRIGGER_HEIGHT)) this.start();
+            if (!busy && (staged || this.def.autoStart !== false) && playerAlive && this._isWithin(player, radius, TRIGGER_HEIGHT)) this.start();
             return;
         }
 
@@ -195,13 +262,15 @@ export default class BossEncounter {
     _beginIntermission() {
         const form = this.currentForm;
         const next = this.forms[this.formIndex + 1];
-        const duration = this.def.intermission?.duration ?? INTERMISSION;
         this.state = "intermission";
+        let duration = this.def.intermission?.duration ?? INTERMISSION;
+        if (!form.isDead) form.ai.dropGrab(); // first, or the player would still get up from it after the cutscene
+        // AIGEN: seen for the first time, the change is a cutscene, and its end brings in the next form
+        const { clip, cutscene } = this.def.intermission ?? {};
+        const watching = !form.isDead && this._playCutscene(cutscene, (marks) => this._nextForm(this._player, marks));
+        if (watching) duration = Infinity;
         // AIGEN: a living form lets go of the player and plays its change, untouchable until the next form hides it
-        if (!form.isDead) {
-            form.ai.dropGrab();
-            form.ai.playScripted({ clip: this.def.intermission?.clip, duration: duration + 5 });
-        }
+        if (!form.isDead) form.ai.playScripted({ clip: watching ? null : clip, duration: duration + 5 });
         Shockwave.clearAll(this.scene);
         this.coordinator?.unregister(form);
 
@@ -215,10 +284,11 @@ export default class BossEncounter {
             spot,
             wasLocked: this._lockedOn,
         };
-        this._fire("boss:intermission", { duration });
+        this._fire("boss:intermission", { duration: watching ? null : duration }); // AIMOD: null while a cutscene decides; cutscene:started has its length
     }
 
-    _nextForm(player) {
+    /** @param {object[] | null} marks AIGEN: from a cutscene that already showed it rising: everyone starts there, without its intro */
+    _nextForm(player, marks = null) {
         const { spot, wasLocked } = this._intermission;
         this._intermission = null;
         const last = this.currentForm; // AIGEN
@@ -242,8 +312,9 @@ export default class BossEncounter {
         const back = FORM_CLEARANCE - dist;
         if (back > 0) slideCharacter(form, -Math.sin(yaw) * back, -Math.cos(yaw) * back, player.model);
 
+        if (marks) this._takeMarks(marks); // AIGEN
         this.coordinator?.register(form);
-        const intro = form.config.intro;
+        const intro = marks?.length ? null : form.config.intro; // AIMOD
         if (intro) this._playIntro(form, intro);
         else {
             this.state = "fighting";
@@ -297,6 +368,7 @@ export default class BossEncounter {
         if (!this.active) return;
         this.state = "dormant";
         this._outsideTime = 0;
+        this._prepared = false; // AIGEN
         Shockwave.clearAll(this.scene);
         this._intermission = null;
         // later forms go back into hiding, then the first one returns to its post

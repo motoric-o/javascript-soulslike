@@ -60,6 +60,19 @@ export default class CameraController {
         this.resetTargetYaw = Math.atan2(-forward.x, -forward.z);
     }
 
+    /** AIGEN
+     * prompt: put the camera behind the player at once, for when a cutscene has moved them behind a black screen
+     */
+    snapBehindTarget() {
+        this.resetBehindTarget();
+        this.yaw = this.resetTargetYaw;
+        this.pitch = 0.35;
+        this.resetTargetYaw = null;
+        this.smoothedPivot = null;
+        this.smoothedLookTarget = null;
+        this.prevTargetPos = null;
+    }
+
     /** AIMOD
      * prompt: add lockTarget camera framing and fix cutscene guard + pivot mutation in update()
      */

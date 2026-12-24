@@ -24,6 +24,7 @@ import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"
 import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material for the dissolve
 import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
 import Shockwave from "../combat/Shockwave.js"; // AIGEN
+import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
@@ -61,6 +62,7 @@ export default class Enemy extends Character {
          * prompt: a boss waits at its post until its encounter starts, can be hidden until it is needed, and never comes back once beaten
          */
         this.present = true; // false: hidden, untouchable and not updated
+        this.posed = false; // AIGEN: true while a cutscene pose holds it (CutsceneDirector.hold)
         this.dormant = false; // true: stands at its post and ignores the player
         this.defeated = false; // true: resetToSpawn() no longer revives it
         this.encounter = null; // the BossEncounter it belongs to
@@ -220,29 +222,59 @@ export default class Enemy extends Character {
     }
 
     /** AIGEN
-     * prompt: remember the weapon's meshes and clone their materials (instances of a loaded model share them), so only this enemy's weapon glows
+     * prompt 1: remember the weapon's meshes and clone their materials (instances of a loaded model share them), so only this enemy's weapon glows
+     * prompt 2: the King's sword doesn't glow until he becomes the First Remnant: weapon.glow scales the light the model itself has (0 = none)
+     * prompt 3: that light can fade in during his cutscene, so keep the model's own colors
      */
     _prepareWeaponGlow(weaponRoot) {
-        if (!this.baseConfig.attacks?.some((move) => move.telegraph)) return; // AIMOD: the full move list, because a boss's first phase may have no telegraphed move
+        const ownGlow = this.config.weapon.glow ?? 1;
+        if (ownGlow === 1 && !this.baseConfig.attacks?.some((move) => move.telegraph)) return; // AIMOD: the full move list, because a boss's first phase may have no telegraphed move
         this._weaponMeshes = [];
         weaponRoot.traverse((child) => {
             if (!child.isMesh || !child.material) return;
             child.material = Array.isArray(child.material)
                 ? child.material.map((m) => m.clone())
                 : child.material.clone();
+            const list = Array.isArray(child.material) ? child.material : [child.material];
+            // on the mesh, because its materials get replaced
+            child.userData.ownLight = list.map(({ emissive, color }) => emissive && { emissive: emissive.clone(), color: color.clone(), lit: emissive.getHex() !== 0 });
             this._weaponMeshes.push(child);
         });
+        this.setOwnGlow();
     }
 
     /** AIGEN
-     * prompt: drive a red emissive glow on the weapon for telegraphed attacks (0 = off); reads mesh.material each time because the death fade replaces materials
+     * prompt 1: drive a red emissive glow on the weapon for telegraphed attacks (0 = off); reads mesh.material each time because the death fade replaces materials
+     * prompt 2: keep the light the weapon has by itself; the First Remnant's sword went dark at his first attack
      */
     setWeaponGlow(amount) {
         if (!this._weaponMeshes || amount === this._weaponGlow) return;
         this._weaponGlow = amount;
+        this._applyWeaponGlow();
+    }
+
+    /** AIGEN
+     * prompt: the sword's own light fades in during the cutscene of his change instead of being there at once
+     * @param {number} share 0 to 1; leave it out for what the config says
+     */
+    setOwnGlow(share = this.config.weapon?.glow ?? 1) {
+        if (!this._weaponMeshes || share === this._ownGlow) return;
+        this._ownGlow = share;
+        this._applyWeaponGlow();
+    }
+
+    _applyWeaponGlow() {
+        const amount = this._weaponGlow ?? 0;
+        const share = this._ownGlow ?? 1;
         for (const mesh of this._weaponMeshes) {
             const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-            for (const material of list) material.emissive?.setRGB(0.95 * amount, 0.08 * amount, 0.03 * amount);
+            list.forEach((material, i) => {
+                const own = mesh.userData.ownLight[i];
+                if (!own) return;
+                const { r, g, b } = own.emissive;
+                material.emissive.setRGB(Math.max(r * share, 0.95 * amount), Math.max(g * share, 0.08 * amount), Math.max(b * share, 0.03 * amount));
+                if (own.lit) material.color.copy(own.color).multiplyScalar(0.15 + 0.85 * share); // unlit, its red paint would still look like a glow near a lamp
+            });
         }
     }
 
@@ -670,6 +702,7 @@ export default class Enemy extends Character {
         }
 
         this.updatePostureAndPoise(dt);
+        if (this.posed) return; // AIGEN: its idle would fight with the held pose
         this.ai.update(dt, player);
     }
 
@@ -744,6 +777,7 @@ export default class Enemy extends Character {
         if (model.hasAnimation(idleClip)) model.play(idleClip);
 
         const enemy = new Enemy(config, model, cc, spawnPos, options);
+        if (config.aura) enemy.aura = new CloudAura(scene, enemy, config.aura); // AIGEN
         model.lockHeightOffset = height * 0.62;
         model.lockRange = config.lockRange; // AIGEN: bosses can be locked from further away; undefined keeps the normal range
         model.getBone = model.getBone.bind(model);

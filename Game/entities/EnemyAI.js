@@ -391,6 +391,13 @@ export default class EnemyAI {
     /** AIGEN
      * prompt: tick the SCRIPTED state; it also finishes when the player dies, and always makes the enemy hittable again
      */
+    /** AIGEN
+     * prompt: end a script without a set length, like a boss waiting for its cutscene to finish
+     */
+    endScripted() {
+        if (this.aiState === AI_STATES.SCRIPTED) this.stateTimer = 0;
+    }
+
     _updateScripted(dt, player) {
         this.stateTimer -= dt;
         let yaw = this.facingYaw;

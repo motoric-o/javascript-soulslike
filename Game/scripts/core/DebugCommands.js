@@ -8,10 +8,12 @@
  * - Only installed on the dev server (see MainLoop.js)
  * prompt 3: play any cutscene by name, stop it early, and open the final arena with the King in it to watch his
  * - playCutscene("king_intro"), skipCutscene(), finalArena()
+ * prompt 4: forgetCutscenes() lets the boss cutscenes play again in the next fight
  */
 import { game } from "../Game.js";
 import { playCutscene } from "../../cutscenes/playCutscene.js";
 import { CUTSCENES } from "../../data/cutscenes/index.js";
+import { setSeenCutscenes } from "./SeenCutscenes.js";
 
 export function installDebugCommands(getPlayer, travel) {
     // AIGEN
@@ -23,9 +25,13 @@ export function installDebugCommands(getPlayer, travel) {
         game.Scene?.currentScene?.cutscenes?.skip();
         return "skipCutscene: ok";
     };
+    window.forgetCutscenes = () => {
+        setSeenCutscenes([]);
+        return "forgetCutscenes: ok. Run finalArena() again to see them in the fight";
+    };
     window.finalArena = () => {
         travel("world", { finalArena: true });
-        return 'finalArena: loading. Then playCutscene("king_intro") or playCutscene("remnant_intro")';
+        return 'finalArena: loading. Walk forward to start the fight, and damage("40%") for the change';
     };
 
     const hit = (command, getAmount) => {

@@ -574,9 +574,15 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
     });
 
+    // AIGEN: the dark clouds around the final boss, also while a cutscene poses him
+    const updateAuras = (dt) => {
+        for (const enemy of scene.enemies ?? []) enemy.aura?.update(dt);
+    };
+
     _activeRenderCallback = (dt) => {
         if (cutscenes.active) { // AIGEN: a cutscene poses the characters and the camera itself
             cutscenes.render(dt);
+            updateAuras(dt);
             return;
         }
         player.hurtAnimator?.update(dt);
@@ -585,11 +591,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const d of extraDummies) d.hurtAnimator?.update(dt); // AIGEN
         banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
+            if (enemy.posed) continue; // AIGEN: a cutscene pose holds it
             enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);
             enemy.keepWeaponOffFloor?.(); // AIGEN: a planted halberd slides through the hand instead of sinking into the floor
         }
+        cutscenes.renderHeld(); // AIGEN: the King kneels while he waits
+        updateAuras(dt); // AIGEN
         for (const echo of scene.memoryEchoes ?? []) {
             echo.updateHeadLookAt(dt, player);
         }

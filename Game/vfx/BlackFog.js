@@ -2,9 +2,15 @@
  * prompt 1: black fog that gathers around the King, covers him completely while he changes, and drifts away to show Orin's form; usable for any character and color
  * prompt 2: it was blurry; draw it like the black clouds that trail behind the Memories (ArenaMemories), so they look like one thing
  * prompt 3: no red outline, only black, and each cloud gets more transparent toward the end of its life so the fog isn't so solid
+ * prompt 4: also a few loose clouds that drift around someone for as long as he is there (CloudAura.js)
+ * prompt 5: those clouds belong to parts of his body, not to the place he stands on; they floated above him when he rolled
+ * prompt 6: many thin, see-through ones like the fog at his feet, instead of a few solid ones
+ * prompt 7: keep those closer to him, and add clouds he leaves behind, which stay where they were let go
+ * prompt 8: red sparks that fly off him
  * - The same formula as those clouds, and the same size of detail however large a puff is. Stretching the detail over large puffs is what blurred it
  * - follow(actor) keeps it on a posed character's bones, so it hugs him kneeling as well as standing
  * - update(dt, { body, clear, ground, specks }) sets each part, 0 to 1. body 1 hides him completely, clear 1 has blown it all away
+ * - With { wisps, trail, sparks } it is only that many loose clouds, and that many clouds and sparks to let go with drop() and spark(); update() takes { wisps } instead
  * - One draw call, moved entirely in the vertex shader; premultiplied blending, so smoke covers and never adds light (like WaveCloud)
  */
 import * as THREE from "three";
@@ -18,6 +24,12 @@ const PLACES = [...BONES.keys(), 0, 0, 0, 0, 1]; // which bone each puff belongs
 const GROUND = 0;
 const BODY = 1;
 const SPECK = 2;
+const WISP = 3;
+const TRAIL = 4;
+const TRAIL_LIFE = 1.8; // seconds
+const SPARK = 5;
+const SPARK_LIFE = 1.5;
+const WISP_PLACES = ["Head", "UpperTorso", "LeftUpperArm", "RightUpperArm", "LowerTorso", "Head", "RightLowerLeg", "UpperTorso", "LeftLowerLeg"].map((name) => BONES.indexOf(name)); // not the hands: they are too fast in a swing
 const PUFFS = [[GROUND, 90], [BODY, 320], [SPECK, 110]]; // drawn in this order
 
 const vertexShader = /* glsl */`
@@ -25,11 +37,13 @@ const vertexShader = /* glsl */`
     #include <fog_pars_vertex>
     attribute vec2 aPuff; // kind, bone
     attribute vec4 aSeed;
+    attribute vec4 aDropped; // where and when a trailing cloud was let go
     uniform float uTime;
     uniform float uBody;
     uniform float uClear;
     uniform float uGround;
     uniform float uSpecks;
+    uniform float uWisps;
     uniform float uScale;
     uniform vec3 uFeet;
     uniform vec3 uBones[${BONES.length}];
@@ -77,13 +91,36 @@ const vertexShader = /* glsl */`
             alpha *= mix(0.6, 1.0, thick) * (1.0 - smoothstep(leaves, leaves + 0.3, uClear));
             nearer = mix(-0.4, 1.15, thick) * uScale; // thin smoke stays behind him, thick smoke covers him
             vLight = (0.75 + 0.5 * aSeed.x) * mix(0.55, 1.25, clamp((centre.y - uFeet.y) / (2.0 * uScale), 0.0, 1.0)); // darker toward the floor
-        } else { // specks of him that rise and burn out
+        } else if (kind < 2.5) { // specks of him that rise and burn out
             float age = fract(uTime * (0.1 + aSeed.x * 0.12) + aSeed.y);
             float angle = aSeed.z * 6.2832 + age * 2.2;
             float radius = (0.25 + aSeed.w * 1.25) * uScale;
             centre = uFeet + vec3(sin(angle) * radius, age * (1.1 + aSeed.x * 1.2) * uScale, cos(angle) * radius);
             size = (0.012 + 0.022 * aSeed.x * aSeed.x) * uScale;
             alpha = sin(age * 3.1416) * smoothstep(order * 0.9, order * 0.9 + 0.1, uSpecks);
+        } else if (kind < 3.5) { // loose clouds that circle him slowly
+            float age = fract(uTime * (0.09 + aSeed.x * 0.07) + aSeed.y);
+            float angle = aSeed.z * 6.2832 + uTime * (0.22 + 0.2 * aSeed.w);
+            float radius = (0.2 + aSeed.w * 0.38) * uScale;
+            centre = uBones[int(aPuff.y + 0.5)];
+            centre += vec3(sin(angle) * radius, (order * 0.3 - 0.1 + age * 0.3) * uScale, cos(angle) * radius);
+            size = (0.42 + 0.36 * aSeed.x + age * 0.2) * uScale;
+            alpha = 0.17 * sin(age * 3.1416) * uWisps; // thin: with this many, more of it adds up to one black smear
+            vLight = 0.8;
+        } else if (kind < 4.5) { // clouds he left behind: they stay there, spread a little and fade
+            float age = clamp((uTime - aDropped.w) / (${TRAIL_LIFE.toFixed(1)} * (0.6 + 0.4 * aSeed.x)), 0.0, 1.0);
+            centre = aDropped.xyz + vec3(aSeed.x - 0.5, 0.5 * aSeed.z, aSeed.w - 0.5) * age * 0.5 * uScale;
+            size = (0.4 + 0.3 * aSeed.w + age * 0.45) * uScale;
+            alpha = 0.26 * smoothstep(0.0, 0.08, age) * (1.0 - age) * uWisps;
+            vLight = 0.8;
+        } else { // sparks: thrown off, then carried up while they burn out
+            float age = clamp((uTime - aDropped.w) / (${SPARK_LIFE.toFixed(1)} * (0.45 + 0.55 * aSeed.x)), 0.0, 1.0);
+            float angle = aSeed.z * 6.2832;
+            float away = 0.25 + (1.0 - (1.0 - age) * (1.0 - age)) * (0.2 + 0.5 * aSeed.w); // from his surface: inside him nobody would see them
+            centre = aDropped.xyz + vec3(sin(angle) * away, age * (0.35 + 0.75 * aSeed.y), cos(angle) * away) * uScale;
+            centre += vec3(sin(age * 9.0 + aSeed.x * 20.0), 0.0, cos(age * 8.0 + aSeed.y * 20.0)) * 0.05 * uScale;
+            size = (0.04 + 0.045 * aSeed.w * aSeed.w) * uScale * (1.0 - 0.6 * age);
+            alpha = step(0.0001, age) * (1.0 - smoothstep(0.45, 1.0, age)) * (0.75 + 0.25 * sin(uTime * 30.0 + aSeed.x * 40.0)) * uWisps;
         }
 
         vec4 mvPosition = modelViewMatrix * vec4(centre, 1.0);
@@ -148,7 +185,10 @@ const fragmentShader = /* glsl */`
         float floorFade = smoothstep(mix(0.02, -0.12, hidden), mix(0.22, 0.0, hidden), vHeight);
         vec3 color;
         float alpha;
-        if (vKind > 1.5) {
+        if (vKind > 4.5) {
+            alpha = vAlpha * (1.0 - d) * (1.0 - d);
+            color = mix(uEdge, vec3(1.0, 0.75, 0.5), smoothstep(0.55, 0.0, d) * 0.6) * 3.0; // hot in the middle
+        } else if (vKind > 1.5 && vKind < 2.5) {
             alpha = vAlpha * (1.0 - d * d) * floorFade;
             color = mix(uSmoke, uEdge * 0.35, step(0.72, fract(vSeed)) * (1.0 - d * d)); // some still glow
         } else {
@@ -165,16 +205,19 @@ const fragmentShader = /* glsl */`
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
-        gl_FragColor = vec4(gl_FragColor.rgb * alpha, alpha);
+        gl_FragColor = vec4(gl_FragColor.rgb * alpha, vKind > 4.5 ? 0.0 : alpha); // sparks add light, smoke covers
     }
 `;
 
-function buildGeometry() {
-    const total = PUFFS.reduce((sum, [, count]) => sum + count, 0);
+function buildGeometry(kinds) {
+    const total = kinds.reduce((sum, [, count]) => sum + count, 0);
     const puffs = new Float32Array(total * 2);
     let i = 0;
-    for (const [kind, count] of PUFFS) {
-        for (let n = 0; n < count; n++, i++) puffs.set([kind, PLACES[n % PLACES.length]], i * 2);
+    for (const [kind, count] of kinds) {
+        for (let n = 0; n < count; n++, i++) {
+            const places = kind === WISP ? WISP_PLACES : PLACES;
+            puffs.set([kind, places[n % places.length]], i * 2);
+        }
     }
     const plane = new THREE.PlaneGeometry(1, 1);
     const geometry = new THREE.InstancedBufferGeometry();
@@ -182,12 +225,18 @@ function buildGeometry() {
     geometry.setAttribute("position", plane.attributes.position);
     geometry.setAttribute("aPuff", new THREE.InstancedBufferAttribute(puffs, 2));
     geometry.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(total * 4).map(() => Math.random()), 4));
+    const dropped = new THREE.InstancedBufferAttribute(new Float32Array(total * 4).fill(-1000), 4); // long gone
+    dropped.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aDropped", dropped);
     geometry.instanceCount = total;
     return geometry;
 }
 
 export default class BlackFog {
-    constructor(parent, { color = 0x0a0405, edge = 0xff1f1a } = {}) {
+    constructor(parent, { color = 0x0a0405, edge = 0xff1f1a, wisps = 0, trail = 0, sparks = 0 } = {}) {
+        this.loose = wisps > 0;
+        this._trail = { first: 0, count: trail, next: 0 };
+        this._sparks = { first: trail + wisps, count: sparks, next: 0 };
         this.material = new THREE.ShaderMaterial({
             vertexShader,
             fragmentShader,
@@ -197,6 +246,7 @@ export default class BlackFog {
                 uClear: { value: 0 },
                 uGround: { value: 0 },
                 uSpecks: { value: 0 },
+                uWisps: { value: 0 },
                 uScale: { value: 1 },
                 uFeet: { value: new THREE.Vector3() },
                 uBones: { value: BONES.map(() => new THREE.Vector3()) },
@@ -210,7 +260,7 @@ export default class BlackFog {
             blendSrc: THREE.OneFactor,
             blendDst: THREE.OneMinusSrcAlphaFactor,
         });
-        this.mesh = new THREE.Mesh(buildGeometry(), this.material);
+        this.mesh = new THREE.Mesh(buildGeometry(wisps ? [[TRAIL, trail], [WISP, wisps], [SPARK, sparks]] : PUFFS), this.material);
         this.mesh.name = "BlackFog";
         this.mesh.frustumCulled = false;
         this.mesh.renderOrder = 4;
@@ -224,17 +274,41 @@ export default class BlackFog {
         const left = u.uBones.value[BONES.indexOf("LeftFoot")];
         const right = u.uBones.value[BONES.indexOf("RightFoot")];
         u.uFeet.value.addVectors(left, right).multiplyScalar(0.5);
-        u.uFeet.value.y = Math.min(left.y, right.y) - 0.1;
+        u.uFeet.value.y = Math.min(...(this.loose ? u.uBones.value : [left, right]).map((bone) => bone.y)) - 0.1; // in a roll his feet are above him
         u.uScale.value = actor.model.root.scale.y;
     }
 
-    update(dt, { body = 0, clear = 0, ground = 0, specks = 0 }) {
+    /** Leave a cloud behind at a place; the oldest one is used again. */
+    drop(position) {
+        this._letGo(this._trail, position);
+    }
+
+    spark(position) {
+        this._letGo(this._sparks, position);
+    }
+
+    _letGo(pool, position) {
+        if (!pool.count) return;
+        const { aDropped } = this.mesh.geometry.attributes;
+        aDropped.setXYZW(pool.first + pool.next, position.x, position.y, position.z, this.material.uniforms.uTime.value);
+        aDropped.needsUpdate = true;
+        pool.next = (pool.next + 1) % pool.count;
+    }
+
+    clearTrail() {
+        const { aDropped } = this.mesh.geometry.attributes;
+        aDropped.array.fill(-1000);
+        aDropped.needsUpdate = true;
+    }
+
+    update(dt, { body = 0, clear = 0, ground = 0, specks = 0, wisps = 0 }) {
         const u = this.material.uniforms;
         u.uTime.value += dt;
         u.uBody.value = body;
         u.uClear.value = clear;
         u.uGround.value = ground;
         u.uSpecks.value = specks;
+        u.uWisps.value = wisps;
     }
 
     destroy() {

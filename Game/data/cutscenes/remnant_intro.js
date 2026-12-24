@@ -24,6 +24,7 @@ export default {
             ground: [[85, 0], [185, 0.15], [258, 0.5], [282, 0.8], [362, 1], [432, 0.5], [486, 0.3]],
             specks: [[1, 0], [85, 0.25], [185, 0.6], [282, 1], [412, 0.7], [486, 0.25]],
         },
+        glow: { weaponOf: "remnant", share: [[400, 0], [470, 1]] }, // his sword lights up
         memories: { into: "king", from: 92, to: 350 }, // the Memories around the arena stream into him
         hits: [{ frame: 260, at: [221.93, -52.4, -126.48], splash: 1, shake: 0.025 }], // the blade
     },
