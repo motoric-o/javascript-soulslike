@@ -1,18 +1,18 @@
 # Remnant Cutscenes Plan: the King's intro and the Remnant intro in the game
 
-- **Status:** IN PROGRESS (written 2026-12-24, approved the same day)
+- **Status:** DONE (written 2026-12-24, approved the same day)
 - **Target:** one shared `playCutscene()` for the team, and the first two finished cutscenes playing in the final boss fight
 - **Written against:** `feat/cutscenes`, commit `03e11da`
 - **Issues file:** `.agents/issues/REMNANT_CUTSCENES_ISSUES.md` (create only when escalating)
 
 | Phase | Content | Checklist | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | `playCutscene()` with a short fade, and the calls GavMS's screen layer answers to | Sprint 4, merged by Dec 28 | No | IN REVIEW |
-| 2 | Export the shots and play both cutscenes in the arena | Sprint 5 | No | IN REVIEW |
-| 3 | Put them into the fight: entering the arena, the change at 65%, seen only once | Sprint 5 | No | TODO |
-| 4 | Effects: black fog, pool water, splash, camera shake | Sprint 5 | No | IN REVIEW |
+| 1 | `playCutscene()` with a short fade, and the calls GavMS's screen layer answers to | Sprint 4, merged by Dec 28 | No | DONE |
+| 2 | Export the shots and play both cutscenes in the arena | Sprint 5 | No | DONE |
+| 3 | Put them into the fight: entering the arena, the change at 65%, seen only once | Sprint 5 | No | DONE |
+| 4 | Effects: black fog, pool water, splash, camera shake | Sprint 5 | No | DONE |
 
-**Order:** Phases 1, 2 and 4 were built together, because the user wanted to see both cutscenes with their effects first. Phase 3 is the only one left. Merge the finished part into `development` early, because GavMS builds on it.
+**Order:** Phases 1, 2 and 4 were built together, because the user wanted to see both cutscenes with their effects first. Phase 3 came last. Merge the finished part into `development` early, because GavMS builds on it.
 
 ---
 
@@ -139,7 +139,7 @@ None. The camera, clips and input all work through the existing APIs.
 
 ## Phase 1: One function for the whole team
 
-**Status:** IN REVIEW
+**Status:** DONE
 
 **Also read:** `Game/ui/hud/BossHPBar.js` (how a HUD element is built), `Game/ui/styles/ui.css`, `Game/ui/hud/ScreenBanner.js` (`setFadeBlack()`)
 
@@ -218,7 +218,7 @@ Run `npx vite build` after each task. Then, on the dev server:
 
 ## Phase 2: Both cutscenes with their real shots
 
-**Status:** IN REVIEW
+**Status:** DONE
 
 **Also read:** `tools/blender/build_character.py` (style of the existing Blender tools)
 
@@ -277,7 +277,7 @@ Fast travel to "Guard Hall Rest (L05)" and run `finalArena()` first.
 
 ## Phase 3: Put them into the fight
 
-**Status:** TODO
+**Status:** DONE
 
 **Needs:** Hans-Maulana's fog gate fix, for check 1. It doesn't need GavMS's boss placement or screen layer; both slot in without changes here.
 
@@ -285,38 +285,38 @@ Fast travel to "Guard Hall Rest (L05)" and run `finalArena()` first.
 
 ### Task 3.1: Seen only once
 
-- [ ] New file `Game/scripts/core/SeenCutscenes.js`, same shape as `BossProgress.js`: `hasSeen(id)`, `markSeen(id)`, `getSeenCutscenes()`, `setSeenCutscenes(ids)`. The last two are for GavMS's saving task. Only the boss fight checks it; `playCutscene()` always plays.
-- [ ] Mark it when it **starts**, so skipping counts too. Dev command `forgetCutscenes()` to test them again.
+- [x] New file `Game/scripts/core/SeenCutscenes.js`, same shape as `BossProgress.js`: `hasSeen(id)`, `markSeen(id)`, `getSeenCutscenes()`, `setSeenCutscenes(ids)`. The last two are for GavMS's saving task. Only the boss fight checks it; `playCutscene()` always plays.
+- [x] Mark it when it **starts**, so skipping counts too. Dev command `forgetCutscenes()` to test them again.
 
 ### Task 3.2: Boss data
 
-- [ ] In `final_boss.js` add `cutscene: "king_intro"` and `triggerRadius: 15` to `KING_INTRO`, and `cutscene: "remnant_intro"` to `KING_CHANGE`. Their clips and durations stay as the fallback for retries and the greybox.
-- [ ] `BossEncounter.spawn()` preloads the cutscenes its boss names, if they belong to the current scene. This works no matter who places the boss.
+- [x] In `final_boss.js` add `cutscene: "king_intro"` and `triggerRadius: 15` to `KING_INTRO`, and `cutscene: "remnant_intro"` to `KING_CHANGE`. Their clips and durations stay as the fallback for retries and the greybox.
+- [x] `BossEncounter.spawn()` preloads the cutscenes its boss names, if they belong to the current scene. This works no matter who places the boss.
 
 ### Task 3.3: Entering the arena
 
-- [ ] In the dormant part of `BossEncounter.update()`: if the intro names a cutscene of this scene, start within `intro.triggerRadius`, also with `autoStart: false`. Everything else keeps today's rule. Retries start the same way, with the short intro.
-- [ ] In `start()`: if that cutscene hasn't been seen, play it instead of the clip. Keep the King in a `playScripted()` state without a clip until it ends, so nothing can hit or wake him. Send `boss:started` when it ends (Decision 6).
-- [ ] **In `onComplete`:** put the King and the player on the last exported positions with a shared `placeOnMark(character, position, yaw)` helper (gotcha 2), start both idle clips, put the camera behind the player facing the King (`smoothedPivot = null`, yaw set directly), then set the state to `fighting` and engage.
+- [x] In the dormant part of `BossEncounter.update()`: if the intro names a cutscene of this scene, start within `intro.triggerRadius`, also with `autoStart: false`. Everything else keeps today's rule. Retries start the same way, with the short intro.
+- [x] In `start()`: if that cutscene hasn't been seen, play it instead of the clip. Keep the King in a `playScripted()` state without a clip until it ends, so nothing can hit or wake him. Send `boss:started` when it ends (Decision 6).
+- [x] **In `onComplete`:** put the King and the player on the last exported positions with a shared `placeOnMark(character, position, yaw)` helper (gotcha 2), start both idle clips, put the camera behind the player facing the King (`smoothedPivot = null`, yaw set directly), then set the state to `fighting` and engage.
 - Hitting him before the trigger still starts the fight at once, as now (`skipIntro`).
 
 ### Task 3.4: He kneels while he waits
 
-- [ ] While the King is dormant and the intro hasn't been seen, hold frame 0 of `king_intro` on his model: clip pose and body position, picture only. Add `hold(id, actor, model)` and `release(model)` to the director; its `render()` applies held poses even when nothing is playing, and the head look-at skips held characters.
+- [x] While the King is dormant and the intro hasn't been seen, hold frame 0 of `king_intro` on his model: clip pose and body position, picture only. Add `hold(id, actor, model)` and `release(model)` to the director; its `render()` applies held poses even when nothing is playing, and the head look-at skips held characters.
 - Without this he stands at his post facing the player, and visibly jumps into the kneel when the cutscene starts.
 
 ### Task 3.5: The Remnant intro
 
-- [ ] In `_beginIntermission()`: if the change has a cutscene that can play and hasn't been seen, play it with both forms and the player. The timer must not end the intermission; `onComplete` calls `_nextForm()`.
-- [ ] `spot` is the First Remnant's last exported position, not where the King stood. The player goes to their own mark, 8.9 m in front of him.
-- [ ] He already stands up in the cutscene, so skip `RISE` this time and start fighting.
-- [ ] `ArenaMemories`: the cutscene already drives them through `stream`. Check that they stay gone when the fight goes on afterwards.
-- [ ] If the player was locked on, lock onto the new form.
+- [x] In `_beginIntermission()`: if the change has a cutscene that can play and hasn't been seen, play it with both forms and the player. The timer must not end the intermission; `onComplete` calls `_nextForm()`.
+- [x] `spot` is the First Remnant's last exported position, not where the King stood. The player goes to their own mark, 8.9 m in front of him.
+- [x] He already stands up in the cutscene, so skip `RISE` this time and start fighting.
+- [x] `ArenaMemories`: the cutscene already drives them through `stream`. Check that they stay gone when the fight goes on afterwards.
+- [x] If the player was locked on, lock onto the new form.
 
 ### Task 3.6: Edge cases
 
-- [ ] Leaving the scene, a player death in the same tick, and `reset()` during a fade must all end with input unlocked, the HUD back and no black screen.
-- [ ] A drink, roll, attack or two-handing in progress when the cutscene starts is cancelled cleanly. `startFogTraverse()` already does this; reuse its steps.
+- [x] Leaving the scene, a player death in the same tick, and `reset()` during a fade must all end with input unlocked, the HUD back and no black screen.
+- [x] A drink, roll, attack or two-handing in progress when the cutscene starts is cancelled cleanly. `startFogTraverse()` already does this; reuse its steps.
 
 ### Checks
 
@@ -337,7 +337,7 @@ Until GavMS has placed the boss, run `finalArena()` once first.
 
 ## Phase 4: Effects
 
-**Status:** IN REVIEW
+**Status:** DONE
 
 **Also read:** `Game/vfx/WaveCloud.js` and `ArenaMemories.js` (one draw call, moved in the vertex shader, premultiplied blending)
 
@@ -420,6 +420,13 @@ Until GavMS has placed the boss, run `finalArena()` once first.
 - **Rehearsal:** behind the black screen the first and last frame of every shot are drawn once. New materials load there and not in the middle of the jump. This makes the first black screen about a second long.
 - **Errors in `onComplete` are caught** and shown in the console. Uncaught, they stop the engine's loop for good behind a black screen.
 
+- **Preloading and the kneel start on the boss's first waiting tick,** not in `BossEncounter.spawn()`: the scene's director doesn't exist yet when a boss is placed.
+- **`onComplete` also gets `marks`,** where the last frame leaves everyone. `cutscenes/placeOnMark.js` moves them there. A skip gives the same places.
+- **1.5 s without attacks after a cutscene** (`CUTSCENE_GRACE`). Without it the First Remnant hit the player while the screen was still fading in.
+- **The player's roll i-frames are cleared when a cutscene starts.** They stayed on when the change came in the middle of a roll.
+- **Added at the user's request:** the King's sword doesn't glow until he becomes the First Remnant (`weapon.glow`, and `effects.glow` fades it in during his cutscene), the First Remnant is darker (`tint`), and thin dark clouds drift around both forms and trail behind them, with red sparks (`aura`, `vfx/CloudAura.js`).
+- **`boss:intermission` has `duration: null`** when a cutscene shows the change. Nothing listens to it yet.
+
 ## Tested on 2026-12-24
 
 On the dev server, in a hidden browser pane at 1152x648:
@@ -429,4 +436,12 @@ On the dev server, in a hidden browser pane at 1152x648:
 - 4:3 and 21:9 windows.
 - One frame costs 5 to 11 ms on an RTX 3070.
 
-**Not tested:** a weak laptop, sound, and playing them during a real fight (Phase 3). In a visible pane the whole Remnant intro held 240 FPS, with its slowest frame at 6 ms.
+**Phase 3, in the world arena and the greybox:**
+
+- Walking in starts the intro at 15 m, `boss:started` comes after it, and the fight starts on the last frame's places. The same after a skip.
+- The change with the player locked on, two-handing and mid-roll, and once while drinking. The lock moves to the First Remnant, and his health bar is full.
+- Dying and coming back uses the short intro and the short change. Winning shows the banner and removes the gate.
+- Hitting him while he kneels starts the fight at once, and he kneels again after a death. Resting and walking far away keep the kneel.
+- Leaving the arena in the middle of the change. The greybox King works as before.
+
+**Not tested:** walking in from the corridor, because the gate fix isn't merged here; a weak laptop, sound. In a visible pane the whole Remnant intro held 240 FPS, with its slowest frame at 6 ms.

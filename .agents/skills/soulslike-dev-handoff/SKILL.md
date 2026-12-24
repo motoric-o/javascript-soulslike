@@ -49,13 +49,13 @@ Use this skill to resume development quickly without re-discovering completed sy
     - *Encounters:* `entities/BossEncounter.js` starts, resets and ends a fight, locks its fog gate, pays the rewards and shows the banner. Boss HP bar in `ui/hud/BossHPBar.js`. A beaten boss stays gone (`scripts/core/BossProgress.js`).
     - *Configs:* `createBossConfig()` in `data/bosses/BossConfigSchema.js`: health phases, shockwaves, move cooldowns, a posture-based parry rule, grabs, several forms, and `deathLinger` for last words.
     - *Fights:* Geron (`data/bosses/geron.js`) has two phases and a grab. He is only in the greybox, and his damage numbers are first guesses. `training_boss.js` tests two forms with stand-in clips and isn't spawned.
-    - *Final boss (`FINAL_BOSS_PLAN.md`, DONE):* `data/bosses/final_boss.js`. The King changes at 65% health into Orin, The First Remnant, at full health. The First Remnant has a last phase below 40%. `KingIntro`, `KingTransform` and `BossDefeat` use stand-in clips, and the effects of the change wait for its cutscene.
+    - *Final boss (`FINAL_BOSS_PLAN.md`, DONE):* `data/bosses/final_boss.js`. The King changes at 65% health into Orin, The First Remnant, at full health. The First Remnant has a last phase below 40%. `KingIntro`, `KingTransform` and `BossDefeat` use stand-in clips, and serve as the short versions of the cutscenes on retries.
     - *Testing:* each boss has its own walled platform in the greybox, reached by fast travel from any Memory Echo (`BOSS_PLATFORMS`, `GREYBOX_BOSSES`).
     - *How to use it:* `references/architecture_and_gotchas.md` Section 11.
-  - **Cutscenes (`REMNANT_CUTSCENES_PLAN.md`, IN PROGRESS):** `playCutscene(id, { onComplete })` plays shots exported from Blender. The King's intro and the Remnant intro work with their effects (black fog, pool water, splash, camera shake). Connecting them to the final boss fight is still open. Teammates' notes and how to add one: `references/architecture_and_gotchas.md` Section 12.
-  - **Console commands (dev server only):** `finalArena()`, `playCutscene("king_intro")` and `skipCutscene()` for cutscenes. `kill()`, `damage(100)`, `damage("50%")` and `god()` for fights (`scripts/core/DebugCommands.js`). These hit the locked-on enemy, else the active boss, else the nearest enemy.
+  - **Cutscenes (`REMNANT_CUTSCENES_PLAN.md`, DONE):** `playCutscene(id, { onComplete })` plays shots exported from Blender. The King's intro and the Remnant intro work with their effects (black fog, pool water, splash, camera shake). Both play in the final boss fight the first time it is reached; retries use short clips. Teammates' notes and how to add one: `references/architecture_and_gotchas.md` Section 12.
+  - **Console commands (dev server only):** `finalArena()`, `playCutscene("king_intro")`, `skipCutscene()` and `forgetCutscenes()` for cutscenes. `kill()`, `damage(100)`, `damage("50%")` and `god()` for fights (`scripts/core/DebugCommands.js`). These hit the locked-on enemy, else the active boss, else the nearest enemy.
 
-- **Open plans:** `.agents/plans/REMNANT_CUTSCENES_PLAN.md` has Phase 3 left (the cutscenes in the boss fight). `.agents/plans/WORLD_POPULATION_PLAN.md` has only Phase 4 left (far enemies sleep, cheaper hit checks). The user is keeping it in case FPS needs it, so don't start it until they say so.
+- **Open plans:** `.agents/plans/WORLD_POPULATION_PLAN.md` has only Phase 4 left (far enemies sleep, cheaper hit checks). The user is keeping it in case FPS needs it, so don't start it until they say so.
 
 ---
 
