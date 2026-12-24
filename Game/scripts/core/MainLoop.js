@@ -168,19 +168,19 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_F05", Vector3(3.125, 0.0759, -8.75)),
             screenBanner,
-            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated) } // AIMOD: smaller so it doesn't overlap the Spirit's prompt
+            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: "./models/Ghost2/Ghost2.glb" } // AIMOD: smaller so it doesn't overlap the Spirit's prompt
         );
         await MemoryEcho.spawn(
             scene,
             markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
             screenBanner,
-            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated) }
+            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Ghost3/Ghost3.glb" }
         );
         await MemoryEcho.spawn(
             scene,
             markerPos("REST_MEMORY_ECHO_L05", Vector3(235.69, -52.005, 8.17)),
             screenBanner,
-            { id: "rest_l05", name: "Guard Hall Rest (L05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated) }
+            { id: "rest_l05", name: "Guard Hall Rest (L05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
         );
         blacksmithNpc = await BlacksmithNPC.spawn(
             scene,
