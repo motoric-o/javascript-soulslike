@@ -7,6 +7,10 @@ import Environment from "../../Engine/GameObjects/Scene/Environment.js";
 import GameCamera from "../../Engine/GameObjects/3D/GameCamera.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import FogGate from "../entities/FogGate.js"; // AIGEN: test fog gate
+import { TORCH_POST_ASSET, TORCH_POST_FLAME_LOCAL } from "../config/atmosphere/presets.js";
+import { torchFlame } from "../vfx/ParticlePresets.js";
+import { createWorldAmbientAudio } from "./WorldAmbientAudio.js";
+import { game } from "../scripts/Game.js";
 import { Vector3 } from "../../Engine/Util/Math.js";
 
 /** AIGEN
@@ -87,12 +91,61 @@ export function createGreyboxScene() {
         GREYBOX_TEST: new FogGate(scene, { id: "GREYBOX_TEST", position: [-8, 0, 10], yaw: 0, width: 4, height: 4, arched: true, entrySide: -1 }), // AIMOD: entered from the spawn side
     };
 
+    // AIGEN: test torch & water fountain in Greybox for verifying positional ambient audio
+    const torchBasePos = new THREE.Vector3(-12, 0, -6);
+    const torchFlamePos = torchBasePos.clone().add(new THREE.Vector3(...TORCH_POST_FLAME_LOCAL));
+    scene.vfxEmitters = [
+        torchFlame(scene, torchFlamePos, { light: false, maxParticles: 32, rate: 24, spawnRadius: 0.03, size: 0.13 }),
+    ];
+    env.addPointLight(0xff7722, 8.5, torchFlamePos, 14, 1.7, false);
+    game.Assets.instantiate(TORCH_POST_ASSET)
+        .then((post) => {
+            if (!scene.root) return;
+            post.position.copy(torchBasePos);
+            post.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+            scene.root.add(post);
+        })
+        .catch(() => {});
+
+    const fountainBasePos = new THREE.Vector3(14, 0, -14);
+    const fountainGroup = new THREE.Group();
+    fountainGroup.name = "GreyboxFountain";
+    fountainGroup.position.copy(fountainBasePos);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.85 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.1 });
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 0.7, 20), stoneMat);
+    basin.position.y = 0.35;
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.1, 20), waterMat);
+    water.position.y = 0.68;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 2.1, 12), stoneMat);
+    spire.position.y = 1.15;
+    spire.castShadow = true;
+    const topBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.4, 0.35, 16), stoneMat);
+    topBowl.position.y = 2.05;
+    topBowl.castShadow = true;
+    fountainGroup.add(basin, water, spire, topBowl);
+    scene.addStaticObject(new PhysicalObject(fountainGroup));
+    env.addPointLight(0x7dd3fc, 5.0, fountainBasePos.clone().add(new THREE.Vector3(0, 1.8, 0)), 14, 1.7, false);
+
+    const updateAmbientAudio = createWorldAmbientAudio(scene, {
+        torchPositions: [torchFlamePos],
+        fountainPosition: fountainBasePos.clone().add(new THREE.Vector3(0, 1.0, 0)),
+    });
+
     // AIGEN: the sun's shadow area follows the player, or the boss platforms would have no shadows. MainLoop.js calls it
     const sunOffset = sun.position.clone();
     scene.updateShadowTarget = (playerPos) => {
         sun.target.position.set(Math.round(playerPos.x), 0, Math.round(playerPos.z));
         sun.target.updateMatrixWorld();
         sun.position.copy(sun.target.position).add(sunOffset);
+        updateAmbientAudio(playerPos);
     };
 
     return scene;
