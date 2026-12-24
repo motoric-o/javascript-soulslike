@@ -103,6 +103,7 @@ export default class Player extends Character {
     releaseEcho(item) {
         if (!item || !this.inventory.getEntry(item.id)) return false;
         this.releasedEchoes.push(item.id);
+        playSfx("echoRelease");
         this.inventory.removeItem(item.id, 1);
         this.applyLevels(this.stats.levels); // recomputes max HP with the new cost
         game?.Event?.fire("player:echoesChanged", { consumed: this.consumedEchoes.length, released: this.releasedEchoes.length });

@@ -175,6 +175,24 @@ export const SOUND_BANK = {
     liftStart: { files: ["World/Lift/Start/lift_start_01.ogg"], volume: 1, pitch: [1, 1] },
     liftLoop: { files: ["World/Lift/Loop/lift_loop_01.ogg"], volume: 0.8, pitch: [1, 1] },
     liftStop: { files: ["World/Lift/Stop/lift_stop_01.ogg"], volume: 1, pitch: [1, 1] },
+    shieldBash: { files: ["Player/Shield Bash/shield_bash_01.ogg", "Player/Shield Bash/shield_bash_02.ogg", "Player/Shield Bash/shield_bash_03.ogg"], volume: 1, pitch: [0.94, 1.06] },
+    enemyAttackVoice: { files: ["Enemies/Attack Voice/enemy_attack_voice_01.ogg", "Enemies/Attack Voice/enemy_attack_voice_02.ogg", "Enemies/Attack Voice/enemy_attack_voice_03.ogg", "Enemies/Attack Voice/enemy_attack_voice_04.ogg", "Enemies/Attack Voice/enemy_attack_voice_05.ogg"], volume: 0.75, pitch: [0.92, 1.08] },
+    remnantGrowl: { files: ["Enemies/Remnant Growl/remnant_growl_01.ogg", "Enemies/Remnant Growl/remnant_growl_02.ogg", "Enemies/Remnant Growl/remnant_growl_03.ogg", "Enemies/Remnant Growl/remnant_growl_04.ogg", "Enemies/Remnant Growl/remnant_growl_05.ogg", "Enemies/Remnant Growl/remnant_growl_06.ogg"], volume: 0.85, pitch: [0.9, 1.08] },
+    remnantClaw: { files: ["Enemies/Remnant Claw/remnant_claw_swipe_01.ogg", "Enemies/Remnant Claw/remnant_claw_swipe_02.ogg", "Enemies/Remnant Claw/remnant_claw_swipe_03.ogg"], volume: 0.9, pitch: [0.92, 1.08] },
+    geronAttack: { files: ["Bosses/Geron/Attack Voice/geron_attack_voice_01.ogg", "Bosses/Geron/Attack Voice/geron_attack_voice_02.ogg", "Bosses/Geron/Attack Voice/geron_attack_voice_03.ogg", "Bosses/Geron/Attack Voice/geron_attack_voice_04.ogg"], volume: 1, pitch: [0.96, 1.04] },
+    geronHurt: { files: ["Bosses/Geron/Hurt/geron_hurt_01.ogg", "Bosses/Geron/Hurt/geron_hurt_02.ogg", "Bosses/Geron/Hurt/geron_hurt_03.ogg"], volume: 0.95, pitch: [0.95, 1.05] },
+    geronGrab: { files: ["Bosses/Geron/Grab/geron_grab_01.ogg"], volume: 1, pitch: [1, 1] },
+    geronPhase: { files: ["Bosses/Geron/Phase Transition/geron_phase_change_01.ogg"], volume: 1.1, pitch: [1, 1] },
+    geronDefeat: { files: ["Bosses/Geron/Defeat/geron_defeat_01.ogg"], volume: 1.1, pitch: [1, 1] },
+    kingAttack: { files: ["Bosses/The King/Attack Voice/king_attack_voice_01.ogg", "Bosses/The King/Attack Voice/king_attack_voice_02.ogg", "Bosses/The King/Attack Voice/king_attack_voice_03.ogg", "Bosses/The King/Attack Voice/king_attack_voice_04.ogg"], volume: 1, pitch: [0.96, 1.04] },
+    kingHurt: { files: ["Bosses/The King/Hurt/king_hurt_01.ogg", "Bosses/The King/Hurt/king_hurt_02.ogg", "Bosses/The King/Hurt/king_hurt_03.ogg"], volume: 0.95, pitch: [0.95, 1.05] },
+    kingGrab: { files: ["Bosses/The King/Grab/king_grab_01.ogg"], volume: 1, pitch: [1, 1] },
+    firstRemnantGrab: { files: ["Bosses/First Remnant/Grab/first_remnant_grab_01.ogg"], volume: 1.1, pitch: [1, 1] },
+    echoRestSit: { files: ["World/Memory Echo/Rest Sit/echo_rest_sit_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    echoRestKindle: { files: ["World/Memory Echo/Rest Kindle/echo_rest_kindle_01.ogg"], volume: 0.8, pitch: [1, 1] },
+    echoRestLoop: { files: ["World/Memory Echo/Rest Loop/echo_rest_loop_01.ogg"], volume: 0.55, pitch: [1, 1] },
+    echoRestStand: { files: ["World/Memory Echo/Rest Stand/echo_rest_stand_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    echoRelease: { files: ["World/Reminiscence Echo/Release/echo_release_01.ogg"], volume: 0.9, pitch: [1, 1] },
 };
 
 const buffers = new Map();
@@ -279,15 +297,68 @@ const HEAVY_WEAPON = /great|halberd|hammer|axe|claymore/i;
 
 export function playPlayerSwing(step, weapon, isHeavy = false, isTwoHanding = false) {
     if (step?.punch) return playSfx("swingPunch");
+    if (step?.bash) return playSfx("shieldBash");
     const heavyWeapon = HEAVY_WEAPON.test(weapon?.id ?? weapon?.name ?? "");
     if (isHeavy && Math.random() < 0.5) playSfx("playerAttackVoice");
     if (heavyWeapon || (isHeavy && isTwoHanding)) return playSfx("swingHeavy");
     return playSfx("swingSword", { pitch: isHeavy ? [0.84, 0.94] : null });
 }
 
+const BOSS_VOICES = {
+    geron: { attack: "geronAttack", hurt: "geronHurt", grab: "geronGrab" },
+    king: { attack: "kingAttack", hurt: "kingHurt", grab: "kingGrab" },
+    first_remnant: { attack: "remnantGrowl", hurt: null, grab: "firstRemnantGrab" },
+};
+const REMNANT = /remnant/i;
+const voiceCooldown = new WeakMap();
+
+function voiceReady(enemy, cooldown) {
+    const now = performance.now() / 1000;
+    if ((voiceCooldown.get(enemy) ?? 0) > now) return false;
+    voiceCooldown.set(enemy, now + cooldown);
+    return true;
+}
+
+function playAttackVoice(enemy) {
+    const id = enemy?.config?.id ?? "";
+    const boss = BOSS_VOICES[id];
+    if (boss) {
+        if (Math.random() < 0.6 && voiceReady(enemy, 1.2)) playSfx(boss.attack, { at: enemy });
+    } else if (REMNANT.test(id)) {
+        if (Math.random() < 0.5 && voiceReady(enemy, 1.5)) playSfx("remnantGrowl", { at: enemy });
+    } else if (Math.random() < 0.35 && voiceReady(enemy, 2)) {
+        playSfx("enemyAttackVoice", { at: enemy });
+    }
+}
+
+export function playEnemyHurt(enemy) {
+    const id = enemy?.config?.id ?? "";
+    const boss = BOSS_VOICES[id];
+    if (boss) {
+        if (boss.hurt && Math.random() < 0.5 && voiceReady(enemy, 1.5)) playSfx(boss.hurt, { at: enemy });
+    } else if (REMNANT.test(id)) {
+        if (Math.random() < 0.6 && voiceReady(enemy, 0.8)) playSfx("remnantGrowl", { at: enemy, pitch: [1.05, 1.2] });
+    } else if (!enemy?.config?.isBoss && Math.random() < 0.6) {
+        playSfx("enemyHurt", { at: enemy });
+    }
+}
+
+export function playEnemyGrab(enemy) {
+    const grab = BOSS_VOICES[enemy?.config?.id ?? ""]?.grab;
+    if (grab) playSfx(grab, { at: enemy });
+}
+
+export function stopSfx(sound) {
+    if (!sound) return;
+    try { sound.stop(); } catch { }
+    sound.onEnded?.();
+}
+
 export function playEnemySwing(enemy, move) {
     const weapon = enemy?.config?.weapon;
     const weaponName = `${weapon?.id ?? ""} ${weapon?.modelUrl ?? ""} ${move?.id ?? ""} ${move?.name ?? ""}`;
+    playAttackVoice(enemy);
+    if (REMNANT.test(enemy?.config?.id ?? "") && !weapon) return playSfx("remnantClaw", { at: enemy });
     if (move?.punch) return playSfx("swingPunch", { at: enemy });
     if (HEAVY_WEAPON.test(weaponName) || move?.heavy) return playSfx("swingHeavy", { at: enemy });
     return playSfx("swingSword", { at: enemy });
