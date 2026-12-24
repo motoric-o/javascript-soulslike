@@ -14,7 +14,7 @@ import { getLedgePush, limitToGround, slideCharacter } from "./groundChecks.js";
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
-import { playEnemySwing } from "../audio/SoundFX.js"; // AIGEN: swing sounds
+import { playEnemyGrab, playEnemySwing } from "../audio/SoundFX.js"; // AIGEN: swing sounds
 
 const GRAB_FX = Object.freeze({ darkBlast }); // AIGEN: effects a grab hit can name in its fx field
 
@@ -1921,6 +1921,7 @@ export default class EnemyAI {
         target.beginGrabbed({ clip: victimClip, yaw: yaw + Math.PI, attacker: enemy });
 
         this.aiState = AI_STATES.GRABBING;
+        playEnemyGrab(enemy); 
         const hasClip = Boolean(hitClip && model.hasAnimation(hitClip));
         if (hasClip) {
             model.playOnce(hitClip, 0.08);

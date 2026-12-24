@@ -31,6 +31,7 @@ import { fountainWater } from "../vfx/ShaderPresets.js"; // #AI GEN - Prompt: an
 import WorldMemories from "../vfx/WorldMemories.js"; // #AI GEN - Prompt: discoverable world Memory VFX
 import { createWorldAmbientAudio } from "./WorldAmbientAudio.js"; // #AI GEN - Prompt: positional torch and fountain ambient audio
 import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
+import { createAreaAmbience } from "../audio/AreaAmbience.js"; // AIGEN: looping ambience per area
 import { game } from "../scripts/Game.js";
 
 export const MAP_ASSETS = Object.freeze({
@@ -937,6 +938,10 @@ export async function createWorldScene() {
         torchPositions: scene.torchAudioPositions,
         fountainPosition: fountainAudioPos,
     });
+    
+    scene.areaAmbience = createAreaAmbience({ 
+        geronPos: markerWorldPos(markersData, "BOSS_GERON"),
+    });
 
     scene.updateLevelCulling = (playerY) => {
         if (scene.surfaceVisualRoot) {
@@ -956,6 +961,7 @@ export async function createWorldScene() {
         updateLightsAndVfx(playerPos);
         scene.worldMemories.update(playerPos);
         updateAmbientAudio(playerPos);
+        scene.areaAmbience.update(playerPos); 
     };
 
     return scene;

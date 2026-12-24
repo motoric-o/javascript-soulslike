@@ -200,6 +200,7 @@ export default class BossEncounter {
      */
     notePhase(index) {
         this._fire("boss:phase", { phase: index + 1 });
+        if (this.def.id === "geron") playSfx("geronPhase", { at: this.currentForm });
     }
 
     update(dt, player) {
@@ -356,6 +357,7 @@ export default class BossEncounter {
         // both can fall at once: "YOU DIED" keeps the screen, but the win still counts
         if (playerAlive) this.screenBanner?.showBanner(this.def.victoryText ?? "RUMINATION VANQUISHED", "bonfire", REWARD_DELAY - 0.2);
         this._fogGate()?.dissolve();
+        if (this.def.id === "geron") playSfx("geronDefeat", { at: form }); // AIGEN
         this._fire("boss:defeated");
     }
 

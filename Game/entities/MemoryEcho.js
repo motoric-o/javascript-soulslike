@@ -11,6 +11,7 @@ import { memoryEchoEmbers } from "../vfx/ParticlePresets.js"; // #AI GEN - Promp
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
+import { playSfx, stopSfx } from "../audio/SoundFX.js"; // AIGEN: rest sounds
 
 const DEFAULT_ECHO_GHOST_URL = "./models/Ghost2/Ghost2.glb";
 
@@ -275,12 +276,16 @@ export default class MemoryEcho {
         this.motes.burst(24);
         this.screenBanner?.hideInteractionPrompt();
         this._playRestAnimation(player);
+        playSfx("echoRestSit");
+        playSfx("echoRestKindle");
     }
 
     _playRestAnimation(player) {
         if (!player?.model || !player.model.hasAnimation?.("Rest_Down")) return;
         this._resting = true;
         const pPos = player.model.getPosition();
+        stopSfx(this._restLoop); 
+        this._restLoop = playSfx("echoRestLoop", { loop: true }); 
         const yaw = Math.atan2(this.position.x - pPos.x, this.position.z - pPos.z);
         if (player.controls) {
             player.controls.facingYaw = yaw;
@@ -326,6 +331,8 @@ export default class MemoryEcho {
         this._travelState = null;
         if (!state) return;
         const { targetEcho: targetDest, player } = state;
+        stopSfx(this._restLoop);
+        this._restLoop = null;
 
         // Cross-scene fast travel (e.g. Greybox -> World F05 or World -> Greybox)
         if (targetDest?.sceneName && targetDest.sceneName !== this.scene?.name && typeof MemoryEcho.onSceneTravel === "function") {
@@ -378,6 +385,9 @@ export default class MemoryEcho {
     }
 
     _standUpFromRest(player) {
+        stopSfx(this._restLoop); 
+        this._restLoop = null;
+        playSfx("echoRestStand"); 
         if (!player?.model || !player.model.hasAnimation?.("Rest_Up")) {
             this._resting = false;
             if (player) player.invulnerable = false; // AIMOD: end rest i-frames (no Rest_Up clip)
