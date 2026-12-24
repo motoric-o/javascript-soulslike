@@ -17,6 +17,7 @@ import Shockwave from "../combat/Shockwave.js";
 import { slideCharacter } from "./groundChecks.js";
 import { STATES } from "./Character.js";
 import { game } from "../scripts/Game.js";
+import { playSfx } from "../audio/SoundFX.js";
 import { isBossDefeated, markBossDefeated } from "../scripts/core/BossProgress.js";
 import { hasSeen, markSeen } from "../scripts/core/SeenCutscenes.js";
 import { placeOnMark } from "../cutscenes/placeOnMark.js";
@@ -324,6 +325,7 @@ export default class BossEncounter {
         const camera = player.controls?.cameraController;
         // AIMOD: after a change alive the camera is still locked onto the old form
         if (camera && (camera.lockTarget === last.model || (wasLocked && !camera.lockTarget))) camera.setLockTarget(model);
+        if (/remnant/i.test(form.config?.id ?? "")) playSfx("bossRoar", { at: form });
         this._fire("boss:formChanged", { form: this.formIndex + 1 });
     }
 

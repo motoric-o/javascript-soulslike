@@ -1,6 +1,6 @@
 {
   "clearColor": "0x16162a",
-  "startInMenu": false,
+  "startInMenu": true,
   "defaultScene": "greybox",
   "savePrefix": "soulslike_"
 }

@@ -3,6 +3,7 @@
  */
 import { applySettings, game, saveGameSettings, settings } from "../../scripts/Game.js";
 import MenuNavigator from "./MenuNavigator.js";
+import KeybindPanel from "./KeybindPanel.js";
 
 export default class SettingsPanel {
     constructor(cameraController, onBack, onInputModeChanged = null) {
@@ -80,6 +81,9 @@ export default class SettingsPanel {
             const next = Math.max(0, Math.min(1, Math.round((settings.audio[key] + delta) * 10) / 10));
             applySettings({ ...settings, audio: { ...settings.audio, [key]: next } });
         };
+        addRow("Key Bindings", () => ">", { // AIGEN: opens the key bindings screen
+            onConfirm: () => this.openKeybinds(),
+        });
         addRow("Master Volume", () => `${Math.round(settings.audio.master * 100)}%`, {
             onLeft: () => stepVol("master", -0.1),
             onRight: () => stepVol("master", 0.1),
@@ -183,7 +187,28 @@ export default class SettingsPanel {
         }
     }
 
+    /** AIGEN
+     * prompt: open the Key Bindings screen inside this panel and come back to the Key Bindings row
+     */
+    openKeybinds() {
+        this.keybindPanel = new KeybindPanel(() => this.closeKeybinds());
+        this.root.innerHTML = "";
+        this.root.appendChild(this.keybindPanel.root);
+        this.keybindPanel.render();
+    }
+
+    closeKeybinds() {
+        this.keybindPanel?.destroy();
+        this.keybindPanel = null;
+        this.render();
+        this.navigator.setFocus(1);
+    }
+
     update(dt) {
+        if (this.keybindPanel) { // AIGEN: the Key Bindings screen takes the input while it is open
+            this.keybindPanel.update(dt);
+            return;
+        }
         if (this._toastTimer > 0) {
             this._toastTimer -= dt;
             if (this._toastTimer <= 0) {
@@ -199,6 +224,7 @@ export default class SettingsPanel {
     }
 
     destroy() {
+        this.keybindPanel?.destroy();
         this.closeQuitModal();
         this.navigator.destroy();
     }

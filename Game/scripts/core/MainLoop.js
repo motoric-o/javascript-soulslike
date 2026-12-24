@@ -45,6 +45,7 @@ import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories f
 import ArenaPool from "../../vfx/ArenaPool.js"; // AIGEN: the water in the final arena
 import CutsceneDirector from "../../cutscenes/CutsceneDirector.js"; // AIGEN
 import { BOSS_ARENAS, besideGate } from "./BossArenas.js"; // AIGEN: finalArena() and geronCourt()
+import { preloadSounds, resetFootsteps, stopAllSfx, updateEnemySounds, updateFootsteps } from "../../audio/SoundFX.js"; // AIGEN: combat and footstep sounds
 
 export let player = null;
 export let playerHUD = null;
@@ -131,6 +132,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     cleanupActiveLoop();
     showLoadingScreen("Loading...");
+    preloadSounds(); // AIGEN
+    stopAllSfx(); // AIGEN: no sounds carried over from the last scene
+    resetFootsteps(); // AIGEN
     const preloadUrls = [playerConfig.model.url];
     if (sceneName === "world") {
         preloadUrls.push(
@@ -473,6 +477,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         stepRuntimeEmitters(dt); // AIGEN: the engine only steps objects that existed when the scene was entered
         player.controls.update(dt);
+        updateFootsteps(player, dt); // AIGEN
         safeSpots.update(dt, player); // AIGEN
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
@@ -486,6 +491,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         enemyCoordinator?.update(dt, player);
         EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
+        updateEnemySounds(scene.enemies, player, dt);
         for (const enemy of scene.enemies ?? []) {
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {

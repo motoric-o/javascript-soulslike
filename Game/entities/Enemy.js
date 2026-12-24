@@ -27,6 +27,7 @@ import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
+import { playSfx } from "../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -214,6 +215,7 @@ export default class Enemy extends Character {
         this.postureRegenDelay = this.stats.postureRegenDelay ?? 3.5;
         this.hurtAnimator.triggerHit({ region: "leftArm", hitDirection: hitInfo.hitDirection ?? null, severity: 0.5 });
         game.hitstopTimer = 0.035;
+        playSfx("block", { at: this }); // AIGEN
 
         if (this.posture <= 0) {
             this.poise = this.stats.maxPoise ?? 30;
@@ -370,6 +372,8 @@ export default class Enemy extends Character {
         });
 
         this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
+        playSfx("hit", { at: this }); // AIGEN
+        if (!this.config?.isBoss && Math.random() < 0.6) playSfx("enemyHurt", { at: this }); // AIGEN
 
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
@@ -473,6 +477,7 @@ export default class Enemy extends Character {
             severity: hitInfo.severity ?? 1.4,
         });
         this._spurtBlood(hitInfo, attacker, 1.8); // AIGEN: a bigger spurt on each critical beat
+        playSfx("hit", { at: this, volume: 1.25 }); // AIGEN
 
         if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 

@@ -14,6 +14,7 @@ import { getLedgePush, limitToGround, slideCharacter } from "./groundChecks.js";
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
+import { playEnemySwing } from "../audio/SoundFX.js"; // AIGEN: swing sounds
 
 const GRAB_FX = Object.freeze({ darkBlast }); // AIGEN: effects a grab hit can name in its fx field
 
@@ -731,6 +732,7 @@ export default class EnemyAI {
         this.enemy.setState(STATES.ATTACK);
         this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
+        this._swingSoundPlayed = false; // AIGEN: one swing sound per move
         this.attackTimer = move.clipStart ?? 0; // AIMOD: a chained move can start partway into its clip
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
@@ -1628,6 +1630,10 @@ export default class EnemyAI {
         const activeStart = move.activeStart ?? 0.34;
         const activeEnd = move.activeEnd ?? 0.60;
         const hitStart = activeStart + (activeEnd - activeStart) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
+        if (!this._swingSoundPlayed && this.attackTimer >= activeStart) { // AIGEN: whoosh as the active window opens
+            this._swingSoundPlayed = true;
+            playEnemySwing(this.enemy, move);
+        }
         const stepping = this.attackTimer >= lungeStart && this.attackTimer <= lungeEnd;
         const homing = move.lungeHome && this.attackTimer >= (move.lungeHome.from ?? lungeStart) && this.attackTimer <= lungeEnd;
         if (stepping || homing) {
