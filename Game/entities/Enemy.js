@@ -12,7 +12,7 @@ import ProceduralHurtAnimator from "../combat/ProceduralHurtAnimator.js";
 import { game } from "../scripts/Game.js";
 import { createEnemyConfig } from "../data/enemies/EnemyConfigSchema.js";
 import Character, { STATES } from "./Character.js";
-import EnemyAI from "./EnemyAI.js";
+import EnemyAI, { AI_STATES } from "./EnemyAI.js"; // AIGEN: AI_STATES, only idle enemies sleep
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
 import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked shield-arm clips for guarding enemies
@@ -34,6 +34,8 @@ const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStar
 
 const EYES_OUT = 1.2; // AIGEN: seconds until shining eyes have gone out after a death
 const PARRIED_STAGGER = 0.9; // AIGEN: seconds a boss is staggered by a parry that leaves it some posture
+// AIMOD: the sleep distances of both enemy placement branches combined: the farther ones, so nothing visibly pops in, plus a height limit because the Lower Kingdom lies right under the town
+const SLEEP = Object.freeze({ far: 65, near: 55, farHeight: 25, nearHeight: 20 }); // metres; far puts an enemy to sleep, near wakes it up
 
 export default class Enemy extends Character {
     /** AIMOD
@@ -64,6 +66,7 @@ export default class Enemy extends Character {
          * prompt: a boss waits at its post until its encounter starts, can be hidden until it is needed, and never comes back once beaten
          */
         this.present = true; // false: hidden, untouchable and not updated
+        this.sleeping = false; // AIGEN: paused and hidden while idle and far from the player
         this.posed = false; // AIGEN: true while a cutscene pose holds it (CutsceneDirector.hold)
         this.dormant = false; // true: stands at its post and ignores the player
         this.defeated = false; // true: resetToSpawn() no longer revives it
@@ -518,9 +521,36 @@ export default class Enemy extends Character {
      */
     setPresent(on) {
         this.present = on;
-        if (this.model?.root) this.model.root.visible = on;
-        this.hurtboxRig.enabled = on;
-        this._setColliderEnabled(on);
+        if (this.model?.root) this.model.root.visible = on && !this.sleeping;
+        this.hurtboxRig.enabled = on && !this.sleeping;
+        this._setColliderEnabled(on && !this.sleeping);
+    }
+
+    /** AIGEN
+     * prompt 1: pause distant idle enemies (visibility, mixer, hurtbox, collider) so off-area enemies do not burn FPS
+     * prompt 2: merge the two enemy placement branches into one sleep system, where only idle enemies sleep so a chase or a walk home never freezes
+     */
+    setSleeping(sleep) {
+        if (this.sleeping === sleep) return;
+        this.sleeping = sleep;
+        if (this.model?.root) this.model.root.visible = !sleep;
+        if (this.model?.mixer) this.model.mixer.timeScale = sleep ? 0 : 1;
+        const solid = !sleep && !this.isDead;
+        this.hurtboxRig.enabled = solid;
+        this._setColliderEnabled(solid);
+    }
+
+    /** AIGEN
+     * prompt: decide whether an enemy sleeps from its distance to the player, with a gap between falling asleep and waking so it never flickers
+     */
+    _shouldSleep(player) {
+        if (this.config.isBoss || this.isDead || this.posed || !player?.model) return false;
+        if (this.ai.aiState !== AI_STATES.IDLE) return false;
+        const pos = this.model.getPosition();
+        const target = player.model.getPosition();
+        const reach = this.sleeping ? SLEEP.near : SLEEP.far;
+        const height = this.sleeping ? SLEEP.nearHeight : SLEEP.farHeight;
+        return Math.abs(pos.y - target.y) > height || Math.hypot(pos.x - target.x, pos.z - target.z) > reach;
     }
 
     /** AIGEN
@@ -674,6 +704,7 @@ export default class Enemy extends Character {
         this.recentDamageTimer = 0;
         this.respawnTimer = 0;
 
+        this.setSleeping(false);
         this.hurtboxRig.enabled = true;
         this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
         this._death?.dissolve?.destroy(); // AIGEN: no stray dust after a respawn
@@ -695,6 +726,9 @@ export default class Enemy extends Character {
             this._setColliderEnabled(false);
             return;
         }
+
+        this.setSleeping(this._shouldSleep(player)); // AIGEN
+        if (this.sleeping) return;
 
         if (this.recentDamageTimer > 0) {
             this.recentDamageTimer -= dt;
@@ -743,9 +777,12 @@ export default class Enemy extends Character {
         applyGroundOffset(root, config.groundOffset ?? 0);
 
         const tint = config.tint;
+        const needsTint = Boolean(
+            tint && (tint.multiply !== 1 || tint.hueShift !== 0 || tint.saturationShift !== 0 || tint.lightnessShift !== 0)
+        );
         root.traverse((child) => {
             if (child.isMesh && child.material) {
-                if (tint) {
+                if (needsTint) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     const cloned = mats.map((m) => {
                         const c = m.clone();

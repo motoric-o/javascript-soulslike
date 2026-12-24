@@ -229,36 +229,32 @@ export const WORLD_CLONED_WALL_SCONCES = Object.freeze([
     { position: [260.15, -49.84, 22.0], yaw: 0, lightColor: 0xff8238, lightIntensity: 9.8, lightDistance: 16 },
     { position: [263.23, -49.77, 30.0], yaw: Math.PI, lightColor: 0xff8238, lightIntensity: 9.8, lightDistance: 16 },
     { position: [261.94, -49.45, 37.24], yaw: 2.258, lightColor: 0xff8238, lightIntensity: 10.5, lightDistance: 16 },
-    { position: [255.0, -49.01, 38.5], yaw: -Math.PI * 0.5, lightColor: 0xff8238, lightIntensity: 9.8, lightDistance: 16 },
-    { position: [248.0, -48.28, 35.42], yaw: Math.PI * 0.5, lightColor: 0xff8238, lightIntensity: 9.8, lightDistance: 16 },
+    { position: [255.0, -49.01, 38.5], yaw: Math.PI * 0.5, lightColor: 0xff8238, lightIntensity: 9.8, lightDistance: 16 },
+    { position: [248.0, -48.28, 35.42], yaw: -Math.PI * 0.5, lightColor: 0xff8238, lightIntensity: 9.8, lightDistance: 16 },
     // Final Boss Throne Room (T02) 12 rotunda pillars
     ...T02_PILLAR_SCONCES,
 ]);
 
-// #AI GEN - Prompt: Runtime-cloned stone arch ribs (reusing DET_B_L10_ThresholdArch_01, top-anchored flush to ceiling) to break up long boxy connector silhouettes
+// #AI GEN - Prompt: Runtime-cloned stone arch ribs (reusing DET_B_L10_ThresholdArch_01, top-anchored flush to ceiling) positioned at midpoints between wall sconces so arches never overlap torches
 export const WORLD_CLONED_CORRIDOR_ARCHES = Object.freeze([
-    // S4 shortcut corridor (width 3.48m, ceiling -47.44..-47.07)
-    { position: [212.49, -47.44, -30.0], yaw: 0, scale: [0.61, 0.65, 1.0] },
-    { position: [212.49, -47.35, -39.0], yaw: 0, scale: [0.61, 0.65, 1.0] },
-    { position: [212.49, -47.26, -48.0], yaw: 0, scale: [0.61, 0.65, 1.0] },
-    { position: [212.49, -47.16, -57.0], yaw: 0, scale: [0.61, 0.65, 1.0] },
-    { position: [212.49, -47.07, -66.0], yaw: 0, scale: [0.61, 0.65, 1.0] },
-    // HiddenReturn shortcut corridor (width 3.08m, N-S leg + E-W leg)
-    { position: [261.69, -47.94, -10.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
-    { position: [261.69, -47.86, -2.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
-    { position: [261.69, -47.79, 6.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
-    { position: [261.69, -47.71, 14.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
-    { position: [261.69, -47.64, 22.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
-    { position: [261.69, -47.57, 30.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
-    { position: [255.0, -46.81, 36.96], yaw: Math.PI * 0.5, scale: [0.54, 0.62, 1.0] },
-    { position: [248.0, -46.08, 36.96], yaw: Math.PI * 0.5, scale: [0.54, 0.62, 1.0] },
-    // L07-L08 connector (width ~4.0m, ceiling -47.95)
-    { position: [259.41, -47.95, -42.6], yaw: 0.06, scale: [0.74, 0.68, 1.0] },
-    { position: [259.06, -47.95, -48.3], yaw: 0.06, scale: [0.71, 0.68, 1.0] },
-    { position: [258.7, -47.95, -54.0], yaw: 0.06, scale: [0.66, 0.68, 1.0] },
-    // Rounded L08-L09 south straight leg (width ~4.0m, ceiling -47.95)
+    // S4 shortcut corridor (midpoints between z=-30,-39,-48,-57,-66 sconces; width 3.48m)
+    { position: [212.49, -47.4, -34.5], yaw: 0, scale: [0.61, 0.65, 1.0] },
+    { position: [212.49, -47.3, -43.5], yaw: 0, scale: [0.61, 0.65, 1.0] },
+    { position: [212.49, -47.21, -52.5], yaw: 0, scale: [0.61, 0.65, 1.0] },
+    { position: [212.49, -47.12, -61.5], yaw: 0, scale: [0.61, 0.65, 1.0] },
+    // HiddenReturn shortcut corridor (midpoints between N-S z=-10,-2,6,14,22,30 & E-W x=255,248 sconces)
+    { position: [261.69, -47.9, -6.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
+    { position: [261.69, -47.83, 2.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
+    { position: [261.69, -47.75, 10.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
+    { position: [261.69, -47.68, 18.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
+    { position: [261.69, -47.6, 26.0], yaw: 0, scale: [0.54, 0.62, 1.0] },
+    { position: [258.2, -47.14, 36.96], yaw: Math.PI * 0.5, scale: [0.54, 0.62, 1.0] },
+    { position: [251.5, -46.45, 36.96], yaw: Math.PI * 0.5, scale: [0.54, 0.62, 1.0] },
+    // L07-L08 connector (midpoints between z=-42.73,-48.15,-54.06 sconces; width ~4.0m)
+    { position: [259.23, -47.95, -45.44], yaw: 0.06, scale: [0.72, 0.68, 1.0] },
+    { position: [258.88, -47.95, -51.1], yaw: 0.06, scale: [0.68, 0.68, 1.0] },
+    // Rounded L08-L09 south straight leg (flanking x=241.0 center sconce symmetrically)
     { position: [236.0, -47.95, -90.33], yaw: Math.PI * 0.5, scale: [0.7, 0.68, 1.0] },
-    { position: [241.0, -47.95, -90.33], yaw: Math.PI * 0.5, scale: [0.7, 0.68, 1.0] },
     { position: [246.0, -47.95, -90.33], yaw: Math.PI * 0.5, scale: [0.7, 0.68, 1.0] },
 ]);
 
@@ -343,7 +339,7 @@ export const WORLD_FOG_GATES = Object.freeze([
         opacity: 1.0, // AIMOD: 0.78 to 1.0, you can't see through a fog gate
         speed: 0.35,
         arched: true,
-        entrySide: 1, // AIGEN: one way; 1 = from the side the wall faces, -1 = the other side (check in game)
+        entrySide: -1, // AIMOD: flipped to -1 so player enters from Castle Town (-X) toward Geron (+X)
     },
     {
         marker: "FOG_GATE_G4",
@@ -354,7 +350,7 @@ export const WORLD_FOG_GATES = Object.freeze([
         opacity: 1.0, // AIMOD: 0.78 to 1.0, you can't see through a fog gate
         speed: 0.42,
         arched: true,
-        entrySide: 1, // AIGEN: one way; 1 = from the side the wall faces, -1 = the other side (check in game)
+        entrySide: -1, // AIMOD: flipped to -1 so player enters from L10 (+Z) toward Boss King (-Z)
     },
 ]);
 

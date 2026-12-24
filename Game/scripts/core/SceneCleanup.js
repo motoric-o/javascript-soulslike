@@ -29,6 +29,10 @@ export async function disposeExitedScene(scene) {
         for (const gate of Object.values(scene.fogGates)) gate?.destroy?.();
         scene.fogGates = {};
     }
+    if (Array.isArray(scene.waterSurfaces)) {
+        for (const water of scene.waterSurfaces) water?.destroy?.();
+        scene.waterSurfaces = [];
+    }
     if (Array.isArray(scene.vfxEmitters)) {
         for (const emitter of scene.vfxEmitters) removeEmitter(emitter);
         scene.vfxEmitters = [];

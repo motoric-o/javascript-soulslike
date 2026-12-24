@@ -26,7 +26,8 @@ import {
     WORLD_TORCH_LANDMARKS,
     colorFromHex,
 } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: Phase 2 atmosphere, lighting, and VFX placement presets
-import { torchFlame } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: landmark torch flame VFX
+import { fountainSprings, torchFlame } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: landmark torch flame & C05 fountain springs VFX
+import { fountainWater } from "../vfx/ShaderPresets.js"; // #AI GEN - Prompt: animated octagonal C05 fountain water surface
 import WorldMemories from "../vfx/WorldMemories.js"; // #AI GEN - Prompt: discoverable world Memory VFX
 import { createWorldAmbientAudio } from "./WorldAmbientAudio.js"; // #AI GEN - Prompt: positional torch and fountain ambient audio
 import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
@@ -828,6 +829,23 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
                 flicker: true,
                 phase: (i + 7) * 1.3,
             });
+        }
+    }
+
+    // #AI GEN - Prompt: Spawn animated octagonal water surface and four spring streams at WATER_C05_FOUNTAIN
+    scene.waterSurfaces = [];
+    const fountainMarker = findMapMarker(markersData, "WATER_C05_FOUNTAIN");
+    if (fountainMarker?.position) {
+        const fountainPos = new THREE.Vector3(...fountainMarker.position);
+        scene.waterSurfaces.push(fountainWater(scene, fountainPos, { circumradius: 2.34 }));
+        const springEmitters = fountainSprings(scene, fountainPos, {
+            spoutRadius: 1.02,
+            spoutHeight: 1.02,
+            splashRadius: 1.52,
+        });
+        for (const emitter of springEmitters) {
+            scene.vfxEmitters.push(emitter);
+            vfxEntries.push({ emitter, pos: fountainPos });
         }
     }
 
