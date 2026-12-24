@@ -28,6 +28,7 @@ import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
+import { spawnWorldItems } from "../../scenes/WorldItems.js";
 import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
@@ -347,6 +348,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             const fallbackEnemy = await Enemy.spawn(scene, Vector3(39.25, -3.85, -2.125), hollowKnightConfig);
             enemyCoordinator.register(fallbackEnemy);
         }
+        spawnWorldItems(scene);
         /** AIGEN
          * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
          * prompt 2: geronCourt() does the same for Geron
