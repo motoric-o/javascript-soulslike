@@ -27,7 +27,7 @@ import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
-import { playSfx } from "../audio/SoundFX.js"; // AIGEN: combat sounds
+import { playEnemyHurt, playSfx } from "../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -373,7 +373,7 @@ export default class Enemy extends Character {
 
         this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
         playSfx(this.config.hitSound, { at: this }); // AIGEN: flesh or metal
-        if (!this.config?.isBoss && Math.random() < 0.6) playSfx("enemyHurt", { at: this }); // AIGEN
+        playEnemyHurt(this); // AIGEN: hurt voice (remnant growl, boss voice or grunt)
 
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
