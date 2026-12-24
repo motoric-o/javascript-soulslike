@@ -325,7 +325,8 @@ export default class BossEncounter {
         const camera = player.controls?.cameraController;
         // AIMOD: after a change alive the camera is still locked onto the old form
         if (camera && (camera.lockTarget === last.model || (wasLocked && !camera.lockTarget))) camera.setLockTarget(model);
-        if (/remnant/i.test(form.config?.id ?? "")) playSfx("bossRoar", { at: form });
+        // AIMOD: no roar after the watched cutscene, which ends on a quiet line; the short change on a retry keeps it
+        if (!marks && /remnant/i.test(form.config?.id ?? "")) playSfx("bossRoar", { at: form });
         this._fire("boss:formChanged", { form: this.formIndex + 1 });
     }
 

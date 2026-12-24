@@ -32,6 +32,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     memoriesReward: 150,
     drops: [],
     respawnDelay: 0,
+    hitSound: "hit", // AIGEN: SOUND_BANK name played when it is hit; "hitMetal" for armor
     deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves, for a boss with last words
 
     /** AIMOD

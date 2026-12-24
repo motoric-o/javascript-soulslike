@@ -70,6 +70,16 @@ Read this before modifying rendering, animations, camera collision, input contex
 - Walking while a menu is open is intentional. Menus only block actions.
 - Two-handing uses dedicated baked Blender clips in `Straightsword.fbx`: `SwordIdle` (1H idle), `SwordIdle_2H` (2H idle, masked to `SwordIdle_2H_Upper` in `Player.js` for 2H walk/jog over `Walk_Lower`/`Jog_Lower`), `WeaponBlock` / `WeaponBlock_Upper`, and `SwordSeq1_2H` / `SwordSeq2_2H` / `SwordHeavy_2H` selected via `EquipableItem.getCombo(isTwoHanding)` / `getHeavyAttack(isTwoHanding)` / `getIdleClip(isTwoHanding)`. `updateSwordCarryPose()` skips procedural right-arm twisting whenever an `"upper"` overlay is active so 2H carry/guard/heal hand alignment stays intact.
 
+- **Menu sounds:** a `MenuNavigator` handler's return value picks the sound: nothing = the normal one, `false` = `uiError`, a string = that sound, `null` = silent. Don't also call `playSfx()`, or two play at once. A handler like `() => something()` passes on what `something()` returns.
+- **Prompts:** write on-screen keys with `actionPrompt()` or `actionKey()` from `Game/ui/inputLabels.js`, never as `[E]`, so they follow the key bindings and the input mode.
+- **New Game:** progress that outlives a scene, such as quest or tutorial state, must also be cleared in `resetProgress()` in `MainLoop.js`.
+- **Sounds (`Game/audio/SoundFX.js`):**
+  - `SOUND_BANK` entries have `files`, `volume`, `pitch`, and optionally `offset`, `layer` and `cooldown`. An item in `files` can be `{ file, offset, volume, pitch }` to change one file only. `playSfx()` takes a `delay` to match a later moment of an animation.
+  - `at` places a sound in the world. `POSITIONAL_LEVEL` lowers all placed sounds together. Three.js has no `isPositionalAudio`; check `sound.panner`. A new sound must be placed before it starts (`placePanner()`), or its first frame plays from the middle of the map.
+  - An enemy's `hitSound` in its config picks flesh (`hit`) or armor (`hitMetal`).
+  - Footsteps play when a foot comes down (`FOOT_DOWN`, `FOOT_LIFTED`), so a new movement clip needs feet that lift above 0.18 m. Enemy steps still go by distance. `scene.isOnSoil(pos)` in `WorldScene.js` chooses grass or stone and depends on the collider name `COL_TERRAIN_F05`.
+  - Some file names in `public/sounds/` don't describe their sound at all. Choose by folder and by ear.
+
 ---
 
 ## 8. Enemy Navigation, Progression & Interaction
@@ -193,4 +203,9 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
 - **GavMS, placing Geron:** the same way, at `BOSS_GERON` with `yaw: -Math.PI / 2`, `autoStart: false` and `fogGate: "FOG_GATE_C05"`. His intro cutscene starts by itself 16 m from him, a few steps inside the gate, so `SENSOR_C05_GERON` isn't needed for it. Until then he leans on the fountain.
 - **FerdinandBrian, the King's transformation:** play the 19.5 s track in `Music/Boss - First Remnant/Phase Transition` on `cutscene:started` when the id is `remnant_intro`, and stop it on `cutscene:ended`. No boss roar right after that cutscene, because it ends on a quiet line.
 - **FerdinandBrian, fight music:** `boss:started` is sent when the King's or Geron's intro cutscene ends, so the music doesn't play over their lines.
+- **FerdinandBrian and GavMS, sounds already done (2026-12-25):** rolling, backstep, healing, player hurt, posture break, attack warnings of normal enemies, lighting a Memory Echo and fast travel. Fog gate, dying, resting, Reminiscence Echo and boss sounds are still open.
+- **FerdinandBrian, enemy volumes:** until 2026-12-25 every enemy sound played from the middle of the map and was almost silent. They are placed correctly now and much louder, so check any enemy volume you set by ear before that.
+- **FerdinandBrian, heavy swings:** `swingHeavy` has a new file, which bosses with heavy weapons use too.
+- **GavMS, doors, gates, levers and the lift:** their sounds are ready in `SOUND_BANK` (`doorOpen`, `gateSlam`, `leverPull`, `liftLoop` and so on). Only call `playSfx(name, { at: object })`.
+- **Hans-Maulana, footsteps:** `WorldScene.js` has a small ground check for them, `createSoilCheck()`. Keep the collider name `COL_TERRAIN_F05`.
 - **Merging:** the final arena's fog gate opens only from the inside until Hans-Maulana's `feat/sprint4-fountain-and-guards` is merged. `feat/sprint4-menu-sounds` has one small conflict with this work, in the imports of `MainLoop.js`: keep both lines.

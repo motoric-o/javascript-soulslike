@@ -42,6 +42,7 @@ export default createEnemyConfig({
     },
     guard: { arc: 0.35, postureMultiplier: 0.9, bashAfterBlocks: 2, bashChance: 0.6 },
 
+    hitSound: "hitMetal", // AIGEN: full armor
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 400,

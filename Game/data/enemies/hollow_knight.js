@@ -31,6 +31,7 @@ export default createEnemyConfig({
      */
     weapon: STRAIGHT_SWORD_WEAPON,
 
+    hitSound: "hitMetal", // AIGEN: full armor
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 150,

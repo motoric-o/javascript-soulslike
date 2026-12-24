@@ -1,6 +1,6 @@
 # Menu and Sound Polish Plan
 
-- **Status:** IN PROGRESS
+- **Status:** DONE
 - **Target:** correct finished menu and sound work that doesn't behave as it should
 - **Written:** 2026-12-24, against `fix/menu-and-sound-polish` at `64ab47a`
 - **Branch:** `fix/menu-and-sound-polish`
@@ -11,7 +11,8 @@
 | 1 | Every menu makes the same sounds | No | DONE |
 | 2 | Title screen and settings | No | DONE |
 | 3 | On-screen prompts follow the key bindings | No | DONE |
-| 4 | Combat sounds match what happens | No | TODO |
+| 4 | Combat sounds match what happens | No | DONE |
+| 5 | Sounds for silent moments, from files we already have | No | DONE |
 
 The phases don't depend on each other. Follow `.claude/CLAUDE.md` and stop for review after every phase.
 
@@ -24,10 +25,13 @@ The player will notice that:
 - Nothing happens to the hidden player while the title screen is up.
 - Prompts show the key the player really bound, not always `[E]`.
 - Armored enemies sound like metal, claws no longer sound like a sword, and a riposte sounds like one.
+- Rolling, drinking, getting hurt, breaking an enemy's posture, a glowing attack, lighting a Memory Echo and fast travel are no longer silent (Phase 5).
 
 ## The rule for this plan
 
 **A change belongs here only if it corrects something that is already finished and merged.** If the work is on a teammate's open list, it stays out, even when the sound file already exists.
+
+**Exception, added by the user on 2026-12-24:** Phase 5 adds new sounds, but only for moments that aren't on FerdinandBrian's or GavMS's list.
 
 | Phase | Finished job it corrects | Made by |
 | :--- | :--- | :--- |
@@ -56,7 +60,7 @@ Don't touch these, even if they look easy to add along the way.
 | Dialogue and cutscene screen layer | GavMS |
 | Freezes when entering a new area | Hans-Maulana, Sprint 6 performance check |
 
-**Sounds nobody plays yet:** rolling, player hurt, flask, posture break, attack telegraph, fog gate, Memory Echo and fast travel. They aren't separate lines in the checklist, but playing the game's sounds is FerdinandBrian's role, so adding them would be new work, not polish. They stay out.
+**Fog gate sounds** also stay out: GavMS is connecting the gates (Sprint 5).
 
 ---
 
@@ -229,35 +233,35 @@ This changes existing prompts only. The Controls screen and tutorial messages ar
 
 ## Phase 4: Combat sounds match what happens
 
-- **Status:** TODO
+- **Status:** DONE
 - **Also read:** `playEnemySwing()` and `playPlayerSwing()` in `SoundFX.js`, `takeDamage()`, `takeCriticalHit()` and `_blockHit()` in `Game/entities/Enemy.js`, `DEFAULT_ENEMY_CONFIG` in `Game/data/enemies/EnemyConfigSchema.js`, `BossEncounter._nextForm()`
 
 The sounds play at the right moments, but some use the wrong file for what happens, while the right one sits unused in `public/sounds/Combat`. This phase only changes which file plays. No new moments get a sound.
 
 ### Tasks
 
-- [ ] **4.1 Attacks without a blade.** The Remnant's claws, the Bandit's shoulder shove, the Greatsword Knight's jab with the handle and shield bashes all play a blade swing. Use `swingPunch` instead:
+- [x] **4.1 Attacks without a blade.** The Remnant's claws, the Bandit's shoulder shove, the Greatsword Knight's jab with the handle and shield bashes all play a blade swing. Use `swingPunch` instead:
   - `playEnemySwing()`: when the enemy isn't a boss, and either has no `config.weapon` or the move has its own `hitbox` or `hitboxes` (so it doesn't use the blade).
   - `playPlayerSwing()`: when `step.bash` is set, as it already does for `step.punch`.
   - Bosses keep what they have, because their attack sounds are FerdinandBrian's. The missing claw and bash sounds are on his list too; when he adds them, he only changes the name here.
-- [ ] **4.2 Metal hits.** All enemies sound like flesh when hit.
+- [x] **4.2 Metal hits.** All enemies sound like flesh when hit.
   - Add `hitMetal` to `SOUND_BANK`: the four files in `Combat/Hits/Metal`, with the volume, pitch and `layer` of `hit`.
   - Add `hitSound: "hit"` to `DEFAULT_ENEMY_CONFIG`. `createEnemyConfig()` and `scaleEnemyConfig()` already pass extra fields through.
   - Set `hitSound: "hitMetal"` in `guard_knight`, `guard_veteran`, `elite_shield`, `elite_greatsword` and `hollow_knight`. The Bandit, the Remnant and bosses keep the default.
   - `Enemy.takeDamage()` plays `this.config.hitSound`.
-- [ ] **4.3 Critical hits.** Both beats of a riposte or backstab play the normal hit. `hitInfo.beat` already says which one it is.
+- [x] **4.3 Critical hits.** Both beats of a riposte or backstab play the normal hit. `hitInfo.beat` already says which one it is.
   - Beat 1 (the stab) plays a new `criticalImpale`: `Combat/Critical Hit/Impale/ripout_bone_crunch_01.ogg`, volume 0.7, `offset` 0.3. Its loudest point is 0.36 s into the file, so without the offset it comes late.
   - Beat 2 (pulling the blade out) plays a new `criticalRipOut`: both files in `Combat/Critical Hit/Rip Out`, volume 0.8.
   - Both keep `layer: "hitThud"`. Without a `beat`, keep playing `hitSound`.
-- [ ] **4.4 An enemy's broken guard.** When `_blockHit()` empties the posture, it still plays the normal block. Play `guardBreak` then, as the player's own guard already does.
-- [ ] **4.5 Unused variations.** Add `Combat/Parry/parry_chime.ogg` to `parry` and `Combat/Swings/Greatsword/squirrel404_greatsword_ring.ogg` to `swingHeavy`, which has only one file. The second is a deeper, longer sound, so the user listens to it. If it doesn't fit, take it out again.
-- [ ] **4.6 No roar after the watched change.** The First Remnant roars while the screen is still black after the transformation cutscene. The handoff rules this out (`architecture_and_gotchas.md` Section 12, "For the team"), because that scene ends on a quiet line. In `BossEncounter._nextForm()`, roar only when `marks` is `null`, which means no cutscene was watched. The short change on a retry keeps its roar.
+- [x] **4.4 An enemy's broken guard.** When `_blockHit()` empties the posture, it still plays the normal block. Play `guardBreak` then, as the player's own guard already does.
+- [x] **4.5 Unused variations.** Add `Combat/Parry/parry_chime.ogg` to `parry` and `Combat/Swings/Greatsword/squirrel404_greatsword_ring.ogg` to `swingHeavy`, which has only one file. The second is a deeper, longer sound, so the user listens to it. If it doesn't fit, take it out again.
+- [x] **4.6 No roar after the watched change.** The First Remnant roars while the screen is still black after the transformation cutscene. The handoff rules this out (`architecture_and_gotchas.md` Section 12, "For the team"), because that scene ends on a quiet line. In `BossEncounter._nextForm()`, roar only when `marks` is `null`, which means no cutscene was watched. The short change on a retry keeps its roar.
 
 **Left as they are:** sword swings use the `Sword` file and the three `General` ones. The sound list suggests this, because `Sword` has one file and would repeat too much. Whether that file fits is part of FerdinandBrian's listening task. `Hits/Flesh/groarke_aggro_ready_01.ogg` also stays unused: it starts slowly, unlike a hit.
 
 ### Checks
 
-- [ ] `npx vite build`
+- [x] `npx vite build`
 - [ ] Hit a Guard Knight, a Bandit and a Remnant: metal, flesh, flesh.
 - [ ] Let a Remnant attack, a Bandit shove and a Shield Knight bash: none plays a sword swing. Their blade attacks still do.
 - [ ] Bash with the kite shield that has a bash: no sword swing.
@@ -265,6 +269,36 @@ The sounds play at the right moments, but some use the wrong file for what happe
 - [ ] Break a Shield Knight's guard: the guard break sound plays once, without the block sound.
 - [ ] `finalArena()`, then `damage("60%")` during the fight: no roar after the cutscene. Die, and do it again: the roar plays with the short change.
 - [ ] The user listens to the metal hits, the critical hits and the greatsword ring, and decides if they stay.
+
+---
+
+## Phase 5: Sounds for silent moments
+
+- **Status:** DONE
+- **Also read:** `playSfx()` and `pickFile()` in `SoundFX.js`; `startRoll()`, `startDrink()` and `_updateDrink()` in `PlayerControls.js`; `Player.takeDamage()`; `takeDamage()`, `onParried()` and `_blockHit()` in `Enemy.js`; `EnemyAI._startAttackMove()`; `activate()`, `_completeActivation()` and `fastTravelTo()` in `MemoryEcho.js`; "Adjustments to make in code" in `SOUND_ASSETS_PLAN.md`
+
+Uses 20 files that are already in `public/sounds`. No file is renamed, cut or deleted.
+
+### Tasks
+
+- [x] **5.1 Parts of a file.** An item in `files` can be a path or `{ file, offset, duration, volume, layer }`, which overrides the entry for that file only. `playSfx()` also takes `delay` in seconds, passed on to the layer. Three.js `Audio` already has `offset`, `duration` and `play(delay)`, so `Engine/` isn't touched. Needed for the roll thuds, which start with silence, and for `Grunt 2.ogg`, which holds several grunts.
+- [x] **5.2 Rolling.** `startRoll()` calls a new `playRoll(heavy)`: a whoosh at once, and a thud when the body meets the ground. Measured on the `Roll` clip, the head touches the ground at about 0.32 s. The heavy roll has its own clip, `Roll_Heavy`, where that is at about 0.43 s, so its thud comes later. The thud has a cloth layer, or armor for a heavy roll. The two files in `Unlayered` play without a layer.
+- [x] **5.3 Healing.** `_updateDrink()` plays `flaskDrink` once, just before `healStart`, with `flaskHeal` as its layer. Not in `startDrink()`: the flask only reaches the mouth at about 0.7 s, and a hit before that must stay silent.
+- [x] **5.4 Player hurt.** `Player.takeDamage()` plays `playerHurt` on an unblocked hit the player survives. The killing hit stays without it, because the dying sounds are FerdinandBrian's. So do boss grabs (`takeGrabHit()`).
+- [x] **5.5 Posture break.** Play `postureBreak` when a hit or a parry empties an enemy's posture and it really gets stunned. A guard broken by a hit keeps only `guardBreak` (4.4). After a parry it comes slightly later, so the parry stays clear.
+- [x] **5.6 Attack warning.** `_startAttackMove()` plays `attackWarning` at the enemy for a move with `telegraph`. Not for bosses, whose attack sounds are FerdinandBrian's.
+- [x] **5.7 Memory Echo.** `_completeActivation()` plays `echoActivate` as the echo lights up. `fastTravelTo()` plays `fastTravel` as the screen fades. Resting stays silent, because that sound is FerdinandBrian's.
+
+### Checks
+
+- [x] `npx vite build`
+- [ ] Roll with light and with heavy equipment: whoosh, then a thud as the body hits the ground.
+- [ ] Drink: one sound as the flask reaches the mouth. Get hit right after pressing: no drink sound.
+- [ ] Take a hit: a grunt. Block or parry one, or die: no grunt.
+- [ ] Empty an enemy's posture with hits, and parry one: the posture break plays once. Break a Shield Knight's guard: only the guard break.
+- [ ] A glowing attack of a Guard Veteran or Greatsword Knight: a warning sound. A normal attack or a boss: none.
+- [ ] Light a Memory Echo and fast travel: each has its sound. Resting has none.
+- [ ] The user listens to all of them and decides which stay.
 
 ---
 
@@ -277,6 +311,17 @@ The sounds play at the right moments, but some use the wrong file for what happe
 - **Asked by the user in review, `SoundFX.js`, `WorldAmbientAudio.js`, `MainMenu.js`:** the scene is silent while the title is up, until the fade after New Game ends. `setSceneMuted()` lets only sounds whose name starts with `ui` play, and pauses the torch and fountain loops. Phase 2.1 still has to freeze the game; it doesn't replace this, because the loops keep updating.
 - **3.1 / 3.3, `inputLabels.js`:** it also has `actionKey()` (the label without brackets) and `menuLegend()` (the start of a legend, shared by the title and the pause menu). Both legends refresh every tick, because a key can be rebound while they are visible.
 - **3.3:** legends show the first key of each action, so the title no longer lists Enter next to E. The controller button for Open Menu now reads `Start` instead of `+`, as in the Key Bindings screen.
+- **4.5:** `swingHeavy` now has only `squirrel404_greatsword_ring.ogg`. With both files they alternated through a combo, and the user heard `eminyildirim_swing_heavy_3.ogg` as the straight sword, so that one was taken out. Enemies and bosses with heavy weapons share this sound, so theirs changed too.
+- **Bug found in review, `playSfx()`:** it checked `sound.isPositionalAudio`, which Three.js doesn't have, so no sound given an `at` was ever placed. All enemy sounds played from the middle of the map with the default fading, which made hits and ripostes almost silent. It now checks `sound.panner`, and `placePanner()` puts the sound in place before it starts. Placed sounds came out about 12 times stronger and distorted, so `POSITIONAL_LEVEL` (0.45) lowers all of them together. No `volume` of an existing sound was changed. Enemy swings, steps, voices and blocks are clearly louder than before too.
+- **5.1, after review:** an item in `files` only has `offset`, `volume` and `pitch`; `duration` and `layer` were no longer used. An entry can have a `cooldown` in seconds.
+- **5.2, asked by the user in review:** every roll layers the whoosh, the body drop (`Layer 1`), then the armor rustling, all turned down several times. The whoosh starts with the drop, at the landing, not at the button press. The cloth file and the two in `Unlayered` are unused.
+- **Footsteps, asked by the user in review, `SoundFX.js`, `WorldScene.js`:** a step plays when a foot comes down (ankle height above the player's origin, see `FOOT_DOWN`), not after a distance. Grass or stone comes from `scene.isOnSoil(pos)`, which checks whether `COL_TERRAIN_F05` is the highest collider under the player; the old rule used the height and was wrong from about halfway down the trail. `stepStone` and `stepGrass` are at half volume, on the user's request, although this plan otherwise leaves existing volumes alone. The armor rustles on every sprint step instead of at random, at five pitches that never repeat in a row, and as loud as in a roll. Enemy steps still go by distance.
+- **Backstep, asked by the user in review:** it plays the roll's whoosh and rustling with a footstep as the feet land. The three files in `Player/Backstep` are unused now.
+- **5.3, asked by the user in review:** only the ember healing sound plays with the drink. The herbal one is unused.
+- **5.4, asked by the user in review:** only `Grunt 1.ogg`, at most every 2 s. `Grunt 2.ogg` is unused for now.
+- **File names:** the user found that some don't describe their sound at all. Choose by folder and by ear, not by name. They aren't renamed, as `SOUND_ASSETS_PLAN.md` decided.
+- **5.7:** fast travel to another scene, such as from the greybox to the world, cuts the sound off after about 0.45 s, because changing scenes stops all sounds. Travel inside the world plays it in full.
+- **4.3:** the critical sounds keep the 1.25 volume that `takeCriticalHit()` already passed for the normal hit, on top of the volumes in the plan.
 - **Phase 1 check "SFX volume 0%", `playSfx()`:** it now plays nothing when the volume is 0. Before, `setVolume()` faded from full to 0 over about 10 ms, so a short click could get through. No volume was changed.
 
 ## Risks
@@ -290,4 +335,4 @@ The sounds play at the right moments, but some use the wrong file for what happe
 
 ## When everything is done
 
-Update the handoff, as its Section 4 describes: `SKILL.md` Section 1 still calls the main menu a stub. In `architecture_and_gotchas.md` Section 7, add how a menu handler chooses its sound, `actionPrompt()`, `hitSound`, and that progress outliving a scene belongs in `resetProgress()`.
+Update the handoff, as its Section 4 describes: `SKILL.md` Section 1 still calls the main menu a stub. In `architecture_and_gotchas.md` Section 7, add how a menu handler chooses its sound, `actionPrompt()`, `hitSound`, and that progress outliving a scene belongs in `resetProgress()`. Add how `files` can hold parts of a file, and tell FerdinandBrian and GavMS under "For the team" which sounds Phase 5 added, so nobody makes them twice.

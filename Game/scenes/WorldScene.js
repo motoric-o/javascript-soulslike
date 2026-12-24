@@ -259,6 +259,28 @@ async function addMapBundle(scene, label, visualUrl, colliderUrl, options = {}) 
     return optimizedVisual;
 }
 
+/** AIGEN
+ * prompt: footsteps turned to stone on the forest path near the castle, because the sound was chosen by height
+ * The collider map has the forest ground as one mesh, apart from the paving, stairs and walls. Whichever is highest under the feet is what the player stands on.
+ */
+const SOIL_COLLIDER = "COL_TERRAIN_F05";
+
+function createSoilCheck(colliderRoot) {
+    if (!colliderRoot) {
+        console.warn(`[WorldScene] ${SOIL_COLLIDER} not found, so every footstep sounds like stone`);
+        return () => false;
+    }
+    const ground = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // never drawn, the colliders are hidden
+    colliderRoot.traverse((child) => {
+        if (child.isMesh) child.material = ground;
+    });
+    const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1.2);
+    return (pos) => {
+        ray.ray.origin.set(pos.x, pos.y + 0.4, pos.z);
+        return ray.intersectObject(colliderRoot, true)[0]?.object.name === SOIL_COLLIDER;
+    };
+}
+
 const SUN_OFFSET = new THREE.Vector3(45, 80, 35);
 const SHADOW_EXTENT = 70;
 const SHADOW_MAP_SIZE = 2048;
@@ -912,6 +934,7 @@ export async function createWorldScene() {
     scene.killPlaneY = -70; // AIGEN: lowest map collider is at -52.7; below this the player/enemies are dead
 
     scene.surfaceVisualRoot = await addMapBundle(scene, "surface", MAP_ASSETS.surfaceVisual, MAP_ASSETS.surfaceCollider);
+    scene.isOnSoil = createSoilCheck(scene.root.getObjectByName(SOIL_COLLIDER)?.parent); // AIGEN: for the footstep sounds
     const propTemplates = {};
     scene.lowerVisualRoot = await addMapBundle(scene, "lower", MAP_ASSETS.lowerVisual, MAP_ASSETS.lowerCollider, {
         skipNames: LOWER_HIDDEN_MAP_NODES,

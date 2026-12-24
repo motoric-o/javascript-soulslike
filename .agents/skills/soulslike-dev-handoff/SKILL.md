@@ -17,7 +17,7 @@ Use this skill to resume development quickly without re-discovering completed sy
 
 - **Stack:** Vanilla ES Modules, Three.js, Rapier3D physics (`Engine/Core/Physics.js`), Vite (`npx vite build`).
 - **Environment:** Windows PowerShell 5.1 (`;` instead of `&&`; `Select-String` instead of `rg`).
-- **Entrypoint:** `index.js` → `Game/scripts/core/MainMenu.js` (stub) → `Game/scripts/core/MainLoop.js`.
+- **Entrypoint:** `index.js` → `Game/scripts/core/MainMenu.js` (title screen) → `Game/scripts/core/MainLoop.js`.
 - **Completed Core Systems:**
   - **Core Mechanics Polish:** ledge and steep-slope handling, swing-timed hits with a close-range hitbox, full-body blocking, empty-hand punches (no i-frames), enemies walking home when the player dies.
   - **Combat (Phases 1–2):** 1H shield blocking (kite `80%` / tower `90%` negation, stamina drain, guard break, `0.5s` block-stun, tighter normal-shield parry vs buckler, parry input buffer), Two-Handing (`T` / `Y`, `50%` weapon guard, dedicated `SwordSeq1_2H` / `SwordSeq2_2H` / `SwordHeavy_2H` moveset, `SwordIdle` & `SwordIdle_2H` stances + `SwordIdle_2H_Upper` walk/jog carry overlay), unarmed punches, Riposte & Backstab critical strikes (i-frames, 2-beat impale/rip-out, shield stow), directional knockback on stagger/stun, swept blade hitboxes (`HurtboxRig`), procedural hurt recoil (`ProceduralHurtAnimator`).
@@ -54,6 +54,7 @@ Use this skill to resume development quickly without re-discovering completed sy
     - *How to use it:* `references/architecture_and_gotchas.md` Section 11.
   - **Cutscenes (`REMNANT_CUTSCENES_PLAN.md`, DONE):** `playCutscene(id, { onComplete })` plays shots exported from Blender. All of them work with their effects, except the prologue, which is still text. The King's, the Remnant's and Geron's play in their boss fights the first time; retries use short clips. The endings wait for the final choice to start them. Teammates' notes and how to add one: `references/architecture_and_gotchas.md` Section 12.
   - **Console commands (dev server only):** `finalArena()`, `geronCourt()`, `playCutscene("king_intro")`, `skipCutscene()` and `forgetCutscenes()` for cutscenes. `kill()`, `damage(100)`, `damage("50%")` and `god()` for fights (`scripts/core/DebugCommands.js`). These hit the locked-on enemy, else the active boss, else the nearest enemy.
+  - **Menus & Sound (`MENU_AND_SOUND_POLISH_PLAN.md`, DONE):** the title screen (New Game, Settings, Clear Data), settings in categories, rebindable keys with prompts that follow them, and one set of menu sounds. Combat, movement, healing and Memory Echo sounds play from `Game/audio/SoundFX.js`. Still silent: music, area ambience, dying, resting, Reminiscence Echoes and most boss sounds. How to add one: `references/architecture_and_gotchas.md` Section 7.
 
 - **Open plans:** `.agents/plans/WORLD_POPULATION_PLAN.md` has only Phase 4 left (far enemies sleep, cheaper hit checks). The user is keeping it in case FPS needs it, so don't start it until they say so.
 

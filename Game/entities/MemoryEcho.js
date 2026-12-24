@@ -10,6 +10,7 @@ import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { memoryEchoEmbers } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: use soft-dot memoryEchoEmbers preset for checkpoints
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
+import { playSfx } from "../audio/SoundFX.js"; // AIGEN
 import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
 
@@ -209,6 +210,7 @@ export default class MemoryEcho {
         }
         this.motes.emitting = true;
         this.motes.burst(32);
+        playSfx("echoActivate", { at: this.position }); // AIGEN: as the echo lights up
         if (this.echoNpc?.root) {
             this.echoNpc.root.visible = true;
         }
@@ -319,6 +321,7 @@ export default class MemoryEcho {
             player,
             timer: 0.45,
         };
+        playSfx("fastTravel"); // AIGEN: rises while the screen fades to black
         this.screenBanner?.setFadeBlack(true);
     }
 
