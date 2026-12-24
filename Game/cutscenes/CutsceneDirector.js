@@ -1,6 +1,8 @@
 /** AIGEN
  * prompt 1: play a cutscene in the game with the shots, poses and timing designed in Blender, and never leave the game stuck when something is missing
  * prompt 2: connect it to the boss fight: hold a waiting boss in his first pose, and tell onComplete where everyone ended up
+ * prompt 3: the last shot keeps moving until the screen is black, instead of stopping before the fade
+ * prompt 4: the endings and Geron's intro: a stage without anyone else, his gear standing in the pool, fades inside the shots, and a cutscene that moves to another part of the map
  * - One per scene (scene.cutscenes). Start a cutscene with playCutscene(), not with this class
  * - Order: fade to black, take over the characters, play, black, give everything back, onComplete, fade back
  * - A cutscene without shots, or whose files or characters are missing here, is a short fade with its lines as text
@@ -15,6 +17,7 @@ import { game, INPUT_CONTEXTS, pushInputContext } from "../scripts/Game.js";
 import CutsceneScreen from "../ui/hud/CutsceneScreen.js";
 import CutsceneActor from "./CutsceneActor.js";
 import CutsceneEffects from "./CutsceneEffects.js";
+import CutsceneStage from "./CutsceneStage.js";
 import Shots from "./Shots.js";
 
 const OPEN_TIME = 0.35; // seconds to fade to black
@@ -69,6 +72,7 @@ export default class CutsceneDirector {
             clock: { time: 0 },
             loaded: undefined, // the shots, or null for the short version
             skipped: false,
+            fadingSince: null, // performance.now() when the last shot started to fade to black
             focus: null,
             line: null,
         };
@@ -170,7 +174,10 @@ export default class CutsceneDirector {
     render(dt) {
         const run = this._run;
         if (!run) return;
-        if (run.stage === "playing") this._updateLine(run);
+        if (run.stage === "playing") {
+            this._updateLine(run);
+            this._fadeLastShot(run);
+        }
         if (!run.actors) {
             this.renderHeld(); // still fading to black
             return;
@@ -178,16 +185,18 @@ export default class CutsceneDirector {
 
         const rehearsing = run.stage === "settling";
         const moment = run.shots.at((rehearsing && run.rehearsal.shift()) || run.clock.time);
+        this._watchFrom(run, moment.frame, moment.shot);
         const { swap } = run.def;
         for (const [name, actor] of Object.entries(run.actors)) {
             const swapped = swap && moment.frame >= swap.frame;
             const visible = !swap || (name !== swap.hide && name !== swap.show) || (name === swap.show) === swapped;
             actor.pose(run.shots, moment, visible);
         }
-        this._cutToBlack(run, moment.shot.black);
+        const fade = run.def.fades?.findLast(({ frame }) => frame <= moment.frame && frame >= moment.shot.frame);
+        this._cutToBlack(run, fade?.black ?? moment.shot.black, fade?.seconds);
 
         run.shots.sampleCamera(moment, _position, _quaternion);
-        _position.add(run.effects.update(dt, moment.frame, rehearsing));
+        _position.add(run.effects.update(dt, moment.frame, rehearsing, { position: _position, quaternion: _quaternion }));
         this._aim(moment.shot);
     }
 
@@ -207,7 +216,7 @@ export default class CutsceneDirector {
     async _load(def) {
         if (!def.folder) return null;
         if (def.scene !== this.scene.name) throw new Error(`its shots are made for the scene "${def.scene}", not "${this.scene.name}"`);
-        const files = await Shots.load(def.folder, Object.keys(def.actors));
+        const files = await Shots.load(def.folder, Object.keys(def.actors), def.props);
         for (const [name, clip] of Object.entries(files.clips)) if (!clip) throw new Error(`no clip for "${name}"`);
         return files;
     }
@@ -238,16 +247,18 @@ export default class CutsceneDirector {
         run.duration = shots.duration;
         run.lines = run.def.lines.map(({ text, from, to }) => ({ text, from: (from - start) / fps, to: (to - start) / fps }));
         run.rehearsal = shots.edges();
-        run.focus = new THREE.Vector3(...run.def.focus);
+        this._watchFrom(run, start, null);
         run.actors = {};
         for (const [name, model] of models) {
             run.actors[name] = new CutsceneActor(model, clips[name], `cutscene:${run.id}:${name}`, shots.data.actors[name]);
             run.actors[name].takeOver();
         }
+        run.set = new CutsceneStage(this.scene, this.player, run.actors, run.def);
         const camera = game.camera.root;
         run.camera = { fov: camera.fov, near: camera.near };
         run.effects = new CutsceneEffects(this.scene, run.def.effects, {
             actors: run.actors,
+            props: run.loaded.props,
             arenaMemories: this.arenaMemories,
             arenaPool: this.arenaPool,
         });
@@ -256,6 +267,7 @@ export default class CutsceneDirector {
     _roll() {
         const run = this._run;
         run.stage = "playing";
+        run.shot = null; // all lamps are lit by now, so the first shot counts as a cut too
         run.black = true;
         this._cutToBlack(run, !run.shots, START_FADE); // the short version stays black behind its lines
         game.Cutscene.play((timeline) => {
@@ -268,10 +280,11 @@ export default class CutsceneDirector {
         const run = this._run;
         if (!run || run.stage === "closing") return;
         run.stage = "closing";
-        run.timer = CLOSE_TIME + FADE_MARGIN;
+        const faded = run.fadingSince === null ? 0 : (performance.now() - run.fadingSince) / 1000;
+        run.timer = CLOSE_TIME + FADE_MARGIN - faded;
         run.black = true;
         this.screen.showSubtitle("");
-        this.screen.setBlack(true, CLOSE_TIME);
+        if (run.fadingSince === null) this.screen.setBlack(true, CLOSE_TIME);
     }
 
     /** The screen is black again: everything goes back before anyone hears that it is over. */
@@ -299,6 +312,7 @@ export default class CutsceneDirector {
 
     _giveBack(run) {
         run.effects?.destroy();
+        run.set?.destroy();
         for (const actor of Object.values(run.actors ?? {})) actor.release();
         if (!run.camera) return;
         const camera = game.camera.root;
@@ -307,8 +321,31 @@ export default class CutsceneDirector {
         camera.updateProjectionMatrix();
     }
 
+    /**
+     * The place the arena's lamps, culling and light follow. A cutscene that moves there and back has a list, [[from frame, place], ...].
+     * MainLoop only sets them on the next tick, which is too late for the first picture after a cut.
+     */
+    _watchFrom(run, frame, shot) {
+        const { focus } = run.def;
+        const place = typeof focus[0] === "number" ? focus : focus.findLast(([from]) => from <= frame)[1];
+        if (run.watching === place && run.shot === shot) return;
+        run.watching = place;
+        run.shot = shot;
+        run.focus = new THREE.Vector3(...place);
+        this.scene.updateLevelCulling?.(run.focus.y);
+        this.scene.updateShadowTarget?.(run.focus);
+        run.effects?.cut(); // after the lamps are back at their own places
+    }
+
+    /** The fade ends together with the shots, so the picture never stands still under it. */
+    _fadeLastShot(run) {
+        if (run.fadingSince !== null || run.clock.time < run.duration - CLOSE_TIME - FADE_MARGIN) return;
+        this._cutToBlack(run, true, CLOSE_TIME);
+        run.fadingSince = performance.now();
+    }
+
     _cutToBlack(run, black, seconds = 0) {
-        if (run.stage !== "playing" || run.black === black) return;
+        if (run.stage !== "playing" || run.fadingSince !== null || run.black === black) return;
         run.black = black;
         this.screen.setBlack(black, seconds);
     }

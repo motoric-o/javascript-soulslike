@@ -1,10 +1,13 @@
 """
 AIGEN
-prompt: export a cutscene's camera, cuts, body positions and poses from its Blender file, so the shots designed in Blender play in the game exactly as they are
+prompt 1: export a cutscene's camera, cuts, body positions and poses from its Blender file, so the shots designed in Blender play in the game exactly as they are
+prompt 2: a file saved in Pose Mode exports too
+prompt 3: also a mesh made for a cutscene that belongs to a bone, like the glowing eyes in the enduring kingdom ending
 
 Writes into <outDir>:
   shots.json     cuts, and the camera and every character's position and rotation for each frame, in the game's axes
   <actor>.glb    one per character: the armature only, with its animation (named "Animation" by the exporter)
+  <prop>.glb     one per prop: only the mesh, in the space of its bone in the game
 The .blend file is only read, never saved. Frame numbers in the game are the Blender frame numbers.
 
 Run it again after changing a shot (Git Bash, from the javascript-soulslike folder):
@@ -19,6 +22,20 @@ Run it again after changing a shot (Git Bash, from the javascript-soulslike fold
   "$BLENDER" -b --factory-startup "$SHOTS/01_RemnantIntro.blend" --python tools/blender/export_cutscene.py -- \\
       public/cutscenes/remnant_intro \\
       king=RIG_King:public/models/King/King.glb remnant=RIG_FirstRemnant:public/models/Orin/Orin.glb player=RIG_Orin:public/models/Orin/Orin.glb
+
+The endings and Geron's intro need no king:
+
+  ORIN=player=RIG_Orin:public/models/Orin/Orin.glb
+  EXPORT="--python tools/blender/export_cutscene.py --"
+
+  "$BLENDER" -b --factory-startup "$SHOTS/03_EndingVerdant.blend" $EXPORT public/cutscenes/ending_verdant $ORIN
+  "$BLENDER" -b --factory-startup "$SHOTS/04_EndingAshen.blend" $EXPORT public/cutscenes/ending_ashen $ORIN
+  "$BLENDER" -b --factory-startup "$SHOTS/05_EndingEnduringKingdom.blend" $EXPORT public/cutscenes/ending_enduring_kingdom $ORIN \\
+      eyes=EV_Eyes_Orin@player:Head
+  "$BLENDER" -b --factory-startup "$SHOTS/06_GeronIntro.blend" $EXPORT public/cutscenes/geron_intro $ORIN \\
+      geron=RIG_Geron:public/models/Geron/Geron.glb
+
+A prop is <name>=<mesh object>@<actor>:<bone>.
 
 What the .blend needs:
   - a camera bound to a timeline marker for every cut. A camera named CAM_BLACK is a black screen
@@ -39,8 +56,13 @@ MAX_SCALE_SPREAD = 0.005  # bones must agree on one scale within 0.5%
 args = sys.argv[sys.argv.index("--") + 1:]
 out_dir = os.path.abspath(args[0])
 actors = {}
+props = {}
 for entry in args[1:]:
     name, rest = entry.split("=", 1)
+    if "@" in rest:
+        mesh, holder = rest.split("@", 1)
+        props[name] = (mesh, *holder.split(":", 1))
+        continue
     armature, model = rest.split(":", 1)
     actors[name] = (armature, os.path.abspath(model))
 os.makedirs(out_dir, exist_ok=True)
@@ -118,6 +140,8 @@ for frame in range(scene.frame_start, scene.frame_end + 1):
         shots["actors"][name]["root"] += flat((TO_GAME @ world).translation, turned.to_quaternion())
 
 # --- poses ---
+if bpy.context.object and bpy.context.object.mode != "OBJECT":
+    bpy.ops.object.mode_set(mode="OBJECT")  # the file may have been saved in Pose Mode
 for name, (armature, model) in actors.items():
     rig = bpy.data.objects[armature]
     bpy.ops.object.select_all(action="DESELECT")
@@ -150,6 +174,29 @@ for name, (armature, model) in actors.items():
         export_def_bones=False,
     )
     shots["actors"][name]["clipScale"] = clip_scale(name, path, model)
+
+# --- props: the mesh as it sits on its bone at rest, in metres; the exporter turns it Y-up, so it is turned back first ---
+for name, (mesh, actor, bone) in props.items():
+    rig = bpy.data.objects[actors[actor][0]]
+    source = bpy.data.objects[mesh]
+    data = source.data.copy()
+    data.materials.clear()
+    on_bone = rig.data.bones[bone].matrix_local.inverted() @ rig.matrix_world.inverted() @ source.matrix_world
+    data.transform(TO_GAME.inverted() @ Matrix.Scale(shots["actors"][actor]["clipScale"], 4) @ on_bone)
+    prop = bpy.data.objects.new(name, data)
+    scene.collection.objects.link(prop)
+    bpy.ops.object.select_all(action="DESELECT")
+    prop.select_set(True)
+    bpy.context.view_layer.objects.active = prop
+    bpy.ops.export_scene.gltf(
+        filepath=os.path.join(out_dir, f"{name}.glb"),
+        export_format="GLB",
+        use_selection=True,
+        export_animations=False,
+        export_normals=False,
+        export_texcoords=False,
+        export_materials="NONE",
+    )
 
 with open(os.path.join(out_dir, "shots.json"), "w", encoding="utf-8") as f:
     json.dump(shots, f, separators=(",", ":"))

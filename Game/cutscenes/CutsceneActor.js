@@ -64,9 +64,10 @@ export default class CutsceneActor {
         shots.sample(this.track.root, moment, root.position, root.quaternion);
         root.visible = visible;
         if (!currentAction) return;
-        currentAction.time = Math.min(moment.seconds, currentAction.getClip().duration);
+        currentAction.time = Math.min(moment.clipTime, currentAction.getClip().duration);
         mixer.update(0);
         root.updateMatrixWorld(true);
+        this.model.ownerEnemy?.keepWeaponOffFloor?.(); // AIGEN: Geron's halberd, as in the game
     }
 
     boneAt(name, out) {
