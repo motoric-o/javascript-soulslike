@@ -16,6 +16,7 @@ import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../Game
 import { actionPrompt, menuLegend } from "../../ui/inputLabels.js";
 import MenuNavigator from "../../ui/menu/MenuNavigator.js";
 import SettingsPanel from "../../ui/menu/SettingsPanel.js";
+import CreditsScreen from "../../ui/menu/CreditsScreen.js";
 import { cameraController, playerHUD } from "./MainLoop.js";
 import { playSfx, preloadSounds, setSceneMuted } from "../../audio/SoundFX.js";
 import "../../ui/styles/ui.css";
@@ -101,6 +102,7 @@ class TitleScreen {
         this.items = [
             { label: "New Game", action: () => this.newGame() },
             { label: "Settings", action: () => this.openSettings() },
+            { label: "Credits", action: () => this.openCredits() },
         ].map(({ label, action }) => {
             const btn = document.createElement("button");
             btn.className = "mk-title-btn ui";
@@ -174,9 +176,11 @@ class TitleScreen {
     }
 
     updateLegend() {
-        const text = this.panel || this.bodyEl.style.display !== "none"
-            ? `${menuLegend("Navigate", "Confirm")}   ${actionPrompt("uiBack")} Back`
-            : menuLegend("Select", "Confirm");
+        const text = this.panel?.legend // AIGEN: the credits bring their own controls
+            ? this.panel.legend[game.Input.getInputMode() === "controller" ? "controller" : "kbm"]
+            : this.panel || this.bodyEl.style.display !== "none"
+                ? `${menuLegend("Navigate", "Confirm")}   ${actionPrompt("uiBack")} Back`
+                : menuLegend("Select", "Confirm");
         if (this.legendEl.textContent !== text) this.legendEl.textContent = text;
     }
 
@@ -206,6 +210,15 @@ class TitleScreen {
         this.updateLegend();
     }
 
+    /** AIGEN: full-screen credits roll; Back returns to the title */
+    openCredits() {
+        this.logoEl.style.display = "none";
+        this.listEl.style.display = "none";
+        const el = this.rootEl.getElement();
+        this.panel = new CreditsScreen(el, () => this.backToList());
+        el.appendChild(this.legendEl);
+        this.updateLegend();
+    }
     newGame() {
         if (this.closing) return null; // AIGEN: silent, the game is already starting
         this.closing = true;

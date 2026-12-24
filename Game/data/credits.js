@@ -1,0 +1,91 @@
+/** AIGEN
+ * prompt: the credits shown from the title screen, taken from asset_credits_licenses.md
+ * - sections are shown top to bottom; each has a heading and entries
+ * - an entry is { title, by, note } (title and note are optional), or a plain string for a name
+ * - Fill in the team names in TEAM before release
+ */
+
+export const CREDITS_TITLE = "Orin: Distant Memories";
+
+export const TEAM = [
+    { heading: "Development Team", entries: ["Ferdinand Brian Gondosupadmo - 2472021", "Rico Dharmawan - 2472041", "Gavin Malik Setiawan - 2472042", "Hans Maulana Budiputra - 2472052"] },
+    { heading: "Made For", entries: ["UAS Grafika Komputer", "Teknik Informatika, Universitas Kristen Maranatha"] },
+];
+
+export const CREDITS = [
+    {
+        heading: "Sound Effects",
+        entries: [
+            { by: "EminYILDIRIM", title: "Unsung Vale Combat & Cinematic SFX Pack, Combat Whoosh 2021, Sword Hit Heavy, Break Impact, Cinematic Hit Impact 2023", note: "freesound.org/people/EminYILDIRIM · CC-BY 4.0" },
+            { by: "Squirrel_404 feat. Artninja", title: "Large sword swing", note: "freesound.org #737748 · CC-BY 4.0" },
+            { by: "Artninja", title: "Sword_whoosh_sound", note: "freesound.org #700220 · CC-BY 4.0" },
+            { by: "GregorQuendel", title: "Rocks - Crumbling / Falling", note: "freesound.org #555048 · CC-BY 4.0" },
+            { by: "Michel Baradari", title: "2 High Quality Explosions", note: "opengameart.org · CC-BY 3.0" },
+            { by: "Blender Foundation", title: "Big Explosion (Yo Frankie!)", note: "opengameart.org · CC-BY 3.0" },
+            { by: "Philippe Groarke", title: "React Roguelike Combat SFX", note: "github.com/TimAstier/react-roguelike · CC-BY 3.0" },
+            { by: "Minetest Game Contributors", title: "Default Footsteps", note: "github.com/luanti-org/minetest_game · CC-BY 3.0" },
+            { by: "HerbertBoland", title: "Tool & Glass Break Foley", note: "github.com/luanti-org/minetest_game · CC-BY 3.0" },
+        ],
+    },
+    {
+        heading: "Music",
+        entries: [
+            { by: "Matthew Pablo", title: "The Dark Amulet", note: "opengameart.org · CC-BY 3.0" },
+            { by: "lasercheese", title: "Space Orchestral", note: "opengameart.org · CC-BY 3.0" },
+            { by: "Alexandr Zhelanov", title: "Don't Close Your Eyes (North Wind)", note: "opengameart.org · CC-BY 3.0" },
+        ],
+    },
+    {
+        heading: "3D Models & Environments",
+        entries: [
+            { by: "BytesCrafter", title: "Medieval Ruin Entrance", note: "sketchfab.com · CC-BY 4.0" },
+            { by: "mcsteegs", title: "Lowpoly Boxes and Barrels Pack", note: "sketchfab.com · Sketchfab Standard" },
+            { by: "Kasugay", title: "PSX - Cabin of Woods", note: "sketchfab.com · Sketchfab Standard" },
+            { by: "TheCatsizerLab", title: "Tri Spells: Stone Construction and Arena", note: "Royalty-Free" },
+            { by: "Lowbit Lab", title: "PSX Kingdom", note: "lowbitlab.itch.io · Royalty-Free" },
+            { by: "MFSCH", title: "PSX Medieval Environment Kit", note: "mfsch.itch.io · Royalty-Free" },
+            { by: "Quaternius", title: "Fantasy Props MegaKit, Medieval Village MegaKit", note: "quaternius.com · CC0" },
+            { by: "Avramania", title: "Dungeon & Ruins", note: "avramania.com · CC0" },
+            { by: "Gabriel Radić", title: "Cheese Box 01", note: "polyhaven.com · CC0" },
+        ],
+    },
+    {
+        heading: "Additional Sounds (CC0)",
+        entries: [
+            "Kenney",
+            "qubodup",
+            "dave.des",
+            "kmontesdev",
+            "florianreichelt",
+            "HaelDB",
+            "EmoPreben",
+            "NenadSimic",
+            "Xinematix",
+            "syntheffects",
+            "kessir",
+            "adambar",
+            "lukabea",
+            "yd",
+            "Mumu",
+            "Ecrivain",
+            "artisticdude",
+            "rubberduck",
+            "Aharabada",
+            "Darsycho",
+            "StarNinjas",
+            "Independent.nu",
+            "Ogrebane",
+            "JaggedStone",
+            "AntumDeluge",
+            "PagDev",
+            "isaiah658",
+            "and the artists of OpenGameArt.org",
+        ],
+    },
+    {
+        heading: "Built With",
+        entries: ["three.js", "Rapier", "three-pathfinding", "GSAP", "postprocessing", "Vite"],
+    },
+];
+
+export const CREDITS_CLOSING = "Thank you for playing";
