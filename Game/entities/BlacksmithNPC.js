@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
+import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { STATES } from "./Character.js";
 
 const DEFAULT_BLACKSMITH_URL = "./models/Blacksmith/Blacksmith.glb";
@@ -104,7 +105,7 @@ export default class BlacksmithNPC {
         }
 
         if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
-            const key = game.Input.getInputMode() === "controller" ? "[A]" : "[E]";
+            const key = actionPrompt("interact"); // AIGEN: follows the key binding
             this._showingPrompt = true;
             this.screenBanner?.showInteractionPrompt(`${key} ${this.promptText}`);
             if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {

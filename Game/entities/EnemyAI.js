@@ -14,7 +14,7 @@ import { getLedgePush, limitToGround, slideCharacter } from "./groundChecks.js";
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
-import { playEnemyGrab, playEnemySwing } from "../audio/SoundFX.js"; // AIGEN: swing sounds
+import { playEnemyGrab, playEnemySwing, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
 
 const GRAB_FX = Object.freeze({ darkBlast }); // AIGEN: effects a grab hit can name in its fx field
 
@@ -733,6 +733,7 @@ export default class EnemyAI {
         this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
         this._swingSoundPlayed = false; // AIGEN: one swing sound per move
+        if (move.telegraph && !this.enemy.config?.isBoss) playSfx("attackWarning", { at: this.enemy }); // AIGEN: as the weapon starts to glow; bosses get their own sounds
         this.attackTimer = move.clipStart ?? 0; // AIMOD: a chained move can start partway into its clip
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;

@@ -50,6 +50,13 @@ export function loseMemories(scene, player, tracker) {
     if (amount > 0) lost = { sceneName: scene.name, amount, x: spot.x, y: spot.y, z: spot.z };
 }
 
+// AIGEN: a new game starts without memories lying around
+export function clearLostMemories() {
+    drop?.remove();
+    drop = null;
+    lost = null;
+}
+
 /** Put the orb in the scene if the lost memories belong to it. Call after respawning and after building a scene. */
 export function placeLostMemories(scene, screenBanner) {
     if (!lost || lost.sceneName !== scene.name) return;

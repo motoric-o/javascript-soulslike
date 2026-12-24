@@ -142,6 +142,7 @@ export default class EquipmentPanel {
                     this.player.inventory.equip(this.activeSlot, item.id);
                     this.activeSlot = null;
                     this.render();
+                    return "uiEquip"; // AIGEN
                 },
             };
         });
@@ -157,6 +158,7 @@ export default class EquipmentPanel {
                 this.player.inventory.unequip(this.activeSlot);
                 this.activeSlot = null;
                 this.render();
+                return "uiEquip"; // AIGEN
             },
         });
 

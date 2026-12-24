@@ -215,7 +215,7 @@ export default class Enemy extends Character {
         this.postureRegenDelay = this.stats.postureRegenDelay ?? 3.5;
         this.hurtAnimator.triggerHit({ region: "leftArm", hitDirection: hitInfo.hitDirection ?? null, severity: 0.5 });
         game.hitstopTimer = 0.035;
-        playSfx("block", { at: this }); // AIGEN
+        playSfx(this.posture <= 0 ? "guardBreak" : "block", { at: this }); // AIGEN: the hit that breaks the guard sounds like it
 
         if (this.posture <= 0) {
             this.poise = this.stats.maxPoise ?? 30;
@@ -372,8 +372,8 @@ export default class Enemy extends Character {
         });
 
         this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
-        playSfx("hit", { at: this });
-                playEnemyHurt(this); // AIGEN: hurt voice (remnant growl, boss voice or grunt)
+        playSfx(this.config.hitSound, { at: this }); // AIGEN: flesh or metal
+        playEnemyHurt(this); // AIGEN: hurt voice (remnant growl, boss voice or grunt)
 
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
@@ -407,7 +407,7 @@ export default class Enemy extends Character {
         }
 
         if (poiseOutcome === "stunned") {
-            this.ai.triggerStunned(this.behavior.stunnedDuration ?? 2.3);
+            this._breakPosture(this.behavior.stunnedDuration ?? 2.3); // AIMOD: with its sound
         } else if (poiseOutcome === "stagger" && allowStagger) {
             this.ai.triggerStagger(this.behavior.staggerDuration ?? 0.45);
         }
@@ -444,7 +444,17 @@ export default class Enemy extends Character {
             this.ai.triggerStagger(PARRIED_STAGGER);
             return;
         }
-        this.ai.triggerStunned(this.behavior.parriedStunDuration ?? 2.4);
+        this._breakPosture(this.behavior.parriedStunDuration ?? 2.4, 0.12); // AIMOD: with its sound, a moment after the parry's own
+    }
+
+    /** AIGEN
+     * prompt: an empty posture has its own sound, once, and only when the enemy really gets stunned
+     * A guard broken by a hit doesn't come here: _blockHit() plays guardBreak.
+     */
+    _breakPosture(duration, soundDelay = 0) {
+        const wasStunned = this.ai.aiState === "stunned";
+        this.ai.triggerStunned(duration);
+        if (!wasStunned && this.ai.aiState === "stunned") playSfx("postureBreak", { at: this, delay: soundDelay });
     }
 
     /** AIGEN
@@ -477,7 +487,9 @@ export default class Enemy extends Character {
             severity: hitInfo.severity ?? 1.4,
         });
         this._spurtBlood(hitInfo, attacker, 1.8); // AIGEN: a bigger spurt on each critical beat
-        playSfx("hit", { at: this, volume: 1.25 }); // AIGEN
+        // AIGEN: the stab and pulling the blade out have their own sounds
+        const criticalSound = { 1: "criticalImpale", 2: "criticalRipOut" }[hitInfo.beat] ?? this.config.hitSound;
+        playSfx(criticalSound, { at: this, volume: 1.25 });
 
         if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 

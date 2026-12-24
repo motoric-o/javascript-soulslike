@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { game } from "../scripts/Game.js";
+import { isSceneMuted } from "./SoundFX.js"; // AIGEN
 
 const ROOT = "/sounds/";
 const FADE_SPEED = 0.6; // volume units per second
@@ -74,7 +75,7 @@ export function createAreaAmbience({ geronPos = null } = {}) {
             const step = (dt ?? (now - last) / 1000) * FADE_SPEED;
             last = now;
             if (!playerPos) return;
-            const running = audio.listener.context.state === "running" && !audio.muted;
+            const running = audio.listener.context.state === "running" && !audio.muted && !isSceneMuted(); // AIGEN: silent while the title screen is open
             const want = targets(playerPos);
             const channel = audio.getChannelVolume?.("sfx") ?? 1;
             for (const [key, slot] of Object.entries(slots)) {

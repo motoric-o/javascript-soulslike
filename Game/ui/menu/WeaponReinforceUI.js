@@ -6,6 +6,7 @@ import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
 import MenuNavigator from "./MenuNavigator.js";
 import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN
+import { playSfx } from "../../audio/SoundFX.js"; // AIGEN
 import "../styles/ui.css";
 
 export default class WeaponReinforceUI {
@@ -45,7 +46,10 @@ export default class WeaponReinforceUI {
         this.navigator = new MenuNavigator({
             cols: 1,
             wrap: true,
-            onBack: () => this.close(),
+            onBack: () => {
+                this.close();
+                return null; // AIGEN: close() plays uiClose
+            },
         });
 
         game.UIManager?.addElement(this.rootEl);
@@ -54,6 +58,7 @@ export default class WeaponReinforceUI {
     open(player, { onClose = null } = {}) {
         if (this.isOpen || !player) return;
         this.isOpen = true;
+        playSfx("uiOpen"); // AIGEN
         this.player = player;
         this._onClose = onClose;
         this._selectedIndex = 0;
@@ -75,6 +80,7 @@ export default class WeaponReinforceUI {
         if (!this.isOpen) return;
         const onClose = this._onClose;
         this.isOpen = false;
+        playSfx("uiClose"); // AIGEN
         this.player = null;
         this._onClose = null;
         this._dismissConfirm?.(); // AIGEN
@@ -155,7 +161,7 @@ export default class WeaponReinforceUI {
                     const check = inv.canUpgradeItem(item.id);
                     if (!check.ok) {
                         this.refs.status.textContent = check.reason;
-                        return;
+                        return false; // AIGEN: refused sound
                     }
                     // AIGEN: ask before spending materials
                     const { nextLevel, cost } = item.getNextLevelPreview();
@@ -168,9 +174,10 @@ export default class WeaponReinforceUI {
                         () => {
                             if (inv.upgradeItem(item.id)) {
                                 this.render(`Reinforced ${item.getDisplayName()}!`);
-                            } else {
-                                this.render("");
+                                return "weaponUpgrade"; // AIGEN
                             }
+                            this.render("");
+                            return false; // AIGEN: refused sound
                         },
                         () => this.render("")
                     );
@@ -188,7 +195,10 @@ export default class WeaponReinforceUI {
             onFocus: () => {
                 this._selectedIndex = navItems.length - 1;
             },
-            onConfirm: () => this.close(),
+            onConfirm: () => {
+                this.close();
+                return null; // AIGEN: close() plays uiClose
+            },
         });
 
         const focusIdx = Math.max(0, Math.min(this._selectedIndex, navItems.length - 1));

@@ -4,6 +4,14 @@
     color: #f0f0f0;
     user-select: none;
     -webkit-font-smoothing: antialiased;
+    scrollbar-color: #3f3f46 transparent; /* AIGEN: dark scrollbars in every menu */
+}
+
+/* AIGEN: scrollbar-width isn't inherited, so it goes on each element that scrolls */
+.ds-menu-body,
+.ds-inv-list,
+.ds-reinforce-list {
+    scrollbar-width: thin;
 }
 
 /* --- HUD: Top-Left Cluster --- */
@@ -371,6 +379,36 @@
     color: #e4e4e7;
     font-size: 14px;
     cursor: pointer;
+}
+
+/* AIGEN
+ * prompt: split the settings into categories
+ */
+.ds-settings-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+/* AIGEN: the keys that switch categories, at both ends of the tabs (CategoryTabs.js) */
+.ds-tab-row {
+    align-items: center;
+}
+
+.ds-tab-key {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: #a1a1aa;
+}
+
+.ds-settings-tabs .ds-inv-tab {
+    flex: 1;
+}
+
+.ds-settings-divider {
+    height: 1px;
+    margin: 6px 0;
+    background: #52525b;
 }
 
 .ds-settings-ctrl {

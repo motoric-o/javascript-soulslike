@@ -1,38 +1,64 @@
 /** AIMOD
  * Title screen shown over the loaded scene, in the System Menu's black, gray and white style:
+ * - A start screen comes first: any key, click or button locks the cursor and fades the menu in
  * - New Game closes the title and hands control to the player
  * - Settings opens the same SettingsPanel the in-game System Menu uses
  * - Keyboard, mouse and controller navigation through MenuNavigator, with UI sounds
+ * prompt 1: add a confirm screen at the start, to lock the cursor and as a transition
+ * prompt 2: write the title in capitals, a big ORIN above a smaller DISTANT MEMORIES
+ * prompt 3: freeze the game behind the title, and open Settings in the centre
+ * prompt 4: come back here from the pause menu, straight to the menu
+ * prompt 5: lock the cursor when a controller button leaves the start screen too
+ * prompt 6: take the keys in the legend from the key bindings
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../Game.js";
+import { actionPrompt, menuLegend } from "../../ui/inputLabels.js";
 import MenuNavigator from "../../ui/menu/MenuNavigator.js";
 import SettingsPanel from "../../ui/menu/SettingsPanel.js";
 import { cameraController, playerHUD } from "./MainLoop.js";
-import { playSfx, preloadSounds } from "../../audio/SoundFX.js";
+import { playSfx, preloadSounds, setSceneMuted } from "../../audio/SoundFX.js";
 import "../../ui/styles/ui.css";
 
 const STYLE_ID = "mnelum-title-style";
 const STYLE = `
 .mk-title-root { position: fixed; inset: 0; z-index: 60; pointer-events: auto; background: #000; }
 .mk-title-root.mk-fade-out { animation: mkFadeOut 0.45s ease-in forwards; }
-.mk-title-logo { position: absolute; top: 15%; left: 0; right: 0; text-align: center; animation: mkFadeIn 1.2s ease-out; }
-.mk-title-logo h1 { margin: 0; font-family: "Times New Roman", Georgia, serif; font-weight: normal; font-size: 64px;
-    letter-spacing: 0.32em; color: #f4f4f5; text-shadow: 0 0 24px rgba(255,255,255,0.18), 0 4px 18px rgba(0,0,0,0.9); }
+.mk-title-logo { position: absolute; top: 14%; left: 0; right: 0; text-align: center; animation: mkFadeIn 1.2s ease-out;
+    transition: top 0.7s ease-in-out; font-family: "Times New Roman", Georgia, serif; color: #f4f4f5; text-transform: uppercase; }
+.mk-title-root.mk-title-start .mk-title-logo { top: 27%; }
+.mk-title-logo h1 { margin: 0; font-weight: normal; font-size: clamp(80px, 20vh, 190px); line-height: 1; letter-spacing: 0.22em;
+    padding-left: 0.22em; text-shadow: 0 0 24px rgba(255,255,255,0.18), 0 4px 18px rgba(0,0,0,0.9); }
+.mk-title-logo p { margin: 1.2vh 0 0; font-size: clamp(15px, 3.1vh, 30px); letter-spacing: 0.34em; padding-left: 0.34em; color: #d4d4d8; }
+.mk-title-prompt { position: absolute; top: 70%; left: 0; right: 0; text-align: center; font-size: 15px; letter-spacing: 0.24em;
+    text-transform: uppercase; color: #a1a1aa; opacity: 0; transition: opacity 0.35s ease-out; }
+.mk-title-start .mk-title-prompt { opacity: 1; animation: mkPulse 2.6s ease-in-out infinite; }
 .mk-title-list { position: absolute; top: 52%; left: 50%; transform: translateX(-50%); width: 280px;
-    display: flex; flex-direction: column; gap: 10px; animation: mkFadeIn 1.6s ease-out; }
+    display: flex; flex-direction: column; gap: 10px; animation: mkFadeIn 0.8s ease-out; }
 .mk-title-btn { padding: 11px 16px; background: rgba(12,12,14,0.72); border: 1.5px solid #3f3f46; color: #d4d4d8;
     font-family: Georgia, "Times New Roman", serif; font-size: 15px; letter-spacing: 0.24em; text-transform: uppercase;
     text-align: center; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease; }
 .mk-title-btn.ds-focus { color: #ffffff; }
 .mk-title-body { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: min(620px, 86vw); max-height: 76vh; overflow-y: auto; padding: 22px 26px; animation: dsFadeIn 0.14s ease-out; }
+    width: min(620px, 86vw); max-height: 76vh; overflow-y: auto; scrollbar-width: thin; padding: 22px 26px;
+    animation: mkFadeIn 0.14s ease-out; } /* only opacity: dsFadeIn replaces the transform that centres this */
 .mk-title-legend { position: absolute; bottom: 22px; right: 28px; padding: 6px 16px; font-size: 12px; letter-spacing: 0.06em; color: #d4d4d8; }
 @keyframes mkFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mkPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes mkFadeOut { from { opacity: 1; } to { opacity: 0; } }
 `;
 
+const OPEN_DELAY = 500; // ms from the start screen to the menu
+
+// AIGEN: the browser needs these for itself, so they don't leave the start screen
+const IGNORED_KEYS = /^(escape|tab|alt|control|shift|meta|f\d+)$/i;
+
 let title = null;
+
+// AIGEN: true until the fade after New Game ends; MainLoop freezes the game meanwhile
+export function isTitleOpen() {
+    return title !== null;
+}
 
 function injectStyle() {
     if (document.getElementById(STYLE_ID)) return;
@@ -43,21 +69,24 @@ function injectStyle() {
 }
 
 class TitleScreen {
-    constructor(onNewGame) {
+    constructor(onNewGame, { skipStart = false } = {}) {
         this.onNewGame = onNewGame;
         this.panel = null;
         this.closing = false;
+        this.stage = "start"; // AIGEN: "start" -> "opening" -> "menu"
         injectStyle();
 
         this.rootEl = new UIElement("title-screen", { tag: "div", interactive: true, visible: true });
-        this.rootEl.addClass("ds-root").addClass("mk-title-root");
+        this.rootEl.addClass("ds-root").addClass("mk-title-root").addClass("mk-title-start");
         this.rootEl.setHTML(`
             <div class="mk-title-logo">
-                <h1>Orin: Distant Memories</h1>
+                <h1>Orin</h1>
+                <p>Distant Memories</p>
             </div>
-            <div class="mk-title-list" data-ref="list"></div>
+            <div class="mk-title-prompt" data-ref="prompt"></div>
+            <div class="mk-title-list" data-ref="list" style="display:none;"></div>
             <div class="ds-panel mk-title-body" data-ref="body" style="display:none;"></div>
-            <div class="ds-panel mk-title-legend" data-ref="legend"></div>
+            <div class="ds-panel mk-title-legend" data-ref="legend" style="display:none;"></div>
         `);
         this.rootEl.getElement().style.inset = "0";
 
@@ -66,6 +95,7 @@ class TitleScreen {
         this.listEl = el.querySelector('[data-ref="list"]');
         this.bodyEl = el.querySelector('[data-ref="body"]');
         this.legendEl = el.querySelector('[data-ref="legend"]');
+        this.promptEl = el.querySelector('[data-ref="prompt"]');
 
         this.nav = new MenuNavigator({ cols: 1 });
         this.items = [
@@ -78,11 +108,7 @@ class TitleScreen {
             this.listEl.appendChild(btn);
             return {
                 el: btn,
-                onFocus: () => playSfx("uiTick"),
-                onConfirm: () => {
-                    playSfx("uiConfirm");
-                    action();
-                },
+                onConfirm: action, // AIGEN: the navigator plays the sounds
             };
         });
 
@@ -91,25 +117,67 @@ class TitleScreen {
         game.Input.setCursorLocked(false);
         game.UIManager.setCursorVisible(true);
         playerHUD?.hide?.();
+        setSceneMuted(true); // AIGEN: the scene is already running behind the title
 
-        this.nav.setItems(this.items, 0);
-        this.updateLegend();
+        // AIGEN: real key and mouse events, because the browser only locks the cursor inside one
+        this._onStart = (e) => {
+            if (e.type === "keydown" && (e.repeat || IGNORED_KEYS.test(e.key))) return;
+            this.begin();
+        };
+        if (skipStart) {
+            this.rootEl.removeClass("mk-title-start");
+            this.openMenu();
+        } else {
+            window.addEventListener("keydown", this._onStart);
+            window.addEventListener("mousedown", this._onStart);
+        }
 
         this._update = (dt) => this.update(dt);
         game.bindToUpdate(this._update);
     }
 
+    /** AIGEN
+     * prompt: add a confirm screen at the start, to lock the cursor and as a transition
+     */
+    begin() {
+        if (this.stage !== "start") return;
+        this.stage = "opening";
+        this.stopListening();
+        this.lockCursor();
+        this.rootEl.removeClass("mk-title-start");
+        // the browser only allows audio after this first input, so the sound waits for it
+        game.Audio.listener.context.resume().then(() => {
+            if (this.stage === "opening") playSfx("uiConfirm");
+        }).catch(() => {});
+        setTimeout(() => {
+            if (title === this) this.openMenu();
+        }, OPEN_DELAY);
+    }
+
+    openMenu() {
+        this.stage = "menu";
+        this.listEl.style.display = "flex";
+        this.legendEl.style.display = "block";
+        this.nav.setItems(this.items, 0);
+        this.updateLegend();
+    }
+
+    stopListening() {
+        window.removeEventListener("keydown", this._onStart);
+        window.removeEventListener("mousedown", this._onStart);
+    }
+
+    // The menu's own cursor replaces the browser's one while it is locked. With a controller neither is shown;
+    // Chromium allows the lock there too, because a pressed controller button counts as a user action.
+    lockCursor() {
+        if (!game.Input.isPointerLocked()) game.Input.lockPointer();
+    }
+
     updateLegend() {
-        const isCtrl = game.Input.getInputMode() === "controller";
-        if (this.panel || this.bodyEl.style.display !== "none") {
-            this.legendEl.textContent = isCtrl
-                ? "[D-Pad] Navigate   [A] Confirm   [B] Back"
-                : "[Arrows / Mouse] Navigate   [E / Click] Confirm   [Q] Back";
-        } else {
-            this.legendEl.textContent = isCtrl
-                ? "[D-Pad] Select   [A] Confirm"
-                : "[Arrows / Mouse] Select   [E / Enter / Click] Confirm";
-        }
+        const text = this.panel || this.bodyEl.style.display !== "none"
+            ? `${menuLegend("Navigate", "Confirm")}   ${actionPrompt("uiBack")} Back`
+            : menuLegend("Select", "Confirm");
+        if (this.legendEl.textContent !== text) this.legendEl.textContent = text;
     }
 
     showBody() {
@@ -120,7 +188,6 @@ class TitleScreen {
     }
 
     backToList() {
-        playSfx("uiBack");
         this.panel?.destroy?.();
         this.panel = null;
         this.bodyEl.style.display = "none";
@@ -133,23 +200,25 @@ class TitleScreen {
 
     openSettings() {
         this.showBody();
-        this.panel = new SettingsPanel(cameraController, () => this.backToList(), () => this.updateLegend());
+        this.panel = new SettingsPanel(cameraController, () => this.backToList(), () => this.updateLegend(), { onTitle: true }); // AIGEN
         this.bodyEl.appendChild(this.panel.root);
         this.panel.render();
         this.updateLegend();
     }
 
     newGame() {
-        if (this.closing) return;
+        if (this.closing) return null; // AIGEN: silent, the game is already starting
         this.closing = true;
-        playSfx("uiStartGame");
+        this.lockCursor(); // AIGEN: again, in case Escape freed it
         this.rootEl.addClass("mk-fade-out");
         setTimeout(() => this.close(), 450);
+        return "uiStartGame"; // AIGEN: played by the navigator
     }
 
     close() {
         const idx = game.stepped.indexOf(this._update);
         if (idx !== -1) game.stepped.splice(idx, 1);
+        this.stopListening(); // AIGEN
         this.panel?.destroy?.();
         this.nav.destroy();
         game.UIManager.removeElement(this.rootEl);
@@ -161,21 +230,30 @@ class TitleScreen {
         } else {
             game.UIManager.setCursorVisible(false);
         }
+        setSceneMuted(false); // AIGEN
         title = null;
         this.onNewGame?.();
     }
 
     update(dt) {
         if (this.closing) return;
+        // AIGEN: the start screen waits for any input; key and mouse come from _onStart
+        if (this.stage !== "menu") {
+            const isCtrl = game.Input.getInputMode() === "controller";
+            this.promptEl.textContent = isCtrl ? "Press any button" : "Press any key";
+            if (this.stage === "start" && isCtrl && game.Input.buttonsPressed.size > 0) this.begin();
+            return;
+        }
         if (this.panel) this.panel.update(dt);
         else this.nav.update();
+        this.updateLegend(); // a key may have just been bound in the settings
     }
 }
 
-export async function startMainMenu(onPlay, onNewGame = null) {
+export async function startMainMenu(onPlay, onNewGame = null, options = {}) { // AIMOD: options for TitleScreen
     preloadSounds();
     if (onPlay) await onPlay();
-    title = new TitleScreen(onNewGame);
+    title = new TitleScreen(onNewGame, options);
     return title;
 }
 

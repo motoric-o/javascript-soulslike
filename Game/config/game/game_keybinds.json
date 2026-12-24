@@ -20,5 +20,8 @@
   "uiLeft":       { "keys": ["arrowleft"],     "mouseButtons": [],  "buttons": ["DPadLeft"] },
   "uiRight":      { "keys": ["arrowright"],    "mouseButtons": [],  "buttons": ["DPadRight"] },
   "uiConfirm":    { "keys": ["e", "enter"],    "mouseButtons": [],  "buttons": ["A"] },
-  "uiBack":       { "keys": ["q", "backspace"],"mouseButtons": [],  "buttons": ["B"] }
+  "uiBack":       { "keys": ["q", "backspace"],"mouseButtons": [],  "buttons": ["B"] },
+  "uiReset":      { "keys": ["t"],             "mouseButtons": [],  "buttons": ["Y"] },
+  "uiPrevTab":    { "keys": ["z"],             "mouseButtons": [],  "buttons": ["LB"] },
+  "uiNextTab":    { "keys": ["x"],             "mouseButtons": [],  "buttons": ["RB"] }
 }

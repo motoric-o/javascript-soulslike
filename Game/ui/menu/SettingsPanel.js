@@ -1,34 +1,58 @@
 /** AIGEN
- * prompt: create SettingsPanel with live audio/input/sensitivity/debug controls, Save Settings, and Quit Game confirmation modal
+ * prompt 1: create SettingsPanel with live audio/input/sensitivity/debug controls, Save Settings, and Quit Game confirmation modal
+ * prompt 2: split the settings into categories (Controls, Audio, Graphics)
+ * prompt 3: hide Quit Game on the title screen, where the player already is
+ * prompt 4: switch categories with the left and right bumpers
+ * prompt 5: Quit Game becomes Return to Title, without reloading the page
+ * prompt 6: add Clear Data on the title screen, which empties the local storage
  */
-import { applySettings, game, saveGameSettings, settings } from "../../scripts/Game.js";
+import { applySettings, clearSavedData, game, returnToTitle, saveGameSettings, settings } from "../../scripts/Game.js";
+import CategoryTabs from "./CategoryTabs.js";
+import { showConfirm } from "./ConfirmPrompt.js";
 import MenuNavigator from "./MenuNavigator.js";
 import KeybindPanel from "./KeybindPanel.js";
 
+const CATEGORIES = [
+    { id: "controls", label: "Controls" },
+    { id: "audio", label: "Audio" },
+    { id: "graphics", label: "Graphics" },
+];
+
 export default class SettingsPanel {
-    constructor(cameraController, onBack, onInputModeChanged = null) {
+    constructor(cameraController, onBack, onInputModeChanged = null, { onTitle = false } = {}) {
+        this.onTitle = onTitle; // the title screen offers Clear Data, the pause menu Return to Title
+        this.confirming = false;
+        this.categoryIdx = 0;
+        this.keybindRow = 0; // the item to focus when the Key Bindings screen closes
         this.cameraController = cameraController;
         this.onBack = onBack;
         this.onInputModeChanged = onInputModeChanged;
         this.root = document.createElement("div");
+        this.root.style.position = "relative"; // the Clear Data question covers this panel
         this.navigator = new MenuNavigator({ onBack });
         this.modalNav = null;
         this.modalEl = null;
         this._toastTimer = 0;
     }
 
-    render() {
+    // AIGEN: focusIndex sets the first focus without a tick
+    render(focusIndex = 0) {
         const camSens = this.cameraController?.config?.gameplay?.sensitivity ?? 0.004;
         const debugOn = Boolean(game?.Debug?.enabled);
 
         this.root.innerHTML = `
             <h2 class="ds-panel-title">Settings</h2>
+            <div class="ds-settings-tabs" data-ref="tabs"></div>
             <div class="ds-settings-list" data-ref="list"></div>
             <div class="ds-toast" data-ref="toast"></div>
         `;
 
         const list = this.root.querySelector('[data-ref="list"]');
         const toast = this.root.querySelector('[data-ref="toast"]');
+        const category = CATEGORIES[this.categoryIdx].id;
+
+        const tabsEl = this.root.querySelector('[data-ref="tabs"]');
+        this.tabs = new CategoryTabs(tabsEl, CATEGORIES, this.categoryIdx, (idx) => this.showCategory(idx));
         const items = [];
 
         const addRow = (label, getValueText, { onLeft, onRight, onConfirm }) => {
@@ -49,11 +73,11 @@ export default class SettingsPanel {
             if (hasArrows) {
                 row.querySelector('[data-dir="left"]')?.addEventListener("click", (e) => {
                     e.stopPropagation();
-                    if (onLeft) { onLeft(); refresh(); }
+                    if (onLeft) { onLeft(); refresh(); this.navigator.playFeedback(undefined, "uiTick"); } // AIGEN: the arrows skip the navigator
                 });
                 row.querySelector('[data-dir="right"]')?.addEventListener("click", (e) => {
                     e.stopPropagation();
-                    if (onRight) { onRight(); refresh(); }
+                    if (onRight) { onRight(); refresh(); this.navigator.playFeedback(undefined, "uiTick"); } // AIGEN
                 });
             }
 
@@ -66,75 +90,82 @@ export default class SettingsPanel {
             });
         };
 
-        const toggleMode = () => {
-            const next = game.Input.getInputMode() === "kbm" ? "controller" : "kbm";
-            applySettings({ ...settings, input: { ...settings.input, mode: next } });
-            if (this.onInputModeChanged) this.onInputModeChanged(next);
-        };
-        addRow("Input Mode", () => game.Input.getInputMode().toUpperCase(), {
-            onLeft: toggleMode,
-            onRight: toggleMode,
-            onConfirm: toggleMode,
-        });
+        if (category === "controls") {
+            const toggleMode = () => {
+                const next = game.Input.getInputMode() === "kbm" ? "controller" : "kbm";
+                applySettings({ ...settings, input: { ...settings.input, mode: next } });
+                if (this.onInputModeChanged) this.onInputModeChanged(next);
+            };
+            addRow("Input Mode", () => game.Input.getInputMode().toUpperCase(), {
+                onLeft: toggleMode,
+                onRight: toggleMode,
+                onConfirm: toggleMode,
+            });
+            this.keybindRow = items.length;
+            addRow("Key Bindings", () => ">", { // AIGEN: opens the key bindings screen
+                onConfirm: () => this.openKeybinds(),
+            });
 
-        const stepVol = (key, delta) => {
-            const next = Math.max(0, Math.min(1, Math.round((settings.audio[key] + delta) * 10) / 10));
-            applySettings({ ...settings, audio: { ...settings.audio, [key]: next } });
-        };
-        addRow("Key Bindings", () => ">", { // AIGEN: opens the key bindings screen
-            onConfirm: () => this.openKeybinds(),
-        });
-        addRow("Master Volume", () => `${Math.round(settings.audio.master * 100)}%`, {
-            onLeft: () => stepVol("master", -0.1),
-            onRight: () => stepVol("master", 0.1),
-        });
-        addRow("BGM Volume", () => `${Math.round(settings.audio.bgm * 100)}%`, {
-            onLeft: () => stepVol("bgm", -0.1),
-            onRight: () => stepVol("bgm", 0.1),
-        });
-        addRow("SFX Volume", () => `${Math.round(settings.audio.sfx * 100)}%`, {
-            onLeft: () => stepVol("sfx", -0.1),
-            onRight: () => stepVol("sfx", 0.1),
-        });
+            const stepSens = (delta) => {
+                if (!this.cameraController?.config?.gameplay) return;
+                const cur = this.cameraController.config.gameplay.sensitivity;
+                this.cameraController.config.gameplay.sensitivity = Math.max(0.001, Math.min(0.012, Number((cur + delta).toFixed(3))));
+            };
+            addRow("Camera Sensitivity", () => `${Math.round((this.cameraController?.config?.gameplay?.sensitivity ?? camSens) * 1000)}`, {
+                onLeft: () => stepSens(-0.001),
+                onRight: () => stepSens(0.001),
+            });
+        } else if (category === "audio") {
+            const stepVol = (key, delta) => {
+                const next = Math.max(0, Math.min(1, Math.round((settings.audio[key] + delta) * 10) / 10));
+                applySettings({ ...settings, audio: { ...settings.audio, [key]: next } });
+            };
+            addRow("Master Volume", () => `${Math.round(settings.audio.master * 100)}%`, {
+                onLeft: () => stepVol("master", -0.1),
+                onRight: () => stepVol("master", 0.1),
+            });
+            addRow("BGM Volume", () => `${Math.round(settings.audio.bgm * 100)}%`, {
+                onLeft: () => stepVol("bgm", -0.1),
+                onRight: () => stepVol("bgm", 0.1),
+            });
+            addRow("SFX Volume", () => `${Math.round(settings.audio.sfx * 100)}%`, {
+                onLeft: () => stepVol("sfx", -0.1),
+                onRight: () => stepVol("sfx", 0.1),
+            });
+        } else {
+            const toggleBloom = () => {
+                applySettings({ ...settings, graphics: { ...settings.graphics, bloom: !settings.graphics.bloom } });
+            };
+            addRow("Bloom", () => (settings.graphics.bloom ? "ON" : "OFF"), {
+                onLeft: toggleBloom,
+                onRight: toggleBloom,
+                onConfirm: toggleBloom,
+            });
 
-        const stepSens = (delta) => {
-            if (!this.cameraController?.config?.gameplay) return;
-            const cur = this.cameraController.config.gameplay.sensitivity;
-            this.cameraController.config.gameplay.sensitivity = Math.max(0.001, Math.min(0.012, Number((cur + delta).toFixed(3))));
-        };
-        addRow("Camera Sensitivity", () => `${Math.round((this.cameraController?.config?.gameplay?.sensitivity ?? camSens) * 1000)}`, {
-            onLeft: () => stepSens(-0.001),
-            onRight: () => stepSens(0.001),
-        });
+            const toggleVignette = () => {
+                applySettings({ ...settings, graphics: { ...settings.graphics, vignette: !settings.graphics.vignette } });
+            };
+            addRow("Vignette", () => (settings.graphics.vignette ? "ON" : "OFF"), {
+                onLeft: toggleVignette,
+                onRight: toggleVignette,
+                onConfirm: toggleVignette,
+            });
 
-        const toggleBloom = () => {
-            applySettings({ ...settings, graphics: { ...settings.graphics, bloom: !settings.graphics.bloom } });
-        };
-        addRow("Bloom", () => (settings.graphics.bloom ? "ON" : "OFF"), {
-            onLeft: toggleBloom,
-            onRight: toggleBloom,
-            onConfirm: toggleBloom,
-        });
+            const toggleDebug = () => {
+                game.Debug.toggle();
+                applySettings({ ...settings, graphics: { ...settings.graphics, debug: game.Debug.enabled } });
+            };
+            addRow("Debug Overlay", () => (game?.Debug?.enabled ?? debugOn ? "ON" : "OFF"), {
+                onLeft: toggleDebug,
+                onRight: toggleDebug,
+                onConfirm: toggleDebug,
+            });
+        }
 
-        const toggleVignette = () => {
-            applySettings({ ...settings, graphics: { ...settings.graphics, vignette: !settings.graphics.vignette } });
-        };
-        addRow("Vignette", () => (settings.graphics.vignette ? "ON" : "OFF"), {
-            onLeft: toggleVignette,
-            onRight: toggleVignette,
-            onConfirm: toggleVignette,
-        });
-
-        const toggleDebug = () => {
-            game.Debug.toggle();
-            applySettings({ ...settings, graphics: { ...settings.graphics, debug: game.Debug.enabled } });
-        };
-        addRow("Debug Overlay", () => (game?.Debug?.enabled ?? debugOn ? "ON" : "OFF"), {
-            onLeft: toggleDebug,
-            onRight: toggleDebug,
-            onConfirm: toggleDebug,
-        });
-
+        // AIGEN: these are the same in every category
+        const divider = document.createElement("div");
+        divider.className = "ds-settings-divider";
+        list.appendChild(divider);
         addRow("Save Settings", () => "", {
             onConfirm: () => {
                 saveGameSettings();
@@ -143,11 +174,42 @@ export default class SettingsPanel {
             },
         });
 
-        addRow("Quit Game", () => "", {
-            onConfirm: () => this.openQuitModal(),
-        });
+        if (this.onTitle) {
+            const row = items.length;
+            addRow("Clear Data", () => "", {
+                onConfirm: () => this.askClearData(row),
+            });
+        } else {
+            addRow("Return to Title", () => "", {
+                onConfirm: () => this.openQuitModal(),
+            });
+        }
 
-        this.navigator.setItems(items);
+        this.navigator.setItems(items, focusIndex);
+    }
+
+    showCategory(idx) {
+        this.categoryIdx = (idx + CATEGORIES.length) % CATEGORIES.length;
+        this.render();
+        this.navigator.playFeedback(undefined, "uiTick"); // the tabs skip the navigator
+    }
+
+    /** AIGEN
+     * prompt: add Clear Data on the title screen, which empties the local storage
+     */
+    askClearData(row) {
+        this.confirming = true;
+        const done = (text) => {
+            this.confirming = false;
+            this.render(row);
+            if (!text) return;
+            this.root.querySelector('[data-ref="toast"]').textContent = text;
+            this._toastTimer = 1.8;
+        };
+        showConfirm(this.root, this.navigator, "Clear all saved data? Settings and key bindings return to default.", () => {
+            clearSavedData();
+            done("Data Cleared");
+        }, () => done());
     }
 
     openQuitModal() {
@@ -157,6 +219,7 @@ export default class SettingsPanel {
         backdrop.innerHTML = `
             <div class="ds-panel ds-modal">
                 <div style="font-size:16px;letter-spacing:0.08em;text-transform:uppercase;">Return to Title Screen?</div>
+                <div class="ds-stat-label" style="margin-top:10px;">All progress since New Game will be lost.</div>
                 <div class="ds-modal-actions">
                     <button class="ds-btn ui" data-ref="confirm">Confirm</button>
                     <button class="ds-btn ui" data-ref="cancel">Cancel</button>
@@ -171,8 +234,8 @@ export default class SettingsPanel {
 
         this.modalNav = new MenuNavigator({ cols: 2, onBack: () => this.closeQuitModal() });
         this.modalNav.setItems([
-            { el: confirmBtn, onConfirm: () => window.location.reload() },
-            { el: cancelBtn, onConfirm: () => this.closeQuitModal() },
+            { el: confirmBtn, onConfirm: () => { returnToTitle(); } }, // AIGEN: braces, because a promise is not a sound
+            { el: cancelBtn, onConfirm: () => { this.closeQuitModal(); return "uiBack"; } }, // AIGEN
         ], 1);
     }
 
@@ -200,8 +263,7 @@ export default class SettingsPanel {
     closeKeybinds() {
         this.keybindPanel?.destroy();
         this.keybindPanel = null;
-        this.render();
-        this.navigator.setFocus(1);
+        this.render(this.keybindRow); // AIGEN: focused without a tick, because going back already makes a sound
     }
 
     update(dt) {
@@ -219,7 +281,10 @@ export default class SettingsPanel {
         if (this.modalNav) {
             this.modalNav.update();
         } else {
-            this.navigator.update();
+            // AIGEN: no category change under the Clear Data question
+            const step = this.confirming ? 0 : this.tabs?.step();
+            if (step) this.showCategory(this.categoryIdx + step);
+            else this.navigator.update();
         }
     }
 

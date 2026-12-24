@@ -1,7 +1,8 @@
 /** AIGEN
- * prompt: create InventoryPanel with category tabs, item list, detail pane, and Use/Equip action modal
+ * prompt 1: create InventoryPanel with category tabs, item list, detail pane, and Use/Equip action modal
+ * prompt 2: switch categories with the left and right bumpers instead of left and right
  */
-import { game, INPUT_CONTEXTS } from "../../scripts/Game.js";
+import CategoryTabs from "./CategoryTabs.js";
 import MenuNavigator from "./MenuNavigator.js";
 import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN: echo choices ask first
 
@@ -39,17 +40,7 @@ export default class InventoryPanel {
         `;
 
         const tabsEl = this.root.querySelector('[data-ref="tabs"]');
-        CATEGORIES.forEach((cat, idx) => {
-            const btn = document.createElement("button");
-            btn.className = `ds-inv-tab ui${idx === this.categoryIdx ? " ds-active" : ""}`;
-            btn.textContent = cat.label;
-            btn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                this.categoryIdx = idx;
-                this.render();
-            });
-            tabsEl.appendChild(btn);
-        });
+        this.tabs = new CategoryTabs(tabsEl, CATEGORIES, this.categoryIdx, (idx) => this.showCategory(idx));
 
         const listEl = this.root.querySelector('[data-ref="list"]');
         const detailEl = this.root.querySelector('[data-ref="detail"]');
@@ -68,11 +59,6 @@ export default class InventoryPanel {
                 <div style="font-size:13px;color:#d4d4d8;">${stats.join(" &nbsp;|&nbsp; ")}</div>
                 <p style="font-size:13px;color:#a1a1aa;margin:6px 0 0;line-height:1.45;">${item.description}</p>
             `;
-        };
-
-        const cycleCategory = (delta) => {
-            this.categoryIdx = (this.categoryIdx + delta + CATEGORIES.length) % CATEGORIES.length;
-            this.render();
         };
 
         const items = entries.map((entry) => {
@@ -94,6 +80,12 @@ export default class InventoryPanel {
 
         this.navigator.setItems(items);
         showDetail(entries[0] ?? null);
+    }
+
+    showCategory(idx) {
+        this.categoryIdx = (idx + CATEGORIES.length) % CATEGORIES.length;
+        this.render();
+        this.navigator.playFeedback(undefined, "uiTick"); // AIGEN: categories skip the navigator
     }
 
     openActionModal(entry, item) {
@@ -118,9 +110,10 @@ export default class InventoryPanel {
             actions.push({
                 label: "Use",
                 run: () => {
-                    this.player.inventory.use(item.id);
+                    const used = this.player.inventory.use(item.id);
                     this.closeModal();
                     this.render();
+                    return used ? undefined : false; // AIGEN: refused sound when it can't be used
                 },
             });
         }
@@ -133,10 +126,11 @@ export default class InventoryPanel {
                     else this.player.inventory.equip(item.slot, item.id);
                     this.closeModal();
                     this.render();
+                    return "uiEquip"; // AIGEN
                 },
             });
         }
-        actions.push({ label: "Cancel", run: () => this.closeModal() });
+        actions.push({ label: "Cancel", run: () => { this.closeModal(); return "uiBack"; } }); // AIGEN
 
         backdrop.innerHTML = `
             <div class="ds-panel ds-modal">
@@ -190,15 +184,9 @@ export default class InventoryPanel {
         if (this.modalNav) {
             this.modalNav.update();
         } else {
-            const input = game?.Input;
-            if (input?.isActionPressed("uiLeft", INPUT_CONTEXTS.MENU)) {
-                this.categoryIdx = (this.categoryIdx - 1 + CATEGORIES.length) % CATEGORIES.length;
-                this.render();
-                return;
-            }
-            if (input?.isActionPressed("uiRight", INPUT_CONTEXTS.MENU)) {
-                this.categoryIdx = (this.categoryIdx + 1) % CATEGORIES.length;
-                this.render();
+            const step = this.tabs?.step();
+            if (step) {
+                this.showCategory(this.categoryIdx + step);
                 return;
             }
             this.navigator.update();

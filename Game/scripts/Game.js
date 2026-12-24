@@ -9,6 +9,7 @@ import EngineGame from "../../Engine/Game.js";
 import { configurePostProcessing, syncPostProcessingSettings } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: wire Phase 2 RenderManager presets
 import { startMainLoop } from "./core/MainLoop.js";
 import { startMainMenu } from "./core/MainMenu.js";
+import { setSceneMuted } from "../audio/SoundFX.js"; // AIGEN
 
 // USER
 export let game = null;
@@ -49,9 +50,13 @@ export function setGame(instance) {
 }
 
 /** AIGEN
- * prompt: apply game_settings.json values to InputManager, AudioManager, and DebugManager
+ * prompt 1: apply game_settings.json values to InputManager, AudioManager, and DebugManager
+ * prompt 2: changing another setting must not switch a controller player to keyboard mode
  */
 export function applySettings(nextSettings = defaultSettings) {
+    // A connected controller switches the mode without changing the setting, so the mode is only applied when the
+    // caller passes new input settings. The other changes pass the current input object along.
+    const inputChanged = nextSettings?.input !== settings.input;
     settings = {
         input: { ...defaultSettings.input, ...nextSettings?.input },
         audio: { ...defaultSettings.audio, ...nextSettings?.audio },
@@ -59,7 +64,7 @@ export function applySettings(nextSettings = defaultSettings) {
     };
     if (!game) return settings;
 
-    game.Input.setInputMode(settings.input.mode);
+    if (inputChanged) game.Input.setInputMode(settings.input.mode);
     game.Input.setGamepadDeadzone(settings.input.gamepadDeadzone);
 
     game.Audio.setMasterVolume(settings.audio.master);
@@ -99,6 +104,26 @@ export function bindKeybinds(nextKeybinds = defaultKeybinds) {
 export function saveGameSettings() {
     if (!game?.Saves) return false;
     return game.Saves.saveSettings({ settings, keybinds });
+}
+
+/** AIGEN
+ * prompt: add Clear Data on the title screen, which empties the local storage
+ */
+export function clearSavedData() {
+    localStorage.clear();
+    const mode = game.Input.getInputMode();
+    applySettings();
+    bindKeybinds(structuredClone(defaultKeybinds));
+    game.Input.setInputMode(mode); // the player keeps the device they are holding
+}
+
+/** AIGEN
+ * prompt: Quit Game returns to the title screen, without reloading the page
+ * The scene is built again from nothing. The cursor is still locked, so the start screen is skipped.
+ */
+export async function returnToTitle() {
+    setSceneMuted(true); // now, so the new scene isn't heard before the title covers it
+    await startMainMenu(() => startMainLoop(gameConfig.defaultScene ?? "greybox", { fresh: true }), null, { skipStart: true });
 }
 
 export function pushInputContext(context) {
