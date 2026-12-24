@@ -32,8 +32,9 @@ import WorldMemories from "../vfx/WorldMemories.js"; // #AI GEN - Prompt: discov
 import { createWorldAmbientAudio } from "./WorldAmbientAudio.js"; // #AI GEN - Prompt: positional torch and fountain ambient audio
 import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
 import { createAreaAmbience } from "../audio/AreaAmbience.js"; // AIGEN: looping ambience per area
+import AreaBanner from "../ui/hud/AreaBanner.js"; // AIGEN: souls-like area name banner
+import TutorialMessages from "../ui/hud/TutorialMessages.js"; // AIGEN: tutorial messages in the forest
 import { game } from "../scripts/Game.js";
-import AreaBanner from "../ui/hud/AreaBanner.js"; 
 
 export const MAP_ASSETS = Object.freeze({
     markersUrl: "/models/map/markers.json",
@@ -966,8 +967,8 @@ export async function createWorldScene() {
     scene.areaAmbience = createAreaAmbience({ 
         geronPos: markerWorldPos(markersData, "BOSS_GERON"),
     });
-
-    scene.areaBanner = new AreaBanner();
+    scene.areaBanner = new AreaBanner(); // AIGEN
+    scene.tutorialMessages = new TutorialMessages(scene, [scene.surfaceVisualRoot].filter(Boolean)); // AIGEN
 
     scene.updateLevelCulling = (playerY) => {
         if (scene.surfaceVisualRoot) {
