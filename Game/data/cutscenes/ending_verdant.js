@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: the verdant ending from 03_EndingVerdant.blend: Orin forgives the First Remnant, whose echo turns to dust that flies out into the kingdom, and stays while the arena falls in on him
  * prompt 2: the Memories float around him again and fly out with the dust, which goes on to the end of the hallway
+ * prompt 3: he is still going down on his knee when shot 1 cuts to shot 2, so the orb follows his hands through the cut
  * All times are Blender frames. The camera, cuts and poses are in public/cutscenes/ending_verdant (tools/blender/export_cutscene.py).
  */
 import { ARENA, ENDING, FRONT_LIGHT } from "./stage.js";
@@ -18,7 +19,15 @@ export default {
         memories: { withDust: true },
         lights: [FRONT_LIGHT],
         orbs: [{
-            place: [[1, 222.06, -51.29, -128.095], [161, 222.06, -51.297, -128.095], [195, 222.06, -51.297, -128.095], [196, 222.06, -51.51, -128.094], [241, 222.06, -51.568, -128.088], [321, 222.06, -51.582, -128.088]],
+            // in his hands: it goes down with him as he kneels (165-240), across the cut at 196
+            place: [
+                [1, 222.06, -51.29, -128.095], [162, 222.06, -51.297, -128.095], [165, 222.062, -51.295, -128.096], [169, 222.07, -51.292, -128.102], [172, 222.072, -51.291, -128.109],
+                [176, 222.07, -51.294, -128.122], [181, 222.058, -51.305, -128.141], [184, 222.051, -51.318, -128.152], [187, 222.046, -51.334, -128.161], [190, 222.043, -51.355, -128.17],
+                [195, 222.041, -51.398, -128.182], [201, 222.043, -51.447, -128.189], [205, 222.046, -51.479, -128.187], [209, 222.05, -51.509, -128.182], [212, 222.053, -51.528, -128.176],
+                [215, 222.056, -51.545, -128.168], [218, 222.057, -51.558, -128.157], [223, 222.059, -51.572, -128.135], [226, 222.059, -51.576, -128.121], [231, 222.06, -51.576, -128.102],
+                [240, 222.06, -51.573, -128.079], [248, 222.06, -51.566, -128.069], [254, 222.06, -51.567, -128.074], [263, 222.06, -51.579, -128.086], [271, 222.06, -51.584, -128.088],
+                [298, 222.06, -51.569, -128.088], [322, 222.06, -51.582, -128.088],
+            ],
             size: [[312, 1], [361, 0.744], [401, 0.435], [420, 0]],
             light: [[321, 2.2], [361, 1.6], [401, 0.8], [441, 0]],
         }],
