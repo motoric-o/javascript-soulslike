@@ -28,6 +28,7 @@ import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
+import { spawnWorldEnemies } from "../../scenes/WorldEnemies.js";
 import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
@@ -320,31 +321,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
-        const worldEnemyMarkers = [
-            "ENEMY_STD_F05_1",
-            "ENEMY_STD_F05_2",
-            "ENEMY_STD_F05_3",
-            "ENEMY_STD_F05_4",
-            "ENEMY_STD_F05_5",
-            "ENEMY_ELITE_F05_1",
-        ];
-        /** AIGEN
-         * prompt: face the six Forest enemies toward the path the player arrives on, so the narrower view cone doesn't let the player walk past them unnoticed
-         */
-        const worldEnemyYaws = { ENEMY_STD_F05_1: -1.77, ENEMY_STD_F05_2: -1.74, ENEMY_STD_F05_3: -0.95, ENEMY_STD_F05_4: -1.52, ENEMY_STD_F05_5: -1.77, ENEMY_ELITE_F05_1: -1.71 };
-        let spawnedCount = 0;
-        for (const mName of worldEnemyMarkers) {
-            const m = scene.getMarker?.(mName);
-            if (!m?.position) continue;
-            const pos = Vector3(m.position[0], m.position[1] + 0.35, m.position[2]);
-            const enemy = await Enemy.spawn(scene, pos, hollowKnightConfig, { yaw: worldEnemyYaws[mName] ?? 0 });
-            enemyCoordinator.register(enemy);
-            spawnedCount++;
-        }
-        if (spawnedCount === 0) {
-            const fallbackEnemy = await Enemy.spawn(scene, Vector3(39.25, -3.85, -2.125), hollowKnightConfig);
-            enemyCoordinator.register(fallbackEnemy);
-        }
+        await spawnWorldEnemies(scene, enemyCoordinator);
         /** AIGEN
          * prompt: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
          * Placed as the team checklist says. Does nothing once the world has its own final boss.
@@ -591,7 +568,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const d of extraDummies) d.hurtAnimator?.update(dt); // AIGEN
         banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
-            if (enemy.posed) continue; // AIGEN: a cutscene pose holds it
+            if (enemy.posed || enemy.sleeping) continue; // AIGEN: a cutscene pose or distance sleep holds it
             enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateHeadLookAt(dt, player);

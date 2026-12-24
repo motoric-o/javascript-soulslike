@@ -49,8 +49,8 @@ export default class EnemyAI {
         this.facingYaw = this.idleYaw;
         enemy.model?.setRotation(0, this.idleYaw, 0);
         const post = enemy.spawnPos;
-        this.route = [{ x: post.x, y: post.y, z: post.z }];
-        for (const point of enemy.patrol ?? []) this.route.push({ x: point[0], y: post.y, z: point[1] });
+        this.route = [new THREE.Vector3(post.x, post.y, post.z)];
+        for (const point of enemy.patrol ?? []) this.route.push(new THREE.Vector3(point[0], post.y, point[1]));
         this.leanPitch = 0;
         this.leanRoll = 0;
         this.headYawOffset = 0;

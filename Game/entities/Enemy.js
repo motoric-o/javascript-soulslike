@@ -21,7 +21,7 @@ import { removeClipYaw } from "../combat/stunClips.js"; // AIGEN: a parried enem
 import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { getItemTemplate } from "../items/ItemFactory.js"; // AIGEN: to find directDrop items
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
-import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material for the dissolve
+import { resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material is applied lazily on death dissolve
 import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
 import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
@@ -32,6 +32,8 @@ import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust
 const DEATH = Object.freeze({ fall: 0.65, fadeStart: 1.0, end: 1.6, clipFadeStart: 1.55, clipEnd: 2.25, angle: 1.4, lift: 0.18, dissolve: 1.4, dustLinger: 1.6 });
 
 const PARRIED_STAGGER = 0.9; // AIGEN: seconds a boss is staggered by a parry that leaves it some posture
+const SLEEP_DIST_SQ = 45 * 45;
+const WAKE_DIST_SQ = 38 * 38;
 
 export default class Enemy extends Character {
     /** AIMOD
@@ -62,6 +64,7 @@ export default class Enemy extends Character {
          * prompt: a boss waits at its post until its encounter starts, can be hidden until it is needed, and never comes back once beaten
          */
         this.present = true; // false: hidden, untouchable and not updated
+        this.sleeping = false; // distance-culled when far from the player
         this.posed = false; // AIGEN: true while a cutscene pose holds it (CutsceneDirector.hold)
         this.dormant = false; // true: stands at its post and ignores the player
         this.defeated = false; // true: resetToSpawn() no longer revives it
@@ -672,8 +675,18 @@ export default class Enemy extends Character {
         if (this.model?.root) {
             this.model.root.visible = true;
         }
+        this._setSleeping(false);
         this.model?.setPosition(this.spawnPos.x, this.spawnPos.y, this.spawnPos.z);
         this.ai.reset();
+    }
+
+    _setSleeping(asleep) {
+        if (this.sleeping === asleep) return;
+        this.sleeping = asleep;
+        if (this.model?.root) this.model.root.visible = !asleep;
+        if (this.model?.mixer) this.model.mixer.timeScale = asleep ? 0 : 1;
+        this.hurtboxRig.enabled = !asleep;
+        this._setColliderEnabled(!asleep);
     }
 
     update(dt, player) {
@@ -681,6 +694,26 @@ export default class Enemy extends Character {
         if (!this.present) {
             this._setColliderEnabled(false);
             return;
+        }
+
+        if (!this.config.isBoss && !this.isDead && !this.posed && player?.model && this.model) {
+            const ePos = this.model.getPosition();
+            const pPos = player.model.getPosition();
+            const dx = ePos.x - pPos.x;
+            const dy = ePos.y - pPos.y;
+            const dz = ePos.z - pPos.z;
+            const distSq = dx * dx + dy * dy + dz * dz;
+            if (!this.sleeping && distSq > SLEEP_DIST_SQ) {
+                this._setSleeping(true);
+                return;
+            }
+            if (this.sleeping) {
+                if (distSq <= WAKE_DIST_SQ) {
+                    this._setSleeping(false);
+                } else {
+                    return;
+                }
+            }
         }
 
         if (this.recentDamageTimer > 0) {
@@ -730,9 +763,12 @@ export default class Enemy extends Character {
         applyGroundOffset(root, config.groundOffset ?? 0);
 
         const tint = config.tint;
+        const needsTint = Boolean(
+            tint && (tint.multiply !== 1 || tint.hueShift !== 0 || tint.saturationShift !== 0 || tint.lightnessShift !== 0)
+        );
         root.traverse((child) => {
             if (child.isMesh && child.material) {
-                if (tint) {
+                if (needsTint) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     const cloned = mats.map((m) => {
                         const c = m.clone();
@@ -793,7 +829,6 @@ export default class Enemy extends Character {
             configurable: true,
         });
         scene.lockableTargets.push(model);
-        ensureCombatMaterial(enemy); // AIGEN: compile the dissolve shader while loading, not on the first death
         if (enemy.config.attacks?.some((move) => move.shockwave)) Shockwave.prewarm(scene); // AIGEN: the same for the wave's cloud
 
         return enemy;
