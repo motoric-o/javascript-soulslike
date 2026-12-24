@@ -5,10 +5,17 @@ import * as THREE from "three";
 import BlacksmithNPC from "./BlacksmithNPC.js";
 
 const HOVER_HEIGHT = 0.22;
+const SPIRIT_MODEL_URL = "./models/Ghost1/Ghost1.glb";
 
 export default class SpiritNPC extends BlacksmithNPC {
     constructor(scene, position, screenBanner, levelUpUI, options = {}) {
-        super(scene, position, screenBanner, levelUpUI, { interactRadius: 1.8, promptText: "Strengthen", ...options });
+        super(scene, position, screenBanner, levelUpUI, {
+            interactRadius: 1.8,
+            promptText: "Strengthen",
+            modelUrl: SPIRIT_MODEL_URL,
+            height: 1.8,
+            ...options,
+        });
         this._time = 0;
     }
 

@@ -1,14 +1,15 @@
 /** AIGEN
- * Placeholder Blacksmith NPC using the Orin rig (warm weathered bronze armor tint):
+ * Blacksmith NPC using the real Blacksmith.glb model:
  * - Collision-blacklisted for camera, player, and enemies
  * - 240Hz-safe Head bone look-at when player is within interaction range
  * - Shows "[E] / [A] Reinforce Weapon" prompt and opens WeaponReinforceUI
  */
 import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
-import playerConfig from "../config/player/config.json";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { STATES } from "./Character.js";
+
+const DEFAULT_BLACKSMITH_URL = "./models/Blacksmith/Blacksmith.glb";
 
 export default class BlacksmithNPC {
     constructor(scene, position, screenBanner, menuUI, options = {}) {
@@ -16,10 +17,12 @@ export default class BlacksmithNPC {
         this.position = position.clone();
         this.screenBanner = screenBanner;
         this.menuUI = menuUI;
-        // AIGEN: lets subclasses change the prompt
+        // AIGEN: lets subclasses change the prompt and model
         this.promptText = options.promptText ?? "Reinforce Weapon";
         this.interactRadius = options.interactRadius ?? 2.6;
         this.baseYaw = options.yaw ?? 0;
+        this.modelUrl = options.modelUrl ?? DEFAULT_BLACKSMITH_URL;
+        this.modelHeight = options.height ?? 1.85;
 
         this.model = null;
         this._inRange = false;
@@ -35,8 +38,8 @@ export default class BlacksmithNPC {
     }
 
     async _spawnModel() {
-        const url = playerConfig.model.url;
-        const height = 1.85;
+        const url = this.modelUrl;
+        const height = this.modelHeight;
         const root = await game.Assets.instantiate(url);
 
         root.updateMatrixWorld(true);
@@ -71,18 +74,8 @@ export default class BlacksmithNPC {
      * prompt: move the material setup into its own method so the Spirit can override it
      */
     _applyMaterials(root) {
-        // Warm weathered bronze/copper tint distinct from Player Orin and spectral Echo NPCs
         root.traverse((child) => {
             if (child.isMesh && child.material) {
-                const mats = Array.isArray(child.material) ? child.material : [child.material];
-                const cloned = mats.map((m) => {
-                    const c = m.clone();
-                    if (c.color) {
-                        c.color.multiplyScalar(0.85).offsetHSL(0.08, 0.25, -0.02);
-                    }
-                    return c;
-                });
-                child.material = Array.isArray(child.material) ? cloned : cloned[0];
                 child.castShadow = true;
                 child.receiveShadow = true;
             }
@@ -129,7 +122,14 @@ export default class BlacksmithNPC {
         if (!this.model?.root) return;
 
         if (!this._headBone) {
-            this._headBone = this.model.root.getObjectByName("Head") ?? null;
+            this._headBone = this.model.getBone?.("Head") ?? this.model.root.getObjectByName("Head") ?? null;
+            if (!this._headBone) {
+                this.model.root.traverse((obj) => {
+                    if (!this._headBone && obj.isBone && obj.name.toLowerCase().includes("head")) {
+                        this._headBone = obj;
+                    }
+                });
+            }
         }
         if (!this._headBone) return;
 

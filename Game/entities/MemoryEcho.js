@@ -8,10 +8,11 @@ import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { memoryEchoEmbers } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: use soft-dot memoryEchoEmbers preset for checkpoints
-import playerConfig from "../config/player/config.json";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
+
+const DEFAULT_ECHO_GHOST_URL = "./models/Ghost2/Ghost2.glb";
 
 export default class MemoryEcho {
     constructor(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
@@ -23,6 +24,8 @@ export default class MemoryEcho {
         this.screenBanner = screenBanner;
         this.interactRadius = options.interactRadius ?? 2.5;
         this.activated = Boolean(options.activated);
+        this.echoModelUrl = options.modelUrl ?? DEFAULT_ECHO_GHOST_URL;
+        this.echoModelHeight = options.modelHeight ?? 1.8;
         this._activating = false;
         this._praying = false;
         this._activatingTimer = 0;
@@ -112,8 +115,8 @@ export default class MemoryEcho {
     }
 
     async _spawnEchoNpc() {
-        const url = playerConfig.model.url;
-        const height = playerConfig.model.height ?? 1.8;
+        const url = this.echoModelUrl;
+        const height = this.echoModelHeight;
         const root = await game.Assets.instantiate(url);
 
         root.updateMatrixWorld(true);
