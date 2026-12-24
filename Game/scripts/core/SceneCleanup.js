@@ -27,6 +27,8 @@ export async function disposeExitedScene(scene) {
     // #AI GEN - Prompt: dispose world fog gates and ambient particle emitters before tearing down the scene
     scene.areaAmbience?.stop(); // AIGEN: stop the area ambience loops
     scene.areaAmbience = null;
+    scene.areaBanner?.destroy();
+    scene.areaBanner = null;
     if (scene.fogGates) {
         for (const gate of Object.values(scene.fogGates)) gate?.destroy?.();
         scene.fogGates = {};

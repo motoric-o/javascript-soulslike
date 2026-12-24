@@ -513,6 +513,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
         scene.updateShadowTarget?.(player.model.getPosition()); // AIGEN: keep the sun's shadow area on the player
+        scene.areaBanner?.update(player.model.getPosition(), dt);
         // AIGEN
         // prompt: kill the player and enemies that fall below the scene's kill plane
         const killPlaneY = scene.killPlaneY ?? -70;
