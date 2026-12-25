@@ -853,7 +853,7 @@ export default class PlayerControls {
 
     startDrink(item) {
         if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
-        this.drink = { item, time: 0, healed: 0 };
+        this.drink = { item, amount: item.getHealAmount(this.player), time: 0, healed: 0 }; // AIMOD: the flask heals a percentage of max health
         this.player.setActState(ACT_STATES.HEALING);
         // AIMOD: a weapon that holds its arm while healing (greatsword) drinks with the clip that leaves the right arm out
         const m = this.player.model;
@@ -897,7 +897,7 @@ export default class PlayerControls {
     // Runs on a timer, not the clip's end, because the clip can change halfway when the player starts walking
     /** AIGEN
      * prompt: a flask charge is spent on the press and heals over the drink; a hit stops the rest
-     * HP rises linearly from item.healStart to item.healEnd. Anything that ends HEALING early
+     * drink.amount HP rises linearly from item.healStart to item.healEnd. Anything that ends HEALING early
      * (stagger, guard break, fall, death) loses whatever hadn't come in yet.
      */
     _updateDrink(dt) {
@@ -908,14 +908,14 @@ export default class PlayerControls {
             return;
         }
         drink.time += dt;
-        const { healAmount, healStart, healEnd } = drink.item;
+        const { healStart, healEnd } = drink.item;
         // AIGEN: heard once the flask is at the mouth, so a drink stopped before that stays silent
         if (!drink.heard && drink.time >= healStart - 0.05) {
             drink.heard = true;
             playSfx("flaskDrink");
         }
         const k = THREE.MathUtils.clamp((drink.time - healStart) / Math.max(healEnd - healStart, 0.001), 0, 1);
-        const target = Math.round(healAmount * k);
+        const target = Math.round(drink.amount * k);
         if (target > drink.healed) {
             this.player.health = Math.min(this.player.stats.maxHealth, this.player.health + (target - drink.healed));
             drink.healed = target;

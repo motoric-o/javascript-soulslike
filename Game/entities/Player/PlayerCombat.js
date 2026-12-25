@@ -644,12 +644,16 @@ export default class PlayerCombat {
         vel.x = this.attackTrail.x;
         vel.z = this.attackTrail.z;
 
-        // Active hitbox window & attack i-frames (starts with hitbox, ends ~80ms before comboWindowStart)
+        /** AIMOD
+         * prompt: fewer i-frames while attacking: only in the middle of the swing, not from its start to its end
+         * swingIFrameShare in config.json is the share of the damage window they cover, centred on its middle. A move's own iFrameStart / iFrameEnd win (shield bash).
+         */
         const activeStart = step.activeStart ?? 0.16;
         const activeEnd = step.activeEnd ?? 0.36;
         const comboWindowStart = step.comboWindowStart ?? 0.68;
-        const attackIFrameStart = step.iFrameStart ?? activeStart;
-        const attackIFrameEnd = step.iFrameEnd ?? Math.max(activeEnd, comboWindowStart - 0.08);
+        const iFrameMargin = (activeEnd - activeStart) * (1 - (this.controls.config?.combat?.swingIFrameShare ?? 0.5)) / 2;
+        const attackIFrameStart = step.iFrameStart ?? activeStart + iFrameMargin;
+        const attackIFrameEnd = step.iFrameEnd ?? activeEnd - iFrameMargin;
         this.player.invulnerable =
             !step.punch && // AIMOD: punches give no i-frames
             this.stateTimer >= attackIFrameStart &&

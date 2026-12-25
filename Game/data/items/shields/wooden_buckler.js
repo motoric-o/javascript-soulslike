@@ -18,7 +18,7 @@ export default () => new EquipableItem({
     visual: { shape: "buckler" },
     parry: {
         activeStart: 0.133,
-        activeEnd: 0.467,
+        activeEnd: 0.266, // AIMOD: 0.467, then 0.355, 0.3 and now 0.266, so the window lasts 0.13 s; it ends just as the shield starts to swing out
         bufferWindowStart: 0.50,
         moveCancelStart: 0.64,
         stateDuration: 0.95,
