@@ -7,7 +7,7 @@
 | Phase | Content | Who | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Feet match the ground | Coder | No | DONE |
-| 2 | Fight report and boss tuning | Coder, then the user plays | No | TODO |
+| 2 | Fight report and boss tuning | Coder, then the user plays | No | IN REVIEW (one confirming fight per boss left) |
 | 3 | Starting kit, economy and regular enemies | Coder, then the user plays | No | TODO |
 | 4 | Hit timing and blending review | User fills the table, coder fixes | No | TODO |
 | 5 | New and corrected clips | User in Blender, coder wires them | No | TODO |
@@ -33,7 +33,7 @@ The user can work on Phase 5 in Blender while Phases 1 to 4 are being coded. Pha
 - Menus, UI and all sounds outside combat (FerdinandBrian, and later `fix/ui-and-audio-polish`).
 - Combat sounds that don't play yet: the First Remnant's hurt, charge and shockwave, the King's transformation, the victory sound and the boss music. Those are FerdinandBrian's open jobs, and so is the volume balance of the whole game. Phase 6 only adjusts sounds that already play.
 - New mechanics: sprint, roll and plunging attacks, guard counters, fall damage.
-- The pending spear and tower shield elite (G5 in `ANIMATIONS_PLAN.md`).
+- The pending spear and tower shield elite (see "Never made" in `animation_timing_sheet.md`).
 - The cutscenes' own animation and cameras.
 
 ## Context
@@ -78,7 +78,7 @@ Two more results: a Bandit with 20 poise instead of 18 took 10 HP on average, an
 **Already fine, leave it alone:**
 
 - Follow-up hits of Geron, the King and the First Remnant come at least 0.84 s apart, and the player's stagger is 0.45 s, so there's always time to roll.
-- The i-frames in Orin's swings prevented fewer than one hit per fight.
+- The i-frames in Orin's swings prevented fewer than one hit per fight. (Measured with the old, longer i-frames. The user shortened them in Phase 2, see Clarifications.)
 
 ### Player strength to balance for
 
@@ -144,7 +144,7 @@ None.
 
 # Phase 2: Fight report and boss tuning
 
-**Status:** TODO
+**Status:** IN REVIEW. 2.1 to 2.5 are done. 2.6 and 2.7 wait for one confirming fight per boss
 **Also read:** `Game/data/progression.js`, `Game/data/enemies/movesets/king.js` (`DAMAGE`, line 13), `FIRST_REMNANT_PHASES` in `first_remnant.js`.
 
 ### Targets
@@ -161,15 +161,15 @@ None.
 
 ### Tasks
 
-- [ ] **2.1 Report damage (`Player.js`).** Fire `player:damaged` with `{ amount, attacker, moveId, blocked }` in the three places where health is lost: the block branch and the direct hit in `takeDamage()`, and `takeGrabHit()`. `moveId` is `attacker?.ai?.currentMove?.id ?? null`.
-- [ ] **2.2 Fight report (`DebugCommands.js`, dev server only).**
+- [x] **2.1 Report damage (`Player.js`).** Fire `player:damaged` with `{ amount, attacker, moveId, blocked }` in the three places where health is lost: the block branch and the direct hit in `takeDamage()`, and `takeGrabHit()`. `moveId` is `attacker?.ai?.currentMove?.id ?? null`.
+- [x] **2.2 Fight report (`DebugCommands.js`, dev server only).**
   - Start on `boss:started`. Print on `boss:defeated` and `boss:reset`.
   - Print with `console.table`: result, seconds per form, hits taken, damage taken, biggest streak (damage with less than 2.2 s between hits), flasks used, boss health left, damage per move, level and sword level.
   - `boss:formChanged` splits the time between the King and the First Remnant.
   - Keep the last ten in memory. `fightReport()` prints them again.
-- [ ] **2.3 Test loadouts (`DebugCommands.js`).** `testLoadout("geron")` and `testLoadout("final")` set the attributes with `player.applyLevels()`, the sword level and the flasks, then refill health and stamina. Use the table under **Player strength to balance for**.
-- [ ] **2.4 First Remnant damage.** Add `damage: 1.25` to both entries of `FIRST_REMNANT_PHASES`. `Enemy.setPhase()` already passes it to the AI, and it also covers his waves and grab. His hits become 35 to 65, and the grab 94.
-- [ ] **2.5 King damage.** Raise `DAMAGE` in `king.js` from 0.9 to 1.1, so he doesn't feel weaker than Geron. His grab doesn't use it: leave it at 70.
+- [x] **2.3 Test loadouts (`DebugCommands.js`).** `testLoadout("geron")` and `testLoadout("final")` set the attributes with `player.applyLevels()`, the sword level and the flasks, then refill health and stamina. Use the table under **Player strength to balance for**.
+- [x] **2.4 First Remnant damage.** Add `damage: 1.25` to both entries of `FIRST_REMNANT_PHASES`. `Enemy.setPhase()` already passes it to the AI, and it also covers his waves and grab. His hits become 35 to 65, and the grab 94.
+- [x] **2.5 King damage.** Raise `DAMAGE` in `king.js` from 0.9 to 1.1, so he doesn't feel weaker than Geron. His grab doesn't use it: leave it at 70.
 - [ ] **2.6 Boss health (user plays, coder edits).**
   1. Run `testLoadout(...)`, then win each boss three times without `god()`. Greybox platforms are fine.
   2. New health = current health × target seconds ÷ average seconds. Use the middle of the target range and round to 50.
@@ -178,13 +178,29 @@ None.
   - Assumption: with one hit every 3.5 to 4 s, all three would be too short today. Geron needs about 22 light hits, the King 9 and the First Remnant 17.
 - [ ] **2.7 Record the results** in a table at the end of this phase: the health before and after, and the average time, flasks and biggest streak.
 
+| Boss | Health before | Average win (s) | Flasks | Biggest streak | Health after |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Geron | 1400 | 60 (68, 61, 52) | 1.3 (1, 3, 0) | 74 | 2450 |
+| King | 2000 (700 real) | 23 (19, 32, 17) | 0 | 70 | 3300 (1155 real) |
+| First Remnant | 1300 | 63 (72, 66, 50) | 1.3 (1, 2, 1) | 55 | 2200 |
+
+Damage was raised in the same step, because the user found all three too soft. Percentages are of the loadout's health:
+
+| Boss | Multiplier | Biggest normal hit | Strongest combo | Grab |
+| :--- | :--- | :--- | :--- | :--- |
+| Geron | 1.1 (was 1) | 57 (39%) | 143 of 145 | 78 (54%) |
+| King | 1.35 (was 1.1) | 65 (34%) | 100 of 190 | 95 (50%) |
+| First Remnant | 1.5 (was 1.25) | 78 (41%) | 174 of 190 | 99 (52%) |
+
+Geron can't go higher without one combo killing from full health.
+
 ### Checks
 
 `npx vite build`, then:
 
 1. Beat a boss and lose to one. The report prints once each time, and its damage total matches the health you lost.
-2. With `testLoadout("geron")`, stand still and take Geron's three-hit combo. You survive with about 23 HP.
-3. With `testLoadout("final")`, take the First Remnant's three-hit combo. You survive with about 45 HP.
+2. With `testLoadout("geron")`, stand still and take Geron's three-hit combo. You survive with about 11 HP (6 or 2 HP after the sweep combos).
+3. With `testLoadout("final")`, take the First Remnant's three-hit combo. You survive with about 16 HP.
 4. The three targets above are met, or the difference is written down and accepted.
 
 ---
@@ -221,7 +237,7 @@ None.
 # Phase 4: Hit timing and blending review
 
 **Status:** TODO
-**Also read:** "Timing sheet" in `ANIMATIONS_PLAN.md`.
+**Also read:** "Timing sheet" in `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`.
 
 The user plays, writes down what looks wrong, and the coder fixes only those rows. Nothing here is a confirmed bug yet.
 
@@ -256,7 +272,7 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 # Phase 5: New and corrected clips
 
 **Status:** TODO
-**Also read:** "Rules for every clip" and "Getting a clip into the game" in `ANIMATIONS_PLAN.md`, and the walking rules in `ANIMATION_POSES_PLAN.md`.
+**Also read:** "Making a clip" in `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`.
 
 ### In Blender (user)
 
@@ -407,13 +423,24 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 
 ## Deviations
 
+- **2.4 and 2.5:** replaced by the damage table at the end of Phase 2. The King's grab now has its own numbers (70 to 95), the base of the First Remnant's grab is lower (75 to 65), and Geron's slam went from 58 to 52, so its combo stays survivable at 1.1x.
 - **1.2 and 1.3:** the easing lives in `locomotionRate.js` (`getCurrentRate()` and `applyLocomotionRate()`), shared by Orin and the enemies. It eases only between two movement clips. After an idle, attack or roll, the clip starts straight at its rate, so an old or reversed `timeScale` is never inherited.
 - **1.2:** the speed choice in `move()` moved into `_getMoveSpeed()`, unchanged. The tick a roll ends uses it too, otherwise the legs started at 0.8x for about 0.25 s after every roll.
 - **1.4:** no code was needed. A cutscene stops the model's clips and plays its own `cutscene:...` clip, which is paused and posed by time, so it never uses a clip from the table.
 - **1.5:** Geron's model also has the shared `Walk` and `Jog`, which measure 13% below the table. He never plays them, so the table keeps one value per clip.
+- **2.1:** the three places call one new method, `Player._loseHealth()`. `amount` is the health really lost, so a killing blow only counts what was left. A grab clears `currentMove`, so its `moveId` is always `"grab"`. A shockwave's attacker is a stand-in, so `Shockwave` got a `moveId` option and reports for example `"slam (wave)"`.
+- **2.2:** the report is its own file, `Game/scripts/core/FightReport.js`, started from `startMainLoop()` because `game` doesn't exist yet when `DebugCommands.js` is installed. It shows one row per form (time, hits, damage, streak, flasks, boss health left). It reads the current form every tick, so it doesn't need `boss:formChanged`. Time in intros, form changes and cutscenes isn't counted.
+- **2.3:** `testLoadout()` sets the level of the equipped weapon, so other weapons can be tested too.
 
 ## Clarifications
 
+- **December 25, 2026 (2.6):** the user, an experienced player, won all three fights almost unhurt by playing aggressively. The bosses hit too softly and died too fast to teach patience, and the sword upgrades alone were enough without Strength, Dexterity or Vitality. Health and damage were raised for the first part.
+- **December 25, 2026 (2.6):** the health from the formula (3500, 4650 and 3100) was replaced by the middle between old and new, at the user's request. New, longer combos will make the fights harder instead. They get their own plan, after a discussion, so the 2 to 3 minute target waits for them.
+- **December 25, 2026 (extra):** the flask heals 45% of max health instead of 45 HP (`healPercent`), because nothing in the game raises a fixed amount.
+- **December 25, 2026 (extra):** the parry window lasts 0.13 s, from 0.133 to 0.266 s after the press, on every shield that parries. It ended at 0.467, 0.355 and 0.3 before.
+- **December 25, 2026 (Phase 2):** the new combos have their own plan, `BOSS_COMBOS_PLAN.md`. Its last phase also does the one confirming fight per boss that is still open here, because fighting the old combos again would tell us nothing.
+- **Open, decide in Phase 3:** should attributes be worth more? A Dexterity point adds 2 attack to the Iron Shortsword and a Strength point 1, while one reinforcement adds about 6. Judge it after the confirming fights, because longer fights already make attributes count for more.
+- **December 25, 2026 (Phase 2, before the boss fights of 2.6):** the user wants fewer i-frames while attacking, only in the middle of the swing. They now cover the middle half of the damage window (`combat.swingIFrameShare` in the player's `config.json`), instead of running from its start until 0.08 s before the combo window. The shield bash keeps its own i-frames, and punches still have none. The "Average HP lost" numbers under Context were measured before this, so expect somewhat more damage taken.
 - **December 25, 2026 (Phase 1):** the user found 1.5x way too fast, so `MAX_RATE` in `locomotionRate.js` is 1.0. This replaces the 1.5x in the Phase 1 decision and its checks 2 and 5: forward movement looks as before, and the feet slide until Phase 5. Slower legs at low speed and backwards steps stay.
 - **December 25, 2026:** the user approved the plan, including the new starting kit (one sword, one shield, 5 flasks, 0 shards, 0 memories).
 - **December 25, 2026:** the user adjusts the combat sounds on this branch too, which added Phase 6.

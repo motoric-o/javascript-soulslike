@@ -52,9 +52,9 @@ Use this skill to resume development quickly without re-discovering completed sy
     - *Final boss (`FINAL_BOSS_PLAN.md`, DONE):* `data/bosses/final_boss.js`. The King changes at 65% health into Orin, The First Remnant, at full health. The First Remnant has a last phase below 40%. `KingIntro`, `KingTransform` and `BossDefeat` use stand-in clips, and serve as the short versions of the cutscenes on retries.
     - *Testing:* each boss has its own walled platform in the greybox, reached by fast travel from any Memory Echo (`BOSS_PLATFORMS`, `GREYBOX_BOSSES`).
     - *How to use it:* `references/architecture_and_gotchas.md` Section 11.
-  - **Cutscenes (`REMNANT_CUTSCENES_PLAN.md`, DONE):** `playCutscene(id, { onComplete })` plays shots exported from Blender. All of them work with their effects, except the prologue, which is still text. The King's, the Remnant's and Geron's play in their boss fights the first time; retries use short clips. The endings wait for the final choice to start them. Teammates' notes and how to add one: `references/architecture_and_gotchas.md` Section 12.
+  - **Cutscenes (DONE):** `playCutscene(id, { onComplete })` plays shots exported from Blender. All of them work with their effects, except the prologue, which is still text. The King's, the Remnant's and Geron's play in their boss fights the first time; retries use short clips. The endings wait for the final choice to start them. Teammates' notes and how to add one: `references/architecture_and_gotchas.md` Section 12.
   - **Console commands (dev server only):** `finalArena()`, `geronCourt()`, `playCutscene("king_intro")`, `skipCutscene()` and `forgetCutscenes()` for cutscenes. `kill()`, `damage(100)`, `damage("50%")` and `god()` for fights (`scripts/core/DebugCommands.js`). These hit the locked-on enemy, else the active boss, else the nearest enemy.
-  - **Menus & Sound (`MENU_AND_SOUND_POLISH_PLAN.md`, DONE):** the title screen (New Game, Settings, Clear Data), settings in categories, rebindable keys with prompts that follow them, and one set of menu sounds. Combat, movement, healing and Memory Echo sounds play from `Game/audio/SoundFX.js`. Still silent: music, area ambience, dying, resting, Reminiscence Echoes and most boss sounds. How to add one: `references/architecture_and_gotchas.md` Section 7.
+  - **Menus & Sound (DONE):** the title screen (New Game, Settings, Clear Data), settings in categories, rebindable keys with prompts that follow them, and one set of menu sounds. Combat, movement, healing and Memory Echo sounds play from `Game/audio/SoundFX.js`. Still silent: music, area ambience, dying, resting, Reminiscence Echoes and most boss sounds. How to add one: `references/architecture_and_gotchas.md` Section 7.
 
 - **Open plans:** `.agents/plans/WORLD_POPULATION_PLAN.md` has only Phase 4 left (far enemies sleep, cheaper hit checks). The user is keeping it in case FPS needs it, so don't start it until they say so.
 
@@ -69,6 +69,7 @@ Load only the reference file relevant to the current task:
 | Fixing bugs, physics defects, build warnings, or performance leaks | [references/known_issues_and_fixes.md](./references/known_issues_and_fixes.md) |
 | Choosing or planning the next feature, NPC, boss, map mechanic, or animation | [references/next_targets_roadmap.md](./references/next_targets_roadmap.md) |
 | Touching animations, cutscenes, WorldScene merging, camera raycasts, inputs, or scene travel | [references/architecture_and_gotchas.md](./references/architecture_and_gotchas.md) |
+| Hit frames of any enemy or boss clip, or making a new clip | [references/animation_timing_sheet.md](./references/animation_timing_sheet.md) |
 | Authoring or debugging Blender animations on `__Orin_Armature` | Use the sibling `blender-soulslike-animation` skill |
 
 ---
