@@ -23,7 +23,7 @@ import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, slideCharacter } from "..
 import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
-import { playSfx } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
+import { playPlayerDeath, playSfx } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -91,6 +91,7 @@ export default class Player extends Character {
     consumeEcho(item) {
         if (!item || !this.inventory.getEntry(item.id)) return false;
         this.consumedEchoes.push(item.id);
+        playSfx("echoConsume"); // AIGEN
         this.inventory.removeItem(item.id, 1);
         this.addMemories(item.consumeMemories ?? 2000);
         game?.Event?.fire("player:echoesChanged", { consumed: this.consumedEchoes.length, released: this.releasedEchoes.length });
@@ -923,6 +924,7 @@ export default class Player extends Character {
         this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
+        playPlayerDeath(); // AIGEN: death cry, body drop and dissolve
         this.controls?.combat?.cancelAttack();
         if (this.hurtboxRig) this.hurtboxRig.enabled = false;
         this.model?.stopAllOverlays(0.08);

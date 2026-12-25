@@ -293,6 +293,29 @@ export const SOUND_BANK = {
     echoRestLoop: { files: ["World/Memory Echo/Rest Loop/echo_rest_loop_01.ogg"], volume: 0.55, pitch: [1, 1] },
     echoRestStand: { files: ["World/Memory Echo/Rest Stand/echo_rest_stand_01.ogg"], volume: 0.9, pitch: [1, 1] },
     echoRelease: { files: ["World/Reminiscence Echo/Release/echo_release_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    /** AIGEN
+     * prompt: dying sounds: the player's death cry, the "YOU DIED" toll, enemy death voices, the body hitting the ground and the dissolve
+     * The death cry is the last, longest grunt of Grunt 2.ogg (4.98 s to 6.42 s), which the sound list says to cut in code.
+     */
+    echoConsume: {
+        files: ["World/Memory Consume/eminyildirim_soul_fade_01.ogg", "World/Memory Consume/eminyildirim_soul_fade_02.ogg"],
+        volume: 0.8,
+        pitch: [0.96, 1.04],
+    },
+    playerDeathCry: { files: [{ file: "Player/Hurt/Grunt 2.ogg", offset: 4.98, duration: 1.44 }], volume: 0.5, pitch: [0.95, 1.02] },
+    youDied: { files: ["Player/You Died Text/you_died_scary_toll_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    enemyDeathVoice: {
+        files: [
+            "Enemies/Death Voice/enemy_hurt_vocal_01.ogg",
+            "Enemies/Death Voice/enemy_hurt_vocal_02.ogg",
+            "Enemies/Death Voice/enemy_hurt_vocal_03.ogg",
+            "Enemies/Death Voice/enemy_hurt_vocal_05.ogg",
+        ],
+        volume: 0.85,
+        pitch: [0.9, 1.05],
+    },
+    bodyDrop: { files: ["Combat/Body Drop/ripout_flesh_tear_01.ogg", "Combat/Body Drop/ripout_flesh_tear_02.ogg"], volume: 0.75, pitch: [0.82, 0.95] },
+    deathDissolve: { files: ["Combat/Death Dissolve/dissolve_air_exhale_01.ogg"], volume: 0.6, pitch: [0.95, 1.05] },
 };
 
 const buffers = new Map();
@@ -410,6 +433,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     sound.setPlaybackRate(lo + Math.random() * (hi - lo));
     sound.setVolume(level * (item.volume ?? 1) * (sound.panner ? POSITIONAL_LEVEL : 1)); // AIGEN: level is worked out above
     sound.offset = item.offset ?? entry.offset ?? 0;
+    sound.duration = item.duration ?? entry.duration; // AIGEN: play only part of a file
     if (loop) sound.setLoop(true);
 
     if (sound.panner) { // AIMOD: was isPositionalAudio, which Three.js doesn't have, so every enemy sound stayed in the middle of the map
@@ -486,6 +510,27 @@ function playAttackVoice(enemy) {
     } else if (Math.random() < 0.35 && voiceReady(enemy, 2)) {
         playSfx("enemyAttackVoice", { at: enemy });
     }
+}
+
+/** AIGEN
+ * prompt: an enemy's death: a death voice (a growl for Remnants, nothing for bosses), the body hitting the ground, then the dissolve
+ * @param {object} death the enemy's _death state: useClip and fadeStart say when the body lands and when it dissolves
+ */
+export function playEnemyDeath(enemy, death = {}) {
+    const id = enemy?.config?.id ?? "";
+    if (!enemy?.config?.isBoss) {
+        if (REMNANT.test(id)) playSfx("remnantGrowl", { at: enemy, pitch: [0.78, 0.86] });
+        else playSfx("enemyDeathVoice", { at: enemy });
+    }
+    playSfx("bodyDrop", { at: enemy, delay: death.useClip ? 0.9 : 0.6 });
+    playSfx("deathDissolve", { at: enemy, delay: death.fadeStart ?? 1 });
+}
+
+/** AIGEN: the player's death: the cry, the body hitting the ground, then the dissolve (Player starts it 1.3 s in) */
+export function playPlayerDeath() {
+    playSfx("playerDeathCry");
+    playSfx("bodyDrop", { delay: 0.85, volume: 1.2 });
+    playSfx("deathDissolve", { delay: 1.3 });
 }
 
 export function playEnemyHurt(enemy) {

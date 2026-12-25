@@ -48,7 +48,7 @@ import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories f
 import ArenaPool from "../../vfx/ArenaPool.js"; // AIGEN: the water in the final arena
 import CutsceneDirector from "../../cutscenes/CutsceneDirector.js"; // AIGEN
 import { BOSS_ARENAS, besideGate } from "./BossArenas.js"; // AIGEN: finalArena() and geronCourt()
-import { preloadSounds, resetFootsteps, stopAllSfx, updateEnemySounds, updateFootsteps } from "../../audio/SoundFX.js"; // AIGEN: combat and footstep sounds
+import { playSfx, preloadSounds, resetFootsteps, stopAllSfx, updateEnemySounds, updateFootsteps } from "../../audio/SoundFX.js"; // AIGEN: combat and footstep sounds
 
 export let player = null;
 export let playerHUD = null;
@@ -482,6 +482,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          * prompt: freeze the game while a cutscene plays: enemies, the boss fight and the player wait, only the surroundings go on
          */
         if (cutscenes.active) {
+            scene.tutorialMessages?.hide(); // AIGEN
             cutscenes.update(dt);
             const focus = cutscenes.focus ?? player.model.getPosition();
             stepRuntimeEmitters(dt);
@@ -513,6 +514,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
         scene.updateShadowTarget?.(player.model.getPosition()); // AIGEN: keep the sun's shadow area on the player
+        scene.areaBanner?.update(player.model.getPosition(), dt); // AIGEN: area name banner
+        scene.tutorialMessages?.update(player.state === STATES.DEAD || systemMenu?.isOpen ? null : player.model.getPosition(), dt); // AIGEN: tutorial messages, hidden in the menu
         // AIGEN
         // prompt: kill the player and enemies that fall below the scene's kill plane
         const killPlaneY = scene.killPlaneY ?? -70;
@@ -569,6 +572,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 levelUpUI?.close();
                 loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
                 screenBanner.showBanner("YOU DIED", "death", 3.2); // AIMOD: 2.5 to 3.2, with the longer death
+                playSfx("youDied"); // AIGEN
             } else {
                 deathTimer -= dt;
                 player.updateDeath?.(dt); // AIGEN: dissolve and dust

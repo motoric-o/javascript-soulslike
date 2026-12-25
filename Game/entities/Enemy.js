@@ -27,7 +27,7 @@ import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
-import { playEnemyHurt, playSfx } from "../audio/SoundFX.js"; // AIGEN: combat sounds
+import { playEnemyDeath, playEnemyHurt, playSfx } from "../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -589,6 +589,7 @@ export default class Enemy extends Character {
         this.ai._cancelAttack();
         this.ai.dropGrab(); // AIGEN: a dying enemy lets go of the player
         this._beginDeath(attacker); // AIMOD: animate the death instead of hiding the model at once
+        playEnemyDeath(this, this._death); // AIGEN: death voice, body drop and dissolve
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
         if (attacker) {
