@@ -43,6 +43,7 @@ import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AI
 import { setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
+import { watchFights } from "./FightReport.js"; // AIGEN: a report in the console after each boss fight
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories floating around the final arena
 import ArenaPool from "../../vfx/ArenaPool.js"; // AIGEN: the water in the final arena
@@ -136,6 +137,8 @@ function cleanupActiveLoop() {
 }
 
 export async function startMainLoop(sceneName = "greybox", options = {}) {
+    if (import.meta.env.DEV) watchFights(() => player); // AIGEN: here because game doesn't exist yet when this file loads
+
     // AIGEN: before the snapshot, so boss drops still waiting for their popup travel with the player
     for (const encounter of [...(activeScene?.bossEncounters ?? [])]) encounter.destroy();
 

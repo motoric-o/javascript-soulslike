@@ -12,13 +12,47 @@
  * prompt 5: geronCourt() is finalArena() for Geron, whose intro needs him in the scene
  * prompt 6: clipSpeeds() measures how fast the feet of each movement clip push back, for the table in locomotionRate.js
  * - It measures the locked-on enemy, or Orin without a target
+ * prompt 7: testLoadout("geron") and testLoadout("final") give the attributes and sword level a player should have at each boss, with full health, stamina and flasks
+ * - fightReport() prints the last boss fights again (FightReport.js)
+ * prompt 8: bossMove("combo1_seq1", 5) makes the boss open his next attacks with that move, so a combo can be reviewed without waiting for it
+ * - bossMove() lists the openers of the current health phase
  */
 import * as THREE from "three";
 import { game } from "../Game.js";
 import { playCutscene } from "../../cutscenes/playCutscene.js";
 import { CUTSCENES } from "../../data/cutscenes/index.js";
 import { setSeenCutscenes } from "./SeenCutscenes.js";
+import { printFightReports } from "./FightReport.js";
+import { getPlayerLevel } from "../../data/progression.js";
 import { CLIP_GROUND_SPEEDS } from "../../entities/locomotionRate.js";
+
+/** AIGEN: what a player who skips some enemies has at each boss (COMBAT_AND_ANIMATION_POLISH_PLAN.md) */
+const LOADOUTS = {
+    geron: { sword: 3, levels: { vigor: 13, vitality: 12, strength: 11, dexterity: 10 } },
+    final: { sword: 5, levels: { vigor: 16, vitality: 13, strength: 10, dexterity: 10 } },
+};
+
+/** AIGEN
+ * prompt: make the active boss open with a chosen move, a number of times
+ * It only keeps the move planned; the boss still has to get into range and be ready to attack, so what follows is a normal combo.
+ */
+let forced = null; // { boss, id, left, running }
+let watchingForced = false; // bound once and never unbound, because a callback that unbinds itself makes the loop skip the next one
+function keepForcedMove() {
+    if (!forced) return;
+    const { boss, id } = forced;
+    const move = boss.ai.attackMap.get(id);
+    if (!move || boss.isDead || !boss.present || forced.left <= 0) {
+        forced = null;
+        return;
+    }
+    const running = boss.ai.currentMove === move;
+    if (running && !forced.running) forced.left -= 1;
+    forced.running = running;
+    if (running || forced.left <= 0) return;
+    boss.ai._moveCooldowns.delete(id);
+    boss.ai.nextOpener = move;
+}
 
 export function installDebugCommands(getPlayer, travel) {
     // AIGEN
@@ -78,6 +112,41 @@ export function installDebugCommands(getPlayer, travel) {
             ? { value: maxHealth, writable: true, configurable: true, enumerable: true }
             : { get: () => player.stats.maxHealth, set: () => {}, configurable: true, enumerable: true });
         return isOn ? "god: off" : "god: on (fast travel turns it off)";
+    };
+
+    window.fightReport = printFightReports;
+
+    // AIGEN
+    window.bossMove = (id, times = 1) => {
+        const encounter = game.Scene?.currentScene?.bossEncounters?.find((e) => e.active);
+        const boss = encounter?.currentForm;
+        if (!boss || boss.isDead) return "bossMove: start a boss fight first";
+        const openers = boss.ai.attacks.filter((move) => move.isOpener).map((move) => move.id);
+        if (!id) return `bossMove: ${boss.config.name} can open with ${openers.join(", ")}`;
+        if (!openers.includes(id)) return `bossMove: use one of ${openers.join(", ")}`;
+        if (!watchingForced) game.bindToUpdate(keepForcedMove);
+        watchingForced = true;
+        forced = { boss, id, left: Math.max(1, Math.floor(times) || 1), running: false };
+        const { minRange, maxRange } = boss.ai.attackMap.get(id);
+        return `bossMove: ${id}, ${forced.left} time(s). Stay ${minRange} to ${maxRange} m away`;
+    };
+
+    window.testLoadout = (id) => {
+        const player = getPlayer();
+        const loadout = LOADOUTS[id];
+        if (!loadout) return `testLoadout: use one of ${Object.keys(LOADOUTS).join(", ")}`;
+        if (!player?.model) return "testLoadout: the game hasn't loaded yet";
+        const weapon = player.inventory.getEquipped("rightHand");
+        if (!weapon) return "testLoadout: equip a weapon first";
+
+        weapon.level = loadout.sword;
+        game.Event.fire("inventory:equipmentChanged", { slot: "rightHand", item: weapon }); // the HUD shows the level
+        player.applyLevels(loadout.levels);
+        player.health = player.stats.maxHealth;
+        player.stamina = player.stats.maxStamina;
+        player.staminaExhausted = false;
+        player.inventory.refillBonfireItems();
+        return `testLoadout: level ${getPlayerLevel(player.stats.levels)}, ${player.stats.maxHealth} HP, ${weapon.getDisplayName()} (${weapon.getAttack()} attack)`;
     };
 
     window.clipSpeeds = async () => {

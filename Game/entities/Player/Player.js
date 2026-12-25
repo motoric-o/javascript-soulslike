@@ -996,7 +996,7 @@ export default class Player extends Character {
     /** Only the enemy holding the player can hurt them. HP may reach 0 here, but death waits for the end of the clip. */
     takeGrabHit(amount, attacker, hitInfo = {}) {
         if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return 0;
-        this.health = Math.max(0, this.health - amount);
+        this._loseHealth(amount, attacker, { moveId: "grab" }); // AIMOD: reports the damage
         this.hurtAnimator?.triggerHit({
             region: hitInfo.region ?? "upperTorso",
             hitDirection: hitInfo.hitDirection ?? null,
@@ -1094,7 +1094,9 @@ export default class Player extends Character {
 
     /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise */
     takeDamage(amount, attacker = null, hitInfo = {}) {
-        if (this.invulnerable || this.state === STATES.DEAD) {
+        // AIMOD: prompt: Geron's cone of stones can't be rolled from far away (ignoreIFrames); a critical hit, getting up or being held still protects
+        const pierced = hitInfo.ignoreIFrames && [STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, PLAYER_STATES.ROLL, PLAYER_STATES.BACKSTEP].includes(this.state);
+        if ((this.invulnerable && !pierced) || this.state === STATES.DEAD) {
             return 0;
         }
 
@@ -1173,7 +1175,7 @@ export default class Player extends Character {
                 // Clean block uses full guard negation (0 HP chip for 100% shields); guard break bleeds partial damage
                 const effectiveReduction = guardBroken ? reduction * 0.5 : reduction;
                 const chipDamage = Math.round(amount * (1 - effectiveReduction));
-                this.health = Math.max(0, this.health - chipDamage);
+                this._loseHealth(chipDamage, attacker, { blocked: true }); // AIMOD: reports the damage
 
                 this.hurtAnimator?.triggerHit({
                     region: this.isTwoHanding ? "rightArm" : "leftArm",
@@ -1207,7 +1209,7 @@ export default class Player extends Character {
         }
 
         // 3. Direct Unblocked Hit
-        this.health = Math.max(0, this.health - amount);
+        this._loseHealth(amount, attacker); // AIMOD: reports the damage
         playSfx("hit"); // AIGEN
 
         // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
@@ -1246,6 +1248,16 @@ export default class Player extends Character {
         }
 
         return amount;
+    }
+
+    /** AIGEN
+     * prompt: tell listeners such as the fight report about every hit: how much health it cost, from whom, with which move, and whether it was blocked
+     * amount is the health really lost, so a killing blow only counts what was left. A clean block can cost 0.
+     */
+    _loseHealth(amount, attacker, { blocked = false, moveId = attacker?.ai?.currentMove?.id ?? null } = {}) {
+        const lost = Math.min(amount, this.health);
+        this.health = Math.max(0, this.health - amount);
+        game?.Event?.fire("player:damaged", { amount: lost, attacker, moveId, blocked });
     }
 
     /** AIGEN: respawn player at Memory Echo / checkpoint with full vitals & refilled flasks */
