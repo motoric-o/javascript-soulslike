@@ -8,6 +8,7 @@
  * prompt 7: the grab leaps higher than combo 1's rolling leap; the same moves and dodging at any health
  * prompt 8: two waves only below 40% health, longer pauses, a grab that aims down at the player and throws them, and a far slam that can open an attack
  * prompt 9: his effects are red instead of purple, like his sword
+ * prompt 10: fixed combos of his own, one with two hits so close that one roll avoids both; the King keeps the old moves
  * - Clips come from Orin.glb (FirstRemnant<Name>); times are the sheet's frames divided by 30
  * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
  * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
@@ -44,6 +45,10 @@ const LEFT_FIST = { bone: "LeftHand", bladeBase: [0, 0, 0], bladeTip: [0, 0.2, 0
 
 const ROLL_IFRAMES = { from: 0.03, to: 0.45 }; // like the player's roll
 
+/** AIMOD
+ * prompt: the King stays as he is while the First Remnant gets new combos, so this list only holds the moves they start from
+ * The King copies his moves from here by id (king.js). What the First Remnant really uses is FIGHT_ATTACKS, further down
+ */
 export const FIRST_REMNANT_ATTACKS = [
     {
         id: "combo1_seq1", // the player's own first swing, with a longer wind-up
@@ -353,7 +358,7 @@ export const FIRST_REMNANT_ATTACKS = [
         activeStart: 1.133,
         activeEnd: 1.25,
         hitboxDelay: 0,
-        shockwave: { time: 1.2, radius: 8, speed: 10, forward: 1, damage: 30, poiseDamage: 40, color: 0x0a0405, glow: 0xff1f1a },
+        shockwave: { time: 1.2, radius: 8, speed: 10, forward: 1, damage: 30, poiseDamage: 40, look: "cloud", color: 0x0a0405, glow: 0xff1f1a },
         recovery: 1.5,
         aimOffset: 0,
         fadeIn: 0.16,
@@ -387,7 +392,7 @@ export const FIRST_REMNANT_ATTACKS = [
             hitClip: "FirstRemnantGrabHit",
             victimClip: "FirstRemnantGrabVictim",
             distance: 2.5, // the distance the two clips were animated at
-            hits: [{ time: 0, damage: 20 }, { time: 1.433, damage: 20, fx: "darkBlast" }, { time: 1.87, damage: 35, throw: { distance: 7, time: 0.7, lift: 7 } }], // thrust, dark blast, and thrown off the blade as it swings down
+            hits: [{ time: 0, damage: 17 }, { time: 1.433, damage: 17, fx: "darkBlast" }, { time: 1.87, damage: 31, throw: { distance: 7, time: 0.7, lift: 7 } }], // thrust, dark blast, and thrown off the blade as it swings down
         },
     },
     {
@@ -574,15 +579,68 @@ FIRST_REMNANT_ATTACKS.push({
 });
 
 /** AIGEN
+ * prompt 1: two fixed combos with a fast pair in each: chance only picks which one starts, the opener pays the stamina for the whole combo, and no regular combo can kill from full health
+ * prompt 2: the overhead combo goes back to overhead, spin and leap slam. His left and right swing exist at their normal pace again, with variants: alone, into a leap slam, into a slightly delayed chop, or as the fast pair, so the fast one isn't always the one that comes
+ * prompt 3: slow the fast pair down to just under the roll's i-frames (0.433 s), after a slower wind-up, as if he charges it. FirstRemnantChargedPair replaces its first two moves once that clip exists
+ * - A: overhead, spin, rolling leap slam. More than 5.5 m away it is the far slam instead
+ * - B: fast left and right swing, then the turning sweep
+ * - C: left and right swing
+ * - D: left and right swing, then the rolling leap slam or the far slam
+ * - E: left and right swing, then the chop, held a little shorter than when it comes alone
+ * - B to E start with the same swing. In B he winds up longer and the second one follows after 0.38 s, too close to roll both on their own: one well-timed roll avoids both. In the others it follows after 0.9 s
+ * - A fast pair costs the stamina of one swing
+ * - They are the old clips, entered partway (clipStart) where the last pose fits. The right swing ends turned to its right with the blade behind it, which is where frame 14 of the rolling leap is
+ */
+const REPLACED = ["combo1_seq1", "combo1_seq2", "combo1_seq3", "combo3_seq1", "combo3_seq2"];
+const PAID = { comboChance: 1, staminaCost: 0 }; // a follow-up of a fixed combo
+const FAR = { ...PAID, isOpener: false, farChance: 0, cooldown: 0 }; // the far slam as a follow-up
+const KEPT_CHANGES = {
+    combo2_seq1: { comboChance: 1, staminaCost: 50 }, // thrust into rising slash: 26 + 24
+    combo2_seq2: { staminaCost: 0 },
+    roll_in: { staminaCost: 34 }, // roll into rising slash: 14 + 20
+    roll_slash: { staminaCost: 0 },
+    combo4_seq1: { weight: 0.4 }, // the chop alone is rarer now that it also ends a combo (was 0.7)
+};
+const copy = (id, changes) => ({ ...FIRST_REMNANT_ATTACKS.find((move) => move.id === id), ...changes });
+
+const FIGHT_ATTACKS = [
+    ...FIRST_REMNANT_ATTACKS.filter((move) => !REPLACED.includes(move.id)).map((move) => ({ ...move, ...KEPT_CHANGES[move.id] })),
+
+    copy("combo1_seq1", { id: "a_overhead", nextMoves: ["a_spin"], comboChance: 1, staminaCost: 76, weight: 1.2 }), // 20 + 24 + 32
+    copy("combo1_seq2", { ...PAID, id: "a_spin", nextMoves: ["a_leap", "a_far"] }),
+    copy("combo1_seq3", { ...PAID, id: "a_leap" }),
+    copy("combo1_seq3_far", { ...FAR, id: "a_far" }),
+
+    copy("combo3_seq1", { id: "b_sweep", nextMoves: ["b_return"], comboChance: 1, staminaCost: 50, damage: 18, weight: 0.8, windupSpeed: 0.65, comboWindowStart: 1.0, severity: 0.35 }), // 24 + 26
+    copy("combo3_seq2", { ...PAID, id: "b_return", nextMoves: ["b_turn"], damage: 18, hold: null, clipStart: 0.3, windupSpeed: 0.45, comboWindowStart: 1.033, severity: 0.4 }),
+    copy("turn_sweep", { ...PAID, id: "b_turn", isOpener: false, rearAngle: null, clipStart: 0.2, windupSpeed: 0.5 }), // a rear move doesn't aim
+
+    copy("combo3_seq1", { id: "c_sweep", nextMoves: ["c_return"], comboChance: 1, staminaCost: 48, weight: 0.8 }), // 24 + 24
+    copy("combo3_seq2", { ...PAID, id: "c_return" }),
+
+    copy("combo3_seq1", { id: "d_sweep", nextMoves: ["d_return"], comboChance: 1, staminaCost: 80, damage: 32, weight: 0.8 }), // 24 + 24 + 32
+    copy("combo3_seq2", { ...PAID, id: "d_return", nextMoves: ["d_leap", "d_far"], damage: 34, comboWindowStart: 1.1, severity: 0.4 }),
+    copy("combo1_seq3", { ...PAID, id: "d_leap", clipStart: 0.433, windupSpeed: 1.0, fadeIn: 0.2, leap: { from: 0.467, peak: 0.867, fall: 1.033, land: 1.367, height: 2.2 } }),
+    copy("combo1_seq3_far", { ...FAR, id: "d_far", clipStart: 0.2, windupSpeed: 0.8, fadeIn: 0.2 }),
+
+    copy("combo3_seq1", { id: "e_sweep", nextMoves: ["e_return"], comboChance: 1, staminaCost: 76, damage: 32, weight: 0.8 }), // 24 + 24 + 28
+    copy("combo3_seq2", { ...PAID, id: "e_return", nextMoves: ["e_chop"], damage: 34, comboWindowStart: 1.1, severity: 0.4 }),
+    copy("combo4_seq1", { ...PAID, id: "e_chop", isOpener: false, hold: { at: 0.6, lengths: [0.3] }, fadeIn: 0.2 }),
+];
+
+/** AIGEN
  * prompt 1: below 30% health it changes
  * prompt 2: every move and the same dodging at any health; below 30% it only gets more stamina and shorter pauses between attacks
  * prompt 3: from 40% health, and only there the burst sends out two waves; the pauses are just a little shorter than before it
+ * prompt 4: he is the final boss but hit softer than Geron, so all his damage, waves and grab included, is 25% higher
+ * prompt 5: still too soft: 50% higher, with a lower base for the grab, so it stays at about half of the player's health
  */
-const allIds = FIRST_REMNANT_ATTACKS.map((move) => move.id);
+const allIds = FIGHT_ATTACKS.map((move) => move.id); // AIMOD: his own list, not the one shared with the King
 export const FIRST_REMNANT_PHASES = [
-    { at: 1, moves: allIds.filter((id) => id !== "burst_double") },
+    { at: 1, damage: 1.5, moves: allIds.filter((id) => id !== "burst_double") }, // AIGEN: damage, see prompt 4
     {
         at: 0.4,
+        damage: 1.5, // AIGEN
         moves: allIds.filter((id) => id !== "burst"),
         stamina: 1.5,
         ai: { attackCooldown: 0.75, staminaRegen: 62, pressChance: 1.0 }, // pressChance cancels out the AI's own caution at low health
@@ -601,7 +659,7 @@ export const FIRST_REMNANT_MOVESET = {
         criticalVictim: "CriticalVictim",
     },
     weapon: { ...REMNANT_GREATSWORD },
-    attacks: FIRST_REMNANT_ATTACKS,
+    attacks: FIGHT_ATTACKS, // AIMOD
 };
 
 export default FIRST_REMNANT_MOVESET;

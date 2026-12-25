@@ -863,7 +863,8 @@ export default class Enemy extends Character {
         });
         scene.lockableTargets.push(model);
         ensureCombatMaterial(enemy); // AIGEN: compile the dissolve shader while loading, not on the first death
-        if (enemy.config.attacks?.some((move) => move.shockwave)) Shockwave.prewarm(scene); // AIGEN: the same for the wave's cloud
+        const looks = (enemy.config.attacks ?? []).filter((move) => move.shockwave).map((move) => move.shockwave.look); // AIMOD
+        if (looks.length > 0) Shockwave.prewarm(scene, looks); // AIGEN: the same for the wave's cloud and stones
 
         return enemy;
     }

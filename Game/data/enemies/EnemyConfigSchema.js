@@ -253,6 +253,14 @@ export function createEnemyConfig(data = {}, moveset = null) {
         closeOnly: move.closeOnly ?? false, // AIGEN: prompt: only picked, by chance, when the player stands within maxRange
         closeChance: move.closeChance ?? null,
         freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
+        /** AIGEN
+         * prompt: the same chop can be accurate in one combo and easier to walk out of in another
+         * - trackUntil: clip time at which it stops aiming, instead of just before the active frames
+         * - predict: how much of the player's walking it leads, from 0 to 1, instead of ai.chainPredict / ai.openerPredict
+         */
+        trackUntil: move.trackUntil ?? null,
+        leadWave: move.leadWave ?? false, // AIGEN: aims where the player will be when the move's straight wave reaches them, not when the weapon lands
+        predict: move.predict ?? null,
         hitboxDelay: move.hitboxDelay ?? null, // fraction of the active window before the hitbox starts, instead of ai.hitboxDelay
         aimOffset: move.aimOffset ?? null, // metres toward its left, instead of ai.aimOffset
         /** AIGEN
@@ -271,6 +279,12 @@ export function createEnemyConfig(data = {}, moveset = null) {
             forward: move.shockwave.forward ?? 1,
             damage: move.shockwave.damage ?? 25,
             poiseDamage: move.shockwave.poiseDamage ?? 30,
+            // AIGEN: prompt: slams break up the ground, and Geron's sends its wave straight ahead
+            look: move.shockwave.look ?? "debris", // or "cloud"
+            shape: move.shockwave.shape ?? "ring", // or "line": radius metres straight ahead
+            width: move.shockwave.width ?? 2.4, // of a line
+            endWidth: move.shockwave.endWidth ?? null, // AIGEN: a line that widens to this at its end, like a cone
+            rollableTo: move.shockwave.rollableTo ?? Infinity, // AIGEN: a player farther than this from its start when it leaves can't roll through it
             // AIGEN: prompt: the First Remnant's burst sends out black rings, two of them when it is nearly beaten
             color: move.shockwave.color ?? null, // AIMOD: smoke color; null for warm dust
             glow: move.shockwave.glow ?? null, // AIGEN: color of the light and sparks in the smoke
@@ -278,6 +292,13 @@ export function createEnemyConfig(data = {}, moveset = null) {
             interval: move.shockwave.interval ?? 0.6, // seconds between two rings
         } : null,
         cooldown: move.cooldown ?? 0,
+        /** AIGEN
+         * prompt: long boss combos need more room to turn, and a signature combo must never be the first thing a boss does
+         * - turnLimit: degrees all follow-ups of the combo this move opens may turn in total, instead of ai.chainTurnLimit
+         * - startCooldown: seconds before the move can open an attack once it first becomes available (a new fight or a new health phase)
+         */
+        turnLimit: move.turnLimit ?? null,
+        startCooldown: move.startCooldown ?? 0,
         /** AIGEN
          * prompt: let an enemy roll and backstep like the player, to close in or to answer the player's attacks
          * - harmless: the move never opens its hitbox; iFrames { from, to } (clip time): nothing can hit the enemy

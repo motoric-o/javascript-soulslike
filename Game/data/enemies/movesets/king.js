@@ -10,7 +10,8 @@ import { GERON_PHASE2_ATTACKS } from "./geron.js";
 
 const WINDUP = 0.85; // of the First Remnant's speed
 const SWING = 0.7;
-const DAMAGE = 0.9;
+const DAMAGE = 1.35; // AIMOD: 0.9 to 1.1 to 1.35, because he hit too softly; his grab has its own numbers
+const GRAB_DAMAGE = [34, 61]; // AIGEN: per hit, half of a level 10 player's health
 const EXTRA_RECOVERY = 0.3; // seconds
 
 function slower(id, changes = {}) {
@@ -25,6 +26,8 @@ function slower(id, changes = {}) {
     };
 }
 
+const geronGrab = GERON_PHASE2_ATTACKS.find((m) => m.id === "grab"); // AIGEN
+
 export const KING_ATTACKS = [
     slower("combo2_seq1"),
     slower("combo2_seq2"),
@@ -33,7 +36,7 @@ export const KING_ATTACKS = [
     slower("combo4_seq1", { weight: 1.0 }),
     slower("turn_sweep", { rearChance: 0.35 }),
     // at the clip's own speed: the paired clips start from its catch pose
-    { ...GERON_PHASE2_ATTACKS.find((m) => m.id === "grab"), cooldown: 16 },
+    { ...geronGrab, cooldown: 16, grab: { ...geronGrab.grab, hits: geronGrab.grab.hits.map((hit, i) => ({ ...hit, damage: GRAB_DAMAGE[i] })) } }, // AIMOD: + its own damage
 ];
 
 export const KING_MOVESET = { ...FIRST_REMNANT_MOVESET, attacks: KING_ATTACKS };

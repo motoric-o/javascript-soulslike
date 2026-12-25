@@ -1,9 +1,11 @@
 /** AIGEN
- * prompt: wire Geron's halberd clips into the game from the timing sheet in ANIMATIONS_PLAN.md (his own clips, his halberd, phase 1 and phase 2 moves)
+ * prompt 1: wire Geron's halberd clips into the game from the timing sheet in ANIMATIONS_PLAN.md (his own clips, his halberd, phase 1 and phase 2 moves)
  * Geron moveset:
  * - Clips come from Geron.glb (Geron<Name>); times are the sheet's frames divided by 30
  * prompt 2: give phase 2 his throat grab, and let the slam send out a shockwave
  * prompt 3: raise his grip on the halberd to match the cutscene; the swings reach 0.61 m less, so their ranges and standoffs are 0.6 m shorter
+ * prompt 4: make his combos fixed, so chance only picks how one starts: a slow drill, a quick drill, and two sweeps
+ * prompt 5: bring his flurry and the old sweep endings back next to the new combos, so he has a lot more variance
  * - GERON_PHASE1_ATTACKS is the drill, GERON_PHASE2_ATTACKS adds the slam, flurry, spin and grab. data/bosses/geron.js switches between them by health
  * - The hit check sees the pose about 0.05 s after the sheet's frame (the bake starts one frame late, plus one tick), so a fast
  *   swing's activeEnd is a little later than the sheet's last hit frame
@@ -50,11 +52,11 @@ export const GERON_PHASE1_ATTACKS = [
         maxRange: 4.0,
         weight: 1.0,
         nextMoves: ["combo1_seq2"],
-        comboChance: 0.85,
+        comboChance: 1, // AIMOD: was 0.85; a combo always runs to its end
         parryable: true,
         damage: 34,
         poiseDamage: 34,
-        staminaCost: 20,
+        staminaCost: 72, // AIMOD: 20 + 24 + 28; the opener pays for the whole combo
         stateDuration: 1.8,
         lungeStart: 0.5,
         lungeDuration: 0.133,
@@ -65,7 +67,7 @@ export const GERON_PHASE1_ATTACKS = [
         recovery: 1.0,
         aimOffset: 0,
         fadeIn: 0.14,
-        severity: 0.9,
+        severity: 0.5, // AIMOD: was 0.9, which could push the player out of the combo
     },
     {
         id: "combo1_seq2", // very wide sweep, right to left
@@ -75,11 +77,11 @@ export const GERON_PHASE1_ATTACKS = [
         maxRange: 4.0,
         weight: 1.0,
         nextMoves: ["combo1_seq3"],
-        comboChance: 0.7,
+        comboChance: 1, // AIMOD: was 0.7
         parryable: true,
         damage: 40,
         poiseDamage: 42,
-        staminaCost: 24,
+        staminaCost: 0, // AIMOD: paid by the opener
         stateDuration: 1.9,
         lungeStart: 0.5,
         lungeDuration: 0.233,
@@ -89,7 +91,7 @@ export const GERON_PHASE1_ATTACKS = [
         comboWindowStart: 1.067,
         recovery: 1.0,
         fadeIn: 0.1,
-        severity: 1.1,
+        severity: 0.6, // AIMOD: was 1.1, same reason
     },
     {
         id: "combo1_seq3", // overhead chop
@@ -104,11 +106,17 @@ export const GERON_PHASE1_ATTACKS = [
         parryable: true,
         damage: 48,
         poiseDamage: 55,
-        staminaCost: 28,
+        staminaCost: 0, // AIMOD: paid by the opener
         stateDuration: 2.2, // clip is 2.667 s: cut once he has pulled the axe free
-        lungeStart: 0.7,
-        lungeDuration: 0.133,
-        lungeSpeed: 3.0,
+        lungeStart: 0,
+        lungeDuration: 0,
+        lungeSpeed: 0, // AIMOD: was a step of 3 m/s; both feet stay planted in the clip, so any movement is a slide
+        /** AIGEN
+         * prompt: he stands still for the chop, and the slow one almost always hits, because only the aim follows the player: he turns until just before the axe comes down, as far as he needs to
+         */
+        freeTurn: true,
+        trackUntil: 0.84,
+        aimSkew: { distance: 3.15, slope: 0.2 }, // the axe comes down 0.3 m to his right up close, and in front of him at 3.15 m
         activeStart: 0.833,
         activeEnd: 0.95,
         recovery: 1.3,
@@ -149,11 +157,11 @@ export const GERON_PHASE1_ATTACKS = [
         maxRange: 3.7,
         weight: 0.7,
         nextMoves: ["combo3_seq2"], // left to right, then right to left
-        comboChance: 0.7,
+        comboChance: 1, // AIMOD: was 0.7
         parryable: true,
         damage: 38,
         poiseDamage: 40,
-        staminaCost: 24,
+        staminaCost: 48, // AIMOD: 24 + 24
         stateDuration: 1.7,
         lungeStart: 0,
         lungeDuration: 0,
@@ -164,7 +172,7 @@ export const GERON_PHASE1_ATTACKS = [
         recovery: 0.9,
         aimOffset: -0.25, // it lands to his right, the opposite of the other sweep
         fadeIn: 0.14,
-        severity: 1.1,
+        severity: 0.6, // AIMOD: was 1.1
     },
     {
         id: "combo4_seq1", // lunging jab with the butt end, for a player who stays glued to him
@@ -196,19 +204,85 @@ export const GERON_PHASE1_ATTACKS = [
 ];
 
 /** AIGEN
- * prompt: chain combo 3 into combo 1's second hit, because they are a left and a right swing
- * The same sweep, started where the axe is already out to his right, which is where the low sweep ends. It goes on like combo 1.
+ * prompt 1: chain combo 3 into combo 1's second hit, because they are a left and a right swing
+ * prompt 2: end there instead of going on like combo 1, so the overhead chop only ever comes at two timings the player can learn
+ * The same sweep, started where the axe is already out to his right, which is where the low sweep ends.
  */
 const drillSweep = GERON_PHASE1_ATTACKS.find((move) => move.id === "combo1_seq2");
-GERON_PHASE1_ATTACKS.push({ ...drillSweep, id: "combo3_seq2", clipStart: 0.233, fadeIn: 0.2 });
+GERON_PHASE1_ATTACKS.push({ ...drillSweep, id: "combo3_seq2", clipStart: 0.233, fadeIn: 0.2, nextMoves: [], comboChance: 0, severity: 1.1 });
+
+/** AIGEN
+ * prompt 1: a second drill to tell apart from the first: two thrusts so close together that one well-timed roll avoids both, the sweep, then the same chop but quick, to catch a player who learned to wait for the slow one
+ * prompt 2: its sweep is the low one from his left to his right, and its chop is the less accurate of the two: a player who keeps jogging sideways gets past it
+ * prompt 3: put the two thrusts only just inside one roll, so the roll has to be timed
+ * - The thrusts are the first two of GeronFlurry. It has to end before the clip's third thrust starts at 1.1 s
+ * - The chop comes about 1 s after the sweep, and about 1.8 s after it in combo 1
+ */
+const PAIR_SPEED = 0.88; // his thrusts are 0.333 s apart in the clip, so 0.38 s in the game; the roll's i-frames last 0.433 s
+const lowSweep = GERON_PHASE1_ATTACKS.find((move) => move.id === "combo3_seq1");
+const drillChop = GERON_PHASE1_ATTACKS.find((move) => move.id === "combo1_seq3");
+GERON_PHASE1_ATTACKS.push(
+    {
+        id: "twin_thrust",
+        clip: "GeronFlurry",
+        isOpener: true,
+        minRange: 0,
+        maxRange: 4.2,
+        weight: 1.0,
+        nextMoves: ["twin_sweep"],
+        comboChance: 1,
+        parryable: true,
+        damage: 18, // per thrust
+        poiseDamage: 24,
+        staminaCost: 70, // 18 + 24 + 28
+        stateDuration: 1.03,
+        windupSpeed: 0.5, // twice as long to coil: the first thrust lands about 0.95 s in
+        swing: { at: 0.433, speed: PAIR_SPEED }, // AIMOD: was 1.25, 0.27 s apart
+        lungeStart: 0.433,
+        lungeDuration: 0.5, // one slow advance through both stamps
+        lungeSpeed: 2.2,
+        lungeHome: { standoff: 2.8, max: 4 }, // only as much as a far player needs, or his feet slide
+        hitWindows: [
+            { start: 0.467, end: 0.567 },
+            { start: 0.8, end: 0.9 },
+        ],
+        comboWindowStart: 0.967,
+        recovery: 1.1,
+        aimOffset: 0,
+        fadeIn: 0.14,
+        severity: 0.35, // the second thrust and the sweep have to reach
+    },
+    { ...lowSweep, id: "twin_sweep", isOpener: false, minRange: 0, nextMoves: ["twin_chop"], staminaCost: 0, comboWindowStart: 1.033, severity: 0.4 }, // a light push: he stands still for the chop, so it has to stay in reach
+    {
+        ...drillChop,
+        id: "twin_chop",
+        hold: null,
+        clipStart: 0.367, // the axe rises straight from his right, where the low sweep ends
+        fadeIn: 0.3,
+        windupSpeed: 0.7,
+        swing: { at: 0.75, speed: 1.0 },
+        freeTurn: false,
+        trackUntil: 0.66, // he commits about 0.25 s before it lands, and barely leads a moving player
+        predict: 0.35,
+    },
+);
+
+/** AIGEN
+ * prompt: keep the old endings next to the new combos: the two sweeps can go on into the slow chop, and below half health the drill and the two sweeps can end in the slam
+ * Every variant is its own fixed combo, paid by its opener, so its start looks the same but its order never changes
+ */
+const FOLLOWUP = { isOpener: false, staminaCost: 0 };
+const ENDS_IN_CHOP = [
+    { ...lowSweep, id: "lowchop_sweep", weight: 0.5, nextMoves: ["lowchop_return"], staminaCost: 76, severity: 0.5 }, // 24 + 24 + 28
+    { ...GERON_PHASE1_ATTACKS.find((move) => move.id === "combo3_seq2"), id: "lowchop_return", nextMoves: ["combo1_seq3"], comboChance: 1, severity: 0.4 }, // light pushes: he stands still for the chop, so it has to stay in reach
+];
+GERON_PHASE1_ATTACKS.push(...ENDS_IN_CHOP);
 
 export const GERON_PHASE2_ATTACKS = [
-    // both sweeps now end in the slam about half the time
-    ...GERON_PHASE1_ATTACKS.map((move) => (move.clip === drillSweep.clip ? { ...move, nextMoves: ["combo1_seq3", "slam"] } : move)),
+    ...GERON_PHASE1_ATTACKS, // AIMOD: the sweeps no longer end in the slam at random
     {
         id: "slam", // axe chop into the floor, can't be parried
-        clip: "GeronSlam",
-        hold: { at: 0.733, lengths: [0.7] },
+        clip: "GeronSlam", // AIMOD: no hold at the top any more: on its own it comes fast. At the end of a combo it still waits (combo_slam)
         isOpener: true,
         minRange: 2,
         maxRange: 4.2,
@@ -218,7 +292,7 @@ export const GERON_PHASE2_ATTACKS = [
         parryable: false,
         telegraph: true,
         freeTurn: true,
-        damage: 58,
+        damage: 52, // AIMOD: 58 to 52, so with his 10% more damage a combo that ends in the slam still leaves a level 7 player alive
         poiseDamage: 70,
         staminaCost: 34,
         stateDuration: 2.5, // clip is 3.333 s: cut so the opening is about 1.5 s
@@ -234,9 +308,13 @@ export const GERON_PHASE2_ATTACKS = [
         aimSkew: { distance: 3.5, slope: 0.18 }, // the chop cuts across his body, about 13 degrees off his facing
         fadeIn: 0.16,
         severity: 1.7,
-        cooldown: 6, // AIGEN: as an opener; combos can still end in it
-        shockwave: { time: 1.167, radius: 7, speed: 12, forward: 2.9, damage: 28, poiseDamage: 40 }, // AIGEN: from where the axe lands
+        cooldown: 6, // AIGEN
+        shockwave: { time: 1.167, shape: "line", radius: 16, width: 1.6, endWidth: 16, rollableTo: 5, speed: 12, forward: 2.9, damage: 28, poiseDamage: 40 }, // AIGEN: broken ground that runs straight ahead from where the axe lands and widens like a cone. A player about 8 m from him or farther when the axe lands can only block it, not roll through it
     },
+    /** AIMOD
+     * prompt: keep his three-thrust flurry; its thrusts are only just inside one roll, like the twin thrust's
+     * It starts exactly like the twin thrust. One well-timed roll avoids the first two thrusts, and a second roll the third
+     */
     {
         id: "flurry", // three hard thrusts in one clip
         clip: "GeronFlurry",
@@ -252,7 +330,7 @@ export const GERON_PHASE2_ATTACKS = [
         staminaCost: 32,
         stateDuration: 2.0,
         windupSpeed: 0.5, // twice as long to coil: the first thrust lands about 0.95 s in
-        swing: { at: 0.433, speed: 1.0 }, // the thrusts keep their own speed
+        swing: { at: 0.433, speed: PAIR_SPEED },
         lungeStart: 0.433,
         lungeDuration: 0.8, // one slow advance through all three stamps
         lungeSpeed: 2.2,
@@ -328,6 +406,41 @@ export const GERON_PHASE2_ATTACKS = [
         },
     },
 ];
+
+/** AIGEN
+ * prompt 1: the two combos that end in the slam, see ENDS_IN_CHOP
+ * prompt 2: a slam that ends a combo sends its broken ground outward in a circle; only the slam on its own is fast and sends it straight ahead
+ */
+const phase2Move = (id) => GERON_PHASE2_ATTACKS.find((move) => move.id === id);
+GERON_PHASE2_ATTACKS.push(
+    { ...phase2Move("combo1_seq1"), id: "drillslam_thrust", weight: 0.8, nextMoves: ["drillslam_sweep"], staminaCost: 78 }, // 20 + 24 + 34
+    { ...phase2Move("combo1_seq2"), id: "drillslam_sweep", nextMoves: ["combo_slam"] },
+    { ...phase2Move("combo3_seq1"), id: "lowslam_sweep", weight: 0.5, nextMoves: ["lowslam_return"], staminaCost: 82, severity: 0.5 }, // 24 + 24 + 34
+    { ...phase2Move("lowchop_return"), id: "lowslam_return", nextMoves: ["combo_slam"] },
+    {
+        ...phase2Move("slam"),
+        ...FOLLOWUP,
+        id: "combo_slam",
+        minRange: 0,
+        cooldown: 0,
+        hold: { at: 0.733, lengths: [0.7] },
+        shockwave: { ...phase2Move("slam").shockwave, shape: "ring", radius: 7 },
+    },
+    /** AIGEN
+     * prompt: he also uses the slam on its own when the player is a little further away, so that its straight wave reaches them
+     * The axe can't reach that far, so he stands still and faces the player squarely: the wave runs along his facing
+     */
+    {
+        ...phase2Move("slam"),
+        id: "slam_far",
+        minRange: 4.2,
+        maxRange: 8.5,
+        farChance: 0.3,
+        lungeHome: null,
+        aimSkew: null,
+        leadWave: true, // so the cone runs over a moving player instead of starting beside them
+    },
+);
 
 export const GERON_MOVESET = {
     animations: {

@@ -136,11 +136,24 @@ export default class EnemyAI {
         this.behavior = config.behavior ?? {};
         this.anims = config.animations ?? { idle: "Idle", walk: "Walk", jog: "Jog" };
         this.attacks = config.attacks ?? [];
+        const known = this.attackMap; // AIGEN: the last phase's moves
         this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
+        this._startOnCooldown(known); // AIGEN
         // AIGEN: winded means it cannot afford its cheapest opening attack
         this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener && !m.harmless && m.rearAngle == null ? Math.min(min, m.staminaCost ?? 20) : min), Infinity); // AIMOD: rear moves and rolls are left out
         this.damageScale = damageScale;
         this.nextOpener = null; // the planned move may not exist in the new phase
+    }
+
+    /** AIGEN
+     * prompt: a move with a startCooldown can't open an attack right away in a new fight, or in the health phase that adds it
+     * @param {Map} [known] Moves it already had; their cooldowns stay as they are
+     */
+    _startOnCooldown(known = null) {
+        if (!this._moveCooldowns) return; // still in the constructor: _resetBehaviour() calls this again
+        for (const move of this.attacks) {
+            if (move.startCooldown > 0 && !known?.has(move.id)) this._moveCooldowns.set(move.id, move.startCooldown);
+        }
     }
 
     /** AIGEN
@@ -508,6 +521,7 @@ export default class EnemyAI {
         this.chargeTimer = 0;
         this.nextOpener = null; // AIMOD: the opener this enemy is closing in to use
         this._moveCooldowns = new Map(); // AIGEN: move id -> seconds until it may open an attack again
+        this._startOnCooldown(); // AIGEN
         this.sawHeal = false;
         this.strafeDir = Math.random() < 0.5 ? 1 : -1;
         this.strafeSwitchTimer = this._nextStrafeInterval();
@@ -745,9 +759,10 @@ export default class EnemyAI {
         if (!move || (!free && this.enemy.stamina < (move.staminaCost ?? 20))) return false; // AIMOD: a guaranteed chain is not stopped by stamina
         /** AIMOD
          * prompt: aim on the fly through the whole combo, like Dark Souls 3: the turn budget is filled once when the opener starts and shared by all of its follow-ups, instead of being refilled for every sequence
+         * prompt 2: an opener can bring its own budget (turnLimit), because a signature combo has up to five follow-ups
          */
         this._isFollowup = followup;
-        if (!followup) this._chainTurnLeft = this._openerTurnLeft = THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 150);
+        if (!followup) this._chainTurnLeft = this._openerTurnLeft = THREE.MathUtils.degToRad(move.turnLimit ?? this.aiCfg.chainTurnLimit ?? 150);
 
         this.enemy.consumeStamina(move.staminaCost ?? 20, 0);
         this.aiState = AI_STATES.ATTACK;
@@ -1593,7 +1608,7 @@ export default class EnemyAI {
          */
         const isFollowup = this._isFollowup;
         // AIMOD: every sequence, opener or follow-up, keeps steering until just before its swing commits
-        const trackUntil = Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04));
+        const trackUntil = move.trackUntil ?? Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04)); // AIMOD: a move can set its own
         if (this._faceYaw !== null) {
             // AIGEN: turn into the roll, then back to the player once the step is over
             const rolling = this.attackTimer <= lungeStart + (move.lungeDuration ?? 0.28);
@@ -1610,16 +1625,17 @@ export default class EnemyAI {
             const plainYaw = Math.atan2(px, pz); // where a normal lock-on looks
             let aimYaw = plainYaw;
             if (Math.hypot(px, pz) > 0.5) {
-                const predict = isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0);
+                const predict = move.predict ?? (isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0)); // AIMOD: a move can set its own
                 const aS = move.activeStart ?? 0.34;
                 const hitStart = aS + ((move.activeEnd ?? 0.60) - aS) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
                 const speedNow = this._clipSpeed || 1;
                 // how far ahead the player is predicted: the real time until the hit lands, capped
-                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (hitStart - this.attackTimer) / speedNow)) * predict;
+                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (hitStart - this.attackTimer) / speedNow)) * predict
+                    + (move.leadWave ? Math.max(0, Math.hypot(px, pz) - move.shockwave.forward) / move.shockwave.speed : 0); // AIGEN: plus the wave's way to the player
                 let ox = this._playerVel.x * lead;
                 let oz = this._playerVel.z * lead;
                 const len = Math.hypot(ox, oz);
-                const cap = this.aiCfg.chainPredictMax ?? 2.2;
+                const cap = move.leadWave ? Infinity : this.aiCfg.chainPredictMax ?? 2.2; // AIMOD: the angle limit below is enough for a wave
                 if (len > cap) { ox *= cap / len; oz *= cap / len; }
                 let ax = px + ox;
                 let az = pz + oz;
@@ -1778,7 +1794,15 @@ export default class EnemyAI {
             speed: wave.speed,
             damage: Math.round(wave.damage * this.damageScale),
             poiseDamage: wave.poiseDamage,
-            spent: first && this._moveHurt, // AIMOD: later rings always have to be dodged
+            spent: Boolean(this.currentMove?.harmless) || (first && this._moveHurt), // AIMOD: later rings always have to be dodged; a harmless move only shows its wave
+            moveId: this.currentMove?.id, // AIGEN: for the fight report
+            // AIGEN: prompt: a slam can break up the ground and send its wave straight ahead
+            look: wave.look,
+            shape: wave.shape,
+            width: wave.width,
+            endWidth: wave.endWidth,
+            rollableTo: wave.rollableTo,
+            yaw: this.facingYaw,
             color: wave.color, // AIGEN
             glow: wave.glow, // AIGEN
         });

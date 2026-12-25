@@ -6,7 +6,8 @@
  * prompt 5: in both forms his eyes are two shining red particles, like Orin's at the end of the enduring kingdom ending
  * - The default export is the fight, for BossEncounter.spawn()
  * - No memories and no echo: this fight decides the ending instead
- * - All numbers are first guesses
+ * prompt 6: both forms died too fast and hit too softly: more health (damage is in their movesets)
+ * - Health and damage are tuned with testLoadout("final"); the other numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
 import { KING_EYES, ORIN_EYES } from "../../vfx/ShiningEyes.js";
@@ -29,7 +30,7 @@ export const KING_FORM = createBossConfig({
     colliderRadius: 0.6,
 
     stats: {
-        maxHealth: 2000, // the player takes 700 of it before he changes
+        maxHealth: 3300, // AIMOD: 2000, then 4650; the user chose the middle. The player takes about 1155 of it before he changes
         maxStamina: 340,
         maxPoise: 100,
         maxPosture: 200,
@@ -66,7 +67,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
     colliderRadius: 0.6,
 
     stats: {
-        maxHealth: 1300,
+        maxHealth: 2200, // AIMOD: 1300, then 3100; the user chose the middle
         maxStamina: 260, // about three combos
         maxPoise: 100,
         maxPosture: 200,
