@@ -11,6 +11,7 @@ import { game } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
 import { getLedgePush, limitToGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
+import { applyLocomotionRate, getCurrentRate } from "./locomotionRate.js"; // AIGEN: feet match the ground
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
@@ -70,6 +71,7 @@ export default class EnemyAI {
          */
         this.navigator = new EnemyNavigator();
         this.moveVel = { x: 0, z: 0 }; // smoothed walking velocity
+        this._tickDt = 0; // AIGEN: length of the current tick, for the leg speed
         this.edgeBlocked = false; // AIGEN: a ledge stopped last tick's movement completely
         this._closeRange = new CloseRangeHitbox(); // AIGEN
         this._windupAction = null; // AIGEN
@@ -220,9 +222,11 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const walkClip = this.anims.walk ?? "Walk";
         const jogClip = this.anims.jog ?? "Jog";
+        const previousRate = getCurrentRate(model); // AIGEN
         if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
         else if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
         else this._playIdle(fadeIn);
+        this._matchLegSpeed(previousRate); // AIGEN
     }
 
     _playJog(fadeIn = 0.15) {
@@ -235,9 +239,27 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const jogClip = this.anims.jog ?? "Jog";
         const walkClip = this.anims.walk ?? "Walk";
+        const previousRate = getCurrentRate(model); // AIGEN
         if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
         else if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
         else this._playIdle(fadeIn);
+        this._matchLegSpeed(previousRate); // AIGEN
+    }
+
+    /** AIGEN
+     * prompt: play an enemy's walk and jog at the speed it really moves, and backwards when it backs off while facing the player
+     * A pivot stands still, so it gets the lowest rate.
+     */
+    _matchLegSpeed(previousRate) {
+        const { x, z } = this.moveVel;
+        const speed = Math.hypot(x, z);
+        const forward = x * Math.sin(this.facingYaw) + z * Math.cos(this.facingYaw);
+        applyLocomotionRate(this.enemy.model, previousRate, {
+            height: this.config.height ?? 2.2,
+            speed,
+            backwards: speed > 0.1 && forward < -0.5 * speed, // more than 120 degrees away from where it looks
+            dt: this._tickDt,
+        });
     }
 
     isCurrentMoveParryable() {
@@ -1168,6 +1190,7 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const cc = this.enemy.cc;
         if (!model || !cc?.controller || !model.collider) return;
+        this._tickDt = dt; // AIGEN
 
         if (this.enemy.state === STATES.DEAD) {
             this.aiState = AI_STATES.DEAD;

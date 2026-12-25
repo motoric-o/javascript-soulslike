@@ -10,11 +10,15 @@
  * - playCutscene("king_intro"), skipCutscene(), finalArena()
  * prompt 4: forgetCutscenes() lets the boss cutscenes play again in the next fight
  * prompt 5: geronCourt() is finalArena() for Geron, whose intro needs him in the scene
+ * prompt 6: clipSpeeds() measures how fast the feet of each movement clip push back, for the table in locomotionRate.js
+ * - It measures the locked-on enemy, or Orin without a target
  */
+import * as THREE from "three";
 import { game } from "../Game.js";
 import { playCutscene } from "../../cutscenes/playCutscene.js";
 import { CUTSCENES } from "../../data/cutscenes/index.js";
 import { setSeenCutscenes } from "./SeenCutscenes.js";
+import { CLIP_GROUND_SPEEDS } from "../../entities/locomotionRate.js";
 
 export function installDebugCommands(getPlayer, travel) {
     // AIGEN
@@ -75,6 +79,67 @@ export function installDebugCommands(getPlayer, travel) {
             : { get: () => player.stats.maxHealth, set: () => {}, configurable: true, enumerable: true });
         return isOn ? "god: off" : "god: on (fast travel turns it off)";
     };
+
+    window.clipSpeeds = async () => {
+        const player = getPlayer();
+        if (!player?.model) return "clipSpeeds: the game hasn't loaded yet";
+        const enemy = player.controls?.cameraController?.lockTarget?.ownerEnemy;
+        const url = enemy ? enemy.config.modelUrl : player.controls.config.model.url;
+        const height = enemy ? enemy.config.height : (player.controls.config.model.height ?? 1.8);
+        const scale = (enemy ?? player).model.root.scale;
+        const rows = await measureClipSpeeds(url, scale, height);
+        console.table(rows);
+        return `clipSpeeds: ${enemy?.config.name ?? "Orin"}, in m/s per metre of height (${height} m)`;
+    };
+}
+
+/** AIGEN
+ * prompt: measure each movement clip's ground speed from its foot bones, on a separate copy of the model so the live character's pose isn't touched
+ * A foot counts as planted within 2% of the character's height above its lowest point. The clip's speed is the median backwards speed of the planted feet.
+ */
+async function measureClipSpeeds(url, scale, height) {
+    const SAMPLES = 60;
+    const root = await game.Assets.instantiate(url);
+    const clips = await game.Assets.getAnimations(url);
+    root.scale.copy(scale);
+    const feet = ["LeftFoot", "RightFoot"].map((name) => root.getObjectByName(name)).filter(Boolean);
+    const mixer = new THREE.AnimationMixer(root);
+    const position = new THREE.Vector3();
+    const rows = {};
+
+    for (const [name, tableValue] of Object.entries(CLIP_GROUND_SPEEDS)) {
+        const clip = clips.find((c) => c.name === name);
+        if (!clip) continue;
+        const action = mixer.clipAction(clip).play();
+        const step = clip.duration / SAMPLES;
+        const tracks = feet.map(() => []);
+        for (let i = 0; i < SAMPLES; i++) {
+            mixer.setTime(i * step);
+            root.updateMatrixWorld(true);
+            feet.forEach((foot, f) => {
+                position.setFromMatrixPosition(foot.matrixWorld);
+                tracks[f].push({ y: position.y, z: position.z });
+            });
+        }
+        action.stop();
+
+        const speeds = [];
+        for (const track of tracks) {
+            const lowest = Math.min(...track.map((p) => p.y));
+            track.forEach((p, i) => {
+                if (p.y > lowest + height * 0.02) return;
+                // the model faces +z, and the loop's last sample is followed by its first
+                const before = track[(i + SAMPLES - 1) % SAMPLES];
+                const after = track[(i + 1) % SAMPLES];
+                speeds.push((before.z - after.z) / (2 * step));
+            });
+        }
+        speeds.sort((a, b) => a - b);
+        const median = speeds[Math.floor(speeds.length / 2)] ?? 0;
+        rows[name] = { measured: Number((median / height).toFixed(2)), table: tableValue, "m/s": Number(median.toFixed(2)) };
+    }
+    mixer.uncacheRoot(root);
+    return rows;
 }
 
 function findTarget(player, scene) {

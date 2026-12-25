@@ -6,6 +6,7 @@ import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
 import { getLedgePush } from "../groundChecks.js"; // AIGEN: slide off ledge corners
+import { applyLocomotionRate, getCurrentRate } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
 /** AIMOD
@@ -61,6 +62,8 @@ export default class PlayerControls {
         this._hasLowerArmQuatHistory = false;
         this.sprintPivotTimer = 0;
         this._sprintPivotPlaying = false;
+        this._moveSpeed = 0; // AIGEN: the speed move() chose this tick, for the leg speed
+        this._walkingBackwards = false; // AIGEN: locked on and walking away from the target
         this.staggerTimer = 0;
         this.blockStunTimer = 0;
         this.pickUp = null; // AIGEN: { time, duration, onGrab } while an item is being picked up
@@ -450,7 +453,7 @@ export default class PlayerControls {
         this.player.updateStamina(dt, this.config.stamina.regenRate);
         this.player.updatePostureAndPoise(dt);
         this.player.syncHandProps(); // AIGEN
-        this.syncAnimation();
+        this.syncAnimation(dt); // AIMOD: + dt, to ease the leg speed
     }
 
     /** AIMOD
@@ -947,6 +950,8 @@ export default class PlayerControls {
      */
     move(dt, moveDir) {
         const velocity = Vector3(0, 0, 0);
+        this._moveSpeed = 0; // AIGEN
+        this._walkingBackwards = false; // AIGEN: updateFacing() sets it again while it is true
         if (this.sprintPivotTimer > 0) {
             if (!this.player.canMove()) {
                 this.sprintPivotTimer = 0;
@@ -1047,20 +1052,7 @@ export default class PlayerControls {
         }
 
         if (this.player.canMove() && this.blockStunTimer <= 0 && moveDir.lengthSq() > 0) {
-            let speed = 0;
-            if (this.player.state === STATES.SPRINT) {
-                speed = this.config.movement.sprintSpeed;
-            } else if (this.player.state === STATES.JOG) {
-                speed = this.config.movement.jogSpeed;
-            } else if (this.player.state === STATES.WALK) {
-                speed = this.config.movement.walkSpeed;
-            }
-
-            if (this.player.actState === ACT_STATES.BLOCK) {
-                speed *= this.config.movement.blockSpeedMultiplier;
-            } else if (this.player.actState === ACT_STATES.HEALING) {
-                speed *= this.config.movement.healSpeedMultiplier ?? 0.45;
-            }
+            let speed = this._getMoveSpeed(); // AIMOD: moved into its own method
 
             const dir = moveDir.clone().normalize();
             const dot = Math.sin(this.facingYaw) * dir.x + Math.cos(this.facingYaw) * dir.z;
@@ -1081,6 +1073,7 @@ export default class PlayerControls {
             if (this.sprintPivotTimer > 0) {
                 speed = 0;
             }
+            this._moveSpeed = speed; // AIGEN: after the block and heal multipliers
             velocity.copy(dir).multiplyScalar(speed);
             this.updateFacing(dt, dir);
         } else if (this.player.canMove()) {
@@ -1133,6 +1126,7 @@ export default class PlayerControls {
 
             if (Math.abs(relAngle) >= backThreshold) {
                 // Walking backwards: always angle & lean to the character's right
+                this._walkingBackwards = true; // AIGEN: the legs step backwards too
                 targetYaw = lockYaw - Math.PI * 0.38 * 0.5;
                 targetRoll = 0.14;
                 targetPitch = Math.cos(relAngle) * 0.10;
@@ -1227,7 +1221,7 @@ export default class PlayerControls {
      * prompt 2: block with the whole body while standing still, and only overlay the guard while moving
      * prompt 3: pick up items with the whole body while standing still, and only the upper body while walking
      */
-    syncAnimation() {
+    syncAnimation(dt) {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
@@ -1246,6 +1240,7 @@ export default class PlayerControls {
             this._sprintPivotPlaying = false;
         }
 
+        const previousRate = getCurrentRate(m); // AIGEN: before a new clip starts
         const pickingUp = this.player.actState === ACT_STATES.PICKING_UP;
         if (pickingUp && this.player.state === STATES.IDLE && m.currentAnimation === "PickUp") return;
 
@@ -1347,6 +1342,16 @@ export default class PlayerControls {
         } else if (m.hasOverlay("rightArm")) {
             m.stopOverlay("rightArm", fade);
         }
+
+        /** AIGEN
+         * prompt: play Orin's walk, jog and sprint at the speed he really moves, and backwards when he backs away from a locked-on enemy
+         */
+        applyLocomotionRate(m, previousRate, {
+            height: this.config.model?.height ?? 1.8,
+            speed: this._moveSpeed,
+            backwards: this._walkingBackwards,
+            dt,
+        });
     }
 
     /** AIGEN: smoothly turn Orin's Head bone toward the locked-on enemy (called post-mixer in renderCallbacks) */
@@ -1464,6 +1469,27 @@ export default class PlayerControls {
         this._hasLowerArmQuatHistory = true;
     }
 
+    /** AIMOD
+     * prompt: the speed of the current walk, jog or sprint, shared by move() and the tick a roll ends, so the legs start at the right speed
+     */
+    _getMoveSpeed() {
+        let speed = 0;
+        if (this.player.state === STATES.SPRINT) {
+            speed = this.config.movement.sprintSpeed;
+        } else if (this.player.state === STATES.JOG) {
+            speed = this.config.movement.jogSpeed;
+        } else if (this.player.state === STATES.WALK) {
+            speed = this.config.movement.walkSpeed;
+        }
+
+        if (this.player.actState === ACT_STATES.BLOCK) {
+            speed *= this.config.movement.blockSpeedMultiplier;
+        } else if (this.player.actState === ACT_STATES.HEALING) {
+            speed *= this.config.movement.healSpeedMultiplier ?? 0.45;
+        }
+        return speed;
+    }
+
     /** AIGEN: exit ROLL/BACKSTEP straight into the active locomotion state so Roll -> Jog crossfades directly without a 1-frame Idle snap */
     _finishDodgeToLocomotion(moveDir) {
         const mag = moveDir.length();
@@ -1476,6 +1502,7 @@ export default class PlayerControls {
             ? input.isActionDown("walk", "any")
             : mag < (this.config.movement.walkStickThreshold ?? 0.5);
         this.player.setState(wantsWalk ? STATES.WALK : STATES.JOG);
+        this._moveSpeed = this._getMoveSpeed(); // AIGEN
     }
 
     /** AIMOD
