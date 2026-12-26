@@ -9,6 +9,7 @@
  * prompt 8: two waves only below 40% health, longer pauses, a grab that aims down at the player and throws them, and a far slam that can open an attack
  * prompt 9: his effects are red instead of purple, like his sword
  * prompt 10: fixed combos of his own, one with two hits so close that one roll avoids both; the King keeps the old moves
+ * prompt 11: match the grab's timings, leap and hold to its reworked clips: a 1.5 s stance in the air, then the lean and the thrust; a slower lift and dark blast before he throws the player
  * - Clips come from Orin.glb (FirstRemnant<Name>); times are the sheet's frames divided by 30
  * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
  * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
@@ -374,15 +375,16 @@ export const FIRST_REMNANT_ATTACKS = [
         cooldown: 14,
         telegraph: true,
         staminaCost: 30,
-        stateDuration: 2.2,
-        hold: { at: 0.78, lengths: [0.4] }, // hangs at the top, always for the same time
-        leap: { from: 0.3, peak: 0.72, fall: 0.8, land: 1.0, height: 3.4, aim: true }, // tilts down at the player; on top of the clip's own jump; back down when the blade can catch
+        stateDuration: 4.133, // the end of his last recovery step
+        // no hold: the 1.5 s stance in the air is part of the clip (0.7 to 2.2)
+        leap: { from: 0.35, peak: 0.77, fall: 2.5, land: 2.7, height: 3.4, aim: true, aimFrom: 2.2 }, // on top of the clip's own jump; upright in the stance, tilts down at the player as he leans; back down when the blade can catch
+        turnLimit: 290, // he turns with the player for the whole hang, about twice as long as before
         lungeStart: 0.333,
-        lungeDuration: 0.633,
+        lungeDuration: 2.333, // glides in over the whole hang
         lungeSpeed: 0,
         lungeHome: { standoff: 2.5, max: 9 },
-        activeStart: 1.033,
-        activeEnd: 1.2,
+        activeStart: 2.733,
+        activeEnd: 2.867,
         hitboxDelay: 0,
         recovery: 1.5,
         aimOffset: 0,
@@ -391,8 +393,9 @@ export const FIRST_REMNANT_ATTACKS = [
         grab: {
             hitClip: "FirstRemnantGrabHit",
             victimClip: "FirstRemnantGrabVictim",
+            keepShield: true, // AIGEN: only Geron's grab needs both of the player's hands
             distance: 2.5, // the distance the two clips were animated at
-            hits: [{ time: 0, damage: 17 }, { time: 1.433, damage: 17, fx: "darkBlast" }, { time: 1.87, damage: 31, throw: { distance: 7, time: 0.7, lift: 7 } }], // thrust, dark blast, and thrown off the blade as it swings down
+            hits: [{ time: 0, damage: 17 }, { time: 2.2, damage: 17, fx: "darkBlast" }, { time: 3.533, damage: 31, throw: { distance: 7, time: 0.7, lift: 7 } }], // thrust, dark blast, and thrown off the blade as it swings down
         },
     },
     {

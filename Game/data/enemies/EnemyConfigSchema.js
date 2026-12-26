@@ -247,6 +247,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         windupSpeed: move.windupSpeed ?? 1,
         /** AIGEN
          * prompt: lift the whole body off the ground during a leap, so the locked-on camera looks up: rises from `from` to `peak`, stays up until `fall`, is back down at `land` (clip time); height in metres; aim: true tilts the body down at the player while it is up there
+         * prompt 2: he holds an upright stance in the air first, so the tilt can start later (aimFrom, clip time; default: from) and is complete at `fall`
          */
         leap: move.leap ? { ...move.leap } : null,
         farChance: move.farChance ?? 0, // AIGEN: chance per second to open with this move while chasing a player who is within its range
@@ -316,10 +317,12 @@ export function createEnemyConfig(data = {}, moveset = null) {
         nextDelay: move.nextDelay ?? null,
         /** AIGEN
          * prompt: a move can grab the player: the move's own clip is the reach and its hitbox the grabbing hand; on a catch both play a paired clip and the hits land at set times (seconds into hitClip)
+         * prompt 2: the shield vanished while the player was run through: keepShield leaves it on the arm during a grab that doesn't need both of their hands
          */
         grab: move.grab ? {
             hitClip: move.grab.hitClip ?? null,
             victimClip: move.grab.victimClip ?? null,
+            keepShield: move.grab.keepShield ?? false,
             distance: move.grab.distance ?? 1.35, // metres between the two while they play
             hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s
         } : null,

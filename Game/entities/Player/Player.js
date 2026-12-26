@@ -241,7 +241,7 @@ export default class Player extends Character {
         const shield = shieldItem?._attachedObject;
         if (shield) {
             // on the back it stays visible; in the hand it hides while the hand holds the flask or an item
-            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL && this.state !== PLAYER_STATES.GRABBED); // AIMOD: + GRABBED, both hands are on the enemy's wrist
+            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL && (this.state !== PLAYER_STATES.GRABBED || this.grab?.keepShield)); // AIMOD: + GRABBED, both hands are on the enemy's wrist, unless the grab keeps the shield
         }
         const weaponItem = this.inventory?.getEquipped?.("rightHand");
         weaponItem?.setStowed?.(this, handsFree);
@@ -972,7 +972,7 @@ export default class Player extends Character {
         return !this.invulnerable && ![STATES.DEAD, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.state);
     }
 
-    beginGrabbed({ clip = null, duration = null, yaw = null, attacker = null } = {}) {
+    beginGrabbed({ clip = null, duration = null, yaw = null, attacker = null, keepShield = false } = {}) { // AIMOD: + keepShield, a grab can leave the shield on the arm
         if (!this.canBeGrabbed() || !this.model) return false;
         const m = this.model;
         this.controls?.beginGrabbed(yaw);
@@ -988,7 +988,7 @@ export default class Player extends Character {
             m.currentAction.timeScale = 1; // playOnce() keeps the last timeScale
         }
         const length = hasClip ? m.actions.get(name)?.getClip?.()?.duration : null;
-        this.grab = { time: 0, duration: duration ?? length ?? 2, attacker };
+        this.grab = { time: 0, duration: duration ?? length ?? 2, attacker, keepShield }; // AIMOD
         this.syncHandProps();
         return true;
     }

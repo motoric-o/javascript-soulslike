@@ -1941,7 +1941,7 @@ export default class EnemyAI {
         if (!target.canBeGrabbed?.()) return false;
         const enemy = this.enemy;
         const model = enemy.model;
-        const { hitClip, victimClip, distance, hits } = move.grab;
+        const { hitClip, victimClip, keepShield, distance, hits } = move.grab; // AIMOD: + keepShield
 
         // Face each other on the line between them. The player is moved to the distance; what a wall or an edge
         // behind them doesn't allow, the enemy steps back instead.
@@ -1966,7 +1966,7 @@ export default class EnemyAI {
         this.leanPitch = 0;
         this.leanRoll = 0;
         model.setRotation(0, yaw, 0);
-        target.beginGrabbed({ clip: victimClip, yaw: yaw + Math.PI, attacker: enemy });
+        target.beginGrabbed({ clip: victimClip, yaw: yaw + Math.PI, attacker: enemy, keepShield }); // AIMOD: + keepShield
 
         this.aiState = AI_STATES.GRABBING;
         playEnemyGrab(enemy); 
@@ -2155,12 +2155,15 @@ export default class EnemyAI {
     }
 
     /** AIGEN
-     * prompt: during the grab's leap he looks straight down at the player, up and down as well as left and right, so it's clear he is about to thrust at them
+     * prompt 1: during the grab's leap he looks straight down at the player, up and down as well as left and right, so it's clear he is about to thrust at them
+     * prompt 2: he holds his stance upright in the air first and only leans down at the player just before the thrust (leap.aimFrom)
      * The angle follows his height, so he is upright again when he lands.
      */
     _aimLeap(leap, distToPlayer) {
-        const rise = Math.max(0, Math.min(1, (this.attackTimer - leap.from) / (leap.peak - leap.from)));
-        this.leanPitch = Math.atan2(this._leapHeight(), Math.max(1, distToPlayer)) * rise;
+        const from = leap.aimFrom ?? leap.from;
+        const u = Math.max(0, Math.min(1, (this.attackTimer - from) / (leap.fall - from)));
+        const lean = u * u * (3 - 2 * u); // starts and ends softly
+        this.leanPitch = Math.atan2(this._leapHeight(), Math.max(2.5, distToPlayer)) * lean; // no steeper for a player right under him, or the long blade goes through the floor
         this.enemy.model.setRotation(this.leanPitch, this.facingYaw, this.leanRoll);
     }
 
