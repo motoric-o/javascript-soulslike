@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { STATES } from "../entities/Character.js";
 import { game } from "../scripts/Game.js";
+import { playSfx } from "../audio/SoundFX.js"; // AIGEN: shockwave sound
 import WaveCloud, { CLOUD_LINGER } from "../vfx/WaveCloud.js";
 
 const SPHERE_RADIUS = 0.75; // metres; about as high as the player's head when the sphere rests on the floor
@@ -28,6 +29,7 @@ export default class Shockwave {
     constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, color = null, glow = null } = {}) {
         this.scene = scene;
         this.center = center.clone();
+        playSfx("bossShockwave", { at: this.center }); // AIGEN: every ring, also one that only shows
         this.maxRadius = radius;
         this.speed = speed;
         this.damage = damage;
