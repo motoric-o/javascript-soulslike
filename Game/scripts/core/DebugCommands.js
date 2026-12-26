@@ -38,6 +38,10 @@ export function installDebugCommands(getPlayer, travel) {
         travel("world", { bossArena: "geron" });
         return 'geronCourt: loading. Walk forward to start the fight, or playCutscene("geron_intro")';
     };
+    window.epilogue = () => {
+        travel("epilogue");
+        return "epilogue: loading E01 Verdant epilogue diorama";
+    };
 
     const hit = (command, getAmount) => {
         const player = getPlayer();
