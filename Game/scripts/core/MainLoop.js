@@ -43,6 +43,7 @@ import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AI
 import { setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
+import { installBossMusic, stopBossMusic } from "../../audio/BossMusic.js"; // AIGEN: boss fight music
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
 import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories floating around the final arena
 import ArenaPool from "../../vfx/ArenaPool.js"; // AIGEN: the water in the final arena
@@ -154,6 +155,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     showLoadingScreen("Loading...");
     preloadSounds(); // AIGEN
     stopAllSfx(); // AIGEN: no sounds carried over from the last scene
+    stopBossMusic(); // AIGEN
+    installBossMusic(); // AIGEN: once; listens to the boss events from here on
     resetFootsteps(); // AIGEN
     const preloadUrls = [playerConfig.model.url];
     if (sceneName === "world") {
