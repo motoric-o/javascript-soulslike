@@ -28,6 +28,7 @@ import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
+import { createEpilogueScene, EPILOGUE_ASSETS } from "../../scenes/EpilogueScene.js"; // #AI GEN - Prompt: Verdant ending E01 epilogue diorama scene
 import { spawnWorldItems } from "../../scenes/WorldItems.js";
 import { spawnWorldEnemies, WORLD_ENEMY_MODELS } from "../../scenes/WorldEnemies.js"; // AIGEN
 import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
@@ -155,6 +156,28 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     preloadSounds(); // AIGEN
     stopAllSfx(); // AIGEN: no sounds carried over from the last scene
     resetFootsteps(); // AIGEN
+    if (sceneName === "epilogue") {
+        await loadAssets([
+            EPILOGUE_ASSETS.visualUrl,
+            EPILOGUE_ASSETS.treesUrl,
+            EPILOGUE_ASSETS.orinUrl,
+            EPILOGUE_ASSETS.orinPoseUrl,
+            EPILOGUE_ASSETS.swordUrl,
+            EPILOGUE_ASSETS.shieldUrl,
+        ]);
+        const scene = await createEpilogueScene();
+        const previousScene = activeScene;
+        activeScene = scene;
+        game.Scene.addScene(scene);
+        setInputContext(INPUT_CONTEXTS.CUTSCENE);
+        game.Input.setCursorLocked(false);
+        game.UIManager.setCursorVisible(true);
+        game.Scene.enterScene(scene.name, game);
+        disposeExitedScene(previousScene).catch((err) => console.warn("[SceneCleanup] failed:", err));
+        hideLoadingScreen();
+        return scene;
+    }
+
     const preloadUrls = [playerConfig.model.url];
     if (sceneName === "world") {
         preloadUrls.push(
