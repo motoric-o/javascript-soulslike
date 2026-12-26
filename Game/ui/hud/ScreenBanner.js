@@ -99,6 +99,12 @@ export default class ScreenBanner {
         this.refs.prompt.classList.add("ds-visible");
     }
 
+    // AIGEN: what the prompt line shows now, or an empty string; lets a notice give way to a real prompt
+    get promptText() {
+        return this._promptText ?? "";
+    }
+
+    // USER
     hideInteractionPrompt() {
         if (!this._promptText) return;
         this._promptText = "";

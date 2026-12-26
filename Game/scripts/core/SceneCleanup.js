@@ -31,6 +31,8 @@ export async function disposeExitedScene(scene) {
     scene.areaBanner = null;
     scene.tutorialMessages?.destroy(); // AIGEN: remove the tutorial messages
     scene.tutorialMessages = null;
+    scene.mechanisms?.destroy(); // AIGEN: remove the levers and shortcut gates
+    scene.mechanisms = null;
     if (scene.fogGates) {
         for (const gate of Object.values(scene.fogGates)) gate?.destroy?.();
         scene.fogGates = {};

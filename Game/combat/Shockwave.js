@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { STATES } from "../entities/Character.js";
 import { game } from "../scripts/Game.js";
+import { playSfx } from "../audio/SoundFX.js"; // AIGEN: shockwave sound
 import WaveCloud, { CLOUD_LINGER } from "../vfx/WaveCloud.js";
 import GroundDebris, { DEBRIS_LINGER } from "../vfx/GroundDebris.js"; // AIGEN
 
@@ -35,6 +36,7 @@ export default class Shockwave {
     constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, rollableTo = Infinity, color = null, glow = null } = {}) {
         this.scene = scene;
         this.center = center.clone();
+        playSfx("bossShockwave", { at: this.center }); // AIGEN: every ring, also one that only shows
         this.maxRadius = radius;
         this.speed = speed;
         this.damage = damage;

@@ -30,6 +30,7 @@ import { fountainSprings, torchFlame } from "../vfx/ParticlePresets.js"; // #AI 
 import { fountainWater } from "../vfx/ShaderPresets.js"; // #AI GEN - Prompt: animated octagonal C05 fountain water surface
 import WorldMemories from "../vfx/WorldMemories.js"; // #AI GEN - Prompt: discoverable world Memory VFX
 import { createWorldAmbientAudio } from "./WorldAmbientAudio.js"; // #AI GEN - Prompt: positional torch and fountain ambient audio
+import { createWorldMechanisms } from "./WorldMechanisms.js"; // AIGEN: levers and shortcut gates
 import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
 import { createAreaAmbience } from "../audio/AreaAmbience.js"; // AIGEN: looping ambience per area
 import AreaBanner from "../ui/hud/AreaBanner.js"; // AIGEN: souls-like area name banner
@@ -950,6 +951,8 @@ export async function createWorldScene() {
         },
         templatesOut: propTemplates,
     });
+
+    scene.mechanisms = await createWorldMechanisms(scene); // AIGEN: levers and shortcut gates
 
     const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates);
 

@@ -206,6 +206,15 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
 - **FerdinandBrian and GavMS, sounds already done (2026-12-25):** rolling, backstep, healing, player hurt, posture break, attack warnings of normal enemies, lighting a Memory Echo and fast travel. Fog gate, dying, resting, Reminiscence Echo and boss sounds are still open.
 - **FerdinandBrian, enemy volumes:** until 2026-12-25 every enemy sound played from the middle of the map and was almost silent. They are placed correctly now and much louder, so check any enemy volume you set by ear before that.
 - **FerdinandBrian, heavy swings:** `swingHeavy` has a new file, which bosses with heavy weapons use too.
-- **GavMS, doors, gates, levers and the lift:** their sounds are ready in `SOUND_BANK` (`doorOpen`, `gateSlam`, `leverPull`, `liftLoop` and so on). Only call `playSfx(name, { at: object })`.
 - **Hans-Maulana, footsteps:** `WorldScene.js` has a small ground check for them, `createSoilCheck()`. Keep the collider name `COL_TERRAIN_F05`.
 - **Merging:** the final arena's fog gate opens only from the inside until Hans-Maulana's `feat/sprint4-fountain-and-guards` is merged. `feat/sprint4-menu-sounds` has one small conflict with this work, in the imports of `MainLoop.js`: keep both lines.
+
+---
+
+## 13. Levers, Gates & the Lift
+- **Where things are:** `scenes/WorldMechanisms.js` holds the tables that place every lever and gate. The pieces are `entities/Lever.js`, `ShortcutGate.js`, `OneWayDoor.js` and `Lift.js`. Models are in `public/models/props/`, with their source in `mechanisms.blend`.
+- **What stays open** is in `scripts/core/Mechanisms.js`. `getOpened()` and `setOpened()` are ready for saving.
+- **Lift order in `MainLoop`:** `updateLift()` runs right after the player's controls, and `carryEnemies()` right after the enemies' update. Both characters are placed on the platform's surface each tick, because the character controller doesn't follow moving ground.
+- **Characters stick to flat box colliders:** Rapier can't move a capsule that rests a hair closer to the floor than the controller's 0.02 offset. `Lift._keepFootGap()` keeps 0.0205. Expect the same on any new moving platform.
+- **A collider exists only after its scene is entered.** Keep the wanted state and apply it in `update()`, as the lift's railings do.
+- **Open door panels aren't solid:** Orin walks through the opened wings of S2 and the L08 door.

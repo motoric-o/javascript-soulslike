@@ -65,20 +65,16 @@ export const SOUND_BANK = {
     },
     // AIGEN: the two beats of a riposte or backstab: the stab, then pulling the blade out
     criticalImpale: {
-        files: ["Combat/Critical Hit/Impale/ripout_bone_crunch_01.ogg"],
-        volume: 0.7,
-        pitch: [0.95, 1.05],
-        offset: 0.3, // its loudest point is 0.36 s into the file
-        layer: "hitThud",
-    },
-    criticalRipOut: {
-        files: [
-            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_crunch_1.ogg",
-            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_slam_1.ogg",
-        ],
+        files: ["Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg"], // AIMOD: the slam replaces the bone crunch; it hits right at the start, so no offset
         volume: 0.8,
         pitch: [0.95, 1.05],
-        layer: "hitThud",
+        layer: "hit", // AIMOD: a normal flesh hit under it, which brings its own hitThud
+    },
+    criticalRipOut: {
+        files: ["Combat/Critical Hit/Rip Out/eminyildirim_ripout_crunch_1.ogg"], // AIMOD: the slam moved to the impale
+        volume: 0.8,
+        pitch: [0.95, 1.05],
+        layer: "hit", // AIMOD: a normal flesh hit under it, which brings its own hitThud
     },
     hitThud: {
         files: [
@@ -148,14 +144,14 @@ export const SOUND_BANK = {
         volume: 0.45, // AIMOD: half, the steps were too loud
         pitch: [0.88, 1.12],
     },
-    uiTick: { files: ["UI/Tick/ui_tick_ceramic_01.ogg"], volume: 0.35, pitch: [0.97, 1.03] },
+    uiTick: { files: ["UI/Tick/ui_tick_ceramic_01.ogg"], volume: 0.25, pitch: [0.97, 1.03] },
     uiConfirm: { files: ["UI/Confirm/ui_equip_click_01.ogg"], volume: 0.8, pitch: [1, 1] },
-    uiBack: { files: ["UI/Back/eminyildirim_cancel_back_01.ogg"], volume: 0.45, pitch: [1, 1] },
-    uiOpen: { files: ["UI/Open/ui_menu_open_01.ogg"], volume: 0.6, pitch: [1, 1] },
-    uiClose: { files: ["UI/Close/ui_menu_close_01.ogg"], volume: 0.6, pitch: [1, 1] },
-    uiError: { files: ["UI/Error/ui_error_01.ogg"], volume: 0.6, pitch: [1, 1] },
+    uiBack: { files: ["UI/Back/eminyildirim_cancel_back_01.ogg"], volume: 0.15, pitch: [1, 1] },
+    uiOpen: { files: ["UI/Open/ui_menu_open_01.ogg"], volume: 1.1, pitch: [1, 1] },
+    uiClose: { files: ["UI/Close/ui_menu_close_01.ogg"], volume: 1.5, pitch: [1, 1] },
+    uiError: { files: ["UI/Error/ui_error_01.ogg"], volume: 0.9, pitch: [1, 1] },
     // AIGEN: sounds for equipping gear and for upgrading a weapon (its file starts with 0.1 s of silence)
-    uiEquip: { files: ["UI/Equip/eminyildirim_confirm_steel_02.ogg"], volume: 0.4, pitch: [1, 1] },
+    uiEquip: { files: ["UI/Equip/eminyildirim_confirm_steel_02.ogg"], volume: 0.3, pitch: [1, 1] },
     weaponUpgrade: {
         files: ["World/Weapon Upgrade/eminyildirim_aggro_cue_02.ogg"],
         volume: 0.8,
@@ -273,7 +269,8 @@ export const SOUND_BANK = {
     gateOpen: { files: ["World/Gate/Open/gate_open_01.ogg"], volume: 1, pitch: [1, 1] },
     gateSlam: { files: ["World/Gate/Slam/gate_slam_01.ogg", "World/Gate/Slam/gate_slam_02.ogg"], volume: 1.1, pitch: [0.95, 1.05] },
     liftStart: { files: ["World/Lift/Start/lift_start_01.ogg"], volume: 1, pitch: [1, 1] },
-    liftLoop: { files: ["World/Lift/Loop/lift_loop_01.ogg"], volume: 0.8, pitch: [1, 1] },
+    // AIMOD: ancient gears for the ride; offset skips the quiet start, and the file is much louder than the old loop
+    liftLoop: { files: ["World/Lift/Loop/dragon-studio-ancient-mechanical-gears-487670.mp3"], volume: 0.3, pitch: [1, 1], offset: 0.5 },
     liftStop: { files: ["World/Lift/Stop/lift_stop_01.ogg"], volume: 1, pitch: [1, 1] },
     shieldBash: { files: ["Player/Shield Bash/shield_bash_01.ogg", "Player/Shield Bash/shield_bash_02.ogg", "Player/Shield Bash/shield_bash_03.ogg"], volume: 1, pitch: [0.94, 1.06] },
     enemyAttackVoice: { files: ["Enemies/Attack Voice/enemy_attack_voice_01.ogg", "Enemies/Attack Voice/enemy_attack_voice_02.ogg", "Enemies/Attack Voice/enemy_attack_voice_03.ogg", "Enemies/Attack Voice/enemy_attack_voice_04.ogg", "Enemies/Attack Voice/enemy_attack_voice_05.ogg"], volume: 0.75, pitch: [0.92, 1.08] },
@@ -314,8 +311,30 @@ export const SOUND_BANK = {
         volume: 0.85,
         pitch: [0.9, 1.05],
     },
-    bodyDrop: { files: ["Combat/Body Drop/ripout_flesh_tear_01.ogg", "Combat/Body Drop/ripout_flesh_tear_02.ogg"], volume: 0.75, pitch: [0.82, 0.95] },
+    bodyDrop: { files: ["Combat/Body Drop/ripout_flesh_tear_01.ogg", "Combat/Body Drop/ripout_flesh_tear_02.ogg"], volume: 0.45, pitch: [0.82, 0.95] },
     deathDissolve: { files: ["Combat/Death Dissolve/dissolve_air_exhale_01.ogg"], volume: 0.6, pitch: [0.95, 1.05] },
+    /** AIGEN
+     * prompt: the bosses' last sounds: the First Remnant's hurt, phase change, charge cry and defeat, the shockwave,
+     * the King falling before his transformation, and the victory sound under "RUMINATION VANQUISHED"
+     */
+    remnantHurt: {
+        files: ["Bosses/First Remnant/Hurt/eminyildirim_boss_slam_01.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_02.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_03.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_04.ogg"],
+        volume: 0.75,
+        pitch: [0.94, 1.06],
+    },
+    remnantCharge: { files: ["Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_01.ogg", "Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_02.ogg"], volume: 0.9, pitch: [0.95, 1.03] },
+    remnantPhase: {
+        files: ["Bosses/First Remnant/Phase Transition/baradari_dark_swell_01.ogg", "Bosses/First Remnant/Phase Transition/blender_phase2_eruption_01.ogg", "Bosses/First Remnant/Phase Transition/blender_void_omen_01.ogg"],
+        volume: 0.7,
+        pitch: [1, 1],
+        layer: "remnantSurge",
+    },
+    remnantSurge: { files: ["Bosses/First Remnant/Phase Transition/eminyildirim_phase2_surge_01.ogg", "Bosses/First Remnant/Phase Transition/eminyildirim_phase2_surge_02.ogg"], volume: 0.8, pitch: [1, 1] },
+    bossShockwave: { files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"], volume: 1.0, pitch: [0.95, 1.05] },
+    kingFall: { files: ["Bosses/Rumination Vanquished Text/boss_death_dramatic_02.ogg"], volume: 0.75, pitch: [1, 1] },
+    remnantDefeat: { files: ["Bosses/Rumination Vanquished Text/boss_death_implosion_01.ogg"], volume: 1.0, pitch: [1, 1], layer: "bossCollapse" },
+    bossCollapse: { files: ["Bosses/Rumination Vanquished Text/boss_death_distant_collapse_01.ogg"], volume: 0.8, pitch: [1, 1] },
+    bossVictory: { files: ["Bosses/Rumination Vanquished Text/blender_boss_deathflash_01.ogg"], volume: 0.7, pitch: [1, 1] },
 };
 
 const buffers = new Map();
@@ -350,9 +369,21 @@ function loadFile(file) {
         });
 }
 
+/** AIGEN: sounds still playing (a loop, a long one) follow the SFX volume when it changes in Settings */
+let lastSfxChannel = null;
+function followSfxVolume() {
+    const channel = game?.Audio?.getChannelVolume("sfx");
+    if (channel === undefined || channel === lastSfxChannel) return;
+    lastSfxChannel = channel;
+    for (const sound of voices) {
+        if (sound.userData.sfxLevel !== undefined) sound.setVolume(sound.userData.sfxLevel * channel);
+    }
+}
+
 export function preloadSounds() {
     if (preloadStarted) return;
     preloadStarted = true;
+    game?.bindToUpdate?.(followSfxVolume); // AIGEN
     for (const entry of Object.values(SOUND_BANK)) {
         for (const item of entry.files) loadFile(item.file ?? item); // AIMOD: an item can be a part of a file
     }
@@ -431,7 +462,9 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     sound.setBuffer(buffer);
     const [lo, hi] = pitch ?? item.pitch ?? entry.pitch ?? [1, 1];
     sound.setPlaybackRate(lo + Math.random() * (hi - lo));
-    sound.setVolume(level * (item.volume ?? 1) * (sound.panner ? POSITIONAL_LEVEL : 1)); // AIGEN: level is worked out above
+    const finalLevel = level * (item.volume ?? 1) * (sound.panner ? POSITIONAL_LEVEL : 1); // AIGEN: level is worked out above
+    sound.setVolume(finalLevel);
+    sound.userData.sfxLevel = finalLevel / audio.getChannelVolume("sfx"); // AIGEN: so a long sound follows the SFX slider
     sound.offset = item.offset ?? entry.offset ?? 0;
     sound.duration = item.duration ?? entry.duration; // AIGEN: play only part of a file
     if (loop) sound.setLoop(true);
@@ -488,7 +521,7 @@ function isBladeless(enemy, move) {
 const BOSS_VOICES = {
     geron: { attack: "geronAttack", hurt: "geronHurt", grab: "geronGrab" },
     king: { attack: "kingAttack", hurt: "kingHurt", grab: "kingGrab" },
-    first_remnant: { attack: "remnantGrowl", hurt: null, grab: "firstRemnantGrab" },
+    first_remnant: { attack: "remnantGrowl", hurt: "remnantHurt", grab: "firstRemnantGrab" },
 };
 const REMNANT = /remnant/i;
 const voiceCooldown = new WeakMap();
@@ -500,10 +533,14 @@ function voiceReady(enemy, cooldown) {
     return true;
 }
 
-function playAttackVoice(enemy) {
+const CHARGE_MOVES = /^(burst|grab)/; // AIGEN: the First Remnant's big moves get its charge cry
+
+function playAttackVoice(enemy, move) {
     const id = enemy?.config?.id ?? "";
     const boss = BOSS_VOICES[id];
-    if (boss) {
+    if (id === "first_remnant" && CHARGE_MOVES.test(move?.id ?? "")) {
+        if (voiceReady(enemy, 1.2)) playSfx("remnantCharge", { at: enemy });
+    } else if (boss) {
         if (Math.random() < 0.6 && voiceReady(enemy, 1.2)) playSfx(boss.attack, { at: enemy });
     } else if (REMNANT.test(id)) {
         if (Math.random() < 0.5 && voiceReady(enemy, 1.5)) playSfx("remnantGrowl", { at: enemy });
@@ -559,7 +596,7 @@ export function stopSfx(sound) {
 export function playEnemySwing(enemy, move) {
     const weapon = enemy?.config?.weapon;
     const weaponName = `${weapon?.id ?? ""} ${weapon?.modelUrl ?? ""} ${move?.id ?? ""} ${move?.name ?? ""}`;
-    playAttackVoice(enemy);
+    playAttackVoice(enemy, move);
     if (REMNANT.test(enemy?.config?.id ?? "") && !weapon) return playSfx("remnantClaw", { at: enemy });
     if (move?.punch || isBladeless(enemy, move)) return playSfx("swingPunch", { at: enemy }); // AIGEN
     if (HEAVY_WEAPON.test(weaponName) || move?.heavy) return playSfx("swingHeavy", { at: enemy });

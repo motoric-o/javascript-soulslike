@@ -16,6 +16,9 @@
  * - fightReport() prints the last boss fights again (FightReport.js)
  * prompt 8: bossMove("combo1_seq1", 5) makes the boss open his next attacks with that move, so a combo can be reviewed without waiting for it
  * - bossMove() lists the openers of the current health phase
+ * prompt 9: jump to any lever, gate or the lift without walking there, and open or close every shortcut to test them
+ * - goTo() lists the spots, goTo("leverF") jumps there, from any scene
+ * - openAll(), closeAll() reload the world with every shortcut open or closed; mechanisms() lists the open ones
  */
 import * as THREE from "three";
 import { game } from "../Game.js";
@@ -25,6 +28,10 @@ import { setSeenCutscenes } from "./SeenCutscenes.js";
 import { printFightReports } from "./FightReport.js";
 import { getPlayerLevel } from "../../data/progression.js";
 import { CLIP_GROUND_SPEEDS } from "../../entities/locomotionRate.js";
+import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN
+import { STATES } from "../../entities/Character.js"; // AIGEN
+import { isTitleOpen } from "./MainMenu.js"; // AIGEN
+import { MECHANISM_IDS, getOpened, setOpened } from "./Mechanisms.js"; // AIGEN
 
 /** AIGEN: what a player who skips some enemies has at each boss (COMBAT_AND_ANIMATION_POLISH_PLAN.md) */
 const LOADOUTS = {
@@ -76,6 +83,45 @@ export function installDebugCommands(getPlayer, travel) {
         travel("world", { bossArena: "geron" });
         return 'geronCourt: loading. Walk forward to start the fight, or playCutscene("geron_intro")';
     };
+    window.epilogue = () => {
+        travel("epilogue");
+        return "epilogue: loading E01 Verdant epilogue diorama";
+    };
+
+    /** AIGEN
+     * prompt: jump to any lever, gate or the lift from the browser console, and open or close every shortcut
+     */
+    const notNow = (command) => {
+        const player = getPlayer();
+        if (isTitleOpen()) return `${command}: start a New Game first`;
+        if (!player?.model || !game.Scene?.currentScene) return `${command}: the game hasn't loaded yet`;
+        if (player.state === STATES.DEAD) return `${command}: not while dead`;
+        if (game.Scene.currentScene.cutscenes?.active) return `${command}: not during a cutscene`;
+        return null;
+    };
+    window.goTo = (name) => {
+        const spot = Object.hasOwn(DEBUG_SPOTS, name) ? DEBUG_SPOTS[name] : null;
+        if (!spot) return `goTo: use one of ${Object.keys(DEBUG_SPOTS).join(", ")}`;
+        const refused = notNow("goTo");
+        if (refused) return refused;
+        if (game.Scene.currentScene.name === "world") {
+            placePlayer(getPlayer(), spot);
+            return `goTo: ${name}`;
+        }
+        travel("world", { goTo: name });
+        return `goTo: loading the world at ${name}`;
+    };
+    const setAll = (command, ids) => {
+        const refused = notNow(command);
+        if (refused) return refused;
+        const goTo = nearestSpot(getPlayer(), game.Scene.currentScene);
+        setOpened(ids);
+        travel("world", { goTo });
+        return `${command}: loading the world at ${goTo}`;
+    };
+    window.openAll = () => setAll("openAll", MECHANISM_IDS);
+    window.closeAll = () => setAll("closeAll", []);
+    window.mechanisms = () => `mechanisms: open: ${getOpened().join(", ") || "none"}`;
 
     const hit = (command, getAmount) => {
         const player = getPlayer();
@@ -209,6 +255,36 @@ async function measureClipSpeeds(url, scale, height) {
     }
     mixer.uncacheRoot(root);
     return rows;
+}
+
+/** AIGEN
+ * prompt: jump to a spot at once, facing its lever, gate or lift
+ */
+function placePlayer(player, { position: [x, y, z], yaw }) {
+    const { model, controls } = player;
+    controls.endFogTraverse();
+    controls.endMechanism();
+    controls.verticalVelocity = 0;
+    controls.knockback.set(0, 0, 0);
+    controls.facingYaw = yaw;
+    model.setPosition(x, y + 0.25, z);
+    model.setRotation(0, yaw, 0);
+    // The engine puts the last tick's transform back before each tick, which would undo a move made from the console
+    for (const pos of [model._prevPos, model._currPos]) pos?.copy(model.root.position);
+    for (const quat of [model._prevQuat, model._currQuat]) quat?.copy(model.root.quaternion);
+    controls.cameraController?.setLockTarget(null);
+    controls.cameraController?.snapBehindTarget();
+}
+
+// AIGEN: the spot closest to the player, or the lift from another scene
+function nearestSpot(player, scene) {
+    if (scene.name !== "world") return "liftTop";
+    const p = player.model.getPosition();
+    const distance = (name) => {
+        const [x, y, z] = DEBUG_SPOTS[name].position;
+        return Math.hypot(p.x - x, p.y - y, p.z - z);
+    };
+    return Object.keys(DEBUG_SPOTS).reduce((best, name) => (distance(name) < distance(best) ? name : best));
 }
 
 function findTarget(player, scene) {

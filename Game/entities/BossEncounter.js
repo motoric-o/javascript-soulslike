@@ -201,6 +201,8 @@ export default class BossEncounter {
     notePhase(index) {
         this._fire("boss:phase", { phase: index + 1 });
         if (this.def.id === "geron") playSfx("geronPhase", { at: this.currentForm });
+        // AIGEN: the First Remnant's desperate phase
+        if (index > 0 && this.currentForm?.config?.id === "first_remnant") playSfx("remnantPhase", { at: this.currentForm });
     }
 
     update(dt, player) {
@@ -265,6 +267,7 @@ export default class BossEncounter {
         const form = this.currentForm;
         const next = this.forms[this.formIndex + 1];
         this.state = "intermission";
+        if (form.config?.id === "king") playSfx("kingFall", { at: form }); // AIGEN: the King falls before his transformation
         let duration = this.def.intermission?.duration ?? INTERMISSION;
         if (!form.isDead) form.ai.dropGrab(); // first, or the player would still get up from it after the cutscene
         // AIGEN: seen for the first time, the change is a cutscene, and its end brings in the next form
@@ -357,6 +360,8 @@ export default class BossEncounter {
 
         // both can fall at once: "YOU DIED" keeps the screen, but the win still counts
         if (playerAlive) this.screenBanner?.showBanner(this.def.victoryText ?? "RUMINATION VANQUISHED", "bonfire", REWARD_DELAY - 0.2);
+        if (playerAlive) playSfx("bossVictory"); // AIGEN: under "RUMINATION VANQUISHED"
+        if (form.config?.id === "first_remnant") playSfx("remnantDefeat", { at: form }); // AIGEN
         this._fogGate()?.dissolve();
         if (this.def.id === "geron") playSfx("geronDefeat", { at: form }); // AIGEN
         this._fire("boss:defeated");
