@@ -65,20 +65,16 @@ export const SOUND_BANK = {
     },
     // AIGEN: the two beats of a riposte or backstab: the stab, then pulling the blade out
     criticalImpale: {
-        files: ["Combat/Critical Hit/Impale/ripout_bone_crunch_01.ogg"],
-        volume: 0.7,
-        pitch: [0.95, 1.05],
-        offset: 0.3, // its loudest point is 0.36 s into the file
-        layer: "hitThud",
-    },
-    criticalRipOut: {
-        files: [
-            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_crunch_1.ogg",
-            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_slam_1.ogg",
-        ],
+        files: ["Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg"], // AIMOD: the slam replaces the bone crunch; it hits right at the start, so no offset
         volume: 0.8,
         pitch: [0.95, 1.05],
-        layer: "hitThud",
+        layer: "hit", // AIMOD: a normal flesh hit under it, which brings its own hitThud
+    },
+    criticalRipOut: {
+        files: ["Combat/Critical Hit/Rip Out/eminyildirim_ripout_crunch_1.ogg"], // AIMOD: the slam moved to the impale
+        volume: 0.8,
+        pitch: [0.95, 1.05],
+        layer: "hit", // AIMOD: a normal flesh hit under it, which brings its own hitThud
     },
     hitThud: {
         files: [
@@ -273,7 +269,8 @@ export const SOUND_BANK = {
     gateOpen: { files: ["World/Gate/Open/gate_open_01.ogg"], volume: 1, pitch: [1, 1] },
     gateSlam: { files: ["World/Gate/Slam/gate_slam_01.ogg", "World/Gate/Slam/gate_slam_02.ogg"], volume: 1.1, pitch: [0.95, 1.05] },
     liftStart: { files: ["World/Lift/Start/lift_start_01.ogg"], volume: 1, pitch: [1, 1] },
-    liftLoop: { files: ["World/Lift/Loop/lift_loop_01.ogg"], volume: 0.8, pitch: [1, 1] },
+    // AIMOD: ancient gears for the ride; offset skips the quiet start, and the file is much louder than the old loop
+    liftLoop: { files: ["World/Lift/Loop/dragon-studio-ancient-mechanical-gears-487670.mp3"], volume: 0.3, pitch: [1, 1], offset: 0.5 },
     liftStop: { files: ["World/Lift/Stop/lift_stop_01.ogg"], volume: 1, pitch: [1, 1] },
     shieldBash: { files: ["Player/Shield Bash/shield_bash_01.ogg", "Player/Shield Bash/shield_bash_02.ogg", "Player/Shield Bash/shield_bash_03.ogg"], volume: 1, pitch: [0.94, 1.06] },
     enemyAttackVoice: { files: ["Enemies/Attack Voice/enemy_attack_voice_01.ogg", "Enemies/Attack Voice/enemy_attack_voice_02.ogg", "Enemies/Attack Voice/enemy_attack_voice_03.ogg", "Enemies/Attack Voice/enemy_attack_voice_04.ogg", "Enemies/Attack Voice/enemy_attack_voice_05.ogg"], volume: 0.75, pitch: [0.92, 1.08] },
