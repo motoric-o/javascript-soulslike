@@ -414,6 +414,14 @@ export default class PlayerControls {
             return;
         }
 
+        // AIGEN: pulling a lever is scripted too; only gravity runs beside it
+        if (this.player.state === PLAYER_STATES.MECHANISM) {
+            this._updateMechanism(dt);
+            this.player.updateStamina(dt, this.config.stamina.regenRate);
+            this.player.syncHandProps();
+            return;
+        }
+
         // AIGEN: held by a grab or getting up from it: no input counts, only gravity and the timer run
         if (this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP) {
             this.player.updateGrab(dt);
@@ -462,6 +470,7 @@ export default class PlayerControls {
         const holdThreshold = this.config.movement.sprintHoldThreshold ?? 0.5;
         if (!skipPressTriggers) this._capturePresses(holdThreshold); // AIGEN: before any lock, so early presses queue
         if (this.player.state === PLAYER_STATES.CRITICAL || this.player.state === STATES.FALL || this.player.state === PLAYER_STATES.FOG_TRAVERSE
+            || this.player.state === PLAYER_STATES.MECHANISM // AIMOD: + MECHANISM
             || this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP) { // AIMOD: + FOG_TRAVERSE, GRABBED, GET_UP
             return;
         }
@@ -848,6 +857,76 @@ export default class PlayerControls {
         }
     }
 
+    /** AIGEN
+     * prompt: one scripted action for levers and doors: step to a spot, face it, play a clip and run events at set times, safe from hits
+     * @param {object} action
+     * @param {string} action.clip
+     * @param {{x: number, z: number}} action.stand where Orin stands for the clip
+     * @param {number} action.yaw
+     * @param {number} action.duration in seconds
+     * @param {{time: number, run: Function}[]} action.events each runs once; the ones not reached yet never run if it is cut short
+     * @returns false if he can't act right now
+     */
+    startMechanism({ clip, stand, yaw, duration, events = [] }) {
+        const model = this.player.model;
+        if (!model || !this.player.canAct() || this.blockStunTimer > 0) return false;
+        const pos = model.getPosition();
+
+        this.combat.cancelAttack();
+        this.player.setActState(ACT_STATES.IDLE);
+        this.player.setState(PLAYER_STATES.MECHANISM);
+        model.stopAllOverlays(0.1);
+        this.player.invulnerable = true; // after cancelAttack(), which clears it
+        this.inputBuffer.clear();
+        this.drink = null;
+        this.knockback.set(0, 0, 0);
+        this.leanPitch = 0;
+        this.leanRoll = 0;
+
+        const turn = Math.atan2(Math.sin(yaw - this.facingYaw), Math.cos(yaw - this.facingYaw)); // the short way round
+        this.mechanism = {
+            time: 0,
+            duration,
+            from: { x: pos.x, z: pos.z },
+            to: { x: stand.x, z: stand.z },
+            fromYaw: this.facingYaw,
+            turn,
+            events: [...events].sort((a, b) => a.time - b.time),
+        };
+        model.playOnce(clip, 0.15);
+        return true;
+    }
+
+    // AIGEN: steps to the spot in the first 0.3 s, then stays there while the clip and its events run
+    _updateMechanism(dt) {
+        const t = this.mechanism;
+        if (!t) {
+            this.player.setState(STATES.IDLE);
+            return;
+        }
+        t.time += dt;
+        this.applyPhysics(dt, Vector3(0, 0, 0)); // keeps his feet on the floor
+        const k = THREE.MathUtils.smoothstep(t.time, 0, 0.3);
+        const { model } = this.player;
+        model.setPosition(t.from.x + (t.to.x - t.from.x) * k, model.getPosition().y, t.from.z + (t.to.z - t.from.z) * k);
+        this.facingYaw = t.fromYaw + t.turn * k;
+        model.setRotation(0, this.facingYaw, 0);
+        while (t.events.length && t.time >= t.events[0].time) t.events.shift().run();
+        if (t.time >= t.duration) this.endMechanism();
+    }
+
+    // AIGEN: ends a scripted action (finished, death, respawn, cutscene); safe to call at any time
+    endMechanism() {
+        if (!this.mechanism) return;
+        this.mechanism = null;
+        this.player.invulnerable = false;
+        if (this.player.state === PLAYER_STATES.MECHANISM) {
+            this.player.setState(STATES.IDLE);
+            this._recoveryBlendTimer = 0.25;
+        }
+    }
+
+    // USER
     startDrink(item) {
         if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
         this.drink = { item, time: 0, healed: 0 };
@@ -1157,6 +1236,7 @@ export default class PlayerControls {
 
         const anchored = this.player.state === PLAYER_STATES.CRITICAL || this.player.state === PLAYER_STATES.BONFIRE_REST
             || this.player.state === PLAYER_STATES.FOG_TRAVERSE // AIMOD: no ledge push while traversing
+            || this.player.state === PLAYER_STATES.MECHANISM // AIMOD: nor while pulling a lever
             || this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP; // AIMOD: nor while grabbed or getting up
         const push = anchored ? null : getLedgePush(model, cc);
 
@@ -1231,7 +1311,7 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.player.state)) { // AIMOD: + FOG_TRAVERSE, GRABBED, GET_UP
+        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.player.state)) { // AIMOD: + FOG_TRAVERSE, MECHANISM, GRABBED, GET_UP
             if (this.player.state === STATES.FALL) {
                 m.play("Fall", 0.12);
             }

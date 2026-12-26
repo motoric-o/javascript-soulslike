@@ -44,6 +44,7 @@ export const PLAYER_STATES = Object.freeze({
     BONFIRE_REST: "bonfire_rest",
     CRITICAL: "critical",
     FOG_TRAVERSE: "fog_traverse", // AIGEN: pushing through a fog gate
+    MECHANISM: "mechanism", // AIGEN: pulling a lever or opening a door
     GRABBED: "grabbed", // AIGEN: held by an enemy's grab; GET_UP from STATES follows it
 });
 
@@ -234,7 +235,7 @@ export default class Player extends Character {
          * prompt: praying, pushing through fog and two-handing put the shield on his back; praying and pushing
          * through fog sheathe the sword (straight sword at the left hip, greatsword on the back)
          */
-        const handsFree = this.state === PLAYER_STATES.BONFIRE_REST || this.state === PLAYER_STATES.FOG_TRAVERSE;
+        const handsFree = [PLAYER_STATES.BONFIRE_REST, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM].includes(this.state); // AIMOD: + MECHANISM
         const shieldItem = this.inventory?.getEquipped?.("leftHand");
         const shieldStowed = handsFree || this.isTwoHanding;
         shieldItem?.setStowed?.(this, shieldStowed);
@@ -921,6 +922,7 @@ export default class Player extends Character {
         this.grab = null;
         if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
         this.controls?.endFogTraverse?.(); // AIGEN: and a fog traverse stops
+        this.controls?.endMechanism?.(); // AIGEN: and a lever pull
         this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
@@ -960,6 +962,7 @@ export default class Player extends Character {
     kill() {
         if (this.state === STATES.DEAD) return;
         this.controls?.endFogTraverse?.(); // AIGEN: a scripted death ends a fog traverse
+        this.controls?.endMechanism?.(); // AIGEN: and a lever pull
         this.health = 0;
         this._enterDeath();
     }
@@ -1253,6 +1256,7 @@ export default class Player extends Character {
         this.health = this.stats.maxHealth;
         if (this.controls) this.controls.drink = null; // AIGEN: no drink carries over a respawn
         this.controls?.endFogTraverse?.(); // AIGEN: nor a fog traverse
+        this.controls?.endMechanism?.(); // AIGEN: nor a lever pull
         this._deathDissolve?.destroy(); // AIGEN: whole and visible again after a dissolve death
         this._deathDissolve = null;
         DeathDissolve.reset(this);
