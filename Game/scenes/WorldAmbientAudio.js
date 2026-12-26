@@ -19,13 +19,13 @@ const TORCH_REF_DIST = 3.5;
 const TORCH_FADE_START = 12.0;
 const TORCH_MAX_DIST = 20.0;
 const TORCH_MAX_HEIGHT = 8.0;
-const TORCH_BASE_VOLUME = 1.0;
+const TORCH_BASE_VOLUME = 0.11; // AIMOD: was 1.0, which buried the combat sounds; now close to the area ambience
 
 const FOUNTAIN_REF_DIST = 4.5;
 const FOUNTAIN_FADE_START = 18.0;
 const FOUNTAIN_MAX_DIST = 28.0;
 const FOUNTAIN_MAX_HEIGHT = 12.0;
-const FOUNTAIN_BASE_VOLUME = 0.9;
+const FOUNTAIN_BASE_VOLUME = 0.03; // AIMOD: was 0.9, for the same reason; still too loud at 0.08
 
 function outerFade(dist, fadeStart, maxDist) {
     if (dist <= fadeStart) return 1;

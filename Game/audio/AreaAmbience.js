@@ -15,7 +15,7 @@ const MASTER = 0.55;
 export const AREA_AMBIENCE = {
     forest: { file: "Ambience/Forest Trail/amb_forest_trail_loop_01.ogg", volume: 0.8 },
     town: { file: "Ambience/Castle Town/amb_castle_town_loop_01.ogg", volume: 0.8 },
-    geron: { file: "Ambience/Boss Arena - Geron/amb_geron_arena_loop_01.ogg", volume: 0.9 },
+    geron: { file: "Ambience/Boss Arena - Geron/amb_geron_arena_loop_01.ogg", volume: 0.3 }, // AIMOD: was 0.9; the water in his arena was too loud, and this loop is louder than the fountain itself
     lower: { file: "Ambience/Lower Kingdom/amb_deep_crypt_drone_01.ogg", volume: 0.25 }, // AIGEN: this file is about 10 dB louder than the others
 };
 

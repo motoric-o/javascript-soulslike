@@ -330,7 +330,20 @@ export const SOUND_BANK = {
         layer: "remnantSurge",
     },
     remnantSurge: { files: ["Bosses/First Remnant/Phase Transition/eminyildirim_phase2_surge_01.ogg", "Bosses/First Remnant/Phase Transition/eminyildirim_phase2_surge_02.ogg"], volume: 0.8, pitch: [1, 1] },
-    bossShockwave: { files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"], volume: 1.0, pitch: [0.95, 1.05] },
+    bossShockwave: { files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"], volume: 2.4, pitch: [0.95, 1.05] }, // AIMOD: was 1.0, too quiet: the files are mostly deep bass and play some metres away
+    /** AIGEN
+     * prompt: Geron's shockwave needs to be a lot louder
+     * His wave is met 5 to 14 m away, where a normal sound has already faded, so it stays at full volume up to 10 m (refDistance).
+     * Breaking rock on top, because the shockwave files are mostly deep bass that small speakers barely play.
+     */
+    groundShockwave: {
+        files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"],
+        volume: 2.4,
+        pitch: [0.95, 1.05],
+        refDistance: 10,
+        layer: "groundBreak",
+    },
+    groundBreak: { files: ["World/Castle Collapse/gregorquendel_rock_break.ogg"], volume: 2.6, pitch: [0.92, 1.05], refDistance: 10 },
     kingFall: { files: ["Bosses/Rumination Vanquished Text/boss_death_dramatic_02.ogg"], volume: 0.75, pitch: [1, 1] },
     remnantDefeat: { files: ["Bosses/Rumination Vanquished Text/boss_death_implosion_01.ogg"], volume: 1.0, pitch: [1, 1], layer: "bossCollapse" },
     bossCollapse: { files: ["Bosses/Rumination Vanquished Text/boss_death_distant_collapse_01.ogg"], volume: 0.8, pitch: [1, 1] },
@@ -470,7 +483,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     if (loop) sound.setLoop(true);
 
     if (sound.panner) { // AIMOD: was isPositionalAudio, which Three.js doesn't have, so every enemy sound stayed in the middle of the map
-        sound.setRefDistance(3);
+        sound.setRefDistance(entry.refDistance ?? 3); // AIMOD: an entry can carry farther before it fades
         sound.setMaxDistance(45);
         sound.setRolloffFactor(1.2);
         sound.position.copy(position);

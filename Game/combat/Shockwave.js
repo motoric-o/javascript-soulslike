@@ -36,7 +36,7 @@ export default class Shockwave {
     constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, rollableTo = Infinity, color = null, glow = null } = {}) {
         this.scene = scene;
         this.center = center.clone();
-        playSfx("bossShockwave", { at: this.center }); // AIGEN: every ring, also one that only shows
+        playSfx(look === "debris" ? "groundShockwave" : "bossShockwave", { at: this.center }); // AIGEN: every ring, also one that only shows; broken ground (Geron) has its own, louder sound
         this.maxRadius = radius;
         this.speed = speed;
         this.damage = damage;
