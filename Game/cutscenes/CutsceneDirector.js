@@ -396,6 +396,7 @@ function settlePlayer(player) {
     const { controls } = player;
     controls.combat.cancelAttack();
     controls.endFogTraverse();
+    controls.endMechanism(); // AIGEN: a lever pull ends too
     player.setActState(ACT_STATES.IDLE);
     player.setState(STATES.IDLE);
     player.invulnerable = false; // a roll keeps it through cancelAttack()

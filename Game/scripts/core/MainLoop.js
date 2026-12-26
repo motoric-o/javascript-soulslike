@@ -43,6 +43,8 @@ import { SafeSpotTracker, clearLostMemories, loseMemories, placeLostMemories } f
 import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
 import { setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
+import { setOpened } from "./Mechanisms.js"; // AIGEN: opened shortcut gates and doors
+import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN: goTo()
 import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
 import { installBossMusic, stopBossMusic } from "../../audio/BossMusic.js"; // AIGEN: boss fight music
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
@@ -88,6 +90,7 @@ const FIRST_ECHOES = new Set(MEMORY_ECHO_DESTINATIONS.filter((e) => e.activated)
 function resetProgress() {
     setDefeatedBosses([]);
     setSeenCutscenes([]);
+    setOpened([]); // AIGEN: a new game closes every shortcut
     setCollectedPickups([]);
     clearLostMemories();
     for (const echo of MEMORY_ECHO_DESTINATIONS) echo.activated = FIRST_ECHOES.has(echo.id);
@@ -275,11 +278,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         : Vector3(0, 0.2, 2.5);
     const arena = sceneName === "world" ? BOSS_ARENAS[options.bossArena] : null; // AIGEN: finalArena() and geronCourt()
     const gate = arena ? markerPos(arena.gate, null) : null;
+    const spot = sceneName === "world" ? DEBUG_SPOTS[options.goTo] : null; // AIGEN: goTo()
     const spawnPos = gate
         ? besideGate(arena, gate)
-        : arrivalEcho
-            ? arrivalEcho.restPoint.clone().add(Vector3(0, 0.25, 0))
-            : defaultSpawn;
+        : spot // AIMOD: goTo() starts at its spot
+            ? Vector3(...spot.position).add(Vector3(0, 0.25, 0))
+            : arrivalEcho
+                ? arrivalEcho.restPoint.clone().add(Vector3(0, 0.25, 0))
+                : defaultSpawn;
 
     player = await Player.spawn(scene, spawnPos);
     scene.updateLevelCulling?.(spawnPos.y);
@@ -472,6 +478,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         player.model.setRotation(0, arena.yaw + Math.PI, 0);
         cameraController.resetBehindTarget();
     }
+    // AIGEN: goTo() faces the lever, gate or lift
+    if (spot) {
+        player.controls.facingYaw = spot.yaw;
+        player.model.setRotation(0, spot.yaw, 0);
+        cameraController.snapBehindTarget();
+    }
 
     const gen = _loopGeneration;
     let deathFlowActive = false;
@@ -534,8 +546,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         stepRuntimeEmitters(dt); // AIGEN: the engine only steps objects that existed when the scene was entered
         player.controls.update(dt);
+        scene.mechanisms?.updateLift(dt, player); // AIGEN: directly after the controls, so the lift carries him in the same tick
         updateFootsteps(player, dt); // AIGEN
-        safeSpots.update(dt, player); // AIGEN
+        safeSpots.update(dt, player, Boolean(scene.mechanisms?.lift.holds(player.model.getPosition()))); // AIMOD: the lift is no safe spot
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
@@ -558,6 +571,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 enemy.die(enemy.config.isBoss ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
             }
         }
+        scene.mechanisms?.carryEnemies(dt); // AIGEN: after the enemies moved, so those on the lift ride along
         for (const wave of [...(scene.shockwaves ?? [])]) wave.update(dt, player); // AIGEN: rings from ground slams
         // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
         for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
@@ -570,9 +584,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: fog gates join the one-target-per-tick choice at the point of the gate closest to the player
         const fogGates = Object.values(scene.fogGates ?? {});
         for (const gate of fogGates) gate.refreshNearest(playerPos);
+        // AIGEN: levers join the same choice
+        const mechanisms = scene.mechanisms;
+        for (const item of mechanisms?.interactables ?? []) item.refreshNearest(playerPos);
         const target = nearestOrb
-            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates], playerPos)); // AIMOD: no Echoes, NPCs or gates during a boss fight
+            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
         for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
+        mechanisms?.update(dt, player, screenBanner, target); // AIGEN: levers and shortcut gates
         for (const echo of scene.memoryEchoes ?? []) {
             echo.update(dt, player, echo === target);
         }

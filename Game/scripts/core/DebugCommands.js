@@ -10,11 +10,18 @@
  * - playCutscene("king_intro"), skipCutscene(), finalArena()
  * prompt 4: forgetCutscenes() lets the boss cutscenes play again in the next fight
  * prompt 5: geronCourt() is finalArena() for Geron, whose intro needs him in the scene
+ * prompt 6: jump to any lever, gate or the lift without walking there, and open or close every shortcut to test them
+ * - goTo() lists the spots, goTo("leverF") jumps there, from any scene
+ * - openAll(), closeAll() reload the world with every shortcut open or closed; mechanisms() lists the open ones
  */
 import { game } from "../Game.js";
 import { playCutscene } from "../../cutscenes/playCutscene.js";
 import { CUTSCENES } from "../../data/cutscenes/index.js";
 import { setSeenCutscenes } from "./SeenCutscenes.js";
+import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN
+import { STATES } from "../../entities/Character.js"; // AIGEN
+import { isTitleOpen } from "./MainMenu.js"; // AIGEN
+import { MECHANISM_IDS, getOpened, setOpened } from "./Mechanisms.js"; // AIGEN
 
 export function installDebugCommands(getPlayer, travel) {
     // AIGEN
@@ -42,6 +49,41 @@ export function installDebugCommands(getPlayer, travel) {
         travel("epilogue");
         return "epilogue: loading E01 Verdant epilogue diorama";
     };
+
+    /** AIGEN
+     * prompt: jump to any lever, gate or the lift from the browser console, and open or close every shortcut
+     */
+    const notNow = (command) => {
+        const player = getPlayer();
+        if (isTitleOpen()) return `${command}: start a New Game first`;
+        if (!player?.model || !game.Scene?.currentScene) return `${command}: the game hasn't loaded yet`;
+        if (player.state === STATES.DEAD) return `${command}: not while dead`;
+        if (game.Scene.currentScene.cutscenes?.active) return `${command}: not during a cutscene`;
+        return null;
+    };
+    window.goTo = (name) => {
+        const spot = Object.hasOwn(DEBUG_SPOTS, name) ? DEBUG_SPOTS[name] : null;
+        if (!spot) return `goTo: use one of ${Object.keys(DEBUG_SPOTS).join(", ")}`;
+        const refused = notNow("goTo");
+        if (refused) return refused;
+        if (game.Scene.currentScene.name === "world") {
+            placePlayer(getPlayer(), spot);
+            return `goTo: ${name}`;
+        }
+        travel("world", { goTo: name });
+        return `goTo: loading the world at ${name}`;
+    };
+    const setAll = (command, ids) => {
+        const refused = notNow(command);
+        if (refused) return refused;
+        const goTo = nearestSpot(getPlayer(), game.Scene.currentScene);
+        setOpened(ids);
+        travel("world", { goTo });
+        return `${command}: loading the world at ${goTo}`;
+    };
+    window.openAll = () => setAll("openAll", MECHANISM_IDS);
+    window.closeAll = () => setAll("closeAll", []);
+    window.mechanisms = () => `mechanisms: open: ${getOpened().join(", ") || "none"}`;
 
     const hit = (command, getAmount) => {
         const player = getPlayer();
@@ -79,6 +121,36 @@ export function installDebugCommands(getPlayer, travel) {
             : { get: () => player.stats.maxHealth, set: () => {}, configurable: true, enumerable: true });
         return isOn ? "god: off" : "god: on (fast travel turns it off)";
     };
+}
+
+/** AIGEN
+ * prompt: jump to a spot at once, facing its lever, gate or lift
+ */
+function placePlayer(player, { position: [x, y, z], yaw }) {
+    const { model, controls } = player;
+    controls.endFogTraverse();
+    controls.endMechanism();
+    controls.verticalVelocity = 0;
+    controls.knockback.set(0, 0, 0);
+    controls.facingYaw = yaw;
+    model.setPosition(x, y + 0.25, z);
+    model.setRotation(0, yaw, 0);
+    // The engine puts the last tick's transform back before each tick, which would undo a move made from the console
+    for (const pos of [model._prevPos, model._currPos]) pos?.copy(model.root.position);
+    for (const quat of [model._prevQuat, model._currQuat]) quat?.copy(model.root.quaternion);
+    controls.cameraController?.setLockTarget(null);
+    controls.cameraController?.snapBehindTarget();
+}
+
+// AIGEN: the spot closest to the player, or the lift from another scene
+function nearestSpot(player, scene) {
+    if (scene.name !== "world") return "liftTop";
+    const p = player.model.getPosition();
+    const distance = (name) => {
+        const [x, y, z] = DEBUG_SPOTS[name].position;
+        return Math.hypot(p.x - x, p.y - y, p.z - z);
+    };
+    return Object.keys(DEBUG_SPOTS).reduce((best, name) => (distance(name) < distance(best) ? name : best));
 }
 
 function findTarget(player, scene) {
