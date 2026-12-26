@@ -392,7 +392,7 @@ They answer the same question:
 
 ## Ending I — Verdant (True Ending)
 
-**Condition:** Orin has found and released all 5 **Reminiscence Echoes** (bearing the full −40% Max HP sacrifice) and chooses to release the remaining Memories.
+**Condition:** Orin has found and released all 5 **Reminiscence Echoes** (bearing the full −40% Max HP sacrifice) and releases the First Remnant's echo, and with it the remaining Memories.
 
 **First Remnant:**
 "Was I truly wrong... to wish that someone would remember?"
@@ -432,7 +432,7 @@ For the first time, there is nothing left to preserve.
 
 ## Ending II — Ashen
 
-**Condition:** Orin chooses to release the remaining Memories without having released all 5 **Reminiscence Echoes** (having consumed at least one, or left any unfound/unreleased).
+**Condition:** Orin releases the First Remnant's echo, and with it the remaining Memories, without having released all 5 **Reminiscence Echoes** (having consumed at least one, or left any unfound/unreleased).
 
 **First Remnant:**
 "And what of me?"
@@ -458,7 +458,7 @@ Orin has chosen to move forward, yet some parts of the past continue to linger.
 
 ## Ending III — Enduring Kingdom
 
-**Condition:** Orin chooses to preserve the remaining Memories (regardless of how many Reminiscence Echoes were consumed or released).
+**Condition:** Orin consumes the First Remnant's echo, and with it preserves the remaining Memories (regardless of how many Reminiscence Echoes were consumed or released).
 
 **First Remnant:**
 "Then you would preserve it?"
@@ -553,13 +553,19 @@ It provides Orin with the ability to strengthen himself through a level-up inter
 
 **Reminiscence Echoes** are five deeply rooted recollections tied to Mnelum's past and Orin's own history—distinct from the **Memory Echoes** that serve as resting checkpoints.
 
-Four are slightly hidden off the main paths across the kingdom's regions, and one is granted upon defeating **Geron, The Gatekeeper**. The final boss grants none. Orin carries an echo in his inventory until he chooses what to do with it there, between two choices:
+Four are slightly hidden off the main paths across the kingdom's regions, and one is granted upon defeating **Geron, The Gatekeeper**. The final boss leaves a different echo, described below. Orin carries an echo in his inventory until he chooses what to do with it there, between two choices:
 
 - **Consume:** Absorbs the echo and grants **2,000 Memories** (the game's progression currency, used to level up and strengthen Orin), making the journey easier while binding him closer to the past.
 - **Release:** Lets the echo go at a permanent cost to Orin's vitality. The released count is shown in the medallion beside his HP bar, and the lost share of the bar is sealed off:
   - Each of the **4 scattered Reminiscence Echoes** permanently reduces Orin's **Max HP by 5%**.
   - **Geron's Reminiscence Echo** permanently reduces Orin's **Max HP by 20%**, reflecting the deeper weight of letting go of someone Orin once admired and followed.
   - Releasing **all 5 Reminiscence Echoes** totals a **−40% Max HP** sacrifice (60% left) and is required to unlock **Ending I — Verdant (True Ending)**.
+
+**The First Remnant's echo:** after its last words, the First Remnant leaves an echo in the pool of the Main Chamber. It is not one of the five, costs no HP and grants no Memories. What Orin does with it decides the ending:
+
+- **Consume:** Enduring Kingdom.
+- **Release**, with any of the five not yet released: Ashen.
+- **Release**, with all five released: Verdant.
 
 This mechanic reinforces the central conflict of the game: letting go is never painless. Clinging to the past—or turning it into fuel—makes surviving easier, while truly releasing what shaped you demands real vulnerability and sacrifice.
 

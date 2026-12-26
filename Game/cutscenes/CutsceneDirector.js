@@ -18,6 +18,7 @@ import CutsceneScreen from "../ui/hud/CutsceneScreen.js";
 import CutsceneActor from "./CutsceneActor.js";
 import CutsceneEffects from "./CutsceneEffects.js";
 import CutsceneStage from "./CutsceneStage.js";
+import { LINE_GAP, readingTimes } from "./readingTimes.js"; // AIGEN: moved out, the bosses' last words use it too
 import Shots from "./Shots.js";
 
 const OPEN_TIME = 0.35; // seconds to fade to black
@@ -30,11 +31,6 @@ const NEAR = 0.05; // some shots are closer to a character than the gameplay cam
 const FRAMED_ASPECT = 16 / 9;
 const HOLD_DISTANCE = 45; // metres; further away a held character isn't posed
 const HOLD_HEIGHT = 20; // the map is stacked
-
-// a line without frames, read as text
-const PER_LETTER = 0.06;
-const SHORTEST_LINE = 2;
-const LINE_GAP = 0.35;
 
 const _position = new THREE.Vector3();
 const _quaternion = new THREE.Quaternion();
@@ -378,16 +374,6 @@ function marksOf({ def, loaded }) {
         loaded.shots.sample(data.actors[name].root, { index: data.end - data.start, blend: 0 }, position, _quaternion);
         const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(_quaternion);
         return { who, position, yaw: Math.atan2(facing.x, facing.z) };
-    });
-}
-
-function readingTimes(lines) {
-    let at = LINE_GAP;
-    return lines.map(({ text }) => {
-        const from = at;
-        const to = from + Math.max(SHORTEST_LINE, text.length * PER_LETTER);
-        at = to + LINE_GAP;
-        return { text, from, to };
     });
 }
 

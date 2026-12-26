@@ -3,6 +3,7 @@
  * - An invisible box stops the player, enemies and the camera until the way is clear.
  * - Opening is remembered at once, so dying during the animation still counts. A gate opened earlier is built open.
  * - Doors swing toward local +Z.
+ * prompt 2: scale stretches a model to fit an opening it wasn't made for; the blocker keeps using width and height
  */
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
@@ -28,7 +29,7 @@ export default class ShortcutGate {
     }
 
     /** position is the bottom centre of the opening */
-    constructor(scene, model, { id, kind, position, yaw = 0, width, height }) {
+    constructor(scene, model, { id, kind, position, yaw = 0, width, height, scale = [1, 1, 1] }) {
         this.id = id;
         this.scene = scene;
         this.kind = kind;
@@ -39,6 +40,7 @@ export default class ShortcutGate {
         this.model = model;
         model.position.copy(this.base);
         model.rotation.y = yaw;
+        model.scale.set(...scale); // AIGEN
         model.traverse((child) => {
             if (child.isMesh) child.castShadow = child.receiveShadow = true;
         });

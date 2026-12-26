@@ -5,7 +5,8 @@
  * prompt 4: his sword only starts to glow when he becomes the First Remnant, who is darker than the player; thin dark clouds drift around him in both forms
  * prompt 5: in both forms his eyes are two shining red particles, like Orin's at the end of the enduring kingdom ending
  * - The default export is the fight, for BossEncounter.spawn()
- * - No memories and no echo: this fight decides the ending instead
+ * prompt 6: his last words after the fight (narration.md), before his echo appears in the pool
+ * - No memories and no drops: his echo decides the ending (entities/FinalEcho.js)
  * - All numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
@@ -15,7 +16,7 @@ import FIRST_REMNANT_MOVESET, { FIRST_REMNANT_PHASES } from "../enemies/movesets
 
 const CLOUDS = { clouds: 90, trail: 120, sparks: true }; // vfx/CloudAura.js
 const RISE = { clip: "FirstRemnantRise" };
-const KING_INTRO = { clip: "FirstRemnantIdle", duration: 2.5, cutscene: "king_intro", triggerRadius: 15 };
+const KING_INTRO = { clip: "FirstRemnantIdle", duration: 2.5, cutscene: "king_intro", triggerRadius: 15, startAtGate: true }; // AIGEN: startAtGate: right after the fog gate; the radius is for scenes without one
 const KING_CHANGE = { clip: "GuardBreak", duration: 3, cutscene: "remnant_intro" };
 
 export const KING_FORM = createBossConfig({
@@ -91,7 +92,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
 
     phases: FIRST_REMNANT_PHASES, // AIGEN: it changes below 40% health
     intro: RISE,
-    deathLinger: 6, // AIGEN: his body stays a while for last words
+    deathLinger: 19, // AIGEN: his last words end about 20 s after his defeat
     memoriesReward: 0,
 }, FIRST_REMNANT_MOVESET);
 
@@ -102,5 +103,14 @@ export default {
     intro: KING_INTRO,
     intermission: KING_CHANGE,
     autoStart: true,
+    // AIGEN
+    lastWords: [
+        "So... this is how it ends.",
+        "After everything I have carried...",
+        "All the hatred. All the sorrow. All the wounds that were never allowed to heal.",
+        "Tell me, Orin...",
+        "What is it that you truly seek?",
+        "For this kingdom... and for me?",
+    ],
     victoryText: "RUMINATION VANQUISHED",
 };

@@ -11,6 +11,8 @@
  * prompt 4: forgetCutscenes() lets the boss cutscenes play again in the next fight
  * prompt 5: geronCourt() is finalArena() for Geron, whose intro needs him in the scene
  * prompt 6: jump to any lever, gate or the lift without walking there, and open or close every shortcut to test them
+ * prompt 7: both bosses stand in the world now, so finalArena() and geronCourt() bring theirs back after a win; geronCourt() closes G1 again too
+ * prompt 8: finalChoice(5) jumps to the First Remnant's echo with that many Reminiscence Echoes released, to test the endings
  * - goTo() lists the spots, goTo("leverF") jumps there, from any scene
  * - openAll(), closeAll() reload the world with every shortcut open or closed; mechanisms() lists the open ones
  */
@@ -18,6 +20,8 @@ import { game } from "../Game.js";
 import { playCutscene } from "../../cutscenes/playCutscene.js";
 import { CUTSCENES } from "../../data/cutscenes/index.js";
 import { setSeenCutscenes } from "./SeenCutscenes.js";
+import { getDefeatedBosses, markBossDefeated, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN
 import { STATES } from "../../entities/Character.js"; // AIGEN
 import { isTitleOpen } from "./MainMenu.js"; // AIGEN
@@ -37,11 +41,16 @@ export function installDebugCommands(getPlayer, travel) {
         setSeenCutscenes([]);
         return "forgetCutscenes: ok. Run finalArena() or geronCourt() again to see them in the fight";
     };
+    // AIGEN
+    const bringBack = (boss) => setDefeatedBosses(getDefeatedBosses().filter((id) => id !== boss));
     window.finalArena = () => {
+        bringBack("final_boss"); // AIGEN
         travel("world", { bossArena: "final_boss" });
-        return 'finalArena: loading. Walk forward to start the fight, and damage("40%") for the change';
+        return 'finalArena: loading. The fight starts at once. Use damage("40%") for the change';
     };
     window.geronCourt = () => {
+        bringBack("geron"); // AIGEN
+        setOpened(getOpened().filter((id) => id !== "GATE_G1")); // AIGEN
         travel("world", { bossArena: "geron" });
         return 'geronCourt: loading. Walk forward to start the fight, or playCutscene("geron_intro")';
     };
@@ -56,6 +65,19 @@ export function installDebugCommands(getPlayer, travel) {
         if (player.state === STATES.DEAD) return `${command}: not while dead`;
         if (game.Scene.currentScene.cutscenes?.active) return `${command}: not during a cutscene`;
         return null;
+    };
+    /** AIGEN
+     * prompt: jump to the final choice with a chosen number of released Reminiscence Echoes; the travel keeps the list and lowers max HP to match
+     */
+    window.finalChoice = (released = 5) => {
+        const ids = Object.keys(ECHO_RELEASE_COSTS);
+        if (!Number.isInteger(released) || released < 0 || released > ids.length) return `finalChoice: give a whole number from 0 to ${ids.length}`;
+        const refused = notNow("finalChoice");
+        if (refused) return refused;
+        getPlayer().releasedEchoes = ids.slice(0, released);
+        markBossDefeated("final_boss");
+        travel("world", { bossArena: "final_boss" });
+        return `finalChoice: loading with ${released} released. The echo is in the middle of the pool`;
     };
     window.goTo = (name) => {
         const spot = Object.hasOwn(DEBUG_SPOTS, name) ? DEBUG_SPOTS[name] : null;

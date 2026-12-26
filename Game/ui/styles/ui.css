@@ -1102,6 +1102,97 @@
     text-shadow: 0 0 4px #000000, 0 1px 8px rgba(0, 0, 0, 0.9);
 }
 
-.ds-in-cutscene :is(.ds-hud, .ds-enemy-hp-layer, .ds-boss-hp, .ds-interact-prompt, .ds-lock-reticle) {
+/* AIGEN: the final choice (Game/ui/menu/EndingChoiceUI.js) and the screen after an ending (Game/ui/menu/EndingScreen.js) */
+.ds-ending-choice {
+    width: min(420px, 90vw);
+    min-height: 230px;
+}
+
+.ds-ending-choice .ds-rest-option {
+    text-align: center;
+}
+
+.ds-ending-question {
+    text-align: center;
+    font-style: italic;
+    color: #d4d4d8;
+}
+
+.ds-ending-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    pointer-events: auto;
+}
+
+.ds-ending-black {
+    background: #000000;
+}
+
+/* over the epilogue: at the bottom, so Orin stays in view */
+.ds-ending-view {
+    justify-content: flex-end;
+    gap: 16px;
+    padding-bottom: 5vh;
+}
+
+.ds-ending-view .ds-ending-title {
+    padding: 20px 140px;
+}
+
+.ds-ending-view .ds-ending-button {
+    background: rgba(10, 10, 12, 0.8) !important;
+}
+
+.ds-ending-title {
+    padding: 36px 140px;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: clamp(40px, 9vh, 92px);
+    letter-spacing: 0.14em;
+    text-align: center;
+    text-transform: uppercase;
+    color: #f4f4f5;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+    opacity: 0;
+    transition: opacity 1.8s ease;
+}
+
+.ds-ending-button {
+    min-width: 220px;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+}
+
+.ds-title-shown .ds-ending-title {
+    opacity: 1;
+}
+
+.ds-button-shown .ds-ending-button {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* AIGEN: a beaten boss's last words during play (Game/ui/hud/SpokenLines.js), above the interact prompt */
+.ds-spoken-lines {
+    position: fixed;
+    left: 12%;
+    right: 12%;
+    bottom: 26%;
+    z-index: 30;
+    pointer-events: none;
+    text-align: center;
+    font-size: clamp(16px, 2.5vh, 30px);
+    line-height: 1.4;
+    text-shadow: 0 0 4px #000000, 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+.ds-in-cutscene :is(.ds-spoken-lines, .ds-hud, .ds-enemy-hp-layer, .ds-boss-hp, .ds-interact-prompt, .ds-lock-reticle) {
     visibility: hidden;
 }

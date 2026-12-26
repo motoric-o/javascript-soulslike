@@ -22,6 +22,10 @@ import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
 import BossHPBar from "../../ui/hud/BossHPBar.js"; // AIGEN
+import EndingChoiceUI from "../../ui/menu/EndingChoiceUI.js"; // AIGEN
+import FinalEcho from "../../entities/FinalEcho.js"; // AIGEN: the First Remnant's echo
+import { preloadEndings, startEnding } from "./Endings.js"; // AIGEN
+import SpokenLines from "../../ui/hud/SpokenLines.js"; // AIGEN: last words of the bosses
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
@@ -40,7 +44,7 @@ import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, clearLostMemories, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
-import { setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { isBossDefeated, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { setOpened } from "./Mechanisms.js"; // AIGEN: opened shortcut gates and doors
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN: goTo()
@@ -56,6 +60,9 @@ export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
 export let bossHPBar = null; // AIGEN
+let spokenLines = null; // AIGEN
+let endingChoiceUI = null; // AIGEN
+let finalEcho = null; // AIGEN
 export let screenBanner = null;
 export let systemMenu = null;
 export let reinforceUI = null;
@@ -65,6 +72,7 @@ export let activeScene = null;
 export let enemyCoordinator = null;
 
 let _activeRenderCallback = null;
+let offBossDefeated = null; // AIGEN: removes the courtyard echo's listener
 let _canvasClickBound = false;
 let _loopGeneration = 0;
 
@@ -120,11 +128,19 @@ function cleanupActiveLoop() {
         if (enemy?.hurtboxRig) HurtboxRegistry.unregister(enemy.hurtboxRig);
     }
     activeScene?.cutscenes?.destroy(); // AIGEN: first, so it gives the characters and the camera back
+    offBossDefeated?.(); // AIGEN
+    offBossDefeated = null;
     enemyCoordinator?.clear?.();
     enemyCoordinator = null;
     playerHUD?.destroy?.();
     enemyHPBar?.destroy?.();
     bossHPBar?.destroy(); // AIGEN
+    spokenLines?.destroy(); // AIGEN
+    spokenLines = null;
+    endingChoiceUI?.destroy();
+    endingChoiceUI = null;
+    finalEcho?.destroy();
+    finalEcho = null;
     screenBanner?.destroy?.();
     systemMenu?.destroy?.();
     reinforceUI?.destroy?.();
@@ -200,12 +216,17 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             screenBanner,
             { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: "./models/Ghost2/Ghost2.glb" } // AIMOD: smaller so it doesn't overlap the Spirit's prompt
         );
-        await MemoryEcho.spawn(
+        const courtyardEcho = await MemoryEcho.spawn( // AIMOD: named, because it waits for Geron's defeat
             scene,
             markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
             screenBanner,
-            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Ghost3/Ghost3.glb" }
+            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), present: isBossDefeated("geron") || Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Ghost3/Ghost3.glb" }
         );
+        // AIGEN
+        // prompt: the courtyard's Memory Echo appears when Geron is beaten
+        offBossDefeated = game.Event.on("boss:defeated", ({ id }) => {
+            if (id === "geron") courtyardEcho.setPresent(true);
+        });
         await MemoryEcho.spawn(
             scene,
             markerPos("REST_MEMORY_ECHO_L05", Vector3(235.69, -52.005, 8.17)),
@@ -360,12 +381,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         /** AIGEN
          * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
          * prompt 2: geronCourt() does the same for Geron
-         * Does nothing once the world has its own.
+         * prompt 3: place Geron and the King in the world for good, each with his fog gate; their intro cutscenes start the fights
          */
-        if (arena && !BossEncounter.find(scene, arena.def.id)) {
-            await BossEncounter.spawn(scene, { ...arena.def, fogGate: arena.gate, autoStart: false }, {
-                position: markerPos(arena.marker, null),
-                yaw: arena.yaw, // toward the entrance
+        for (const { def, marker, gate: fogGate, yaw } of Object.values(BOSS_ARENAS)) {
+            await BossEncounter.spawn(scene, { ...def, fogGate, autoStart: false }, {
+                position: markerPos(marker, null),
+                yaw, // toward the entrance
                 coordinator: enemyCoordinator,
                 screenBanner,
             });
@@ -435,6 +456,20 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
     scene.cutscenes = cutscenes;
 
+    /** AIGEN
+     * prompt: the First Remnant's echo waits in the pool, and what the player does with it starts one of the endings
+     */
+    if (sceneName === "world") {
+        endingChoiceUI = new EndingChoiceUI();
+        finalEcho = new FinalEcho(scene, {
+            position: markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49)),
+            onReach: (echo) => {
+                preloadEndings(scene);
+                endingChoiceUI.open((choice) => startEnding(choice, player, echo));
+            },
+        });
+    }
+
     // AIGEN: bring back unrecovered memories and track where the player last stood safely
     placeLostMemories(scene, screenBanner);
     const safeSpots = new SafeSpotTracker();
@@ -442,6 +477,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
     bossHPBar = new BossHPBar(player); // AIGEN
+    spokenLines = new SpokenLines(); // AIGEN
 
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
@@ -490,6 +526,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         systemMenu?.update(dt);
         reinforceUI?.update(dt);
         levelUpUI?.update(dt); // AIGEN
+        endingChoiceUI?.update(); // AIGEN
         /** AIGEN
          * prompt: freeze the game while a cutscene plays: enemies, the boss fight and the player wait, only the surroundings go on
          */
@@ -549,6 +586,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const wave of [...(scene.shockwaves ?? [])]) wave.update(dt, player); // AIGEN: rings from ground slams
         // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
         for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
+        spokenLines?.update(dt, player); // AIGEN
         arenaMemories.update(dt, player.model.getPosition()); // AIGEN: after the fights, whose state it follows
         arenaPool?.update(dt, player.model.getPosition()); // AIGEN
         const bossActive = Boolean(scene.bossEncounters?.some((encounter) => encounter.active));
@@ -561,8 +599,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: levers join the same choice
         const mechanisms = scene.mechanisms;
         for (const item of mechanisms?.interactables ?? []) item.refreshNearest(playerPos);
+        finalEcho?.refreshNearest(playerPos); // AIGEN
         const target = nearestOrb
-            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
+            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []).filter((echo) => echo.present), blacksmithNpc, spiritNpc, finalEcho, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
         for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
         mechanisms?.update(dt, player, screenBanner, target); // AIGEN: levers and shortcut gates
         for (const echo of scene.memoryEchoes ?? []) {
@@ -575,6 +614,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 orb.update(dt, player, screenBanner, orb === nearestOrb);
             }
         }
+        finalEcho?.update(dt, player, screenBanner, finalEcho === target); // AIGEN
         blacksmithNpc?.update(dt, player, blacksmithNpc === target);
         spiritNpc?.update(dt, player, spiritNpc === target); // AIGEN
 
@@ -588,6 +628,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
                 reinforceUI?.close(); // AIGEN: no menu stays open over a dead player
                 levelUpUI?.close();
+                endingChoiceUI?.close(); // AIGEN
                 loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
                 screenBanner.showBanner("YOU DIED", "death", 3.2); // AIMOD: 2.5 to 3.2, with the longer death
                 playSfx("youDied"); // AIGEN

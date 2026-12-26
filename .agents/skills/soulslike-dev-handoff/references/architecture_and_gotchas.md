@@ -163,7 +163,7 @@ Read this before modifying rendering, animations, camera collision, input contex
 | `scene.cutscenes.active` | `true` while one plays. The main loop then freezes everything else |
 | `scene.cutscenes.preload(id)` | Load the files early |
 | `cutscene:started` `{ id, duration }`, `cutscene:ended` `{ id, skipped }` | Events, for music |
-| `finalArena()`, `geronCourt()`, `playCutscene("id")`, `skipCutscene()`, `forgetCutscenes()` | Console, dev server only. The King's two need `finalArena()` first and `geron_intro` needs `geronCourt()` (`scripts/core/BossArenas.js`). The endings play anywhere in the world scene |
+| `finalArena()`, `geronCourt()`, `playCutscene("id")`, `skipCutscene()`, `forgetCutscenes()` | Console, dev server only. The King's two need `finalArena()` first and `geron_intro` needs `geronCourt()` (`scripts/core/BossArenas.js`). The endings play anywhere in the world scene. `finalChoice(0 to 5)` goes to the final choice with that many echoes released |
 
 - **Ids:** `prologue`, `geron_intro`, `king_intro`, `remnant_intro`, `ending_verdant`, `ending_ashen`, `ending_enduring_kingdom`.
 - **It never blocks the game:** an unknown id, a missing file or a missing character gives the short text version and a console warning.

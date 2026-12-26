@@ -16,6 +16,7 @@ import LootOrb from "./LootOrb.js";
 import Shockwave from "../combat/Shockwave.js";
 import { slideCharacter } from "./groundChecks.js";
 import { STATES } from "./Character.js";
+import { PLAYER_STATES } from "./Player/Player.js"; // AIGEN
 import { game } from "../scripts/Game.js";
 import { playSfx } from "../audio/SoundFX.js";
 import { isBossDefeated, markBossDefeated } from "../scripts/core/BossProgress.js";
@@ -24,6 +25,7 @@ import { placeOnMark } from "../cutscenes/placeOnMark.js";
 
 const TRIGGER_HEIGHT = 4; // the map is stacked, so distance alone could start a fight on another floor
 const ARENA_HEIGHT = 8;
+const ARENA_RADIUS = 28; // AIGEN: metres from the post, unless def.arenaRadius says otherwise
 const LEAVE_TIME = 3; // seconds outside the arena before the fight resets
 const INTERMISSION = 3; // seconds between two forms, unless def.intermission.duration says otherwise
 const FORM_CLEARANCE = 1.8; // metres a new form keeps from a player standing where the last one fell
@@ -221,7 +223,9 @@ export default class BossEncounter {
             const staged = Boolean(intro?.cutscene && this.scene.cutscenes?.hasShots(intro.cutscene));
             const radius = (staged && intro.triggerRadius) || (this.def.triggerRadius ?? 12);
             const busy = this.scene.bossEncounters.some((other) => other !== this && other.active); // one boss fight at a time
-            if (!busy && (staged || this.def.autoStart !== false) && playerAlive && this._isWithin(player, radius, TRIGGER_HEIGHT)) this.start();
+            const pastGate = intro?.startAtGate && playerAlive ? this._isPastGate(player) : null; // AIGEN: null: no gate, so the distance decides
+            // AIMOD: a boss that starts at his gate doesn't wait for the player to come closer
+            if (!busy && (staged || this.def.autoStart !== false) && playerAlive && (pastGate ?? this._isWithin(player, radius, TRIGGER_HEIGHT))) this.start();
             return;
         }
 
@@ -245,12 +249,25 @@ export default class BossEncounter {
 
         this._lockedOn = player?.controls?.cameraController?.lockTarget === this.currentForm.model;
         if (this.state !== "fighting" || !playerAlive) return;
-        if (this._isWithin(player, this.def.arenaRadius ?? 28, ARENA_HEIGHT)) {
+        if (this._isWithin(player, this.def.arenaRadius ?? ARENA_RADIUS, ARENA_HEIGHT)) {
             this._outsideTime = 0;
             return;
         }
         this._outsideTime += dt;
         if (this._outsideTime >= LEAVE_TIME) this.reset();
+    }
+
+    /** AIGEN
+     * prompt: the King's fight starts as soon as the player is through the fog gate, not only when he walks up to him
+     * Goes by position, because pushing through can also end by dying. The gate is one way, so whoever is inside came through it.
+     * @returns null without a fog gate
+     */
+    _isPastGate(player) {
+        const gate = this._fogGate();
+        if (!gate) return null;
+        return player.state !== PLAYER_STATES.FOG_TRAVERSE
+            && !gate.canEnterFrom(player.model.getPosition())
+            && this._isWithin(player, this.def.arenaRadius ?? ARENA_RADIUS, TRIGGER_HEIGHT);
     }
 
     _isWithin(player, radius, height) {
@@ -353,7 +370,7 @@ export default class BossEncounter {
         this._pendingDrops = (form.config.drops ?? [])
             .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
             .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
-        this._rewardTimer = REWARD_DELAY;
+        this._rewardTimer = this.def.rewardDelay ?? REWARD_DELAY; // AIMOD: a boss with last words pays after them
 
         // both can fall at once: "YOU DIED" keeps the screen, but the win still counts
         if (playerAlive) this.screenBanner?.showBanner(this.def.victoryText ?? "RUMINATION VANQUISHED", "bonfire", REWARD_DELAY - 0.2);

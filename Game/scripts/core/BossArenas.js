@@ -1,6 +1,7 @@
 /** AIGEN
- * prompt: finalArena() and geronCourt() in the browser console start right in front of a boss, to watch his cutscene and test his fight before he is placed in the world for good
- * Placed as the team checklist says: the marker he stands on, the fog gate behind the player, and the way he faces (0 is +z).
+ * prompt 1: finalArena() and geronCourt() in the browser console start right in front of a boss, to watch his cutscene and test his fight before he is placed in the world for good
+ * prompt 2: the same table places both bosses in the world (MainLoop.js)
+ * For each boss: the marker he stands on, his fog gate, and the way he faces (0 is +z).
  */
 import finalBoss from "../../data/bosses/final_boss.js";
 import geronBoss from "../../data/bosses/geron.js";

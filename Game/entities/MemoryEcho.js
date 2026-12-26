@@ -26,6 +26,7 @@ export default class MemoryEcho {
         this.screenBanner = screenBanner;
         this.interactRadius = options.interactRadius ?? 2.5;
         this.activated = Boolean(options.activated);
+        this.present = options.present ?? true; // AIGEN: false: not there yet, see setPresent()
         this.echoModelUrl = options.modelUrl ?? DEFAULT_ECHO_GHOST_URL;
         this.echoModelHeight = options.modelHeight ?? 1.8;
         this._activating = false;
@@ -69,6 +70,25 @@ export default class MemoryEcho {
         this.motes = memoryEchoEmbers(scene, this.position.clone().add(new THREE.Vector3(0, 0.65, 0)), {
             emitting: false,
         });
+        if (!this.present) this._showParts(false); // AIGEN
+    }
+
+    /** AIGEN
+     * prompt: the courtyard's Memory Echo appears only after Geron is beaten, so an echo can wait hidden until something calls this
+     */
+    setPresent(on) {
+        if (this.present === on) return;
+        this.present = on;
+        this._showParts(on);
+        this.motes.emitting = on && this.activated;
+        if (this.echoNpc?.root) this.echoNpc.root.visible = on && this.activated;
+        if (on) this.motes.burst(32);
+    }
+
+    // AIGEN: the light only goes dark, because hiding it would make three.js rebuild every material
+    _showParts(on) {
+        for (const part of this.group.children) if (!part.isLight) part.visible = on;
+        if (!on) this.light.intensity = 0;
     }
 
     _buildMesh() {
@@ -171,14 +191,14 @@ export default class MemoryEcho {
 
         this.scene.addObject(npc);
         npc.play("Idle");
-        root.visible = this.activated;
+        root.visible = this.present && this.activated; // AIMOD: hidden until the echo is there
         this.echoNpc = npc;
     }
 
     static async spawn(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
         const echo = new MemoryEcho(scene, position, screenBanner, options);
         await echo._spawnEchoNpc();
-        if (echo.activated && echo.motes) {
+        if (echo.present && echo.activated && echo.motes) { // AIMOD: + present
             echo.motes.emitting = true;
         }
         return echo;
@@ -411,6 +431,8 @@ export default class MemoryEcho {
     }
 
     update(dt, player, isTarget = true) {
+        this.colliderObj.collider?.setEnabled(this.present); // AIGEN: each tick, because the collider only exists once the scene is entered
+        if (!this.present) return; // AIGEN
         this._time += dt;
         if (this._activating) {
             this._activatingTimer -= dt;
