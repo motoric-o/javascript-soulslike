@@ -545,6 +545,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 enemy.die(enemy.config.isBoss ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
             }
         }
+        scene.mechanisms?.carryEnemies(dt); // AIGEN: after the enemies moved, so those on the lift ride along
         for (const wave of [...(scene.shockwaves ?? [])]) wave.update(dt, player); // AIGEN: rings from ground slams
         // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
         for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);

@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: the lift between L03 and L04: a pressure plate starts it, it carries Orin, railings close the open shaft, and a lever calls it down
+ * prompt 1: the lift between L03 and L04: a pressure plate starts it, it carries Orin, railings close the open shaft, and a lever calls it down
+ * prompt 2: enemies on the platform ride along and keep fighting instead of falling through it; bodies and loot go with it too
  * - update() must run right after the player's controls. The character controller doesn't follow moving ground, so the lift puts
  *   the player on its surface in the same tick, which keeps both exactly together.
  * - Every scene starts with the lift at the top. If the player gets back to the upper floor without it, it returns by itself,
@@ -23,6 +24,7 @@ const PLATE_DELAY = 0.5;
 const RETURN_DELAY = 3;
 const HALF_SIZE = 2.28; // of the platform's collider
 const RIDE_LIMIT = 1.85; // from the centre while moving: there are no shaft walls near the bottom
+const EASE_SPEED = 3; // m/s, for enemies that stood across the edge when it left
 const CLEAR_DISTANCE = 3.5; // an empty lift only leaves when the player is this far away, so no railing rises inside Orin
 const FOOT_GAP = 0.0205; // just over the character controller's offset of 0.02, see _keepFootGap()
 const CABLE_TOP = -11.5; // where the hoist chains of the map end
@@ -114,6 +116,8 @@ export default class Lift {
         this.duration = this.distance / SPEED + SPEED / ACCELERATION;
         this.state = LIFT_STATES.TOP;
         this.carrying = false; // decided once, when a trip starts
+        this._riders = null; // enemies on board: a Set during a trip
+        this._step = 0; // metres the platform moved this tick
         this._goal = null;
         this._time = 0;
         this._plateTime = 0;
@@ -168,21 +172,93 @@ export default class Lift {
     /** Right after player.controls.update() */
     update(dt, player) {
         const pos = player.model.getPosition();
+        this._step = 0;
         if (this.state === LIFT_STATES.MOVING) this._ride(dt, player);
         else this._wait(dt, player, pos);
-        this._keepFootGap(player);
+        if (player.cc?.grounded) this._keepFootGap(player.model);
         for (const barrier of [this.topBarrier, ...this.curbs, ...this.bottomBarriers]) barrier.update(dt);
     }
 
     /**
-     * Rapier can't move a capsule that rests a hair closer to a flat floor than its offset, and rounding puts Orin there on
-     * the platform, so he would stick to it. This also keeps him level with it while it moves.
+     * Rapier can't move a capsule that rests a hair closer to a flat floor than its offset, and rounding puts characters there
+     * on the platform, so they would stick to it.
      */
-    _keepFootGap(player) {
-        const pos = player.model.getPosition();
-        if (!this.holds(pos) || !player.cc?.grounded) return;
+    _keepFootGap(model) {
+        const pos = model.getPosition();
+        if (!this.holds(pos)) return;
         const gap = pos.y - this.y;
-        if (gap < FOOT_GAP && gap > -0.1) player.model.setPosition(pos.x, this.y + FOOT_GAP, pos.z);
+        if (gap < FOOT_GAP && gap > -0.1) model.setPosition(pos.x, this.y + FOOT_GAP, pos.z);
+    }
+
+    /**
+     * Right after the enemies' own update, which still sees the platform where it was a tick ago.
+     * @param orbs the scene's loot orbs
+     */
+    carryEnemies(dt, enemies = [], orbs = []) {
+        if (!this._step && this.state !== LIFT_STATES.MOVING) {
+            this._riders = null;
+            for (const enemy of enemies) {
+                if (enemy.present && !enemy.isDead && enemy.cc?.grounded) this._keepFootGap(enemy.model);
+            }
+            return;
+        }
+        const before = this.y - this._step;
+        if (!this._riders) {
+            this._riders = new Set();
+            for (const enemy of enemies) {
+                const pos = enemy.model.getPosition();
+                const isLevel = Math.abs(pos.y - (enemy.model.lockLift ?? 0) - before) < 0.6;
+                if (enemy.present && isLevel && this._edgeDistance(pos) < BARRIER_DISTANCE) this._riders.add(enemy);
+            }
+        }
+        for (const enemy of enemies) {
+            if (this._riders.has(enemy)) this._carryEnemy(dt, enemy, before);
+            else if (enemy.present && !enemy.isDead) this._clearBarrier(dt, enemy);
+        }
+        for (const orb of orbs) {
+            if (this._edgeDistance(orb.position) > HALF_SIZE || Math.abs(orb.position.y - before) > 0.6) continue;
+            orb.position.y += this._step;
+            orb.group.position.y += this._step;
+        }
+    }
+
+    _carryEnemy(dt, enemy, before) {
+        const { model, ai } = enemy;
+        const pos = model.getPosition();
+        const leap = model.lockLift ?? 0; // how high it is in a leap attack
+        // Sent home by a rest or the player's death
+        if (Math.abs(pos.y - leap - before) > 1.5 || this._edgeDistance(pos) > 4) {
+            this._riders.delete(enemy);
+            return;
+        }
+        if (enemy.isDead) {
+            if (enemy._death) enemy._death.y += this._step; // the fall animation places the body from here
+            model.setPosition(pos.x, pos.y + this._step, pos.z);
+            return;
+        }
+        const limit = Math.max(RIDE_LIMIT, this._edgeDistance(pos) - EASE_SPEED * dt);
+        const { x, z } = this.center;
+        model.setPosition(THREE.MathUtils.clamp(pos.x, x - limit, x + limit), this.y + FOOT_GAP + leap, THREE.MathUtils.clamp(pos.z, z - limit, z + limit));
+        ai.verticalVelocity = 0;
+    }
+
+    /** Eases an enemy outward that a railing rose into. */
+    _clearBarrier(dt, enemy) {
+        const pos = enemy.model.getPosition();
+        const clear = BARRIER_DISTANCE + 0.15 + (enemy.config.colliderRadius ?? 0.48);
+        const distance = this._edgeDistance(pos);
+        const isOnAFloor = Math.abs(pos.y - this.topY) < 1 || Math.abs(pos.y - this.bottomY) < 1;
+        if (!isOnAFloor || distance >= clear || distance < BARRIER_DISTANCE) return;
+        const dx = pos.x - this.center.x;
+        const dz = pos.z - this.center.z;
+        const step = Math.min(EASE_SPEED * dt, clear - distance);
+        if (Math.abs(dx) > Math.abs(dz)) enemy.model.setPosition(pos.x + Math.sign(dx) * step, pos.y, pos.z);
+        else enemy.model.setPosition(pos.x, pos.y, pos.z + Math.sign(dz) * step);
+    }
+
+    /** Distance from the centre, measured like the square platform. */
+    _edgeDistance(pos) {
+        return Math.max(Math.abs(pos.x - this.center.x), Math.abs(pos.z - this.center.z));
     }
 
     _wait(dt, player, pos) {
@@ -204,6 +280,7 @@ export default class Lift {
     _depart(goal, carrying) {
         this.state = LIFT_STATES.MOVING;
         this.carrying = carrying;
+        this._riders = null; // decided anew for every trip
         this._goal = goal;
         this._time = 0;
         this._plateTime = 0;
@@ -222,6 +299,7 @@ export default class Lift {
         const before = root.position.y;
         let y = goesDown ? this.topY - way : this.bottomY + way;
         if (hasArrived) y = goesDown ? this.bottomY : this.topY;
+        this._step = y - before;
 
         if (this.carrying) {
             const pos = player.model.getPosition();

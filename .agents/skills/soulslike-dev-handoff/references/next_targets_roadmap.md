@@ -47,11 +47,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 ---
 
 ## Milestone 5 — Interactive World Mechanics (`markers.json`)
-- **Levers & Shortcut Gates:**
-  - A2: `LEVER_F`, `GATE_S2`, `MARKER_GATE_G1`.
-  - A3: `MARKER_LEVER_A..D`, `MARKER_GATE_G3`, `MARKER_GATE_G4`, `MARKER_GATE_S3`, `MARKER_GATE_S4`, `GATE_G3_RELATION_L07`.
-- **Working Lift / Elevator (A3):**
-  - `LIFT_L03_L04` ↔ `LIFT_ARRIVAL_L04` kinematic platform moving the player safely between upper/lower levels.
+- **Levers, Shortcut Gates & Lift:** done for levers A, B, C, D and F, gates S2, S3, G3 and S4, the L08 to L07 door and the L03 to L04 lift (`LIFT_AND_LEVERS_PLAN.md`). `MARKER_GATE_G1` and `MARKER_GATE_G4` weren't part of that plan.
 - **World Pickups, Narrative Memories & Area Banners:**
   - Item pickup: `ITEM_C02_01`.
   - Lore/Narrative Memories: `MEMORY_1` (A1), `MEMORY_C02_01` (A2), `MEMORY_ECHO_L06` (A3).
@@ -67,8 +63,8 @@ Enemies path on both navmeshes through `EnemyNavigator.js`. Still open: enemy sp
 
 ## Milestone 7 — Full Game Loop, Save/Load, Audio & Art Polish
 - **Title Screen / Main Menu:** done, except Continue, which waits for saving, and Credits.
-- **Save / Load System:** Wire `Engine/Core/SaveManager.js` to persist full player progress (levels, `memories`, `releasedEchoes`, `consumedEchoes`, `inventory.toJSON()`, `getCollectedPickups()`, activated `MEMORY_ECHO_DESTINATIONS`, defeated bosses, opened gates/levers, collected pickups).
-- **Audio (SFX & BGM):** combat, movement, menu and Memory Echo sounds are done. Left: music, area ambience, dying, resting, Reminiscence Echoes, fog gates, bosses, doors, gates, levers and the lift.
+- **Save / Load System:** Wire `Engine/Core/SaveManager.js` to persist full player progress (levels, `memories`, `releasedEchoes`, `consumedEchoes`, `inventory.toJSON()`, `getCollectedPickups()`, activated `MEMORY_ECHO_DESTINATIONS`, defeated bosses, opened gates/levers through `getOpened()` / `setOpened()` in `scripts/core/Mechanisms.js`, collected pickups).
+- **Audio (SFX & BGM):** combat, movement, menu and Memory Echo sounds are done. Left: music, area ambience, dying, resting, Reminiscence Echoes, fog gates and bosses.
 - **Remaining Blender Animations (`public/models/Orin/character.json`):**
   - Currently baked: `Idle`, `Walk`, `Jog`, `Sprint`, `Fall`, `Land`, `SprintPivot`, `Roll`, `Backstep`, `Stagger`, `GuardBreak`, `Death`, `Heal`, `CriticalVictim`, `BackstabVictim`, `SwordSeq1`, `SwordSeq2`, `SwordSeq1_2H`, `SwordSeq2_2H`, `WeaponBlock`, `SwordHeavy`, `SwordHeavy_2H`, `SwordIdle`, `SwordIdle_2H`, `Riposte`, `GreatswordSeq1`, `GreatswordSeq2`, `GreatswordSeq1_2H`, `GreatswordSeq2_2H`, `GreatswordHeavy`, `GreatswordHeavy_2H`, `GreatswordIdle`, `GreatswordIdle_2H`, `ShieldBlock`, `ShieldBash`, `Parry`.
   - Still using procedural fallbacks or shared clips in `Player.js`: `Punch_Right`, `Punch_Left`, optional `Backstab` if distinct from `Riposte`. Temporary stand-ins that a clip with the exact name replaces: `Roll_Heavy` (plays `Roll` at 0.85 speed, config `rollHeavy.clip`), `GetUp_Back` and `GetUp_Front` (built in code by `combat/getUpClips.js` from the victim clips). `Greatsword.fbx` also has `WeaponBlock` and `Riposte` clips that aren't wired: those names are hardcoded in `PlayerControls`, `PlayerCombat` and `Player`, so per-weapon versions need a code change. The greatsword elite enemy still uses the straight sword clips. `GetUp_*` are needed in every enemy model (`Orin.glb`, `Remnant.glb`).

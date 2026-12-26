@@ -95,6 +95,8 @@ export async function createWorldMechanisms(scene) {
             playerPos = player.model.getPosition();
             lift.update(dt, player);
         },
+        /** Must run right after the enemies' update. */
+        carryEnemies: (dt) => lift.carryEnemies(dt, scene.enemies, scene.lootOrbs),
         update(dt, player, screenBanner, target) {
             for (const item of interactables) item.update(dt, player, screenBanner, item === target);
             for (const gate of gates) gate.update(dt);

@@ -1,6 +1,6 @@
 # Lift, Levers and Shortcuts Plan
 
-- **Status:** IN PROGRESS
+- **Status:** DONE
 - **Target:** the lift between L03 and L04 (Lever A), the shortcut gates S2 / S3 / G3 / S4 (Levers F / B / C / D), and the one-way door from L08 to L07
 - **Written against:** `feat/lift-and-lever` at `41c96e5`
 - **Issues file:** `.agents/issues/LIFT_AND_LEVERS_ISSUES.md` (create only when escalating)
@@ -11,7 +11,7 @@
 | 2 | Models, made through BlenderMCP | No | DONE |
 | 3 | Levers F, B, C, D and gates S2, S3, G3, S4 | No | DONE |
 | 4 | One-way door L08 to L07 | No | DONE |
-| 5 | Lift and Lever A | No | IN REVIEW |
+| 5 | Lift and Lever A | No | DONE |
 
 Follow `.claude/CLAUDE.md`. Stop for review after every phase.
 
@@ -240,7 +240,7 @@ Named nodes are what the code moves, so keep the names and origins exact.
 
 ## Phase 5: Lift and Lever A
 
-**Status:** IN REVIEW
+**Status:** DONE
 **Also read:** `LostMemories.js` (`SafeSpotTracker`), and `Physics.update()` in `Engine/Core/Physics.js` (read only)
 
 ### Task 5.1: `Game/entities/Lift.js`
@@ -322,3 +322,4 @@ Named nodes are what the code moves, so keep the names and origins exact.
 - **5.2:** while riding, Orin is set on the platform's surface each tick instead of getting its movement added. Pushing against the shaft wall otherwise lifted him up to 15 cm.
 - **5.2:** `MainLoop` calls `scene.mechanisms.updateLift()`, not the lift itself.
 - **5.4:** `Lever` has a new option `springsBackAfter`. Lever A uses 1.5 s.
+- **5.2, added after the user's review:** enemies on the platform now ride along, because they clipped through it. `Lift.carryEnemies()` runs right after the enemies' update in `MainLoop`, places them on the surface, and moves bodies and loot orbs too. Enemies standing where a railing rises are eased out of it.
