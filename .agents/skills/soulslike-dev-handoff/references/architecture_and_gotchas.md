@@ -147,14 +147,14 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **`farChance`:** chance per second to switch to that move while chasing a player in its range. Without it the AI follows a distant player with a close move planned.
 - **`ai.windedMax`:** the longest time in seconds it stays out of breath.
 - **`deathLinger`:** extra seconds before the body dissolves, for last words.
-- **Geron's grip:** his clips were animated with the right hand 0.74 m from the halberd's butt, but the game and his cutscene hold it at 1.35 m (`GRIP_RAISE` in `movesets/geron.js`). A weapon with `floorEnd` slides up through the hand instead of sinking into the floor (`Enemy.keepWeaponOffFloor()`, called each render frame). It moves only the model, not the hitboxes.
+- **Geron's grip:** the halberd hangs on his `Weapon` bone (under `LeftHand`), which his clips move. His intro cutscene has no keys for it, so `CutsceneActor` calls `Enemy.holdWeaponAsInCutscene()` each frame, which puts the bone in the right hand (`cutsceneGrip` in `movesets/geron.js`), and gives it back afterwards. A weapon with `floorEnd` slides up through the hand instead of sinking into the floor (`Enemy.keepWeaponOffFloor()`, called each render frame). It moves only the model, not the hitboxes.
 - **One fight at a time:** a boss doesn't start by distance while another fight is active.
 
 ---
 
 ## 12. Cutscenes
 - **Files:** `cutscenes/playCutscene.js` (the only thing other code imports), `cutscenes/CutsceneDirector.js` (one per scene, `scene.cutscenes`), `data/cutscenes/` (lines, characters, effects), `public/cutscenes/<id>/` (exported shots and clips), `ui/hud/CutsceneScreen.js` (HUD, black, subtitles).
-- **State:** all of them have their real shots and effects, except `prologue`, which plays as a short fade with its lines as text. `king_intro` and `remnant_intro` are connected to the final boss, `geron_intro` to Geron. Nothing starts the three endings yet.
+- **State:** all of them have their real shots and effects, except `prologue`, which plays as a short fade with its lines as text. `king_intro` and `remnant_intro` are connected to the final boss, `geron_intro` to Geron. Nothing starts the three endings yet, but the end credits follow each of them.
 
 | Piece | Use |
 | :--- | :--- |
@@ -168,6 +168,8 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **Ids:** `prologue`, `geron_intro`, `king_intro`, `remnant_intro`, `ending_verdant`, `ending_ashen`, `ending_enduring_kingdom`.
 - **It never blocks the game:** an unknown id, a missing file or a missing character gives the short text version and a console warning.
 - **Endings** (`endsBlack`) stay black after `onComplete`, until the scene is left. Without an `onComplete` they fade back.
+- **End credits:** `playCutscene()` calls `rollCredits()` (`scripts/core/Endings.js`) after every ending, also after a skip. `ending_verdant` loads the `epilogue` scene and rolls them on the left; the other two stay on black. Afterwards the game returns to the title screen. The roll is `ui/menu/EndCredits.js`, its text `data/credits.js`.
+- **Music:** `audio/MusicPlayer.js` plays and fades one track at a time. `BossMusic.js` (tracks in `data/bossMusic.js`) and `ScreenMusic.js` (main menu, credits) each have their own player, because a scene change stops only the boss music. A track with an `intro` must end with the same music as that intro.
 - **Change a shot:** edit the `.blend` in `../soulslike assets/Cutscene Shots/`, save it, and run the command in the header of `tools/blender/export_cutscene.py` again. No code changes, unless lines or effects move to other frames.
 - **Last shot:** the fade to black covers its last 10 frames (`_fadeLastShot()`), so let the camera keep moving to the very end and finish the last line before that.
 - **Extra fields in the data:**
@@ -198,7 +200,8 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
   - Black bars of at most 5.5% of the screen height each. The shots fill the whole 16:9 picture, and taller bars cut off heads.
   - Subtitles stay readable on top of black. The First Remnant's last line is spoken over a black screen.
 - **GavMS, console commands:** `playCutscene("id")` exists. Only the jump to the final choice is left.
-- **GavMS, endings:** `playCutscene("ending_verdant", { onComplete })` plays the real cutscene, and the other two work the same way. Open the ending screen in `onComplete`. The screen is black then and stays black.
+- **GavMS, endings:** `playCutscene("ending_verdant", { onComplete })` plays the real cutscene, and the other two work the same way. Open the ending screen in `onComplete`. The screen is black then and stays black. The end credits start by themselves afterwards; return a promise from `onComplete` to make them wait for your screen.
+- **FerdinandBrian, credits (PR 31):** `Game/data/credits.js` was copied from that PR and has three more tracks under Music, so keep this version when merging. `CreditsScreen.js` there still plays `End Credits/True/lasercheese_sorrowful_memory_01.ogg`, which is now `Main Menu/lasercheese_sorrowful_memory_01.ogg`.
 - **GavMS, placing the final boss:** do it as in the checklist, with `autoStart: false`. The intro cutscene starts by itself 15 m from him. `finalArena()` places its own King only while the world has none, so that part of `MainLoop.js` can go afterwards.
 - **GavMS, placing Geron:** the same way, at `BOSS_GERON` with `yaw: -Math.PI / 2`, `autoStart: false` and `fogGate: "FOG_GATE_C05"`. His intro cutscene starts by itself 16 m from him, a few steps inside the gate, so `SENSOR_C05_GERON` isn't needed for it. Until then he leans on the fountain.
 - **FerdinandBrian, the King's transformation:** play the 19.5 s track in `Music/Boss - First Remnant/Phase Transition` on `cutscene:started` when the id is `remnant_intro`, and stop it on `cutscene:ended`. No boss roar right after that cutscene, because it ends on a quiet line.

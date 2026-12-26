@@ -1,0 +1,378 @@
+# Animation Polish — Shared Guide
+
+*For every model that polishes animations with the user. Started December 25, 2026. Update it when the user gives new feedback or a clip changes state.*
+
+This guide holds what the skill doesn't: the user's own requests, the state of each clip, and what went wrong before. Read in this order:
+
+1. `.agents/skills/animation-polishing/SKILL.md`: the rules of style and the passes. **Follow it strictly.** The user still edits it, so read it again at the start of a session.
+2. This guide. Where it is more specific than the skill, it comes from the user's feedback on real clips.
+3. `.agents/skills/animation-polishing/references/gameplay-timings.md`: player timings and speeds, before touching a player clip.
+4. `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`: the boss and enemy clips (hit, chain and step frames).
+
+Don't use `.agents/skills/blender-soulslike-animation/` for this work.
+
+---
+
+## 1. What the user asked for
+
+### Scope and order
+
+- Bosses first, then the player, normal enemies last. The first boss is **Orin, The First Remnant**.
+- **One clip at a time.** The model may choose the order.
+- **Audit, then polish right away.** Don't stop after the audit to ask for approval. The user reviews the finished result, not the audit. "Continue" or "next one" means: audit the next clip and polish it in the same turn.
+- **After polishing, stop and show the result.** Say what the audit found, what changed and what is still wrong. Start the next clip when the user says to continue.
+- Hitbox windows, i-frames and stride speeds must never break.
+- **Reuse identical movement.** "You may copy existing identical animations for other clips so it would be more efficient work." If a finished clip already has the wind-up, slam or recovery you need, copy its keys and shift them.
+
+### Style
+
+- **Dark Souls 3 "heroic exaggeration".** Broad, low stances, strong twist between hips and chest, fast and fully committed movement of the whole body. The first, realistic pass was rejected as too safe.
+- **No "puppet" style.** Body and hips lead, the arms and the blade follow with weight. The timing sheet still describes him as a puppet whose sword moves first (sections "First Remnant" and "Held attacks"). The user dropped that for his clips.
+- **No dead freezes.** Holds keep moving slightly.
+
+### Feedback on finished clips
+
+| The user said | What it means for every clip |
+| :--- | :--- |
+| The stance is a little too broad, "but keep this broadness principle" | Use the stance of the two finished clips (section 5) as the reference width |
+| The hands overlap "with the other hand and arm" | On two-handed clips, measure how deep the hands and forearms sink into each other before showing the clip |
+| "The sword now orients the wrong way" | The blade came through on its flat. **The edge leads every cut.** Never trade it for cleaner arms |
+| "the sweep should have his palm facing down, left sweeps should all do that" | **Left-to-right sweeps must have palm facing down** (`roll ≈ -180°`). Use the palm-down recipe in section 6 (`chest_yaw ≈ sw_yaw + 8°`, `chest_roll ≈ +22–24°`, `rhl.right ≈ 0.62`, high/forward `RightElbow`) to keep edge alignment, wrists, and overlaps clean |
+| "make the sword not go a little sideways", "the edges up and down straight" (the grab's thrust) | A thrust holds the blade with its edges vertical (`sw` roll `-90` or `+90`) |
+| "Make the sword remain straight and stable, then recovery animation" (the grab's miss) | After a thrust the blade stays level. It doesn't drop to the floor before the recovery |
+| "He should lift the sword up first, rotate the sword inwards, lower it so then the left hand could grip it" (the grab's stance) | The right hand turns **inwards** (thumb toward the body, then down) into a high guard, never outwards. Lift, turn, lower, and only then does the left hand take the grip |
+| "You made his left arm in between his head and right arm" (the grab's stance) | In a high guard beside the helmet the left arm goes **over the outside** of the right one. Check it from the front right, not only for overlap |
+| "There's a feet sliding", "feet stance should remain in place" (the grab hit) | Planted feet stay exactly in place for as long as he stands. A slow drift counts as sliding too |
+| "I need the sword lifted higher and straighter up" (the grab hit) | A raised victim is held up high: blade nearly upright (about 75–80°), hands just below the height of the helmet |
+
+### Rules of work
+
+- Don't stage, commit, push or switch branches. The user does this.
+- Ask before deleting any file, even your own.
+- Don't edit `Engine/` without permission.
+- Don't say that something works in the game unless you saw it there. Checks in Blender are only checks in Blender.
+- Tag code with `AIGEN` or `AIMOD` and a prompt, as in `.claude/CLAUDE.md`.
+
+---
+
+## 2. Working on the same file
+
+These are suggestions from the first model, not rules from the user.
+
+- **One model at a time in `FirstRemnant.blend`.** Blender doesn't merge. If two copies are open, the last save removes the other one's work.
+- **Before starting:** check that the file on disk is the newest one, and whether Blender has unsaved changes (`bpy.data.is_dirty`). They may be somebody else's work.
+- **Save a copy** in `King/Backups/` before changing a clip, named after what comes next (`FirstRemnant_before_<work>_<date>.blend`).
+- **Change only the clip you were asked for.** Compare all Actions before and after, and name the ones that changed.
+- **Say where the truth is.** A clip can live in a script or only in the `.blend`. Baking from the script again overwrites everything done by hand. Fill in the table in section 5.
+- **Test clips** get a clear name (`__polish_test`), and are removed at the end.
+- **Leave a note** in section 5 when you finish: what changed, what is still wrong, and what the user said.
+
+---
+
+## 3. The files
+
+Everything is in `../soulslike assets/Rigs & Animations/Enemies/King/`, next to this repository.
+
+| File | What it is |
+| :--- | :--- |
+| `FirstRemnant.blend` | The 21 clips, on `__Orin_Armature` |
+| `remnant_anim/polished.py` | The polished clips as numbers. **Bake these from here** |
+| `remnant_anim/clips.py` | The old key poses of every clip, and the shared idle pose (`START`) |
+| `remnant_anim/solver.py` | Leg and arm IK. Its header explains every channel |
+| `remnant_anim/run.py`, `check.py` | Bake from `clips.py` and print problems. **They overwrite a polished clip with the old one**, so don't run them on a clip listed in `polished.py` |
+| `Game/data/enemies/movesets/first_remnant.js` | When each clip hits, steps and chains |
+
+To bake a clip from `polished.py`, in Blender:
+
+```python
+H = r"<path to remnant_anim>"
+ns, cl, po = {"__name__": "remnant_solver"}, {}, {}
+for name, space in (("solver", ns), ("clips", cl), ("polished", po)):
+    exec(open(rf"{H}\{name}.py", encoding="utf-8").read(), space)
+print(po["bake_polished"](ns, cl, "FirstRemnantCombo3Seq1"))  # a third name bakes into a test Action instead
+```
+
+It prints warnings. "Left grip slid" on the first and last frames is normal, because the left hand isn't on the sword there.
+
+The scripts are optional. Polishing the keys directly in Blender is fine too, as long as section 5 says so.
+
+---
+
+## 4. Facts that are easy to get wrong
+
+### Frames and timing
+
+- Boss clips start at **frame 0**, and a moveset time is `frame ÷ 30`. The player's table in `gameplay-timings.md` starts at frame 1.
+- The moveset stretches time: `windupSpeed`, `swing: { at, speed }` and `hold: { at }`. Poses count in clip frames, whatever the speed.
+- **A clip isn't always played from frame 0.** Fixed combos enter some clips partway (`clipStart`) and leave them early (`comboWindowStart`). So a pose in the middle of a wind-up can be an entry pose.
+- He moves forward in code. The clip stays in place, and his feet step under him.
+
+### Poses that must match
+
+Every pair below matched exactly in Blender on December 25, 2026. If you change one side, fix the other.
+
+| This pose | Is the same as |
+| :--- | :--- |
+| The last frame of every clip except `Walk` | `FirstRemnantIdle` 0 |
+| Frame 0 of `Burst`, `ChargedPair`, `Combo2Seq1`, `Combo3Seq1`, `Combo4Seq1`, `Desperate`, `Grab`, `StanceLeap` and `TurnSweep` | `FirstRemnantIdle` 0 |
+| `FirstRemnantCombo3Seq1` 34 | `FirstRemnantCombo3Seq2` 0 |
+| `FirstRemnantCombo1Seq2` 22 | Frame 0 of `Combo1Seq3`, `Combo1Seq3Quick` and `Combo1Seq3Far`, and `DoubleSpin` 34 |
+| `FirstRemnantCombo2Seq1` 37 | `FirstRemnantCombo2Seq2` 0 |
+| `FirstRemnantRollSlash` 8 | `FirstRemnantStanceLeap` 40 |
+| `FirstRemnantRollSlash` 30 | `FirstRemnantDoubleSpin` 0 |
+| `FirstRemnantTurnSweep` 10 | `FirstRemnantChargedPair` 54 |
+| `FirstRemnantGrab` 82 (the catch) | `FirstRemnantGrabHit` 0 |
+
+- `Combo1Seq2`, `RollSlash`, `Rise` and `Walk` start in a pose of their own. `Walk` and `Idle` loop, so their first and last frames match.
+- **Don't change `FirstRemnantIdle` 0.** Almost every clip depends on it.
+- `FirstRemnantCombo1Seq3Quick` is made from `FirstRemnantCombo1Seq3`. Bake it again after that one.
+- `FirstRemnantCombo1Seq3` holds a pose **the user made by hand** (frames 25 to 30). Keep it.
+- These hand-overs are blended, not exact. Check them after a change: `Combo3Seq1` 30 → `Combo3Seq2` 9, and `Combo3Seq2` 31 to 33 → `TurnSweep` 6, `Combo1Seq3` 13, `Combo1Seq3Far` 6 or `Combo4Seq1` 0.
+
+### Rig and sword
+
+- Forward is **-Y**, his left is **+X**. A planted ankle is at z 0.347. A leg reaches 1.70 from hip to ankle.
+- The sword sits on `RightHand`: grip at local `(0, 0.45, 0)`, tip at local `(0, 0.45, -5.7)`. The cutting edges are along local **Y**. Both edges look the same.
+- **In the `UpperTorso` bone's space, +X is his right**, the opposite of the world. This is easy to mix up when placing elbows.
+- On his greatsword the left hand sits **0.50 to 0.58** behind the right one. Closer, and the gloves sink into each other. The skill's 0.06 to 0.12 is for the player's clips.
+- A level sweep passes the front with the tip at about **z 2.1**, the height of the player's chest.
+- His arms are short and thick, so poses that work on a person can push his arms through each other.
+
+---
+
+## 5. State of the clips
+
+| Clip | State | Lives in | Notes |
+| :--- | :--- | :--- | :--- |
+| `FirstRemnantCombo3Seq1` | Polished, no complaints after the stance change | `polished.py` | Wide sweep, right to left. Left wrist still bends to about 95° at frame 23 |
+| `FirstRemnantCombo3Seq2` | Polished, approved by user | `polished.py` | Return sweep. Another model polished it first; hands, stance and sword were redone. Left glove presses 0.17 into the coat at frame 16 |
+| `FirstRemnantCombo1Seq2` | Polished, approved by user | `polished.py` | 360° left spin into level right-to-left sweep (`f13–17` hit, `f22` chain). Lifted spin footwork (zero floor scraping), stomp into reference stance, 2-step recovery, joint-by-joint left-hand release (`f40–56`). `f22` matches polished `Combo1Seq3` `f0` (`0.10°`), `Combo1Seq3Quick` `f0` (`0.10°`), `Combo1Seq3Far` `f0` (`0.09°`), and `DoubleSpin` `f34` (`0.10°`) |
+| `FirstRemnantCombo1Seq3` | Polished, approved by user | `polished.py` | Dragging spin (`f0–12`), Gael airborne hang (`f25–30`: exact user `_USER_AIR` pose anchored at `f25` within `0.16°`, turned into a living airborne moving hold across `f26–30` with parabolic apex float, momentum carry, and staggered flip initiation — zero static freeze), overhead slam (`f43–44` hit), living impact sink & brace (`f44–63`), and 2-step armored rise (`f68–81`). Starts from polished `Combo1Seq2 f22` (`0.10°`), ends on `Idle f0` (`0.06°`), zero floor slides, zero blade-body clipping. Minor notes: `LeftHand in RightHand` `0.13` at `f1`, `Right` wrist `88°` at `f41` (fast slam peak) |
+| `FirstRemnantCombo1Seq3Quick` | Polished, approved by user | `polished.py` | Quick no-hang leap slam (`76f`, hit `f34–35`, airborne `f14–31`), retimed directly from polished `FirstRemnantCombo1Seq3` with clean aerial flow (`f10–31`) and untouched `f0–10` `swing_arm` release. Starts from polished `Combo1Seq2 f22` (`0.10°`), ends on `Idle f0` (`0.04°`), zero floor slides, zero static frames, zero blade-body clipping, edge off cut `2°–9°` (`f29–35`). Minor notes inherited from `Combo1Seq3`: `LeftHand in RightHand` `0.13` at `f1`, `Right` wrist `88°` at `f32` (fast slam peak) |
+| `FirstRemnantCombo1Seq3Far` | Polished, approved by user | `polished.py` | Quick 2H leaping overhead slam (`66f`, no-pivot load `f0–7`, 12-frame airborne wind-up `f8–19`, hit `f19–22` inside `activeStart 0.633`–`activeEnd 0.75`). Starts from polished `Combo1Seq2 f22` (`0.09°`), ends on `Idle f0` (`0.06°`). Refined per user feedback (v3): `RF` stays planted in place `f0–7` (zero pivot/step-back) and extends straight off toes at `f7` to launch while `LF` drives high in front before takeoff (zero mid-air leg switch); doubled airtime (`f8–19`, `hips Z = 3.26` apex at `f14`) while hauling the greatsword high to his **back-right** angled **down-left behind his back** (`sw = (-20, 210, -90)` at `f17`) before exploding edge-first over the top (`0°–9°` off cut `f19–21`) into reference stance (`2.25 × 1.36`) at `f22`, with living impact sink/brace (`f22–45`), 2-step recovery, and joint-by-joint left-hand release. Zero solver warnings, zero foot slides, zero static frames, zero blade-body clipping (`min tip Z = 0.023`). Minor notes: fast overhead snap frame `f20` hits `Right` wrist `96°` and `LeftHand in RightLowerArm` `0.12` |
+| `FirstRemnantTurnSweep` | Polished, approved by user | `polished.py` | 360° left turning level sweep (`70f`, hit `f18–35`, blended entry `f6`, chain target `f10` for `ChargedPair f54`). Starts exact from `Idle f0` (`0.06°`), ends exact on `Idle f0 + 360°` (`0.04°`). Drops low into coiled right-side wind-up with clean lifted `RF` step (`f2–7`) and `swing_arm` left-hand grab (`f1–10`), hip-led 360° spin on planted `LF` with `RF` lifted high (`z = 0.94`, zero floor scraping — eliminated all 24 floor slides) and proper chest-vs-blade lag (`0°–4°` edge off cut `f16–39`), stomps wide front (`RF` `f31`) & catches back (`LF` `f35`) into reference stance (`2.17 × 1.36`, `hips z = 1.23–1.25`), heavy momentum drift (`f36–43`), 2-step recovery (`LF 43–52`, `RF 52–61`), and `swing_arm` left-hand release (`f50–66`). Eliminated `0.25` hand-in-chest (`0.15`), `0.22` hand-in-hand (`0.11`), `0.13` hand-in-forearm (`0.09`), and `98°` right wrist (`81°`). Minor note: `Left` wrist `89°` at coil peak `f12`. `f10` now matches polished `ChargedPair f54` (`0.06°`) |
+| `FirstRemnantChargedPair` | Polished, approved by user (second swing redone, `f34–53`) and baked in | `polished.py` | Charged double sweep (`90f`, Hit 1 level R→L `f28–32` crossing front at `f30`, Hit 2 rising L→R `f40–44`, palm down, crossing front at `f42` and ending at the top right back at `f46–48`, step `f24–28`, chain `f54` = polished `TurnSweep f10`). Starts exact from `Idle f0` (`0.06°`), chains exact into `TurnSweep f10` at `f54` (`0.06°`), ends exact on `Idle f0` (`0.06°`). Clean lifted back-steps (`RF 2–8`, `LF 8–14`) & `swing_arm` left-hand grab (`1–10`) into living coiled charge creep (`f14–24`, continuous sink/coil, zero freeze); explosive `LF` lunge (`f24–28`) into reference stance (`2.15 × 1.36`, `hips z = 1.19–1.26`) for blazing level R→L cut (`0°–4°` off cut `f26–32`), palm turning down as the blade reverses on his left (`f35–40`), rising palm-down cleave (`1°–9°` off cut `f40–46`), palm turning up again on the way down (`f49–52`); clean 2-step reset (`RF 45–49`, `LF 49–53`) into `TurnSweep f10` at `f54`, followed by heavy momentum settle, 2-step foot square (`RF 63–71`, `LF 72–77`), curved shoulder-rest rise, and `swing_arm` left-hand release (`64–84`). Zero solver reach warnings, zero foot slides (down from 14), zero static frames, zero blade-body hits (`min tip Z = 1.29`), `LeftHand in RightHand 0.12`, `LeftHand in UpperTorso 0.13`, `Left` wrist `85°` at `f53`, `Right` wrist `87°` at `f46`. Minor note: a small dark armhole gap is still visible from behind at `f43–45` |
+| `FirstRemnantCombo4Seq1` | Polished, approved by user | `polished.py` | Held overhead chop (`90f`, held by the game at `f18`, hit `f28–31`). `RF` steps back (`2–8`) while the left hand grabs on, `LF` draws in (`8–14`), then he coils to his right and keeps sinking with the hands high beside the helmet (`f14–24`). `LF` lunges (`23–28`), hips first, then chest, then the blade, into the reference stance (`2.20 × 1.36`, `hips z 1.20`). Living brace on the floor (`f30–59`, was 30 frozen frames; he only rises slowly in `f34–60`, after the user saw a bob there), then the two-step recovery of `Combo1Seq3Far` (`RF 60–72`, `LF 73–82`). Edge `2–6°` off in `f25–29` (centred difference; the section 7 script reads higher at `f25–26` because the blade is still turning around). Hand in hand `0.12`, in torso `0.14`, wrists `73°` at most, no sliding, no frozen frames, no blade through the body (it went through the helmet at `f8–11` before). Minor notes: a dark armhole gap shows while the arms are up (`f14–27`), as in the old clip; moving the shoulder doesn't close it. The right hand is `0.02` short of the grip at `f59` |
+| `FirstRemnantCombo2Seq1` | Polished and baked in, **waiting for the user's review** | `polished.py` | Running thrust (`70f`, hit `f27–31`, chain `f37`, carried forward by the game in `f6–25`). The blade tips over the top, down to a low guard at his right hip, point at the player (`f0–15`), with the same grip roll as the idle. Three driving steps (`LF 9`, `RF 16`, `LF 24`): **planted feet move back about `0.3` a frame on purpose**, the speed of a typical lunge (about 3.5 m), so the "foot moves" check always reports `f7–23`. Hips, chest, then arms drive the point `1.8` forward (`f24–28`), into the reference stance (`2.15 × 1.36`, `hips z 1.20`). The weight settles behind the blade (`f30–41`), then the two-step recovery of `Combo4Seq1`. Hand in hand `0.14` (`f25`), in torso `0.13`, wrists `83°` right (`f27`) and `71°` left, no frozen frames, no blade through the body. Reach `8.16` units (was `7.42`). The old clip had a frozen upper body in `f6–24`, a hand `0.45` inside the chest and a wrist at `122°` |
+| `FirstRemnantCombo2Seq2` | Polished, approved by user | `polished.py` | Rising slash (`80f`, swing `f11.4`, hit `f13–19`). Starts exact from polished `Combo2Seq1 f37` (`0.04°`), ends exact on `Idle f0` (`0.06°`). Shifts weight deep onto the rear right leg while pulling the blade far back-right aiming straight at the player (`f0–11`, `grip (-1.66, -0.52, 1.64)` vs old `(-0.65, -1.12, 1.48)`) so it reads as a hard-thrust feint, rolling the blade flat sideways (`roll -31° → -96°`). Hips fire first (`f11`), chest snaps open (`f12–15`), and blade wrenches violently upward edge-first (`1°–7°` off cut across `f13–18`) into a vertical sideways overhead finish (`roll -90°`: red edge forward, flat/gem sideways), living overhead drift (`f19–35`), clean 2-step armored recovery (`RF 35–47`, `LF 47–59`), and joint-by-joint left-hand release (`swing_arm 30–54`). Zero solver warnings, zero foot slides (was 8), zero static frames, zero blade-body/helmet hits (`min tip Z = 0.699`), zero quaternion flips. `LeftHand in RightHand 0.11`, `LeftLowerArm in RightLowerArm 0.09`, `LeftHand in RightUpperArm 0.10`, `LeftHand in UpperTorso 0.14` (was `0.43`), wrists `Left 69°` (`f0`) / `Right 73°` (`f11`, was `103°`). Verified clean in front, side, back, and three-quarter stills |
+| `FirstRemnantRollSlash` | Polished, approved by user | `polished.py` | Ground-drag steep rising slash after `Roll` (`66f`, swing `f15`, hits `f21–28`, chain targets `f8` for `StanceLeap f40` and `f30` for `DoubleSpin f0`). Emerges low from `Roll` (`f0–4`, lifted `RF` catch back), coils deep dragging the sword tip right along the floor (`f4–20`, `tip Z = 0.03–0.07`, zero floor clipping), executes a lifted 2-step lunge (`RF` stomps `-1.25` at `f20`, `LF` catches `+0.86` at `f24` into reference stance `2.11 × 1.36`), and tears steeply skyward with hips and chest leading (`0°–4°` edge off cut across `f19–27`) to finish ~29°–30° from the head (`elev 61°` at `f30`, `62.5°` at `f34`, was ~50°–60°), followed by heavy drift (`f30–36`), 2-step recovery (`LF 37–46`, `RF 46–56`), curved shoulder-rest return, and joint-by-joint left-hand release (`swing_arm 44–62`). Ends exact on `Idle f0` (`0.06°`). Zero solver warnings, zero foot slides (was 28), zero static frames, zero blade-body hits, zero quaternion flips. `LeftHand in RightHand 0.11`, `LeftHand in RightLowerArm 0.02`, `LeftHand in UpperTorso 0.08` (was `0.23`), all other arm-in-arm overlaps `0.00`; wrists `Left 77°` (`f21`) / `Right 79°` (`f27`, was `93°`). Verified clean in front, side, back, and three-quarter stills |
+| `FirstRemnantIdle` | Polished, approved by user | `polished.py` | Grounded brooding armored breathing loop (`90f`, cyclic). Exact `f0` & `f90` locked to `START` (`0.040°` vs baseline `Idle f0`, `0.0000` loc). Replaced the `±0.04` pendulum sway with subtle `hips Z` (`1.859–1.881`) & `X` (`±0.011`) breathing harmonics and staggered core-to-blade phase lags (`hips/LowerTorso` → `UpperTorso 2f` → shoulders `3f` → `Head 3.5f` counter-stabilized → `RightHand 4f` → `LeftHand 5f` → blade tip `6f`). Continuous non-zero seam velocity (`start max turn 0.326°/f`, boundary discrete velocity gap `0.097°/f` on `UpperTorso`, F-curve slope gap `0.00001` via symmetric `FREE` cyclic handles on channelbags). Zero static frames, zero foot slides (`sole Z = 0.0004`), zero overlaps (`0.00`), wrists `Left 30.4°` / `Right 21.6°`, `min tip Z = 6.294`. Verified clean in front, right, and rear-3/4 stills |
+| `FirstRemnantWalk` | Polished, approved by user | `polished.py` | Heavy armored 4-pose walk loop (`48f`, 2 steps at `~0.36 heights/s`, matching `CLIP_GROUND_SPEEDS.FirstRemnantWalk = 0.36`). Contact (`f0, 24, 48`) → Down (`f4, 28`, `hips Z = 1.676`) → Passing (`f12, 36`, `Z = 1.745`, swing ankle lifted to `0.65`) → Up (`f19, 43`, `Z = 1.784`) with lateral weight shift (`hips X = ±0.040`), pelvic roll & contra-rotation, `1.5f`-lagged chest/head, `3f`-lagged inertial shoulder sword carriage, and lagged free left-arm pendulum. Flat-sole stance (`18` frames/foot) travels at exact uniform `0.0650 ± 0.0000 BU/f` (`min sole Z = 0.000`, zero toe-up on planted feet, zero swing-foot floor scraping). Seam pose gap `0.040°`, boundary discrete velocity gap `0.244°/f` (`RightFoot`, down from `6.64°/f`), root loc gap `0.0007 BU/f`, F-curve slope gap `0.00004`. Zero static frames, zero overlaps (`0.00`), wrists `Left 34.9°` / `Right 43.4°`. Verified clean in multi-angle stills and side frame strip |
+| `FirstRemnantBurst` | Polished, approved by user | `polished.py` | Held point-down AoE plunge (`110f`, Hold `f24`, active sweep `f34–37.5`, floor impact/ring `f36–39`). Starts & ends exact on `Idle f0` (`0.040°`). Lifted `RF` brace back-step (`f2–8`) & `swing_arm` left-hand grab (`f1–10`) into high skyward coil (`f24`, `hips Z = 1.92`) with living upward drift (`f24–30`, `tip Z = 0.369 → 0.633`), hip-led explosive plunge (`f30–36`) with lifted `LF` forward lunge (`f30–36`) burying tip through `f36–39` (`tip Z = -1.206 → -1.370`), living impact sink (`f36–44`, `hips Z = 1.41 → 1.35`, `tip Z → -1.482`) & monotonic dark-energy strain (`f44–80`, eliminated the 45-frame freeze and 7-frame tail freeze), lifted 2-step recovery (`LF f82–91`, `RF f92–102`), over-the-top shoulder return, and `swing_arm` left-hand release (`f85–106`). Zero foot slides, zero static frames, zero blade-body hits, zero F-curve quaternion flips, max turn `34.35°/f`. Overlaps: `LeftHand in RightHand 0.105` (was `0.236`), `LeftHand in RightUpperArm 0.098`, `LeftHand in RightLowerArm 0.059`, `LeftHand in UpperTorso 0.144` (was `0.210`), `RightHand in UpperTorso 0.031` (was `0.207`); wrists `Left 63.0°` / `Right 78.8°` (was `117.7°`/`91.8°`). Verified clean in front, right, and rear-3/4 stills |
+| `FirstRemnantRise` | Polished, approved by user | `polished.py` | Boss intro rise from kneeling (`90f`, ends exact on `Idle f0` `0.040°`). Added brooding breathing/weight stir in `f0–20` (eliminated the 20-frame static freeze) and pushed grip forward (`rhl forward >= 1.56`, `roll 14°`, `lslide -0.64`) to clear chest armor (`RightHand in UpperTorso 0.110` vs `0.476`, `LeftHand in UpperTorso 0.000` vs `0.184`). Sequential head lift (`f16–30`) → hips/chest rise onto planted `LF` (`f38–60`) with lifted `RF` recovery (`f46–60`, unrolling `rfr 52° → 0°` above `z = 0.96` to eliminate all 4 floor slides) → lifted `LF` step-back (`f65–77`, eliminating floor drag) → over-the-top sword draw (`tip Z = -2.56 → +1.28 → +9.12` at `f60–77`) and joint-by-joint `swing_arm` left-hand release (`f59–82`, eliminating `131.7°` wrist & `78.9°/f` snap). Zero foot slides, zero static frames, zero blade-body hits, zero F-curve quaternion flips, max turn `30.96°/f`. Overlaps: `LeftHand in RightHand 0.120` (was `0.231`), `LeftLowerArm in RightHand 0.056`, all other arm overlaps `0.000`; wrists `Left 55.7°` / `Right 82.1°`. Verified clean in front, right, and rear-3/4 stills |
+| `FirstRemnantDoubleSpin` | Polished, approved by user | `polished.py` | Continuous double 360° left spin sweep (`74f`, hits `f13–17` front at `f15` and `f24–28` front at `f26` — 11f / `0.37 s` apart, chain `f34` = polished `Combo1Seq2 f22`). Built by directly reusing polished `FirstRemnantCombo1Seq2` spin choreography and full recovery (`C1S2 f26–60` shifted `+14f` & yawed `+360°` into `f40–74`). Starts exact from polished `RollSlash f30` (`0.06°`, was `69.62°`), chains exact into polished `Combo1Seq2 f22` at `f34` (`0.10°`, was `59.33°`), ends exact on `Idle f0 + 720°` (`0.06°`). Because `RollSlash f30` and `Combo1Seq2 f22` both plant `RF` at `(-0.68, -1.25)`, `RF` pivots cleanly in place across both 360° spins while `LF` stays lifted high (`z = 0.94`, zero floor slides, down from `26`), unwinding cleanly to land at `(0.68, 1.00)` on `f27` into reference stance. Hips lead → chest follows → blade sweeps flat & level (`tip Z = 2.08`, edge `0°–1°` off cut across all hit frames, max `3°` across `f11–30`). Zero solver warnings, zero static frames, zero blade-body hits (`min tip Z = 1.981`), zero quat flips. Overlaps: `LeftHand in RightHand 0.09` (was `0.23`), `LeftHand in RightLowerArm 0.10`, `LeftHand in UpperTorso 0.14` (was `0.24`), all others `0.00`; wrists `Left 75°` (`f28`) / `Right 84°` (`f36`, was `88°`). Verified clean in front/rear-3/4 strips and multi-angle stills at `f15` & `f26` |
+| `FirstRemnantStanceLeap` | Polished and baked in (v3), **waiting for the user's review** | `polished.py` | Crouched waist-height left-side stance into right-leg leap & **palm-down** L→R level sweep (`84f`, Hold `f12`, living stance hold `f8–17`, leap `f17–27`, hits `f28–33`). Finished from `__polish_test` preserving its crouched stance (`chest yaw 50°–54°`, `pitch 38°–40°`), right-leg vault (`apex f23`, `hips Z = 2.58`), steady landing onto `RollSlash f8` feet (`LF (0.62,-0.38)`, `RF (-0.65,0.66)`, locked `f28–50`), blazing **palm-down** L→R level cleave (`roll -180°`, `tip Z = 1.98–2.41`, edge `1°–6°` off cut `f28–34`), and consistent palm-down follow-through (`f34–50`, no early palm-up wrist flip per updated `SKILL.md`) into over-the-top shoulder recovery (`f50–84`). Fixed all issues from `__polish_test`: extended `rhl` during `f2–6` draw to eliminate the `f3` shoulder crush (`Right` wrist `159°` → `82°` at `f4`, `<= 79°` across stance/leap/cut/recovery), lowered right elbow & rolled `RightUpperArm` pauldron outward/upward across `f4–62` (completely hiding the exposed flat grey elbow cap at `f7–27` and closing the rear armhole gap at `f34–58`), replaced the broken `f48–75` release (eliminating `f50–52` `LeftHand in RightHand 0.22` / `RightLowerArm 0.17` collision and the `f63–65` `179°` `LeftArm` teleport) with a clean `m = 0.50` outward-down `swing_arm` release (`f48–72`, max arm turn `41.8°/f`). Starts & ends exact on `Idle f0` (`0.06°`). Zero solver warnings, zero foot slides, zero static frames, zero blade-body hits (`min tip Z = 1.64`), zero quat flips. Section 7 overlaps: `LeftHand in RightHand 0.12`, `LeftHand in RightLowerArm 0.06`, `LeftLowerArm in RightLowerArm 0.08`, `LeftHand in UpperTorso 0.06`, `RightHand in UpperTorso 0.02`, all other pairs `0.00`; wrists `Left 61°` (`f72`) / `Right 82°` (`f4`). Note: `f40` matches `RollSlash f8` feet & hips (`~0.03 BU`), while upper body/blade intentionally stay palm-down (`178.78°` upper-body difference vs palm-up `RollSlash f8`, handled by `fadeIn: 0.14` on `sig_rise` unless the user wants a palm-up join restored). Verified clean in front, right, back, three-quarter, and close-up stills |
+| `FirstRemnantDesperate` | Re-authored & baked in (v2), **waiting for the user's review** | `polished.py` | Entirely new phase-2 transition (`78f` / `2.6 s`, replacing old `45f` shudder; `EnemyAI.playScripted` uses full clip duration). Frustrated 1H wind-up with lifted `RF` back-step (`f2–8`) and `LF` forward stomp (`f10–17`) into broad grounded stance (`1.36 × 1.36`), front-loaded angry downward greatsword swing (`f15–20`, edge `0.2°–6.5°` off cut) slamming the blade tip cleanly onto the floor at `f21` (`tip Z = 0.0297`), heavy post-slam compression crouch (`f21–27`), and fierce skyward roar (`f27–53`: forward hip-thrust balance, chest heaved open facing front, helmet tilted back, **left arm staying low `z ≈ 1.86–2.04` with palm facing straight up `+0.86 Z`**) while **right hand & greatsword stay 100% immobile in world space across `f21–53`** (`0.00000 BU` grip/tip drift, `0.0000°` rotation) with an **untwisted anatomical right forearm** (v2 fixed v1's forward-elbow reverse-hinge `±177°` forearm twist down to `~+73°` total / `±36°` per joint across slam, crouch, roar & hoist), followed by body-led heavy 1H hoist (`f53–78`) and lifted 2-step recovery (`LF f56–65`, `RF f65–73`) into exact `Idle f0`. Starts & ends exact on `Idle f0` (`0.056°`). Zero solver warnings, zero overlaps (`0.00` all pairs), zero foot slides, zero static frames, zero blade-body hits, zero quat flips, wrists `Left 28°` (`f78`) / `Right 82°` (`f17` fast slam peak; `<= 49°` across impact/crouch/roar). Verified clean in front, left, right, back, and three-quarter stills (`f14` & `f44`) and front frame strip |
+| `FirstRemnantGrab` | Left arm redone after the user's third review and baked in (v4), **waiting for the user's review** | `polished.py` | Leaping impale (`131f`, catch `f82–86`, `f82` = `GrabHit f0`). `RF` steps back while the sword goes up (`f0–6`). He springs up left knee first and the blade turns inwards over his head, from his left to the front (`f6–14`). It comes down beside the helmet while the left hand reaches around the front and closes on the grip (`f14–21`): **the stance of the user's photo**, blade level, edges up and down, **left arm over the outside of the right arm**. He holds it `f21–66` (1.5 s), only coiling one way, head tilted 10° away from the hilt. He leans forward (`f66–76`), then falls into the thrust (`f76–82`). The grip keeps turning the same way, through palm down (`roll 90 → 273`, which is `-87`), and the arms uncross over the top at `f74–76`. The blade stays level and steady `f82–102`, then the recovery of `Combo2Seq1`, shifted by `+61`. The left hand is locked to the hilt in `f21–81` by `lock_left` (`GRAB_LEFT`). The arm keys in `f6–20` and `f67–81` are per frame: change them together. `LANDING` must be measured again after a change near `f82`. Wrists `83°` right (`f21`), `90°` left while the hand is still free (`f16`), hand in hand `0.18` (`f73`), forearms `0.13`, fastest turn `63°` (left hand, `f75`), no blade through the body, no frozen frames |
+| `FirstRemnantGrabHit` | Feet and sword redone after the user's review and baked in (v3), **waiting for the user's review** | `polished.py` | Impale, lift, blast, slam (`156f`; thrust `f0`, blast `f66`, the game should throw the player at `f106`, slam `f108`). **Both feet stay exactly where they are in `f0–84`** (v2 let the left one drift 1.15 units, although this table said they were planted). He sinks under the load (`f0–14`) and lifts slowly (`f14–42`) until the sword is **nearly upright in front of the helmet** (`74–76°`, grip z `3.7`; was `49°` and `2.9`). He waits (`f42–59`), gathers (`f59–64`, `68°`), bursts (`f64–68`, `81°`) and waits again (`f68–86`). A lifted left step (`f86–92`) takes him into the wind-up, slam, brace and recovery **copied from `Combo4Seq1`** (shifted by `+78`, the recovery by `+66`). Edge `2–10°` off in `f105–108`, `22°` and `13°` while the blade is still turning around at `f103–104`. Wrists `73°` right, `63°` left, hand in hand `0.12`, in torso `0.14`. **`FirstRemnantGrabVictim` hangs from this blade.** `grab_victim.py` is refitted to it, and `FirstRemnantGrab_Paired.blend` was rebuilt with it on 2026-12-26 (the old one is `Backups/FirstRemnantGrab_Paired_2026-12-22.blend`). After another change to this clip, ask the user before overwriting that file again. The steeper blade pulls the player up to 1.2 m from the start (0.5 m before) |
+
+The polished clips haven't been checked in the game, and the game still plays the old ones until the FBX is exported and Orin is built again.
+
+### Geron (`Geron.blend`, `__Geron_Armature`, left-handed halberdier)
+
+Source of truth for polished Geron clips: `../soulslike assets/Rigs & Animations/Enemies/Geron/geron_anim/polished.py` (independent per-channel `pchip` tracks + polar circular sweep tracks + `smooth_rolls`; do not re-run `geron_anim/run.py` on clips listed there). Backups live in `Geron/Backups/`.
+
+**The halberd belongs to his left hand, his main hand** (user, 2026-12-26). In `Geron.blend` it hangs on a new bone, `Weapon`, under `LeftHand`, so it can still turn and slide in the palm. All 20 clips have keys on it, and it moves exactly as before in the other 19. Rules:
+
+- Key `Weapon` in every new clip. `weapon.py` does it (`key_weapon()`), and `bake_polished()` and `bake_clip()` call it. A spec can return `"weapon"` (a matrix) per frame; without it the halberd follows the right hand as before.
+- `Weapon`: x is the axe's edge, -z points to the spike, the origin is on the shaft 3.881 units from the butt.
+- `check.py` bakes the clip again from `clips.py` first, so don't run it on polished clips either.
+- `_hand_path()` solves an arm over the whole clip at once, so changing a few frames can move the elbow everywhere. Give it `pins={frame: (hand x axis, elbow position)}` at both sides of the part you rework, and compare the rest with the old clip (see `_spec_flurry`).
+- When his chest is turned far to the side, negative chest pitch doesn't lean him away from the player. Use the `lean(yaw, degrees)` helper in `_spec_flurry`.
+- **Build a clip from finished frames when part of it already exists:** `_copy_frames()` takes frames of a polished clip as they are (`turns=-1` after a full turn to his right), and `_fill()` animates the stretch between them. The joins are exact. See `_spec_spin`, `_spec_spin_sweep` and `_spec_tear_thrust`. If a clip that is copied from changes, bake the ones built from it again.
+- **Level sweeps from his left to his right:** keep the chest 57–58° ahead of the shaft, with the main grip about `(0.10, 1.58, 2.24)` seen from the chest. Arms, edge and clipping then come out clean at any point of a turn.
+- **The game uses the same bone since 2026-12-27:** `GERON_HALBERD` and `HALBERD_BUTT` in `geron.js` sit on `Weapon`, and `extraBones` in his `character.json` adds it to the model. Every export of `Geron.fbx` must include that bone, although it doesn't deform anything. The hit windows and lunges in `geron.js` haven't been adjusted to the polished clips yet (user: later).
+
+**Geron reference hit stance** (approved after widening `GeronCombo1Seq1` slightly): **`2.12 × 1.14`** (`LF (0.48, -1.34)` / `RF (-0.66, 0.78)` or mirrored `RF (-0.60, -1.34)` / `LF (0.54, 0.78)`), hips `Z = 1.37–1.46`.
+
+| Clip | State | Lives in | Notes |
+| :--- | :--- | :--- | :--- |
+| `GeronCombo1Seq1` | Polished, approved by user (widened stance re-baked) | `geron_anim/polished.py` | Straight drill thrust (`54f`, lunge `f15–19`, hit `f20–23`, chain `f29` -> `GeronCombo1Seq2 f0` & `GeronSpinSweep f0`). Starts & ends exact on `GeronIdle f0` (`0.040°`). Widened stance per user feedback (`2.12 × 1.14`: `LF (0.48, -1.34)`, `RF (-0.66, 0.78)`, `hips Z 1.46`, rear heel toe-off `+30°`, forward lean `21.5°`); lifted `RF` brace back-step (`f2–8`), high-knee `LF` lunge (`f14–19`), living coiled sink (no `f12–14` freeze), hip-led explosive 2-frame front-loaded thrust carrying monotonically to peak reach `8.88 BU` at `f23` (level axe blade `(1, 0, 0)`), staggered settle into braced `f29` chain pose, wide curved recovery & lifted 2-step reset (`LF f39–46`, `RF f45–51`). Zero solver warnings, zero foot slides, zero static frames, zero halberd-body hits, zero quat flips, max turn `37.7°/f`, wrists `Left 47.4°` / `Right 79.4°`, twists `Left 91.3°` / `Right 17.0°`. `f29` now matches polished `GeronCombo1Seq2 f0` (`0.040°`) |
+| `GeronCombo1Seq2` | Redone after the user's review and baked in (v12, 2026-12-26), **waiting for the user's review** | `geron_anim/polished.py` | Cross-handed R→L sweep (`72f`, lunge `f15–22`, hit `f20–26`, chain `f32`). The user rejected v11: only the left hand turned over while the halberd stayed where it was. Now **he lifts the whole halberd up and over to his right (`f3–13`) and both hands keep their grip**, so the arms cross by themselves: **left arm above the right, left hand beyond the right arm** (`f6–20`, about 0.75 units apart). The arms uncross in the cut. He then lifts the halberd over his chest, and the left hand slides 1 unit up the shaft (`f54–68`) back to the Idle grip. `f0` = `Combo1Seq1 f29` and `f72` = `Idle f0` exactly. Planted feet don't move at all (left `f0–15` and `f22–54`, right `f0–15` and `f22–44`). Edge `0–2°` off in `f18–27`. The shaft doesn't touch the body or legs, the right forearm sinks at most `0.15` into the breastplate (`f24`). Wrists `53°` left, `79°` right (`f1`), twists `80°` / `116°`, fastest turn `41°/f`, no frozen frames. **`f7` changed:** the halberd is upright there, not out to his right, so look at `combo3_seq2`, `lowchop_return` and `lowslam_return`, which start the clip there |
+| `GeronCombo1Seq3` | Refined after user review and baked in (v2, 2026-12-26), **waiting for the user's review** | `geron_anim/polished.py` | Left-handed held overhead halberd chop (`80f`, hold `f16` / `0.533 s`, `twin_chop` entry `f11`, extended high-left delay `f16–23`, active cleave `f25–28`, floor impact `f28`, `stateDuration` `f66`). Updated per user feedback: raises the halberd **+0.61 BU higher and +0.43 BU further to his dominant left** across `f17–22` (`LH (+0.90..+0.95, -1.16..-1.14, 4.66 → 4.88)`, `RH Z 3.62 → 3.95`, `chest roll -6°` lifting the left shoulder high, strictly monotonic with zero bob) and doubles the in-clip pre-swing delay (`f16–23` suspended overhead) before launching an explosive 4–5f vertical cleave (`f24–28`, edge `1.0°–6.8°` off cut in `f25–27`, impact `f28` still inside `activeEnd 0.95 s = f28.5`, reach `8.9 BU` / `4.19 m`, axe crescent kissing `Z = +0.007 BU`). Starts exact from polished `GeronCombo1Seq2 f32` (`0.056°`, `0.0000` pos) and ends exact on `GeronIdle f0` (`0.040°`, `0.0000` pos). Both feet stay `0.00000 BU` locked across all four stands (`RF f0–54`, `LF f0–64`, `RF f65–80`, `LF f75–80`; zero slides). Living monotonic gravity sink (`f28–32`) & leverage creep (`f32–51`, zero freeze, zero bob), body-led extraction (`f51–60`), lifted 2-step reset (`RF f55–65`, `LF f65–75`), and `LeftHand` slide (`0 → +1.02` over `f61–76`). Zero solver warnings, zero static frames, zero quat flips, zero halberd-body/helmet/leg/floor hits, zero hand-in-hand/arm-in-arm overlaps (`0.000`), wrists **`Left 60.6°` / `Right 59.5°`**, twists **`Left 73.3°` / `Right 56.7°`** (dropped `Left` twist from `133°` in v1!), max turn `49.4°/f` (`f26`). Minor notes: `RightLowerArm in UpperTorso` starts at `0.339` on `f0` (inherited from `Combo1Seq2 f32`) and clears to `0.275` at `f6` and `0.000` across `f9–80` (`LeftLowerArm in UpperTorso` max `0.039` at `f59`); a small dark armhole crescent is still visible from the side while arms raise overhead at `f16–22` (minimized ~70% by keeping `lsh`/`rsh` `z ≤ 0.14`, inherent to the rigid R15 shoulder cuff). Verified in front, left, right, back, three-quarter stills (`f20, f26`) and front/right frame strips (`f11–28`) |
+| `GeronCombo2Seq1` | Polished, approved by user | `geron_anim/polished.py` | Left-handed charging lunge thrust (`80f`, `lungeStart f4–f28`, hit `f29–33`, `stateDuration f69`). Starts & ends exact on `GeronIdle f0` (`0.04°`). Replaced the 4f drop snap (`f0→f4`), 20f frozen charging upper body (`f4–24`), 17f post-thrust mannequin freeze (`f33–50`), 14f `RightUpperLeg` shaft clipping, and 18f recovery floor slides: heavy inertial halberd drop & `LeftHand` slide (`+1.02 → 0.00` over `f0–7`) into clear right-flank charging couch (`Weapon` keyed directly on `LeftHand`); 3 heavy armored treadmill strides (`RF f12`, `LF f20`, `RF stomp f28` at `~0.21–0.26 BU/f` flat sole with `0.13+ BU` crisp swing lift-offs, Down/Passing/Up hip bob, lateral sway, hip-chest contra-rotation, and 2f-lagged halberd carriage) landing into Geron's approved `2.12 × 1.14` reference stance (`RF (-0.60,-1.34)` / `LF (+0.54,+0.78)`, `hips Z 1.35–1.44`); hip-led explosive front-loaded thrust (`f28–30` covers ~79% of travel, carrying monotonically to peak reach **`9.83 BU` / `4.61 m`** at `f36`, razor-level axe edge `axeZ ≤ 0.003`), monotonic living gravity sink (`f33–36`) & braced weight shift (`f36–49`, zero freeze, zero bob), body-led outward extraction, lifted 2-step reset (`RF f54–63`, `LF f62–71`, nearly upright by `stateDuration f69`), and `LeftHand` slide (`0.00 → +1.02` over `f56–76`). Zero solver warnings, zero quat flips, zero static frames, zero halberd-body/leg hits, zero non-charge foot slides (`0.00000 BU` drift across all 6 stands), zero hand-in-hand/arm-in-arm overlaps (`0.000`), max turn `35.9°/f` (`f4`), wrists **`Left 66.0°` (`f32`) / `Right 67.8°` (`f2`)**, twists **`Left 90.1°` (`f9`) / `Right 82.2°` (`f3`)**. Minor note: brief light breastplate graze at `f28` (`RightLowerArm 0.108`, `RightHand 0.099`, `LeftLowerArm 0.064`; `0.00` across `f30–80`); `GeronWarning f38` (not yet wired in `geron.js`) was authored for old `Combo2Seq1 f4` and should be updated when `GeronWarning` is polished. Verified in front, right, left, back, three-quarter close-ups (`f12, f28, f33, f60`) and front-3/4 + rear-3/4 strips |
+| `GeronCombo3Seq1` | Polished, approved by user | `geron_anim/polished.py` | Left-handed 255° wide low forehand sweep, L→R (`64f`, in-place, hit `f20–27`, `twin_sweep` chain `f31`, `combo3_seq2` chain `f34–35`, `stateDuration f51`). Starts & ends exact on `GeronIdle f0` (`0.04°`). Replaced floor-sliding wind-up/recovery (`f2–4` & `f42–56`), `0.468` `RightLowerArm in UpperTorso` recovery clip, `13°–27.5°` edge error, wavy mid-cut speed drop (`f24`), and near-floor wind-up (`tip Z 0.053` at `f14`): lifted 2-step plant (`RF f2–7`, `LF f6–12`) into broad low stance (`LF (+0.60,-1.04)` / `RF (-0.68,+0.62)`, `hips Z 1.37–1.42`, `0.00000 BU` locked across `f12–42`); `Weapon` keyed directly on `LeftHand` (`sl = 0.00` across `f8–44`) with consistent **left-handed forehand palm-UP** orientation (`-LeftHand.col[0].z = +0.82..+0.95` across `f8–42`); hip-led (`+56° → -91°`) explosive front-loaded cut (`f19–24` covers ~80% of sweep at steady knee height `tip Z = 0.89`, max reach `7.98 BU` / `3.75 m`, cutting edge **`0.1°–1.6°`** off cut across `f19–27`); heavy momentum drift (`f27–32`) & living tension repose (`f32–40`) into high curved recovery (zero breastplate clip) and lifted 2-step reset (`LF f42–51`, `RF f49–58`). Zero solver warnings, zero quat flips, zero foot slides, zero static frames, zero halberd-body/leg hits, zero hand-in-hand/arm-in-arm/`LeftHand in UpperTorso` overlaps (`0.000`), max turn `47.2°/f` (`f22`), wrists **`Left 73.0°` (`f27`) / `Right 60.6°` (`f1`)**, twists **`Left 108.3°` (`f27`) / `Right 74.6°` (`f39`)**. Minor notes: light `RightHand in UpperTorso` `0.114` at `f22` (`RightLowerArm 0.057`, `LeftLowerArm 0.059`, all well under `0.15`); `GeronQuickChop f0` & `GeronTwinCleave f0` were originally taken from old `Combo3Seq1 f31` and should be re-matched to polished `Combo3Seq1 f31` when those clips are polished. Verified in front, right, left, back, three-quarter close-ups (`f17, f23, f50`) and front-3/4 + rear-3/4 strips |
+| `GeronCombo4Seq1` | Polished and baked in (2026-12-26), **waiting for the user's review** | `geron_anim/polished.py` | Left-handed close-range halberd butt-end jab (`56f`, lunge `f17–22`, active `HALBERD_BUTT` hit `f21–25`, `stateDuration f44`). Starts & ends exact on `GeronIdle f0` (`0.04°`). Replaced backward wind-up chest lean (`-2°`), wind-up (`f13–17`) & impact (`f24–30`) freezes, severe breastplate overlaps (`LeftLowerArm 0.384`, `RightLowerArm 0.368`, `LeftHand 0.282`), `119.5°/113.3°` twists, floor-scraping butt (`-0.006` at `f2`), diagonal miss-aim (`butt X -1.36`), and accidental `-14°/-6°` toe-ups: lifted `RF` brace step (`f2–8`) + high-knee `LF` lunge (`f17–22`) into Geron's approved `2.12 × 1.14` reference stance (`LF (+0.48,-1.34)` / `RF (-0.66,+0.78)`, `hips Z 1.38–1.45`, rear toe-off `+32°`), forward combat poise throughout coil (`chest pitch +8°..+9°`, never backward), `Weapon` keyed directly on `LeftHand` (`sl = 0.00` locked across `f9–36`, dominant left hand punching forward from outside left flank while `RightHand` guides the butt spike), hip-led explosive straight-line jab (`f20–22` covers ~84% of travel, peak butt reach **`5.35 BU` / `2.51 m`** at `f26`, `min butt Z +0.074` at `f0` only), 2f monotonic gravity sink (`f24–26`) & braced withdrawal (`f26–34`, zero freeze), and lifted 2-step reset (`LF f34–43` landing before `stateDuration f44`, `RF f42–50`). Zero solver warnings, zero quat flips, zero foot slides (`0.00000 BU` drift across all 6 stands), zero static frames, zero halberd-body hits, zero hand-in-hand/arm-in-arm/`RightHand in UpperTorso` overlaps (`0.000`), max turn `35.2°/f` (`f21`), wrists **`Left 64.6°` (`f22`) / `Right 43.0°` (`f0`)**, twists **`Left 75.8°` (`f1`) / `Right 61.8°` (`f26`)**. Minor note: light torso grazes all well below `0.15` (`LeftLowerArm 0.121` at `f31`, `RightLowerArm 0.097` at `f19`, `LeftHand 0.088` at `f33`). Verified in front, right, left, back, three-quarter close-ups (`f18, f24`) and front-3/4 + rear-3/4 strips |
+| `GeronFlurry` | Third thrust redone after the user's review and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `84f`, thrusts `f14–16`, `f24–26`, `f47–50`. The user: the third pullback was extreme, but his body didn't lean back with it, so it carried no danger. Now hips and torso go back with the halberd (`f27–39`, 33° of lean, front knee up), then he falls forward (`f39–46`) and stomps into the thrust. This is the one place where he may lean backwards. Thrusts 1 and 2 and the recovery are as before. |
+| `GeronWarning` | Pose redone after the user's review and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `64f`, butt hits the floor at `f18`, `f38` = `Combo2Seq1 f4`. The user wants him **standing straight, turned only slightly around Z for style, with the free right arm pretty much straight**. Hips `Z 1.92–1.94` (was `1.60`), chest upright and turned 15–19° to his right, feet under him, right arm hanging with the palm to the thigh. |
+| `GeronPhase` | Roar redone after the user's review and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `60f`, butt at `f18`, roar `f22–42`. The user: the raised right hand facing outwards made him look like he was falling. Now the pelvis goes forward under the open chest, so he's balanced over both feet, and **the free arm is low and wide, elbow back, palm up like a claw**. The butt no longer goes through his left foot. |
+| `GeronTwinCleave` | Start and flip redone after the user's review and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `88f`, hits `f20–24` (L→R) and `f35–38` (R→L, rising), chain `f52` = `QuickChop f12`. The user didn't want it to start from `Combo3Seq1`'s end pose. It now starts and ends on `GeronIdle f0`, with `Combo3Seq1`'s wind-up copied in (`f1–18`). The flip got 7 frames instead of 4, the shaft no longer goes through his body, legs or foot, and planted feet keep one direction. Left arm stays above the right in the crossed cut. |
+| `GeronIntro` | Right arm fixed after the user's review and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `96f`. The user: the right arm snapped against the halberd at `f70–74`. The hand covered the distance in four frames and jumped back at `f75`. Now it reaches over `f61–79` in one even move, upper arm first and hand last. Only the right arm changed. Known: the butt still goes through his left foot at `f63–66`. |
+| `GeronSpin` | Polished and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `78f`, sweeps `f24–28` and `f34–39` (both L→R, palm up). `Combo3Seq1`'s wind-up (`f0–16`), a full turn on the planted left foot with the right leg in the air (`f26–34`), then `Combo3Seq1 f20–64`. Edge 0–1° off (was 27°), the right foot no longer slides. |
+| `GeronSpinSweep` | Polished and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `81f`, hit `f22–27`, chain `f45` = `QuickChop f12`. Only `f1–21` is new: out of `Combo1Seq1 f29` he turns on the left foot and stomps it down before the hit. The rest is `Combo3Seq1 f20–31`, `QuickChop f0–12` and `TwinCleave f52–88` (arms solved again at `f32–40`, where the left hand turned over in one frame). |
+| `GeronTearThrust` | Polished and baked in (2026-12-27), **approved by the user** | `geron_anim/polished.py` | `54f`, hit `f20–23`, chain `f29`. Only `f1–13` is new: he digs in, then rips the axe out with his whole body (24° of lean backwards, front foot in the air; a big pull is the exception to leaning forward) and drops into the coil. From `f14` it is `Combo1Seq1`. |
+| `GeronGrab` | Polished and baked in (2026-12-27), **waiting for the user's review** | `geron_anim/polished.py` | `66f` (was 60), lunge `f24–28`, catch `f30–36` (was 24–30), `f30` = `GrabHit f0`. The user wanted a longer pull back and no slow return of the hand to the halberd. He plants the halberd at his right side (`f1–8`), then the left hand goes far behind him and keeps creeping back (`f8–24`). Ends as `GeronIdle f0`, but with the left arm hanging free. |
+| `GeronGrabHit` | Polished and baked in (2026-12-27), **waiting for the user's review** | `geron_anim/polished.py` | `90f`, squeeze `f12`, slam `f60` (both unchanged). Holds the player high (`f12–38`), pulls hand and player back over his left shoulder (`f38–52`), **drops his body first with a stomp (`f51–56`), then the hand follows (`f55–60`)** and presses down (`f60–70`). Left hand stays free to the end. Known: Orin's right foot is up to 0.33 units inside Geron's left thigh at `f59–72`, hidden under his body, and the left wrist bends up to 92° at `f58`. |
+
+**Reference stance, at the hit:** feet 2.25 apart front to back and 1.36 side to side, hips at z 1.21 to 1.26. The first version was 2.70 and 1.64, which was too broad.
+
+**Suggested order for the rest**, so that a clip comes after the ones it has to match:
+
+1. `TurnSweep`, `ChargedPair`
+2. `Combo1Seq2`, `Combo1Seq3`, `Combo1Seq3Quick`, `Combo1Seq3Far`
+3. `Combo4Seq1`, `Combo2Seq1`, `Combo2Seq2`
+4. `RollSlash`, `StanceLeap`, `DoubleSpin`
+5. `Burst`, `Grab`, `GrabHit`
+6. `Walk`, `Idle` (keep its frame 0), `Rise`, `Desperate`
+
+`TurnSweep` 10, `Combo1Seq2` 22, `Combo2Seq1` 37, `RollSlash` 8 and 30, and `Grab` 82 are used by other clips. Until the matching clip is done too, that pair won't fit.
+
+---
+
+## 6. What we learned
+
+### Two-handed sweeps
+
+- **Keep the same grip through a whole combo.** `Combo3Seq2` used to turn the palm down in the wind-up. That crosses the arms, so either the hands overlapped or the blade tilted. Staying palm up, as `Combo3Seq1` ends, solved both. The timing sheet says left to right is palm down; that no longer applies to this clip. `ChargedPair` is the exception: the user asked for the palm down in its second swing.
+- **The chest leads the blade by about 20°, not 40°.** When it runs further ahead, the arm that reaches across is pushed into the body or through the other arm. The hips can lead much more; the twist between hips and chest reaches about 65°.
+- **A palm-down cut from left to right needs the right shoulder forward.** The user confirmed that **all left-to-right sweeps should have the palm facing down** (`roll ≈ -180°`). The knuckles point along the cut, so the forearm has to point along it too, or the wrist breaks (it reached 152° in `ChargedPair`). Verified clean recipe (used in `StanceLeap` v2 for `0°–5°` edge error, `80°` max wrists, `≤ 0.06` arm overlaps, and zero armhole gap): let the hips lead by ~20–30°, turn `chest` together with the blade (`chest_yaw ≈ sw_yaw + 8°`, `chest_roll ≈ +22°..+24°`), place `rhl.right ≈ 0.62` (`rhl.forward ≈ 1.50`, `lslide ≈ -0.61`, `lsh ≈ (-0.20, 0.50, -0.14)`), and drive `elbow_paths` with `RightElbow` high/forward `(0.05, 1.50, -0.90)` and `LeftElbow` at `(-0.55, 0.65, -0.95)`. On palm-up turnover back into a right-side guard, match the exact baked target elbows at the join frame so `joins` adds zero blend offset.
+- **Fix the cause, not the hands.** Moving the hands alone never solved an overlap. The chest timing or the grip did.
+
+### Arms
+
+- **When a hand lets go of the sword, turn the joints instead of moving the hand along a path.** A path bent the wrist by up to 168°. Shoulder first, then the forearm, then the hand, one frame apart.
+- Too many keys on the arms make them jitter. Few keys and smooth elbow paths look better.
+- Check the forearm's roll on every frame. It can flip the long way round while the hand looks fine.
+- Raising the right arm high and forward opens the coat's armhole, which shows as a dark gap at the shoulder.
+
+### Legs
+
+- **Key planted feet at both ends of the hold.** `lf`, `lfr`, `rf` and `rfr` slide slowly toward the next key if the hold has no key at its end. The per-frame check doesn't see that, so also compare the foot at the first and last frame of every stand.
+- **Arms that cross:** the solver's own left grip (`lfree` 0) turns the wrist away from the shoulder, so it can't come over the top. Use `lock_left`: a fixed angle on the hilt (about `-40°` against the right hand). When the sword turns over, the arms then uncross by themselves.
+- Measure contact with the **helmet** mesh, not the head inside it. A small head tilt away from the hilt makes the room.
+- A foot that is on the floor may not slide. If he has to travel, lift the foot and give it a real step.
+- When you make a stance narrower, change both feet and lift the hips a little, or the knees look cramped.
+
+### Holds and thrusts
+
+- **A brace or a hold doesn't bob.** The user noticed the hips rising, sinking and rising again by 0.05 during the chop's brace. Let a held pose drift slowly in one direction instead.
+- **Dark patches on the right shoulder come from the elbow, not the shoulder.** In an extended thrust they disappear with the elbow out to the side (`relbow (0.70, -0.25, -0.65)`, listed in the `elbows` setting). Then turn the grip (`sw` roll about -30) until the wrist is straight again.
+- **Two hands lifting something heavy:** keep the edges vertical (roll `-90`) and the hands lower than feels natural: the grip `0.4` above the hips when he loads, about `1.4` when he holds, with the right shoulder forward. The right wrist stays under `82°`. An earlier note here said to roll the grip to `-33`; that tilts the blade, which the user rejected.
+- **A one-handed guard at shoulder height with the blade level:** elbow high and back (`relbow (0.28, -0.42, 0.86)`), hand below it, roll about `-103`. The wrist stays under 40°.
+- **Paired clips:** check them together. Build the pair from a scratch copy (`REMNANT_PAIRED` sets where `grab_victim.py` saves) and measure how far the player drifts from the start and whether they touch the boss. A flatter blade (about 55° up) keeps the player's head off his helmet and the body near the start. On an upright blade the body has to lie over it (`body_pitch` about 55°), and it hangs closer to the boss. If the player drifts back toward the boss, slide them up the blade (`slide` in `grab_victim.py`); the grab's blast shoves them up by almost one unit and they sink back.
+- **Geron's grab is shared with the King.** The King holds his sword in the right hand, so the left hand does the grabbing and must never go back to the weapon in these clips. Check them on the King's model too (same skeleton).
+- **Real sizes for pairs:** Geron 0.4686 m per unit, the King and the First Remnant 0.54, Orin 0.3256. Beside Geron, Orin has scale 0.695 and stands 2.881 units (1.35 m) away. `geron_anim/grab_victim.py` uses these (`GERON_PAIRED` sets where it saves, `BOSS_M` and `DISTANCE` fit it to another boss).
+- **A high guard with the point forward** (hands beside the helmet, blade level) only works with the knuckles up, roll `+90`. A thrust needs `-90`. From the idle grip, take the blade up and over his head from his left side (`sw` yaw `182 → 5`, roll about `97 → 90`), so the hand turns inwards. Going round his right side turns it outwards, which the user rejected. The turn on to the thrust continues the same way, through palm down (`90 → 180 → 273`), in the fast frames where the arms straighten. A low guard at the hip keeps the idle grip.
+- **Measure how far the hand is twisted against the forearm, not only the wrist bend.** The rejected version had good wrists (under 82°) but a twist of 172°. Keep it under about 90°, and look at which way it turns.
+- **A join in the middle of a clip can be off in the arm rolls only.** `smooth_rolls` lags a few frames after a fast turn, so elbows and hands match but a forearm is rolled by 13°. Compare the rotations of every bone, and use the `landing` setting to fix it.
+
+### Known bug
+
+`plan_elbows()` in `solver.py` mixes up left and right in its `across` value, so it pulls the elbows inward. It was left alone, because fixing it changes other clips when they are baked again. The polished `Combo3Seq2` sets its elbows directly and isn't affected.
+
+---
+
+## 7. Checks before showing a clip
+
+| Check | Target |
+| :--- | :--- |
+| Edge off the direction of the cut, in the fast and hit frames | Under 10° |
+| Hand in hand | Up to about 0.12 (the gloves touch) |
+| Hand or forearm in the other arm | Under 0.10 |
+| Hand in the body | Under 0.15 |
+| Wrist bend | Best under 65°, up to about 85° on the fastest frames |
+| A planted foot | Moves less than 0.05 per frame, and 0 in total over a stand, sole at z 0. Up to 0.1 is fine on the one frame where it lands or lifts |
+| Matching poses (section 4) | 0.1° or less |
+| Blade | Doesn't pass through the body, the helmet or the floor |
+| Hit frames | Inside `activeStart` to `activeEnd` in the moveset |
+
+Numbers don't replace looking. Look at stills from the front, from the side and from behind (the player's view), at the wind-up, the hit and the recovery. The overlaps, the tilted blade and the armhole gap were all visible in stills.
+
+This script measures the first six. It changes nothing in the file, and puts the clip and frame you had back at the end.
+
+```python
+import bpy, math
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+CLIP, CUT_FRAMES = "FirstRemnantCombo3Seq2", range(17, 28)  # the clip, and the frames of its cut
+ARM_PAIRS = [("LeftHand", "RightHand"), ("LeftHand", "RightLowerArm"), ("LeftLowerArm", "RightHand"), ("LeftLowerArm", "RightLowerArm"),
+             ("LeftHand", "RightUpperArm"), ("RightHand", "LeftUpperArm"), ("LeftHand", "UpperTorso"), ("RightHand", "UpperTorso")]
+MATCHES = [("FirstRemnantCombo3Seq1", 34, "FirstRemnantCombo3Seq2", 0), ("FirstRemnantCombo3Seq2", 70, "FirstRemnantIdle", 0)]
+
+scene, arm = bpy.context.scene, bpy.data.objects["__Orin_Armature"]
+before = (arm.animation_data.action, scene.frame_current)
+bone = lambda n: arm.matrix_world @ arm.pose.bones[n].matrix
+
+
+def use(clip):
+    arm.animation_data.action = bpy.data.actions[clip]
+    arm.animation_data.action_slot = arm.animation_data.action.slots[0]
+
+
+def mesh(n):
+    o = bpy.data.objects[f"Orin.model/{n}.MeshPart"].evaluated_get(bpy.context.evaluated_depsgraph_get())
+    points = [o.matrix_world @ v.co for v in o.data.vertices]
+    return points, BVHTree.FromPolygons(points, [tuple(p.vertices) for p in o.data.polygons])
+
+
+def inside(tree, p):  # a ray from inside a closed mesh leaves through an odd number of faces
+    count, way = 0, Vector((0.31, 0.22, 0.93)).normalized()
+    while count < 20:
+        hit = tree.ray_cast(p, way)[0]
+        if hit is None:
+            break
+        count, p = count + 1, hit + way * 1e-4
+    return count % 2 == 1
+
+
+def depth(a, b):
+    deepest = 0.0
+    for points, tree in ((a[0], b[1]), (b[0], a[1])):
+        for p in points[::max(1, len(points) // 400)]:
+            near, normal, _, far = tree.find_nearest(p, 0.6)
+            if near and far > deepest and (p - near).dot(normal) < 0 and inside(tree, p):
+                deepest = far
+    return deepest
+
+
+use(CLIP)
+print("EDGE: frame, degrees off the cut")
+for f in CUT_FRAMES:
+    ends = []
+    for t in (f - 0.5, f + 0.5):
+        scene.frame_set(math.floor(t), subframe=t % 1)
+        ends.append(bone("RightHand") @ Vector((0, 0.45, -4)))
+    scene.frame_set(f)
+    hand, move = bone("RightHand").to_3x3().normalized(), ends[1] - ends[0]
+    move -= hand.col[2] * move.dot(hand.col[2])
+    if move.length > 0.5:  # slower than this, the blade isn't cutting
+        off = math.degrees(move.angle(hand.col[1]))
+        print("  ", f, round(min(off, 180 - off)))
+
+deep, bend, slides, last = {}, {"Left": (0, 0), "Right": (0, 0)}, [], None
+for f in range(int(bpy.data.actions[CLIP].frame_range[1]) + 1):
+    scene.frame_set(f)
+    parts = {n: mesh(n) for n in {n for pair in ARM_PAIRS for n in pair} | {"LeftFoot", "RightFoot"}}
+    for a, b in ARM_PAIRS:
+        deep[a, b] = max(deep.get((a, b), (0, 0)), (round(depth(parts[a], parts[b]), 2), f))
+    now = {}
+    for side in bend:
+        lower, hand = (bone(side + n).to_3x3().col[1] for n in ("LowerArm", "Hand"))
+        bend[side] = max(bend[side], (round(math.degrees(lower.angle(hand))), f))
+        now[side] = (bone(side + "Foot").translation.to_2d(), min(p.z for p in parts[side + "Foot"][0]))
+        if last and now[side][1] < 0.02 and (now[side][0] - last[side][0]).length > 0.05:
+            slides.append((f, side, round((now[side][0] - last[side][0]).length, 2)))
+    last = now
+print("OVERLAP: deepest, at frame")
+for (a, b), worst in deep.items():
+    print("  ", a, "in", b, *worst)
+print("WRIST BEND: degrees, at frame", bend)
+print("FOOT ON THE FLOOR MOVES:", slides or "no")
+
+for a, fa, b, fb in MATCHES:
+    poses = []
+    for clip, f in ((a, fa), (b, fb)):
+        use(clip)
+        scene.frame_set(f)
+        poses.append({p.name: bone(p.name).to_quaternion() for p in arm.pose.bones})
+    gap = max(math.degrees(2 * math.acos(min(1.0, abs(poses[0][n].dot(poses[1][n]))))) for n in poses[0])
+    print("MATCH", a, fa, "=", b, fb, "off by", round(gap, 1))
+
+arm.animation_data.action = before[0]
+if before[0]:
+    arm.animation_data.action_slot = before[0].slots[0]
+scene.frame_set(before[1])
+```
+
+**In Blender through MCP:** a call that takes longer than about 100 seconds loses its connection. Split long work into smaller calls, or run it on a saved copy in a separate Blender without a window (`blender -b file.blend --factory-startup --python script.py`).
