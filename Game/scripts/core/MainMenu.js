@@ -10,6 +10,7 @@
  * prompt 4: come back here from the pause menu, straight to the menu
  * prompt 5: lock the cursor when a controller button leaves the start screen too
  * prompt 6: take the keys in the legend from the key bindings
+ * prompt 7: play the main menu music, until New Game
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../Game.js";
@@ -18,6 +19,7 @@ import MenuNavigator from "../../ui/menu/MenuNavigator.js";
 import SettingsPanel from "../../ui/menu/SettingsPanel.js";
 import { cameraController, playerHUD } from "./MainLoop.js";
 import { playSfx, preloadSounds, setSceneMuted } from "../../audio/SoundFX.js";
+import { fadeOutScreenMusic, playScreenMusic } from "../../audio/ScreenMusic.js"; // AIGEN
 import "../../ui/styles/ui.css";
 
 const STYLE_ID = "mnelum-title-style";
@@ -118,6 +120,7 @@ class TitleScreen {
         game.UIManager.setCursorVisible(true);
         playerHUD?.hide?.();
         setSceneMuted(true); // AIGEN: the scene is already running behind the title
+        playScreenMusic("mainMenu"); // AIGEN: the first time, it waits for the key press that allows sound
 
         // AIGEN: real key and mouse events, because the browser only locks the cursor inside one
         this._onStart = (e) => {
@@ -211,6 +214,7 @@ class TitleScreen {
         this.closing = true;
         this.lockCursor(); // AIGEN: again, in case Escape freed it
         this.rootEl.addClass("mk-fade-out");
+        fadeOutScreenMusic(1.5); // AIGEN
         setTimeout(() => this.close(), 450);
         return "uiStartGame"; // AIGEN: played by the navigator
     }

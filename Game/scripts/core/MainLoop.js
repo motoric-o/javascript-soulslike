@@ -37,6 +37,7 @@ import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { isTitleOpen } from "./MainMenu.js"; // AIGEN
+import { areCreditsOpen } from "./Endings.js"; // AIGEN
 import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, clearLostMemories, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
@@ -159,7 +160,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     cleanupActiveLoop();
     if (options.fresh) resetProgress(); // AIGEN
-    showLoadingScreen("Loading...");
+    if (options.loadingScreen !== false) showLoadingScreen("Loading..."); // AIMOD: the end credits cover the loading with their own black
     preloadSounds(); // AIGEN
     stopAllSfx(); // AIGEN: no sounds carried over from the last scene
     stopBossMusic(); // AIGEN
@@ -536,7 +537,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         /** AIGEN
          * prompt: freeze the game behind the title screen, so nothing happens to the hidden player; only the surroundings go on
          */
-        if (isTitleOpen()) {
+        if (isTitleOpen() || areCreditsOpen()) { // AIMOD: the end credits too
             const focus = player.model.getPosition();
             stepRuntimeEmitters(dt);
             scene.updateLevelCulling?.(focus.y);

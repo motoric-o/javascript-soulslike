@@ -52,9 +52,9 @@ Dates are in the team checklist.
 ## Missing: needed to finish the game
 
 ### Music
-- [ ] Main menu
-- [ ] The King's fight
-- [ ] The First Remnant's fight (only a 19.5 s transition track exists)
+- [x] Main menu
+- [x] The King's fight (intro and loop, in `Boss - First Remnant/Phase 1`)
+- [x] The First Remnant's fight (`Boss - First Remnant/Phase 2`)
 
 ### Ambience
 - [ ] Forest trail, outside the camp
