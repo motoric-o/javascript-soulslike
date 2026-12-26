@@ -79,18 +79,25 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 
 | Clip | Length | Hit | Chain | Step | Reach | Hold |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `GeronCombo1Seq1` | 54 | 20–23 | 29 | 15–19 | 7.82 (4.83 m) | no |
-| `GeronCombo1Seq2` | 72 | 20–26 | 32 | 15–22 | 7.47 (4.61 m) | no |
-| `GeronCombo1Seq3` | 80 | 25–27 | none | none | 8.17 (5.04 m) | 15 |
-| `GeronCombo2Seq1` | 80 | 29–33 | none | 4–28 | 8.95 (5.52 m) | no |
-| `GeronCombo3Seq1` | 64 | 20–27 | none | none | 7.14 (4.41 m) | no |
-| `GeronCombo4Seq1` | 56 | 21–24 | none | 17–22 | 3.59 (2.21 m, butt) | no |
-| `GeronSlam` | 100 | 31–34 | none | 27–29 | 8.11 (5.01 m) | 21 |
-| `GeronFlurry` | 68 | 14–16, 24–26, 34–37 | none (stop at 21/31) | 13–15, 33–35 | 8.48 (5.24 m) | no |
-| `GeronSpin` | 76 | 24–42 | none | none | 7.47 (4.61 m) | no |
-| `GeronGrab` | 60 | 24–30 (catch) | none | 16–22 | 2.23 (1.38 m, L hand) | no |
+| `GeronCombo1Seq1` | 54 | 20–23 | 29 | 15–19 | 8.7 (4.1 m) | no |
+| `GeronCombo1Seq2` | 72 | 20–26 | 32 | 15–22 | 8.4 (3.9 m) | no |
+| `GeronCombo1Seq3` | 80 | 25–27 | none | none | 8.9 (4.2 m) | 15 |
+| `GeronCombo2Seq1` | 80 | 29–33 | none | 4–28 | 9.8 (4.6 m) | no |
+| `GeronCombo3Seq1` | 64 | 20–27 | none | none | 8.0 (3.8 m) | no |
+| `GeronCombo4Seq1` | 56 | 21–24 | none | 17–22 | 5.1 (2.4 m, butt) | no |
+| `GeronSlam` | 100 | 31–34 | none | 27–29 | 9.0 (4.2 m) | 21 |
+| `GeronFlurry` | 68 | 14–16, 24–26, 34–37 | none (stop at 21/31) | 13–15, 33–35 | 9.4 (4.4 m) | no |
+| `GeronSpin` | 76 | 24–42 | none | none | 7.8 (3.7 m) | no |
+| `GeronGrab` | 60 | 24–30 (catch) | none | 16–22 | 2.2 (1.0 m, L hand) | no |
+| `GeronSpinSweep` | 78 | 22–28 | 42 | 5–21 | 8.0 (3.8 m) | no |
+| `GeronTearThrust` | 62 | 17–20 | 25 | 12–16 | 8.7 (4.1 m) | no |
+| `GeronWarning` | 64 | none | 38 | none | none | no |
+| `GeronTwinCleave` | 79 | 13–17, 25–29 | 43 | none | 8.2 (3.8 m) | no |
+| `GeronQuickChop` | 80 | 25–27 | none | none | 8.9 (4.2 m) | 15 |
 
-- Reach is in Blender units on his own rig, then in metres.
+- Reach is how far the halberd's tip gets from his middle, in Blender units on his own rig, then in metres at 0.47 m per unit. Measured with the halberd at the size it has in the game (December 25, 2026).
+- `GeronWarning`: the butt hits the floor at 18, and he stands upright and still until 28.
+- `GeronSpinSweep` 42 and `GeronTwinCleave` 43 are the pose of `GeronQuickChop` 12. Its feet stay planted until 52.
 - `GeronFlurry` can also be stopped at frame 21 or 31, after its first or second thrust.
 - Other clips: `GeronIdle` 60 (loop), `GeronWalk` 40 (loop), `GeronIntro` 75, `GeronPhase` 60 (butt hits the floor at 18, roar 24–42), `GeronGrabHit` 90 (squeeze at 12, slam at 60).
 - `GeronGrabVictim` (90) is Orin's half of the grab. He stands **1.35 m** in front of Geron.
@@ -99,8 +106,9 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 
 | Clip | Length | Hit | Chain | Step | Reach | Hold |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `FirstRemnantCombo1Seq2` | 70 | 21–27 | 32 | none | 7.44 (4.59 m) | no |
-| `FirstRemnantCombo1Seq3` | 85 | 43–44 | none | 14–40 | 7.04 (4.35 m) | no |
+| `FirstRemnantCombo1Seq2` | 60 | 13–17 | 22 | none | 7.47 (4.0 m) | no |
+| `FirstRemnantCombo1Seq3` | 85 | 43–44 | none | 14–40 | 7.80 (4.2 m) | 25 |
+| `FirstRemnantCombo1Seq3Quick` | 76 | 34–35 | none | 14–31 | 7.80 (4.2 m) | no |
 | `FirstRemnantCombo1Seq3Far` | 66 | 19–21 | none | 8–17 | 7.23 (4.46 m) | no |
 | `FirstRemnantCombo2Seq1` | 70 | 27–31 | 37 | 6–25 | 7.42 (4.58 m) | no |
 | `FirstRemnantCombo2Seq2` | 80 | 14–19 | none | none | 7.34 (4.53 m) | no |
@@ -108,12 +116,22 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 | `FirstRemnantCombo3Seq2` | 70 | 18–25 | none | 13–19 | 6.92 (4.27 m) | 7 |
 | `FirstRemnantCombo4Seq1` | 90 | 28–30 | none | 24–27 | 7.27 (4.49 m) | 18 |
 | `FirstRemnantTurnSweep` | 70 | 18–35 | none | none | 7.46 (4.61 m) | no |
-| `FirstRemnantRollSlash` | 66 | 20–25 | none | 15–22 | 7.24 (4.47 m) | no |
+| `FirstRemnantRollSlash` | 66 | 20–27 | 30 | 15–22 | 7.39 (4.0 m) | no |
 | `FirstRemnantBurst` | 110 | 36–39 (ring) | none | none | 6.98 (4.31 m) | 24 |
-| `FirstRemnantGrab` | 78 | 31–35 (catch) | none | 10–29 | 8.26 (5.10 m, tip) | no |
+| `FirstRemnantGrab` | 131 | 82–86 (catch) | none | 10–80 | 8.15 (5.03 m, tip) | no |
+| `FirstRemnantStanceLeap` | 84 | 28–33 | 40 | 16–28 | 7.05 (3.8 m) | 12 |
+| `FirstRemnantDoubleSpin` | 74 | 13–17, 24–28 | 34 | 4–12 | 7.90 (4.3 m) | no |
+| `FirstRemnantChargedPair` | 90 | 28–32, 40–44 | 54 | 24–28 | 7.06 (3.8 m) | no |
 
-- Other clips: `FirstRemnantIdle` 90 (loop), `FirstRemnantWalk` 48 (loop), `FirstRemnantRise` 90, `FirstRemnantDesperate` 45, `FirstRemnantGrabHit` 102 (thrust at 0, dark blast at 43, slam and release at 63).
-- `FirstRemnantGrabVictim` (102) is Orin's half of the grab. He stands **2.5 m** in front of the boss.
+- The last three rows, `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3`, its `Quick` copy and `FirstRemnantRollSlash` use 0.54 m per Blender unit, his real size in the game. The other rows use 0.62, so their metres are too long.
+- `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3` and `FirstRemnantRollSlash` were changed on December 25, 2026. `FirstRemnantCombo1Seq3Quick` is `FirstRemnantCombo1Seq3` without the pause in the air and with the motion there smoothed, made from it: bake it again whenever that one changes. The game plays the old ones until the next Orin build, which also needs new numbers in `first_remnant.js` (`BOSS_COMBOS_PLAN.md`, task 4.5b).
+- `FirstRemnantStanceLeap` 40 is `FirstRemnantRollSlash` 8, `FirstRemnantDoubleSpin` 0 is `FirstRemnantRollSlash` 30 and its 34 is `FirstRemnantCombo1Seq2` 22, and `FirstRemnantChargedPair` 54 is `FirstRemnantTurnSweep` 10.
+
+- Other clips: `FirstRemnantIdle` 90 (loop), `FirstRemnantWalk` 48 (loop), `FirstRemnantRise` 90, `FirstRemnantDesperate` 78 (tip floor slam at 21, anchored-blade roar 27–53), `FirstRemnantGrabHit` 156 (thrust at 0, dark blast at 66, throw at 106, slam at 108).
+- `FirstRemnantGrabVictim` (156) is Orin's half of the grab. He stands **2.5 m** in front of the boss. He stays within 0.5 m of his start until 32, hangs about 0.9 m from it (1.1 m after the blast, 1.2 m at 86) because the sword is nearly upright, then rides the blade over the boss's shoulder, up to 3.7 m away at 102, and is back by 107. His collider and the camera stay at the start.
+- **The grab was reworked on December 26, 2026.** The new clips are exported and built into Orin. Catch 2.733–2.867 s, leap 0.35 to 2.7 (starts falling at 2.5), glide until 2.667, attack over at 4.133 (the end of his last step), and no `hold`, because the 1.5 s in the air is in the clip. In the hit, the blast is at 2.2 s and the throw at 3.533 s. `leap.aimFrom` (2.2) keeps him upright in the stance and tilts him down at the player only as he leans, never steeper than for a player 2.5 m away, or the blade goes through the floor. `turnLimit` is 290 because he turns with the player for about twice as long as before.
+- **`Actions.fbx` has another rest pose than `Orin-Rig.fbx`.** Never copy its raw keys onto Orin's rig: take whole bone poses, as `grab_victim.py` of the First Remnant does since December 26, 2026. `GeronGrabVictim` still ends up to 35° off `GetUp_Back` for this reason.
+- `grab.keepShield` leaves the shield on the player's arm; Geron's grab hides it, because both hands hold his wrist.
 - The King plays the same clips, slower (`movesets/king.js`). His grab is Geron's.
 - `GreatswordSeq1`, `Punch_Left`, `Backstep` and `Roll` are the player's own clips, so they have no row.
 
@@ -203,10 +221,13 @@ The pose drifts for 3 frames, the tell takes 3, and the hit comes about 9 frames
 ### Geron
 
 - **Body language:** a parade-ground soldier who thinks the fight is beneath him. Upright, chin up, clean starts and stops.
-- **Halberd:** 5 m, 8.1 BU. The right hand holds it 1.2 BU from the butt **and can't slide**, because the game attaches the weapon to that bone. The game pushes the shaft up through the hand when the butt would go below the floor (`Enemy.keepWeaponOffFloor()`).
+- **Halberd:** 5 m, 10.67 BU. The right hand holds it 2.88 BU from the butt **and can't slide**, because the game attaches the weapon to that bone. (In Blender it hangs on a `Weapon` bone under the left hand since December 26, 2026. The game follows with the next export: see Geron in `.agents/docs/animation_polish_guide.md`.) The game pushes the shaft up through the hand when the butt would go below the floor (`Enemy.keepWeaponOffFloor()`). To stand the butt on the floor, put the right hand about 2.9 BU above it. The key poses still use a tip 6.9 BU from the hand, only to aim the shaft; the real tip is 7.79 away.
 - **The chest points about 26° further to his right than the halberd head**, in every sweep. A chest that leads puts the shaft out of the left hand's reach. The hips lead instead.
-- **The axe edge leads every cut**, so roll the shaft when the direction changes.
+- **The axe edge leads every cut**, so roll the shaft when the direction changes, and never during a cut. `check.py` prints how far the edge is off the swing on the fast frames: it should stay below 30° and hardly change.
+- **At the top of a wind-up the hands rise once, stop, and then come down.** Check the height of both hands on every frame: a dip of 0.1 BU already shows as a bob.
 - **Idle:** halberd diagonally across his front, right hand at the right hip, head up to his left.
+- **Look at the arms, not only the halberd.** The arm IK can reach every pose with a wrung wrist, a shoulder plate that faces inward, or an upper arm that runs through the chest. From far away none of it stands out. Aim for a wrist bend below 65° and a forearm twist below 100°, and check the arm against the chest on every frame.
+- **Check clipping with the halberd as the game holds it.** `Halberd` in `Geron.blend` has that size and grip since December 25, 2026 (`setup_prop()` in `solver.py`). Clips older than that were checked with a shorter one.
 
 ### First Remnant
 

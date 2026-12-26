@@ -8,7 +8,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Fixed combos made from the clips we have | Coder | No | DONE |
 | 2 | Ground debris, and Geron's forward shockwave | Coder | No | DONE |
-| 3 | Eight new clips | User in Blender | They are the work | TODO |
+| 3 | Eight new clips | User in Blender | They are the work | IN REVIEW |
 | 4 | Wire the clips: spinning sweep, slam combo, both signatures | Coder | Yes | TODO |
 | 5 | Confirming fights and tuning | User plays, coder tunes | No | TODO |
 
@@ -37,7 +37,7 @@ Phase 3 can start at once, next to Phases 1 and 2. Phase 4 can be done clip by c
 2. **The same wind-up rarely leads to two different things.** The exceptions are where a distance decides it, and the variants the user asked for: the First Remnant's left swing, and Geron's thrust, low sweep and twin thrust. There the player reads the second and third hit.
 3. **Only a signature may kill from full health**, and only if every hit lands. No three hits in a row may kill, not even in a signature.
 4. **Hits are at least 0.65 s apart**, so a player who was just hit can still roll the next one. A hit locks the player for 0.45 s. Geron's flurry is the one exception.
-5. **A fast pair is 0.38 s apart, only just inside one roll.** The roll's i-frames last 0.433 s, which leaves about 0.05 s to time it. This holds for every fast pair, new clips included.
+5. **A fast pair is 0.38 s apart, only just inside one roll.** The roll's i-frames last 0.433 s, which leaves about 0.05 s to time it. This holds for every fast pair, new clips included. The First Remnant's double spin is a hair quicker, at 0.37 s.
 6. **Old and new combos live side by side.** A new combo or clip adds a variant and doesn't replace an old one, unless this plan says so. Every variant has a fixed order.
 
 "Full health" is `testLoadout("geron")` with 145 HP and `testLoadout("final")` with 190 HP.
@@ -74,15 +74,15 @@ Phase 3 can start at once, next to Phases 1 and 2. Phase 4 can be done clip by c
 
 | Combo | Order | Damage |
 | :--- | :--- | :--- |
-| **A. Overhead** | overhead → spin → rolling leap slam | 42 + 54 + 78 = **174** |
+| **A. Overhead** | overhead → spin → leap slam | 42 + 54 + 78 = **174** |
 | **B. Charged swings** | longer wind-up, ⚡left swing, right swing → turning sweep. **NEW** clip in Phase 4: the right swing goes upward | 27 + 27 + 57 = **111** |
 | **C. Swings** | left swing → right swing | 54 + 57 = **111** |
-| **D. Swings and leap** | left swing → right swing → rolling leap slam | 48 + 51 + 78 = **177** |
+| **D. Swings and leap** | left swing → right swing → leap slam | 48 + 51 + 78 = **177** |
 | **E. Swings and chop** | left swing → right swing → slightly delayed chop | 48 + 51 + 72 = **171** |
 
 - **C, D and E start with the same swing** and come up equally often. The right swing follows after 0.92 s. After it comes nothing, the leap (1.6 s) or the chop (1.3 s).
 - **B has the same chance,** but he winds up longer, as if he charges it: the first swing lands after 1.0 s instead of 0.62 s, and the second 0.38 s later.
-- **The one mix by distance:** a player who is further than 5.5 m away gets the far slam (66) instead of the rolling leap, in A and D.
+- **The one mix by distance:** a player who is further than 5.5 m away gets the far slam (66) instead of the near leap slam, in A and D.
 - **Unchanged:** lunging thrust into rising slash (now always both), the chop alone (rarer), roll into rising slash, far slam, punch, burst, grab, all dodges.
 
 ## Signature combos
@@ -98,7 +98,7 @@ Nothing enters or leaves a signature, and it ends in his longest opening. Each h
 | 2 | Sweep, right to left | 44 | existing |
 | 3 | Low sweep, left to right | 42 | existing |
 | 4 | ⚡Twin cleave, there and back | 25 + 25 | **NEW** `GeronTwinCleave` |
-| 5 | Slam with a debris ring, then open for 2.5 s | 50 | existing |
+| 5 | Slam with a debris ring, then open for 2.5 s | 50 | **NEW** `GeronQuickChop`, from frame 12 |
 
 All hits: **234 of 145**. The worst three in a row: 134.
 
@@ -224,7 +224,7 @@ All of them have `comboChance` 1. B to E have `weight` 0.8, and the chop alone (
 3. Roll once into a fast pair. Good timing avoids both hits, too early takes one, too late takes both.
 4. After every other hit, a well-timed roll avoids the next one. A roll pressed as soon as you can move may be too early, which is intended.
 5. The quick and the slow chop look the same until the axe is up.
-6. `bossMove("a_overhead")` and `bossMove("d_sweep")`: stay close for the rolling leap, then run away after the second hit for the far slam.
+6. `bossMove("a_overhead")` and `bossMove("d_sweep")`: stay close for the near leap slam, then run away after the second hit for the far slam.
 7. Below 50% of Geron's health: `flurry`, `drillslam_thrust` and `lowslam_sweep`. Two timed rolls get through the flurry. `b_sweep`, `c_sweep` and `e_sweep` for the First Remnant as well. In an ordinary fight all four swing variants turn up.
 8. Jog sideways around Geron. The slow chop hits, the quick chop misses. He doesn't slide during either.
 9. Fight the King. His combos, damage and speed are as before.
@@ -267,7 +267,7 @@ All of them have `comboChance` 1. B to E have `weight` 0.8, and the chop alone (
 
 # Phase 3: Eight new clips (user, in Blender)
 
-**Status:** TODO
+**Status:** IN REVIEW. The user has the poses made through Blender MCP and reviews each clip. **All eight clips are made.** Geron's five (1, 2, 5, 6, 7) and the fixes to his older clips went through several reviews. The First Remnant's three (3, 4, 8) had their first review; the double spin and three of his older clips were changed after it and wait for the next one. Nothing is exported yet
 **Also read:** "Making a clip" in `animation_timing_sheet.md`: the rules, the axes, the body language of both bosses, and how to export.
 
 | Order | Clip | Rig, file | Used in | Without this clip |
@@ -278,7 +278,7 @@ All of them have `comboChance` 1. B to E have `weight` 0.8, and the chop alone (
 | 4 | `FirstRemnantDoubleSpin` | Orin | His signature | The single spin takes its place |
 | 5 | `GeronWarning` | Geron | His signature | No signature for Geron |
 | 6 | `GeronTwinCleave` | Geron | His signature | The low sweep goes straight into the slam, whose poses fit |
-| 7 | `GeronQuickChop` | Geron | Combo A | The chop works, but his feet swap places on the floor as the axe rises |
+| 7 | `GeronQuickChop` | Geron | Combos A, D and E, his signature | The chop works, but his feet swap places on the floor as the axe rises |
 | 8 | `FirstRemnantChargedPair` | Orin | Combo B | The two old sweeps at the right times, but both level, and the wind-up is only slowed down |
 
 **All start and end poses below are read from the finished clips**, in the `.blend` files on December 25, 2026. The poses in between are designed, so change them if the rig disagrees. The easiest start is to copy the pose of the named frame.
@@ -287,29 +287,31 @@ In every clip, the frames after the chain frame return to the idle pose. They ar
 
 ## 1. GeronSpinSweep: spinning sweep, his left to right
 
-**Reads as:** the drill thrust didn't end him, so he turns his back on the player and lets the halberd come round. **Length:** 78. **Hits:** 22 to 28. **Chain:** 42. **Step:** 9 to 20.
+**Made, waiting for review.** The table shows the finished clip.
 
-`GeronSpin` already turns this way. Its frames 14 to 42 are a good source for the arms.
+**Reads as:** the drill thrust didn't end him, so he turns his back on the player and lets the halberd come round. **Length:** 78. **Hits:** 22 to 28. **Chain:** 42. **Step:** 5 to 21.
 
 | Frame | Pose | Feet and hips | Chest and head | Halberd |
 | ---: | :--- | :--- | :--- | :--- |
-| 0 | **`GeronCombo1Seq1`, frame 29** | Left foot (0.3, -1.2), right foot (-0.5, +0.5). Hips (-0.1, -0.4, 1.66) | Chest 18° right, lean 12° | Straight ahead, level: tip (0.7, -7.2, 2.1) |
-| 5 | Pulls round (the tell) | Weight onto the left foot, right heel up | Chest 60° right, **eyes still on the player** | Shaft rolls so the axe edge faces his right. Tip (-4.0, -6.2, 2.1) |
-| 9 | Turns away | **Right foot leaves the floor**, ankle at least 0.85. Hips z 1.58 | Chest 116° right, head goes with it | Out to his right: tip (-7.3, 0.0, 2.1) |
-| 13 | Back turned | Left foot pivots flat. Right foot swings round past his left side | **Back to the player** | Behind him: tip (-1.9, +7.0, 2.1) |
-| 17 | Coming round | Right foot passes in front of his hips | Chest 100° left. **Head finds the player first** | Behind his left: tip (5.9, +4.2, 2.1) |
-| 20 | Plants | **Right foot lands at (-0.5, -0.9)**, left foot now at (0.3, 0.1) | Chest 60° left | Out to his left: tip (7.3, -0.6, 2.1) |
-| **22** | Contact | Planted, left heel up. Hips z 1.55 | Chest 24° left, lean 14° | Tip (5.6, -4.7, 2.1) |
-| 25 | Across | Planted | Chest 26° right | Straight ahead: tip (0.0, -7.3, 2.1) |
-| 28 | End | Planted | Chest 76° right | Tip (-5.6, -4.7, 2.1) |
-| 33 | Follow-through | Hips rise to z 1.7 | Chest 100° right, slowing down | Head starts to climb: tip (-7.1, +0.8, 3.0) |
-| 38 | Raises | Planted | Chest 60° right, upright | Rising on his right side: tip (-4.5, -0.5, 8.2) |
-| 42 | **`GeronCombo1Seq3`, frame 12** | Left foot (0.3, 0.1), right foot (-0.5, -0.9). Hips (-0.1, -0.35, 1.83) | Chest 24° right, leaning back 7° | Upright: right hand (-0.8, -0.7, 3.35), left hand (-0.2, -1.0, 4.35), tip (0.5, -0.4, 10.1) |
+| 0 | **`GeronCombo1Seq1`, frame 29** | Left foot (0.3, -1.2), right foot (-0.5, +0.5). Hips (-0.1, -0.4, 1.66) | Chest 18° right, lean 12° | Straight ahead, level |
+| 4 | Pulls round (the tell) | Weight onto the left foot | Chest 48° right, eyes on the player | Tip (-2.3, -6.8, 2.4) |
+| 10 | Turns away | **Right foot in the air**, ankle 0.9, on its way round the left one | Chest 127° right | Out to his right: tip (-6.3, +1.8, 2.1) |
+| 13 | Back turned | Right foot still in the air, on his other side | **Back to the player** | Behind him: tip (-1.9, +6.2, 2.1) |
+| 16 | First foot down | **Right foot lands at (-0.7, -0.3)** and carries the rest of the turn | Chest 125° left | Tip (3.9, +5.3, 2.1) |
+| 18 | Left foot follows | Left foot strides through, ankle 0.66 | Chest 90° left, head finds the player | Tip (6.3, +1.9, 2.1) |
+| 21 | **Lands on the left foot** | **Left foot at (0.75, -0.6)**, right foot (-0.75, +0.45) | Chest 38° left | Tip (5.5, -4.3, 2.1) |
+| **22** | Contact | Both planted from here to 50. Hips z 1.55 | Chest 19° left, lean 18° | Tip (4.0, -5.8, 2.1) |
+| 24 | Across | Planted | Chest 16° right | Straight ahead: tip (0.1, -7.2, 2.1) |
+| 28 | End | Planted | Chest 83° right | Tip (-6.3, -3.3, 2.3) |
+| 32 | Head climbs | Planted | Chest 101° right, slowing down | Tip (-6.2, -1.9, 6.2) |
+| 42 | **`GeronQuickChop`, frame 12** | Planted. Hips (-0.1, -0.1, 1.68) | Chest 24° right, leaning back 7° | Upright |
 
-**Must pass:** the halberd stays level from 5 to 28 and never stops turning. The right foot takes one long step around the left. From 33 on it looks like the start of the chop.
+**Must pass:** the halberd stays level from 7 to 27 and never stops turning. He lands on his left foot, before the hit. From 32 on it looks like the start of the chop.
 **Wrong if:** the axe slows down before frame 28, or he hops.
 
 ## 2. GeronTearThrust: rips the axe free into a thrust
+
+**Made, waiting for review.** As in the table, but the pull is bigger: at 6 he leans back 13° with the axe pulled up (tip z 4.9) and the front foot in the air. He is coiled from 9 to 12.
 
 **Reads as:** the axe is stuck, he tears it out and is on you at once. **Length:** 62. **Hits:** 17 to 20. **Chain:** 25. **Step:** 12 to 16.
 
@@ -352,68 +354,73 @@ In every clip, the frames after the chain frame return to the idle pose. They ar
 **Must pass:** from the front, the stance can't be mistaken for any other wind-up, because the sword disappears behind its left side. The leap is long and flat, not high. The blade starts to move only when the foot lands.
 **Wrong if:** it crouches again between the stance and the leap, or the head tilts.
 
+**As made:** the left foot lands at (0.5, -0.75), so that it hardly has to move to reach `FirstRemnantRollSlash`'s stance. In the stance the tip is at (2.8, +5.1, 1.4).
+
 ## 4. FirstRemnantDoubleSpin: two turns, two sweeps
 
-**Reads as:** one spin you know, and then it simply doesn't stop. **Length:** 84. **Hits:** 22 to 26 and 34 to 38. **Chain:** 44. **Step:** 8 to 21.
+**Reads as:** one spin you know, and then it simply doesn't stop. **Length:** 74. **Hits:** 13 to 17 and 24 to 28. **Chain:** 34. **Step:** 4 to 12.
 
-The code plays frames 21 to 44 at 1.05x, so the two hits come 0.38 s apart, only just inside one roll. Frames 6 to 24 can be copied from `FirstRemnantCombo1Seq2`.
+**Made, waiting for review.** The table shows the second version. The first one took 21 frames for its first turn, and the user found that too slow.
+
+The blade passes the player's front at 15 and 26. That is 0.37 s at the clip's own speed, so one roll avoids both, and Blender shows it as fast as the game will. **Keep those 11 frames.** Frames 3 to 10 are the same turn as in `FirstRemnantCombo1Seq2`.
 
 | Frame | Pose | Feet and hips | Chest and head | Sword and arms |
 | ---: | :--- | :--- | :--- | :--- |
-| 0 | **`FirstRemnantRollSlash`, frame 30** | Right foot in front (-0.5, -0.8), left foot behind (0.5, +0.5). Hips (0, -0.25, 1.84) | Chest 44° left, upright | High at its left: right hand (0.7, -1.3, 3.7), left hand (0.5, -0.45, 3.55), tip (3.5, -2.2, 9.5) |
-| 6 | Falls level | Weight on the right foot, **left foot lifts**. Hips z 1.6 | Chest 110° left | The blade drops to its left, palm up: tip (7.0, +1.5, 2.3) |
-| 10 | Back turned (the tell) | Spins over the right foot | **Back to the player** | Lags behind the body: tip (4.4, +4.7, 2.1) |
-| 14 | Coming round | Left foot swings past | Chest 128° right | Tip (1.3, +5.8, 2.1) |
-| 18 | Nearly round | Left foot still in the air | Chest 64° right, **head finds the player** | Tip (-3.6, +5.0, 2.1) |
-| 21 | Facing front | Left foot touches the floor on its toes only | Chest 35° right | Tip (-7.3, +0.4, 2.1) |
-| **22** to 26 | **First sweep** | Pushes straight off again | Chest 10° left at 24 | Straight ahead at 24: tip (-1.4, -8.1, 2.1) |
-| 27 | Doesn't stop | **Left foot lifts again** | Chest 100° left | Out to its left: tip (7.7, 0.0, 2.1) |
-| 30 | Second turn | Over the right foot | **Back to the player** | Behind it: tip (0.0, +7.8, 2.1) |
-| 33 | Round again | Left foot swings past | Chest 80° right | Out to its right: tip (-7.7, 0.0, 2.1) |
-| **34** to 38 | **Second sweep** | **Left foot lands behind at (0.5, +0.7) at 37** | Chest 10° left at 36 | Straight ahead at 36 |
-| 44 | **`FirstRemnantCombo1Seq2`, frame 32** | Right foot in front (-0.5, -0.9), left foot behind (0.5, +0.7). Hips (0, -0.35, 1.56) | Chest 68° left, lean 15° | Right hand (1.1, -1.35, 2.0), left hand (0.65, -0.6, 2.4), tip (7.5, -0.2, 2.1) |
+| 0 | **`FirstRemnantRollSlash`, frame 30** | Right foot in front (-0.5, -0.8), left foot behind (0.5, +0.5). Hips (0, -0.3, 1.72) | Chest 80° left, lean 8° | Out to its left, climbing: right hand (1.1, -0.6, 2.8), tip (6.0, +1.2, 5.2) |
+| 3 | Falls level | Weight on the right foot, **left foot lifts** | Chest 126° left | Tip (5.2, +3.1, 2.2) |
+| 6 | Back turned (the tell) | Spins over the right foot | **Back to the player** | Lags behind the body: tip (2.6, +4.8, 2.1) |
+| 8 | Coming round | Left foot swings past | Chest 117° right, **head finds the player** at 10 | Tip (-0.2, +5.2, 2.1) |
+| 12 | Facing front | Left foot passes low over the floor | Chest 30° right | Tip (-6.8, -0.7, 2.1) |
+| **13** to 17 | **First sweep** | Pushes straight on | Chest 14° left at 15 | Straight ahead at 15: tip (-0.1, -7.7, 2.1) |
+| 18 | Doesn't stop | **Left foot lifts again** | Chest 105° left | Out to its left: tip (6.4, +0.3, 2.1) |
+| 21 | Second turn | Over the right foot | **Back to the player** | Behind it: tip (-2.7, +5.7, 2.1) |
+| **24** to 28 | **Second sweep** | **Left foot lands behind at (0.5, +0.7) at 28** | Chest 4° right at 26 | Straight ahead at 26: tip (-0.3, -7.6, 2.1) |
+| 34 | **`FirstRemnantCombo1Seq2`, frame 22** | Right foot in front (-0.5, -0.9), left foot behind (0.5, +0.7). Hips (0, -0.35, 1.56) | Chest 68° left, lean 15° | Right hand (1.1, -0.9, 2.1), tip (6.7, -0.3, 2.1) |
 
-**Must pass:** until frame 24 it looks exactly like the single spin of combo A. The blade is level from 6 to 44. The two turns have the same speed, 30° per frame from 24 to 36.
+**Must pass:** until frame 15 it looks exactly like the single spin of combo A. The blade is level from 3 to 34. The second turn is even, 33° per frame from 13 to 27.
 **Wrong if:** it pauses between the two sweeps, or the right foot slides around.
 
 ## 5. GeronWarning: butt end on the ground
 
-**Reads as:** a gatekeeper announcing a sentence. **Length:** 64. **Hits:** none. **Chain:** 38. **The butt lands at 18**, where the code adds debris.
+**Made. The first version knelt to reach the floor; the user wanted him standing upright, and that version waits for review.** In the game the halberd is longer and held higher than it was in Blender, so the butt reaches the floor while he stands. Nothing moves from 18 to 28.
 
-Frames 0 to 18 can be copied from `GeronPhase`. Only the left hand is different: it stays on the shaft.
+**Reads as:** a gatekeeper announcing a sentence. **Length:** 64. **Hits:** none. **Chain:** 38. **The butt lands at 18**, where the code adds debris.
 
 | Frame | Pose | Feet and hips | Chest and head | Halberd |
 | ---: | :--- | :--- | :--- | :--- |
-| 0 | `GeronIdle`, frame 0 | Left foot (0.3, -0.6), right foot (-0.5, +0.5). Hips z 1.8 | Chest 10° right | Diagonal: tip (4.0, -2.45, 7.1) |
-| 6 | Draws up | Feet come together. Hips z 1.87 | Upright | Tip (2.3, -2.2, 8.4) |
-| 14 | Tallest | Left foot (0.45, -0.2), right foot (-0.45, +0.2). Hips z 1.94 | Chest 6° right, leaning back 4°, chin up | Upright, lifted: right hand (-0.85, -0.25, 2.65), left hand (-0.3, -0.75, 3.7), tip (0.3, -1.8, 9.3) |
-| **18** | **Butt slams down** | Knees bend hard, feet wide: x 0.75 and -0.75. Hips z 1.36 | Lean 22°, **head stays up, eyes on the player** | Right hand (-1.0, -0.35, 1.6), left hand about (-0.6, -0.7, 2.7). Shaft upright, butt on the floor |
+| 0 | `GeronIdle`, frame 0 | Left foot (0.3, -0.6), right foot (-0.5, +0.5). Hips z 1.8 | Chest 11° right | Diagonal: tip (2.9, -3.0, 7.8) |
+| 6 | Draws up | Feet come together. Hips z 1.87 | Upright | Tip (2.1, -2.55, 8.9) |
+| 14 | Tallest | Left foot (0.47, -0.24), right foot (-0.47, +0.22). Hips z 1.96 | Chest 10° right, leaning back 6°, chin up | Upright, lifted: right hand (-0.6, -1.15, 3.8), butt 0.9 above the floor |
+| **18** | **Butt slams down** | Same stance, knees hardly bend. Hips z 1.88 | Lean 3°, **head up, eyes on the player** | Straight down in front of him: right hand (-0.6, -1.2, 2.9), left hand above it at z 3.6. Butt on the floor |
 | 18 to 28 | **The warning** | Doesn't move | Doesn't move | Doesn't move |
-| 33 | Rises | Left foot steps to (0.3, -0.6). Hips z 1.65 | Chest 25° right | The head tips forward: tip (0.5, -5.2, 5.5) |
-| 38 | **`GeronCombo2Seq1`, frame 4** | Left foot (0.3, -0.6), right foot (-0.5, +0.5) with the heel up. Hips (-0.1, 0, 1.6) | Chest 40° right, lean 15° | Level at the player: right hand (-0.9, +0.3, 2.45), left hand (-0.4, -0.95, 2.35), tip (0.1, -6.5, 2.1) |
+| 33 | Steps in | Left foot on its way to (0.3, -0.6). Hips z 1.78 | Chest 26° right | The head tips forward: tip (0.4, -5.6, 7.1) |
+| 38 | **`GeronCombo2Seq1`, frame 4** | Left foot (0.3, -0.6), right foot (-0.5, +0.5) with the heel up. Hips (-0.1, 0, 1.6) | Chest 40° right, lean 15° | Level at the player: right hand (-0.9, +0.3, 2.0), tip (0.1, -6.5, 2.1) |
 
 **Must pass:** complete stillness from 18 to 28. That is the moment the player understands what is coming.
-**Wrong if:** it looks like `GeronPhase`. No roar, and no arm swinging out.
+**Wrong if:** he kneels or crouches, or it looks like `GeronPhase`. No roar, and no arm swinging out.
 
 ## 6. GeronTwinCleave: there and back
 
-**Reads as:** the low sweep turns round, comes up through the player and falls back through them. **Length:** 74. **Hits:** 13 to 17 and 25 to 29. **Chain:** 36. Both feet stay close to where they are.
+**Made, waiting for review.** The table shows the finished clip.
+
+**Reads as:** the low sweep turns round, comes up through the player and falls back through them. **Length:** 79. **Hits:** 13 to 17 and 25 to 29. **Chain:** 43. **Both feet stay planted from 0 to 51.**
 
 The code plays frames 11 to 36 at 1.05x, so the two hits come 0.38 s apart, only just inside one roll.
 
-| Frame | Pose | Feet and hips | Chest and head | Halberd |
+| Frame | Pose | Hips | Chest and head | Halberd |
 | ---: | :--- | :--- | :--- | :--- |
-| 0 | **`GeronCombo3Seq1`, frame 31** | Left foot (0.75, -0.6) with the heel up, right foot (-0.75, +0.45). Hips (-0.15, -0.1, 1.33) | Chest 148° right, lean 10° | Low behind his right: tip (-6.5, +0.2, 1.05) |
-| 5 | Loads (the tell) | Left foot flat, weight sinks onto the right leg. Hips z 1.25 | Still wound up. **Head turns to the player** | Shaft rolls so the axe edge faces his left. Tip (-6.0, +3.0, 0.9) |
-| 10 | Hips lead | Hips turn square, right heel lifts | Chest 110° right | Tip (-7.2, -0.5, 1.3) |
-| **13** | First cleave, rising | Weight onto the left foot | Chest 76° right, lean 15° | Tip (-5.5, -4.6, 1.7) |
-| 15 | Across | Planted | Chest 26° right | Straight ahead: tip (0.0, -7.4, 2.1) |
-| 17 | End of the first | Planted | Chest 24° left | Tip (5.5, -4.6, 3.0) |
-| 21 | Turns over | Hips rise to z 1.55. Right foot slides up to y 0.0 | Chest 45° left, lean 5° | **The head loops over the top without stopping**, and the shaft rolls so the edge faces his right. Tip (6.6, -1.5, 4.8) |
-| **25** | Second cleave, falling | Weight drops onto the right foot | Chest 24° left, lean 15° | Tip (5.5, -4.6, 3.0) |
-| 27 | Across | Planted | Chest 26° right | Straight ahead: tip (0.0, -7.4, 2.1) |
-| 29 | End of the second | Planted | Chest 76° right | Tip (-5.5, -4.6, 1.6) |
-| 36 | **`GeronSlam`, frame 6** | Left foot (0.35, 0.05) with the heel up, right foot (-0.5, -0.1). Hips (-0.1, 0, 1.7) | Chest 12° right, lean 8° | Low behind his right again: right hand (-0.6, -1.15, 2.8), left hand (-0.85, -1.0, 2.8), tip (-7.0, +1.0, 1.4) |
+| 0 | **`GeronCombo3Seq1`, frame 31** | (-0.15, -0.1, 1.33). Left foot (0.75, -0.6), right foot (-0.75, +0.45) | Chest 148° right, lean 10° | Low behind his right: tip (-6.6, +0.2, 1.05) |
+| 5 | Loads (the tell) | z 1.27 | Still wound up, head to the player | Tip (-6.4, +2.3, 2.3) |
+| 10 | Hips lead | z 1.32 | Chest 106° right | Tip (-6.9, +0.9, 1.2) |
+| **13** | First cleave, rising | z 1.38 | Chest 70° right, lean 15° | Tip (-5.9, -3.9, 1.65) |
+| 15 | Across | z 1.42 | Chest 19° right | Straight ahead: tip (-0.9, -7.2, 2.1) |
+| 17 | End of the first | z 1.47 | Chest 31° left | Tip (4.7, -5.4, 2.95) |
+| 21 | Turns over | z 1.56 | Chest 52° left, lean 6° | **The head loops over without stopping.** Tip about (6.1, -1.8, 4.2) |
+| **25** | Second cleave, falling | z 1.51 | Chest 20° left, lean 14° | Tip (4.0, -5.7, 2.95) |
+| 27 | Across | z 1.5 | Chest 32° right | Straight ahead: tip (-1.7, -6.9, 2.1) |
+| 29 | End of the second | z 1.52 | Chest 82° right | Tip (-6.2, -3.2, 1.6) |
+| 33 | Head climbs | z 1.59 | Chest 101° right | Tip (-6.0, -2.2, 6.3) |
+| 43 | **`GeronQuickChop`, frame 12** | (-0.1, -0.1, 1.68) | Chest 24° right, leaning back 7° | Upright |
 
 **Must pass:** both cleaves cross the player's chest at z 2.1. The halberd draws one flat figure of eight and never stands still.
 **Wrong if:** the turn at 21 has a pause. Then it reads as two separate sweeps, and the pair can be rolled twice.
@@ -422,19 +429,19 @@ The code plays frames 11 to 36 at 1.05x, so the two hits come 0.38 s apart, only
 
 **Reads as:** the same chop as in the slow drill, but his feet never leave the low sweep's stance. **Length:** 80. **Hits:** 25 to 27. **Chain:** none. **Step:** none.
 
-The timing is the same as in `GeronCombo1Seq3`, so its upper body can be copied from frame 12 on. Only the legs and the way up are new.
+**Made, waiting for review.** The timing is the same as in `GeronCombo1Seq3`. The slow chop now uses these arms too, from frame 12 on. The combos D and E and the signature enter it at frame 12, with the axe already raised.
 
 | Frame | Pose | Feet and hips | Chest and head | Halberd |
 | ---: | :--- | :--- | :--- | :--- |
 | 0 | **`GeronCombo3Seq1`, frame 31** | Left foot (0.75, -0.6), right foot (-0.75, +0.45). Hips (-0.15, -0.1, 1.33) | Chest 148° right, lean 10° | Low behind his right: tip (-6.5, +0.2, 1.05) |
 | 6 | Lifts it (the tell) | **Both feet stay where they are, to the end.** Hips z 1.5 | Chest 90° right, **eyes on the player** | Swings up behind him: tip (-4.0, +2.5, 7.5) |
-| 12 | Upright, as in `GeronCombo1Seq3` frame 12 | Hips z 1.65 | Chest 24° right, leaning back 7° | Right hand (-0.8, -0.7, 3.2), left hand (-0.2, -1.0, 4.2), tip (0.5, -0.4, 10.0) |
-| 20 | Top | The same | The same | As in `GeronCombo1Seq3` frame 20 |
-| **25** to 27 | Chop | Hips drop to z 1.4 | Lean forward as in the original | As in the original: the axe ends in the floor in front of him |
-| 27 to 80 | Pulls it free | Feet together again only after frame 50 | Back to `GeronIdle` | As in the original |
+| 12 | Upright, as in `GeronCombo1Seq3` frame 12 | Hips z 1.68 | Chest 24° right, leaning back 7° | Right hand (-0.8, -0.9, 3.2), tip (0.5, -0.2, 9.9) |
+| 15 to 21 | Top. The code can hold it from 15 | Hips z 1.72 | Chest 30° right, leaning back 10° | Tip (-0.1, +1.9, 9.6) |
+| **25** to 27 | Chop | Hips drop to z 1.45 | Lean 32° | The axe ends in the floor in front of him: tip (0.3, -7.7, 0.0) |
+| 27 to 80 | Stuck until 52, then pulls it free | Left foot steps back at 58 to 68, then the right one | Back to `GeronIdle` | |
 
 **Must pass:** from 12 on, a player can't tell it from the slow chop.
-**Wrong if:** a foot slides.
+**Wrong if:** a foot slides before frame 52.
 
 ## 8. FirstRemnantChargedPair: charged left swing, then up to the right
 
@@ -463,6 +470,8 @@ The code plays it at 1.05x from frame 24 on. The blade passes the player's front
 **Must pass:** from the front, frame 24 is clearly deeper and slower than the start of its normal left swing. Both swings cross the player's chest, at z 2.1 and at z 3.0. The second one visibly climbs.
 **Wrong if:** the blade stops at 35. Then it reads as two separate swings, and the player would try to roll twice.
 
+**As made:** the wrists don't roll over at 35. The palms stay up and the second swing cuts with the sword's other edge, so the blade never flips. The tip dips to z 0.5 at 38.
+
 ### Checks for every clip
 
 The list "Before handing a clip over" in `animation_timing_sheet.md`. Add each finished clip's row there, with its real frames. If they differ from the sheet above, Phase 4 uses the real ones.
@@ -474,11 +483,13 @@ The list "Before handing a clip over" in `animation_timing_sheet.md`. Add each f
 **Status:** TODO
 **Also read:** the finished rows in `animation_timing_sheet.md`.
 
-- [ ] **4.1 Build.** Add the five Geron clips to `public/models/Geron/character.json` and the three others to `public/models/Orin/character.json`. The King's model needs none of them. **Ask the user before `npm run build:character -- Geron` and `-- Orin`**, because each overwrites that model's `.glb` and `.blend` in `public/models/`.
-- [ ] **4.2 Combo E, and combo A's new chop.** The slow drill (combo B) stays as it is. Combo E is a new variant with its own ids: `spin_thrust`, a copy of `combo1_seq1` with `weight` 0.8. Then `spin_sweep`, a copy of `combo1_seq2` that plays `GeronSpinSweep`: hits 0.733 to 0.933, `comboWindowStart` 1.4, a step from 0.3 to 0.667, and `aimOffset` -0.25 because it lands on his other side. Then `spin_chop`, a copy of `combo1_seq3` with `clipStart` 0.4 and a 0.85 s hold. Its aim and its stillness stay as they are. With `GeronQuickChop`, `twin_chop` plays that clip from the start.
+- [ ] **4.1 Build.** Add the five Geron clips to `public/models/Geron/character.json` and the four others (the three from the sheets and `FirstRemnantCombo1Seq3Quick`) to `public/models/Orin/character.json`. The King's model needs none of them. **Export all of Geron's clips, not only the new ones:** his idle changed, the openings of the old clips with it, and the right arm of six of them. **Leave the `Halberd` object out of the export.** Then check `spin` from 3 to 3.8 m: its tip reaches 0.24 m less far than before, and `maxRange` is 3.8. `Geron.fbx` also feeds the King's grab, but his model isn't rebuilt, so he keeps the old one. **Ask the user before `npm run build:character -- Geron` and `-- Orin`**, because each overwrites that model's `.glb` and `.blend` in `public/models/`.
+- [ ] **4.2 Combo E, and combo A's new chop.** The slow drill (combo B) stays as it is. Combo E is a new variant with its own ids: `spin_thrust`, a copy of `combo1_seq1` with `weight` 0.8. Then `spin_sweep`, a copy of `combo1_seq2` that plays `GeronSpinSweep`: hits 0.733 to 0.933, `comboWindowStart` 1.4, a step from 0.167 to 0.7, and `aimOffset` -0.25 because it lands on his other side. Then `spin_chop`, a copy of `combo1_seq3` that plays `GeronQuickChop`, with `clipStart` 0.4 and a 0.85 s hold. Its aim and its stillness stay as they are. `twin_chop` plays `GeronQuickChop` from the start. **Only that clip fits:** the sweep ends on its stance, and the slow chop's feet stand elsewhere.
 - [ ] **4.3 Combo D.** The single slam and the combos that end in it stay. `breaker_slam`, a copy of `slam`, fast and with the straight wave because it starts the combo: raw damage 38, `comboWindowStart` 1.5, `severity` 0.6, next `tear_thrust`. `tear_thrust` (`GeronTearThrust`): raw 26, hits 0.567 to 0.667, chain 0.833, with `lungeHome`. Then copies of `spin_sweep` and `spin_chop` with raw 26 and 38. **Why copies:** with E's damage the four hits would add up to 168 of 145.
 - [ ] **4.4 Geron's signature,** with the table below. It's only in the phase that starts at 50%.
 - [ ] **4.5 The First Remnant's signature,** in both of his phases.
+- [ ] **4.5b Clips that were changed after Phase 2,** in `first_remnant.js`. They must change in the same step as the build, because the old numbers don't fit the new clips. `combo1_seq2` (also `a_spin`): `stateDuration` 1.467, `windupSpeed` 1.0, `swing` { 0.333, 1.5 }, hits 0.433 to 0.6, `comboWindowStart` 0.733. The blade then comes round 0.44 s after the move starts (0.56 s now), and about 0.7 s after the overhead slam. `roll_slash`: hits 0.667 to 0.9; it now comes to the front at 0.79 and stays level until past his left side. `combo1_seq3` (also `a_leap` and `d_leap`): its hits, hold, leap and swing stay, and its tip reaches about 0.35 m further. He now ends the slam kneeling side-on and only turns back to the front from 63 to 80, but the move is cut at 2.1 s (frame 63), so the fade would turn him 90° at once. Start with `stateDuration` 2.567 and `recovery` 0.75, which keeps the total pause. `sig_leap_slam` then needs `recovery` 1.75 instead of 2.2. **The King uses none of these three.** **Check:** at least 0.65 s between the overhead slam and the spin.
+- [ ] **4.5c The leap slam without the hold** (`FirstRemnantCombo1Seq3Quick`), as a variant next to the one with the hold. Base move `combo1_seq3_quick`, a copy of `combo1_seq3` with `hold` null, `swing` { 0.733, 1.4 }, `leap` { from 0.4, peak 0.7, fall 0.733, land 1.067, height 2.2 }, `lungeDuration` 0.567, hits 1.1 to 1.233, `stateDuration` 2.267. Then `a_leap_quick` in `a_spin.nextMoves`, and `d_leap_quick` in `d_return.nextMoves` with the `clipStart`, `windupSpeed`, `fadeIn` and `leap.from` of `d_leap`. Give both weight 0.6, so the one with the hold stays the more common one. The signature keeps the hold. **Where it is used and the weight are a proposal, not the user's words.** The base move must not end up in his fight as a third variant, so add it to `REPLACED`. **Expected:** the slam lands about 1 s after the spin (an estimate), against about 1.9 s with the hold. **Check:** both variants show up in combos A and D, and a player can still roll the quick one after being hit by the spin.
 - [ ] **4.6 Combo B with its own clip.** One move, `b_pair` (`FirstRemnantChargedPair`), takes the place of `b_sweep` and `b_return`. Raw 18 per hit, `hitWindows` 0.933–1.067 and 1.333–1.467, `swing` { 0.8, 1.05 }, a step from 0.8 to 0.933, chain 1.8, `severity` 0.35, next `b_turn`. It keeps `b_sweep`'s range, weight and stamina. `b_turn` then starts at `clipStart` 0.333. **Check:** 0.36 to 0.4 s between the hits.
 
 | Id | Clip or copy of | Values | Raw damage |
@@ -487,14 +498,14 @@ The list "Before handing a clip over" in `animation_timing_sheet.md`. Add each f
 | `sig_thrust` | `combo2_seq1` | `clipStart` 0.133, chain 1.333, `chainRange` 12, `lungeHome.max` 10 | 44 |
 | `sig_sweep` | `combo3_seq2` (the right-to-left sweep) | From the start of the clip, `lungeHome`, `severity` 0.5 | 40 |
 | `sig_low` | `combo3_seq1` | `clipStart` 0.267, chain 1.033, `severity` 0.4 | 38 |
-| `sig_cleave` | `GeronTwinCleave` | `hitWindows` 0.433–0.567 and 0.833–0.967, `swing` { 0.367, 1.05 }, chain 1.2, `severity` 0.4 | 23 each |
-| `sig_slam` | `combo_slam` | Has the hold and the debris **ring** of 7 m already. `clipStart` 0.2, no follow-up, `recovery` 2.5 | 45 |
+| `sig_cleave` | `GeronTwinCleave` | `hitWindows` 0.433–0.567 and 0.833–0.967, `swing` { 0.367, 1.05 }, chain 1.433, `severity` 0.4 | 23 each |
+| `sig_slam` | `GeronQuickChop`, with the damage, poise and debris **ring** of `combo_slam` | `clipStart` 0.4, hits 0.833 to 0.9, `hold` { 0.533, 0.6 s } as a first guess, no step, no follow-up, `recovery` 2.5. The ring starts where the axe lands | 45 |
 | `sig_leap` | `FirstRemnantStanceLeap` | Opener, range 3 to 10 m, weight 1.5, `cooldown` 45, `startCooldown` 12, `turnLimit` 400. `hold` { 0.4, 0.5 s }, step 0.533 to 0.933 with `lungeHome` { 2.8, 16 }, hits 0.933 to 1.1, chain 1.333, `severity` 0.4 | 36 |
-| `sig_rise` | `roll_slash` | `clipStart` 0.267, chain 1.0, `severity` 0.4 | 34 |
-| `sig_spin` | `FirstRemnantDoubleSpin` | `hitWindows` 0.733–0.867 and 1.133–1.267, `swing` { 0.7, 1.05 }, chain 1.467, `lungeHome`, `severity` 0.4 | 18 each |
-| `sig_leap_slam` | `combo1_seq3` | `recovery` 2.2 | 52 |
+| `sig_rise` | `roll_slash` | `clipStart` 0.267, chain 1.067, `severity` 0.4. (Two frames after the join, or the next hit comes 0.63 s later instead of 0.67 s) | 34 |
+| `sig_spin` | `FirstRemnantDoubleSpin` | `hitWindows` 0.433–0.567 and 0.8–0.933, no `swing` (it plays at 1.0x), chain 1.133, `lungeHome` with a step from 0.133 to 0.4, `severity` 0.4 | 18 each |
+| `sig_leap_slam` | `combo1_seq3` | `recovery` 1.75 with the longer `stateDuration` of 4.5b (2.2 without it) | 52 |
 
-**Expected times between hits.** Both double hits: ⚡0.38 s. Geron otherwise: 1.06, 0.81, about 0.8, then over 1.5 s before the slam. The First Remnant: 0.75, about 0.95, then over 1.5 s before the leap slam. The slower double hits move the times around them a little, so measure them.
+**Expected times between hits.** Geron's double hit: ⚡0.38 s. The First Remnant's: ⚡0.37 s. Geron otherwise: 1.06, 0.81, about 0.8, then over 1.5 s before the slam. The First Remnant: about 0.7, 0.67, then over 1.5 s before the leap slam. The slower double hits move the times around them a little, so measure them.
 
 All follow-ups have `comboChance` 1, and the opener pays the stamina (task 1.2). The parry rules are those of the copied moves; the slams stay unparryable.
 
@@ -564,6 +575,15 @@ These replace the one confirming fight per boss that Phase 2 of `COMBAT_AND_ANIM
 - **December 25, 2026, same review:** Geron also uses the slam on its own when the player is a little further away, and its wave is big enough to hit from the farthest point he uses it at.
 - **December 25, 2026, same review:** the straight wave is a cone, so the player has to stay fairly close. At the farthest point he uses it from, no roll avoids it. He also aims where a moving player is going, so the cone doesn't start beside them. "Undodgeable" was read as "ignores i-frames"; a shield still works.
 
+- **December 25, 2026, review of the first spinning sweep:** he has to land on his left foot. His idle's right arm looked twisted, so it takes the arm of the first sweep's frame 70.
+- **December 25, 2026, review of Geron's five new clips:** in the warning he stands up straight and still reaches the floor with the butt. The same twisted right arm is fixed in the six older clips that had it, before the First Remnant's clips start.
+- **December 25, 2026, review of the slam and both chops:** the halberd comes straight down. Its shaft must not roll in his hands between the top of the wind-up and the landing. Nor may it bob at the top.
+- **December 25, 2026, review of the First Remnant's three clips:** the first turn of the double spin was too slow, and so is the single spin. The two hits of the double spin come 0.35 to 0.4 s apart, so one roll avoids both. The roll slash sweeps wider, because the signature uses it. In the leap slam he no longer rolls in the air: he slams straight out of the pose he hangs in. The spin on the ground before the jump stays.
+- **December 25, 2026, second review of the leap slam:** the user set a new hanging pose by hand at frame 25. From there his body turns over around the X axis and brings the sword down with it. He doesn't turn back to the player: he ends facing X, leaning a little toward the sword. X was read as his left (+X), because that puts his sword arm toward the player.
+- **December 25, 2026, third review of the leap slam:** he keeps the old stance (left leg in front, right leg behind), turned to face X, with his body partly leaning to -Y. Until he lands it is a flip while lying down: he turns around X only, not around Y.
+- **December 25, 2026:** the user approved the leap slam, and asked for a copy of it that goes in at once, without the hold in the air.
+- **December 25, 2026, review of that copy:** the hanging pose still looked forced at frame 23, so the whole copy must be one smooth flow of movement.
+
 # Deviations
 
 **Phase 1 (December 25, 2026)**
@@ -618,3 +638,34 @@ These replace the one confirming fight per boss that Phase 2 of `COMBAT_AND_ANIM
 
 Measured: with the first size (9 by 2.4 m), the wave hit up to 1.2 m to the side of its middle and missed at 2 m. It hit at 9.3 m and missed at 10.8 m. A timed roll avoids it. A player who jogs straight back from 3 m is hit by it, now that the slam is fast. One roll avoids the axe and the wave, line or ring, in all four directions. Rolling toward him 0.35 s before the combo slam lands is too early: the ring still hits.
 
+**Phase 3, Geron's clips (December 25, 2026)**
+
+- **Idle:** the right wrist bends 45° instead of 75°, and the forearm hardly twists. Every old clip starts from or returns to the idle, so all 15 were baked again with new openings and endings. Their hits and timings didn't change.
+- **The twin cleave ends on `GeronQuickChop`, frame 12, instead of `GeronSlam`, frame 6.** The slam held the right arm so twisted that no path led into it without a snap. (The slam is fixed now, but this link stays.) So the signature's last hit plays the quick chop with the slam's damage and debris ring.
+- **The quick chop has its own arms.** The plan wanted to copy the slow chop's, but those were twisted and ran through his chest.
+- **Longer and later:** the twin cleave is 79 frames, not 74, and chains at 43, not 36. The signature gets 0.23 s longer there, which its last slam's hold can give back.
+- **Checked in Blender, not in the game yet:** all 10 links and all 19 endings match to 0.001 BU and 0.1°. No sole goes below the floor. In the eleven clips made or fixed in this phase, the halberd never passes through his body. In the new clips no upper arm does more than graze the chest, except his left one in `GeronTearThrust` at 15 and 16 (0.4 BU at most).
+- **The halberd in Blender was too small.** Measured in the game, it is 10.67 BU long and his palm is 2.88 BU from the butt. In Blender it was 8.1 and 1.2. The `Halberd` in `Geron.blend` now has the game's size and grip. The halberd in the game didn't change.
+- **Six older clips have a new right arm:** `GeronCombo1Seq3`, `GeronSlam`, `GeronSpin`, `GeronGrab`, `GeronGrabHit` and `GeronIntro`. The wrist was bent up to 137° and the forearm twisted up to 240°; now both stay below 75° and 100°. Hits, steps and timings are the same. In the slam's wind-up his chest now turns with the halberd. The left hand that holds the player in the grab didn't move, so `GeronGrabVictim` still fits.
+- **The edge stays in line with the swing** in `GeronSlam`, `GeronQuickChop` and `GeronCombo1Seq3`. The first untwisted arms let the shaft roll about 40° on the way down, and the slam landed on the flat of the axe. Now the edge is at most 15° off while the axe falls and points down until he pulls it free. `GeronTearThrust` starts from the slam's new pose.
+- **No bob at the top** of the same three clips: his hands used to rise, dip and rise again. Now they rise once and stay level, from 18 to 20 in the chops and from 21 to 26 in the slam, and then come down. The strikes didn't change.
+- **Left as they are:** with the halberd at its real size, five clips that weren't changed graze his body with the shaft: `GeronCombo2Seq1` (right thigh, 7 to 25), `GeronCombo1Seq2` (torso, 3 to 18), `GeronPhase` (right foot, 23 to 38), `GeronFlurry` (right thigh, 53 to 56) and `GeronCombo1Seq1` (hips, 8 and 9). The game has always shown them like this. The right wrist also bends 89° at the end of `GeronCombo1Seq1`'s thrust, which `GeronTearThrust` and `GeronSpinSweep` share.
+
+**Phase 3, the First Remnant's clips (December 25, 2026)**
+
+- **Same timings as the sheets** for `FirstRemnantStanceLeap` and `FirstRemnantChargedPair`. The double spin changed after the review, see below.
+- **The charged pair never turns the sword over.** The sheet wanted the wrists to roll half a turn between the swings and back again before the turning sweep. The sword has two edges, so the second swing leads with the other one instead.
+- **The leap's sweep** holds the blade about 15 to 20 degrees off flat. With the palms exactly down, the right wrist bent further than in the rest of the clip.
+- **Checked in Blender, not in the game yet:** the starts, the chain frames and the endings match the clips they join to 0.001 BU and 0.1°. The blade never touches the body or the floor, no sole goes below the floor, and no planted foot slides before the recovery. The sword in Blender already has the game's size and grip.
+- **Known limits:** at the end of the leap's sweep (32 to 35) the right wrist bends up to 112°, much like `FirstRemnantCombo3Seq2` with 118°. While he reaches across for the charged swing, a dark gap shows under his left shoulder, as in `FirstRemnantCombo3Seq1`. In the air (21 to 25) the hands sit up to 0.14 BU off the grip.
+
+**Phase 3, the First Remnant after the review (December 25, 2026)**
+
+- **Three older clips changed too:** `FirstRemnantCombo1Seq2`, `FirstRemnantRollSlash` and `FirstRemnantCombo1Seq3`. The game keeps the old ones until the build in 4.1, and 4.5b has their new numbers.
+- **Single spin:** its turn takes 12 frames instead of 20, and the blade passes the front at 15 instead of 24. Its chain pose didn't change, but it is frame 22 now, not 32. It is 60 frames long, not 70.
+- **Double spin:** the first turn is the same quick one. The hits are 11 frames apart, so it needs no extra speed in the code. It is 74 frames long, not 84.
+- **Roll slash:** the blade sweeps from 109° right to 98° left between frames 20 and 28 (before, it was already climbing steeply at 11° left). It climbs only after the front. Its wind-up, length and frame 8 didn't change. Frame 30, where the double spin starts, now has the sword out to his left instead of over his head.
+- **Leap slam, third version:** he hangs in the user's own pose from 25 to 30, on his back with the sword behind him. From 30 to 41 he flips over around X while he stays lying flat, his spine within 9° of level until 39, so the sword comes over the top and down in one line. He lands at 41 and drops into the old kneel by 44: left foot in front, right knee behind. The kneel now faces X and leans 20° toward the sword. His eyes stay on the player the whole way. He gets up and turns back to the front between 63 and 80.
+- **One clip more than planned:** `FirstRemnantCombo1Seq3Quick`, the leap slam without the hold. It is made from the original's poses, but the jump runs into the flip as one movement: the user's hanging pose is only passed by at about 21, not reached exactly. The left hand also lets go of the grip more softly near the start. From 31 on the body is identical, 9 frames sooner (the head from 34): it lands at 32 and slams at 35. The original didn't change.
+- **Checked in Blender, not in the game yet:** every start, chain frame and ending still matches to 0.001 BU and 0.1°. In these clips and the re-baked `FirstRemnantStanceLeap`, the blade never touches the body or goes below the floor.
+- **Known limits:** the right wrist bends up to 97° in the leap slam and 88° at the end of the spins. The right forearm is twisted up to 119° as the leap slam lands.
