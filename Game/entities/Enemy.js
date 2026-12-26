@@ -153,7 +153,7 @@ export default class Enemy extends Character {
 
     /** AIGEN
      * prompt: with his higher grip, Geron's halberd sank up to 0.6 m into the floor whenever he planted it (intro, grab, roar); let it slide up through his hand instead
-     * - Only for a weapon with `floorEnd` (its lower end, in the hand's space); the shaft must run along the hand's Z
+     * - Only for a weapon with `floorEnd` (its lower end, in the space of the weapon's bone); the shaft must run along that bone's Z
      * - Called every render frame after the mixer. It is worked out from the rest position each time, so it never adds up
      * - Only the model moves, not the hitboxes. None of his swings touch the floor with the lower end
      */
@@ -169,6 +169,26 @@ export default class Enemy extends Character {
         // no slide for a shaft that lies nearly flat, as when he falls: that would push it all the way through his hand
         const slide = below > 0 && down > 0 ? Math.min(below / down, 0.8 * Math.min(1, down * 2)) : 0;
         w.root.position.z = w.restZ - slide;
+    }
+
+    /** AIGEN
+     * prompt: Geron's halberd hangs on its own bone now, but his intro cutscene was animated with it fixed in his right hand; keep it there in clips that don't move that bone
+     * - Only for a weapon with `cutsceneGrip`: where the weapon's bone sits in the space of the hand that holds it
+     * - Called after the clip has posed the bones
+     */
+    holdWeaponAsInCutscene() {
+        const wb = this.config.weapon;
+        const grip = wb?.cutsceneGrip;
+        const bone = grip && this.model.getBone(wb.bone);
+        const hand = grip && this.model.getBone(grip.bone);
+        if (!bone || !hand) return;
+
+        hand.updateWorldMatrix(true, false);
+        bone.parent.updateWorldMatrix(true, false);
+        const local = bone.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld);
+        bone.position.set(...grip.position).applyMatrix4(local);
+        bone.quaternion.setFromRotationMatrix(local);
+        bone.updateMatrixWorld(true);
     }
 
     /** AIGEN

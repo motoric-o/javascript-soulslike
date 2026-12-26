@@ -1,6 +1,7 @@
 {
   "name": "Geron",
   "base": "Geron-rig.fbx",
+  "extraBones": { "Weapon": { "parent": "LeftHand", "offset": [0, 0.593, 0], "length": 0.5 } },
   "clips": {
     "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" },
     "Walk": { "file": "../../animations/BasicMovements.fbx", "action": "Walk" },

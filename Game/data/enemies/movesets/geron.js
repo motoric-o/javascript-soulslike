@@ -15,33 +15,36 @@
 /** AIGEN
  * prompt 1: hold the halberd exactly as in Geron.blend: 5 m long, right hand 0.74 m from the butt, axe edge along the hand's +X
  * prompt 2: hold it higher, as in his intro cutscene (06_GeronIntro.blend): right hand 1.35 m from the butt
+ * prompt 3: move it to the Weapon bone in his left palm, his main hand, because the new clips move the halberd on that bone
  * The model runs along its local Y in glTF space, from the butt at -0.76 to the spike at 1.96.
+ * All positions below are in the Weapon bone's space: -Z runs to the spike, +Z to the butt.
  */
 const HALBERD_SCALE = 1.838; // 2.72 m as authored, 5 m in his hands
-const GRIP_Y = 0.278; // the middle of the palm
-const GRIP_RAISE = 0.609; // how far his hands sit above the grip the clips were animated with
-const BUTT_Z = 0.741 + GRIP_RAISE; // from his hand to the butt end
+const GRIP_Y = 0.278; // the middle of the palm, in the hand's space
+const HANDS_APART = 0.469; // the right hand holds the shaft this much closer to the butt than the left
+const BUTT_Z = 1.35 + HANDS_APART; // from the left palm to the butt end
 export const GERON_HALBERD = {
-    bone: "RightHand",
+    bone: "Weapon",
     modelUrl: "/models/Items/GeronWeapon/GeronHalberd.glb",
     attachConfig: {
-        bone: "RightHand",
-        position: [0, GRIP_Y, -0.357 * HALBERD_SCALE + GRIP_RAISE],
+        bone: "Weapon",
+        position: [0, 0, BUTT_Z - 0.76 * HALBERD_SCALE],
         rotation: [-Math.PI / 2, -Math.PI / 2, 0],
         scale: HALBERD_SCALE,
     },
     // from just past his front hand to the spike, so the shaft never passes through a player without hitting
-    bladeBase: [0, GRIP_Y, -0.9],
-    bladeTip: [0, GRIP_Y, -4.26 + GRIP_RAISE],
+    bladeBase: [0, 0, -0.9 + HANDS_APART],
+    bladeTip: [0, 0, -3.651 + HANDS_APART],
     radius: 0.24,
-    floorEnd: [0, GRIP_Y, BUTT_Z], // slides up through his hand instead of sinking into the floor (Enemy.keepWeaponOffFloor)
+    cutsceneGrip: { bone: "RightHand", position: [0, GRIP_Y, -HANDS_APART] }, // his intro was animated without the Weapon bone (Enemy.holdWeaponAsInCutscene)
+    floorEnd: [0, 0, BUTT_Z], // slides up through his hand instead of sinking into the floor (Enemy.keepWeaponOffFloor)
 };
 
 // AIGEN: his free hand, for the grab: a loose volume around the open palm
 const GRAB_HAND = { bone: "LeftHand", bladeBase: [0, 0.05, 0], bladeTip: [0, 0.45, 0], radius: 0.3 };
 
 // the butt end, for the jab: from just behind his right hand to the spike
-const HALBERD_BUTT = { bone: "RightHand", bladeBase: [0, GRIP_Y, 0.1], bladeTip: [0, GRIP_Y, 0.78 + GRIP_RAISE], radius: 0.2 };
+const HALBERD_BUTT = { bone: "Weapon", bladeBase: [0, 0, 0.1 + HANDS_APART], bladeTip: [0, 0, 1.389 + HANDS_APART], radius: 0.2 }; // AIMOD: on the Weapon bone, like the halberd
 
 export const GERON_PHASE1_ATTACKS = [
     {

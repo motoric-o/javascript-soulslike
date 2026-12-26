@@ -21,6 +21,10 @@ Run through tools/build-character.js (npm run build:character -- <Folder>), or d
                                             // (retargeted by absolute orientation) turn the parts the same way
   "removeParts": ["Head"]                   // optional: mesh parts to leave out (bones are kept), e.g. a
                                             // body part that a helmet/accessory fully covers
+  "extraBones": { "Weapon": { "parent": "LeftHand", "offset": [0, 0.593, 0], "length": 0.5 } }
+                                            // optional: bones the base FBX doesn't have, e.g. for a held weapon.
+                                            // Offset and length in the FBX's units, along the parent's own axes.
+                                            // A clip without this bone leaves it at rest
 }
 """
 import bpy
@@ -445,6 +449,32 @@ def apply_reference_bone_frames(arm, cfg):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+# AIGEN
+# prompt: Geron's halberd moves on its own Weapon bone in his clips, but his base rig doesn't have that bone; let character.json add it
+def add_extra_bones(arm, cfg):
+    """Add bones the base rig doesn't have, with the parent's orientation, so clips can move them."""
+    spec = cfg.get("extraBones")
+    if not spec:
+        return
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    bones = arm.data.edit_bones
+    for name, bone in spec.items():
+        parent = bones.get(bone["parent"])
+        if parent is None or name in bones:
+            raise RuntimeError(f"extraBones: {name!r} {'already exists' if name in bones else 'has no parent ' + repr(bone['parent'])}")
+        eb = bones.new(name)
+        eb.head, eb.tail = (0, 0, 0), (0, bone.get("length", 0.5), 0)
+        eb.parent = parent
+        eb.use_connect = False
+        eb.use_deform = False
+        eb.matrix = parent.matrix @ Matrix.Translation(bone.get("offset", (0, 0, 0)))
+        log(f"extraBones: added {name!r} under {bone['parent']!r}")
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def rest_poses_match(arm, other, tol=1e-4):
     for b in arm.data.bones:
         ob = other.data.bones.get(b.name)
@@ -524,6 +554,7 @@ def build():
 
     apply_reference_bone_frames(arm, cfg)
     bind_rigid_parts(arm, meshes, cfg, base_action)
+    add_extra_bones(arm, cfg)  # AIGEN: after the parts, so none of them can end up on an extra bone
 
     # 2. Take only the armature action from every clip FBX
     clips = {}
