@@ -217,6 +217,41 @@ Source of truth for polished Geron clips: `../soulslike assets/Rigs & Animations
 
 `TurnSweep` 10, `Combo1Seq2` 22, `Combo2Seq1` 37, `RollSlash` 8 and 30, and `Grab` 82 are used by other clips. Until the matching clip is done too, that pair won't fit.
 
+### Player (`BasicMovements.blend`, `__Orin_Armature`)
+
+**Source of truth:** `../soulslike assets/Rigs & Animations/Movements/orin_anim/`. `gait.py` builds the three loops, `walk.py`, `jog.py` and `sprint.py` only hold their numbers, and `sprint_pivot.py` holds the pivot. `original_poses.json` has the arm and body rotations of the clips from before any polish. `solver.py` does the IK and the baking, `verify.py` the checks. Frames start at 1, 30 FPS, and Orin is 5.528 units tall (1.8 m).
+
+The first polish (2026-12-27) was **rejected**: "stiff, arm and leg goes forward together, everything's weird". All four clips were rebuilt from the original poses the same day. The rejected scripts and file are in `Movements/Backups/` (`orin_anim_before_rework_2026-12-27/`, `BasicMovements_before_rework_2026-12-27.blend`).
+
+The user then asked for calmer, more Dark Souls-like timing (same day): `Sprint` was approved as it is, `Walk`, `Jog` and `SprintPivot` were slowed down. The version before that is in `Movements/Backups/` (`orin_anim_before_slowdown_2026-12-27/`, `BasicMovements_before_slowdown_2026-12-27.blend`).
+
+`Game/config/player/config.json` `movement.walkSpeed` went from `2` to `1.55` in the first polish and to `1.1` for the slow `Walk`, which is made for exactly that speed. The timings reference of the skill still lists `2.0`. `Idle`, `Fall` and `Land` are untouched.
+
+| Clip | State | Lives in | Notes |
+| :--- | :--- | :--- | :--- |
+| `Walk` | Slowed down, approved by user and in the game (2026-12-27) | `orin_anim/walk.py` | Frames 1 to 37 (1.2 s). Foot speed 0.1126 units per frame (1.1 m/s), both feet down for 2 frames per step. Hips Z 1.74 to 1.83, side to side 0.10. |
+| `Jog` | Slowed down, front hand lowered, approved by user and in the game (2026-12-27) | `orin_anim/jog.py` | Frames 1 to 27 (0.867 s). Foot speed 0.4402 (4.3 m/s), a foot is down for 5.4 frames. Hips Z 1.63 to 1.86, chest twist 15°. Half the real bounce (`bounce` 0.5), because such long steps would lift him 9 cm. `front_drop` lowers the front hand so weapons stay clear of his head. |
+| `Sprint` | Reworked, front hand lowered, approved by user and in the game (2026-12-27) | `orin_anim/sprint.py` | Frames 1 to 19 (0.6 s). Foot speed 0.6859 (6.7 m/s), a foot is down for 3.4 frames. Hips Z 1.63 to 1.85, chest lean 34°, chest twist 19°. The upper arms sit lower and further out than in the original, because the front hand touched the visor. `front_drop` lowers the front hand: before it, the sword and the shield went through the helmet. |
+| `SprintPivot` | Slowed down, arms lowered to match `Sprint`, approved by user and in the game (2026-12-27) | `orin_anim/sprint_pivot.py` | Frames 1 to 31 (1 s). The turn fills the 0.4 s lock (frames 1 to 13), the recovery to `Idle` 1 comes after it. The right foot stays on the floor until frame 15: flat, then pushing on its toe. The left foot lands on frame 11 where it lands in `Sprint` 1. Bake it again after changing `sprint.py`. |
+
+Exported to `public/animations/BasicMovements.fbx` and built into `Orin.glb` on 2026-12-27, with `CLIP_GROUND_SPEEDS` in `Game/entities/locomotionRate.js` set to `Walk: 0.61`, `Jog: 2.39`, `Sprint: 3.72`. `clipSpeeds()` prints a little less, because it also counts the frames where the heel already lifts. Bandit, Guard, Remnant, Geron and King use the same FBX and still have the old clips until they are built again; that table is shared with them. The build puts frame 1 of every clip at 0.033 s, so a loop holds its first pose for one frame. `"startAtZero": true` on a clip in `character.json` prevents that; Orin's `Walk`, `Jog` and `Sprint` have it. Use it for loops only, because attack timings are tuned to the late start.
+
+**The pivot's fade is set in the game code** (2026-12-27). `sprintPivotFade` in `Game/config/player/config.json` is the fade out of `SprintPivot`: 0.08 s, was 0.3. The long fade pushed the feet 14 cm into the floor; 0.08 leaves 3 cm, and anything shorter makes the legs snap. The user wants the immediate turn (`rotateToward()`, `turnSpeed` 12) and this clip kept as they are: a version with a delayed turn and one with reworked feet were both rejected.
+
+### Player actions (`Actions.blend`, `__Orin_Armature`)
+
+The user only wants three clips of this file changed (2026-12-27): `PickUp`, `Death`, and in `GuardBreak` **only the left arm**. Leave the other eleven alone.
+
+**Source of truth:** `orin_anim/pick_up.py`, `guard_break.py` and `death.py` in the same folder as above. They only hold poses; `oneshot.py` has the shared parts (curves that stop dead on a `HIT`, arms that trail the shoulder, exact start and end poses). Each has a `bake()`, which replaces the keys in the clip that is already there. Backups: `Movements/Backups/Actions_before_polish_2026-12-27.blend`, `Actions_after_<clip>_2026-12-27.blend` after each clip, and `Actions_guard_up_after_GuardBreak_2026-12-27.blend` and `Actions_smooth_after_GuardBreak_2026-12-27.blend` with the revised guard breaks.
+
+| Clip | State | Lives in | Notes |
+| :--- | :--- | :--- | :--- |
+| `PickUp` | Polished, approved by user and in the game (2026-12-27) | `orin_anim/pick_up.py` | 32 frames, starts and ends on `Idle` 1. The hand closes on frames 11 to 13 (`pickUpGrabTime` 0.37 s is frame 11) at 0.44 to 0.47 m, just under the hovering item (0.55 m). Head and hips go first, then the chest, then the arm; the legs push up before the chest does. The right heel lifts around the ball of the foot. |
+| `GuardBreak` | Left arm added and smoothed, approved by user and in the game (2026-12-27) | `orin_anim/guard_break.py` | 61 frames. The blow knocks the arm up and out, highest on frame 7 (about 50° above the shoulder), then one arc takes it round to the back, slowing down by itself until 19, with the elbow and the shield trailing. It sinks and hangs behind him until 41 and comes back into the old last frame. Every other bone still has its original keys. The user rejected an arm that went straight back ("upwards but not fully upwards, then back") and one that stopped within a frame ("ends with a snapping keyframe"). |
+| `Death` | Polished, approved by user and in the game (2026-12-27) | `orin_anim/death.py` | 50 frames, starts on `Idle` 1. Step back on 8, knees give way from 14, seat lands on 22, back on 26 (the body-drop sound is at 0.85 to 0.9 s, frames 26 to 27), right arm 27, left arm and head 28. Sword and shield end flat on the floor. |
+
+Exported to `public/animations/Actions.fbx` and built into `Orin.glb` on 2026-12-27; the FBX from before is `Movements/Backups/Actions_before_polish_2026-12-27.fbx`. Bandit, Guard, Remnant, Geron and King share that FBX and still have the old three clips until they are built again. Geron holds his halberd in the left hand, so look at his `GuardBreak` before he is ever built again.
+
 ---
 
 ## 6. What we learned
@@ -234,6 +269,8 @@ Source of truth for polished Geron clips: `../soulslike assets/Rigs & Animations
 - Too many keys on the arms make them jitter. Few keys and smooth elbow paths look better.
 - Check the forearm's roll on every frame. It can flip the long way round while the hand looks fine.
 - Raising the right arm high and forward opens the coat's armhole, which shows as a dark gap at the shoulder.
+- **Aim an arm above the shoulder by direction**, with `oneshot.aimed()` in `orin_anim/`. `ua_pitch` and `ua_abduct` mix up there: 100 and 72 leaves the arm level instead of raised. Keep the elbow nearly straight, or the shield passes in front of the visor and touches the helmet.
+- **Check the speed on every frame, not only the poses.** The snap in `GuardBreak` was a drop from 25° to 7° per frame between two good poses. A loose limb slows down over 8 to 10 frames, and the shoulder, elbow and wrist don't stop together. `oneshot.soften()` evens out the speed after the keys are placed.
 
 ### Legs
 
@@ -242,6 +279,24 @@ Source of truth for polished Geron clips: `../soulslike assets/Rigs & Animations
 - Measure contact with the **helmet** mesh, not the head inside it. A small head tilt away from the hilt makes the room.
 - A foot that is on the floor may not slide. If he has to travel, lift the foot and give it a real step.
 - When you make a stance narrower, change both feet and lift the hips a little, or the knees look cramped.
+
+### Walking and running
+
+- **Time the arms to the legs, not to the landing.** In a run with both feet off the floor, the legs are furthest apart well before the foot lands. The rejected clips timed the arms to the landing, so they came 5 to 7 frames late and swung with the leg on their own side. The arms should trail the legs by less than one frame. `verify.py` prints this as "Arms vs legs" and lists the frames where an arm and a leg on the same side are both in front. That list must be empty.
+- **Good numbers can still look wrong.** The rejected clips passed every check on foot speed, floor contact, wrists and the loop. Look at stills with the left and right limbs in different colours.
+- **Take the arms from the original clips** and retime them. Made-up angles gave elbows that hardly bent.
+- **The boots are long and stiff** (the toe is 0.73 in front of the ankle). Lift the foot off the floor at about 30°. More than that pushes the ankle up too early. On the way forward, the toes have to flex up to clear the floor.
+- **Slower steps need longer steps or a lower speed.** His legs are only 0.6 m long, so in a walk a foot can stay on the floor for about 2.25 units of travel, and 1.55 m/s already looks rushed. For a calm walk, lower `walkSpeed`. A jog can also stay in the air longer, but then lower the hips and the bounce, or he leaps.
+- **Keep the pushing foot on the floor in a turn.** The user noticed at once when the right foot of `SprintPivot` hung in the air.
+- **Check the arms with real weapons in the hands.** The straight sword (right hand) and the shields (left hand) follow the arm swing of `Jog` and `Sprint`; the greatsword has its own carry pose. A forearm that points up at the front of the swing tips the blade back into his face. Load the item models with their `attachConfig` (one unit is 3.07 Blender units), add the arm offset from `updateSwordCarryPose()`, and measure the distance to the helmet in every frame.
+- **All loops start on the left foot's landing**, like the original clips. `SprintPivot` hands over to `Sprint` 1, so a different start swaps the legs in the blend.
+
+### Falls
+
+- **The hips never rise in a fall**, and they reach the floor before the body-drop sound does. The old `Death` floated up by 0.34 units and landed 7 frames late.
+- **Break the fall into landings:** seat, back, then arms and head, one or two frames apart. One tilt from the ankles looks like a plank.
+- **Drop the arms about the spine.** For an arm that slaps down beside the body, start from the pose on the floor and lift it about the spine (`oneshot.lifted()`). Swinging it with `ua_pitch` turns the shield on its edge and pushes it 0.7 units through the floor.
+- **Check the weapons on the floor**, not only the body. In the old clip the shield stood 1.4 units deep in the floor and the sword pointed straight up.
 
 ### Holds and thrusts
 
