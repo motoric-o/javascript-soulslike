@@ -1,6 +1,7 @@
 /** AIGEN
- * prompt: a sound when a blade hits the ground, with its pitch set by the blade's weight
- * Watches the tip of a weapon during an attack and plays the sound once when it comes down onto the floor.
+ * prompt 1: a sound when a blade hits the ground, with its pitch set by the blade's weight
+ * prompt 2: Geron's halberd made no impact sound, because its axe lands and not its tip
+ * Watches the tip of a weapon (or its groundPoint) during an attack and plays the sound once when it comes down onto the floor.
  * - It follows the real tip, so a new clip needs no timing: a swing that stays in the air is silent
  * - The floor is found under the tip, so stairs and slopes count too
  * - Only a fast landing counts. A blade that is dragged or laid down slowly is silent
@@ -45,14 +46,15 @@ export default class BladeGround {
 
     /**
      * @param {object} model the attacker's model
-     * @param {object} weapon its bone, bladeTip and weight
+     * @param {object} weapon its bone, weight, and groundPoint or else bladeTip
      * @param {{ activeStart: number, activeEnd: number }} move
      * @param {number} time the attack's clip time
      * @param {number} dt
      * @param {object | null} at the enemy the sound comes from; null for the player
      */
     update(model, weapon, move, time, dt, at = null) {
-        if (this.done || !weapon?.bladeTip || !model?.root || dt <= 0) return;
+        const point = weapon?.groundPoint ?? weapon?.bladeTip;
+        if (this.done || !point || !model?.root || dt <= 0) return;
         if (time < move.activeStart - Math.min(BEFORE_HIT, move.activeStart * WINDUP_SHARE)) return;
         if (time > move.activeEnd + AFTER_HIT) {
             this.done = true;
@@ -62,7 +64,7 @@ export default class BladeGround {
         const bone = model.getBone?.(name) ?? model.root.getObjectByName(name);
         if (!bone) return;
         bone.updateWorldMatrix(true, false);
-        _tip.set(...weapon.bladeTip).applyMatrix4(bone.matrixWorld);
+        _tip.set(...point).applyMatrix4(bone.matrixWorld);
         const above = _tip.y - floorUnder(model, _tip, model.root.matrixWorld.elements[13]);
         // At a low frame rate the game steps several times per drawn frame, and the pose only changes with the frame
         this.sinceMoved += dt;

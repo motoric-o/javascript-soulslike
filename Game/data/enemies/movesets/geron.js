@@ -37,6 +37,7 @@ export const GERON_HALBERD = {
     // from just past his front hand to the spike, so the shaft never passes through a player without hitting
     bladeBase: [0, 0, -0.9 + HANDS_APART],
     bladeTip: [0, 0, -3.651 + HANDS_APART],
+    groundPoint: [0.72, 0, -2.12], // AIGEN: the axe's edge. It lands in his chops, while the spike stays 0.3 m or more above the floor (BladeGround)
     radius: 0.24,
     cutsceneGrip: { bone: "RightHand", position: [0, GRIP_Y, -HANDS_APART] }, // his intro was animated without the Weapon bone (Enemy.holdWeaponAsInCutscene)
     floorEnd: [0, 0, BUTT_Z], // slides up through his hand instead of sinking into the floor (Enemy.keepWeaponOffFloor)
