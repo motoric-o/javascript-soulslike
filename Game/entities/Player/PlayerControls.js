@@ -5,7 +5,7 @@ import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
-import { getLedgePush } from "../groundChecks.js"; // AIGEN: slide off ledge corners
+import { getLedgePush, moveAcrossGround } from "../groundChecks.js"; // AIGEN: slide off ledge corners
 import { applyLocomotionRate, getCurrentRate } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
@@ -15,6 +15,7 @@ import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
 import { game, settings, INPUT_CONTEXTS } from "../../scripts/Game.js";
 
 // USER
+
 export default class PlayerControls {
     /** AIMOD
      * prompt: add knockback, rollDir, and wasSprinting state for shared Souls-like sprint/roll button
@@ -477,8 +478,10 @@ export default class PlayerControls {
 
         // 1. Concurrent upper-body actions (Block)
         if (input.isActionDown("block", ctx) && this.player.canBlock()) {
+            if (this.player.actState !== ACT_STATES.BLOCK) playSfx("guardRaise"); // AIGEN
             this.player.setActState(ACT_STATES.BLOCK);
         } else if (this.player.actState === ACT_STATES.BLOCK) {
+            playSfx("guardLower"); // AIGEN
             this.player.setActState(ACT_STATES.IDLE);
         }
 
@@ -752,7 +755,11 @@ export default class PlayerControls {
      * R and the inventory's Use both go through Inventory.use() -> ConsumableItem.use() -> startDrink().
      */
     tryHeal() {
-        return this.player.inventory.useEquippedConsumable();
+        // AIGEN: prompt: a sound for reaching for an empty flask
+        const { inventory } = this.player;
+        const flask = inventory.getEquipped("consumable");
+        if (flask && !inventory.getEntry(flask.id)?.qty) playSfx("flaskEmpty");
+        return inventory.useEquippedConsumable();
     }
 
     /** AIGEN
@@ -801,6 +808,7 @@ export default class PlayerControls {
         const clip = model.hasAnimation("PushThrough") ? "PushThrough" : "Walk";
         this.fogTraverse.action = model.actions?.get(clip) ?? null;
         model.playOnce(clip, 0.15, () => this.endFogTraverse());
+        playSfx("fogVeil"); // AIMOD: the veil swells for 1.6 s while he reaches out and holds the wall
         return true;
     }
 
@@ -830,6 +838,14 @@ export default class PlayerControls {
         const ax = t.from.x + (t.contact.x - t.from.x) * r;
         const az = t.from.z + (t.contact.z - t.from.z) * r;
         this.player.model.setPosition(ax + (t.to.x - ax) * e, t.from.y, az + (t.to.z - az) * e);
+        /** AIGEN
+         * prompt 1: the pass sound as he walks through the fog
+         * prompt 2: a little earlier: as he starts to walk, because the sound itself takes 0.3 s to swell
+         */
+        if (!t.passed && t.time >= holdAt + holdFor) {
+            t.passed = true;
+            playSfx("fogPass");
+        }
         if (t.time >= (cfg.maxDuration ?? 3.0)) this.endFogTraverse();
     }
 
@@ -1226,17 +1242,11 @@ export default class PlayerControls {
         this.knockback.multiplyScalar(decay);
 
         // 1. Horizontal pass with y = 0 avoids Rapier's capsule-on-cuboid GJK/EPA zero-TOI freeze
-        // 8 = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
-        cc.controller.computeColliderMovement(model.collider, {
-            x: totalX * dt,
-            y: 0,
-            z: totalZ * dt,
-        }, 8);
-        const hMove = cc.controller.computedMovement();
+        const hMove = moveAcrossGround(model, cc, totalX * dt, totalZ * dt); // AIMOD: frees him when a flat floor holds the capsule
         let dy = hMove.y;
 
         // 2. Vertical pass only when airborne or moving upward (snapToGround handles flat/slope grounding)
-        if (cc.grounded && this.verticalVelocity <= 0) {
+        if (hMove.grounded && this.verticalVelocity <= 0) {
             this.verticalVelocity = 0;
             this.airborneTime = 0;
             if (this.player.state === STATES.FALL) {

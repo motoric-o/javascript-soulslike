@@ -23,7 +23,8 @@ import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, slideCharacter } from "..
 import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
-import { playPlayerDeath, playSfx } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
+import { grabSlam } from "../../combat/grabSlam.js"; // AIGEN
+import { playGetUp, playPlayerDeath, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -195,7 +196,10 @@ export default class Player extends Character {
     }
 
     toggleTwoHand() {
-        return this.setTwoHanding(!this.isTwoHanding);
+        const before = this.isTwoHanding;
+        const now = this.setTwoHanding(!before);
+        if (now !== before) playSfx("gripSwitch"); // AIGEN: only for the button, not when gear changes end it
+        return now;
     }
 
     /** AIGEN
@@ -246,6 +250,9 @@ export default class Player extends Character {
         }
         const weaponItem = this.inventory?.getEquipped?.("rightHand");
         weaponItem?.setStowed?.(this, handsFree);
+        // AIGEN: prompt: a sound for drawing and sheathing the weapon, the same as switching between one and two hands
+        if (weaponItem && handsFree !== (this._handsFree ?? handsFree) && this.state !== STATES.DEAD) playSfx("gripSwitch");
+        this._handsFree = handsFree;
         if (weaponItem?._attachedObject) weaponItem._attachedObject.visible = true;
         const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
         if (flask) flask.visible = drinking;
@@ -973,6 +980,17 @@ export default class Player extends Character {
         }
         grab.time += dt;
         if (grab.fling) this._updateFling(grab, dt); // AIGEN
+        /** AIGEN
+         * prompt: a thrown player breaks the ground where they land
+         * The first moments don't count, because the feet have only just left the floor.
+         */
+        if (grab.landing) {
+            grab.landing.time += dt;
+            if (grab.landing.time > 0.2 && this.cc?.grounded) {
+                grabSlam(this, grab.landing.attacker);
+                grab.landing = null;
+            }
+        }
         if (grab.time < grab.duration) return;
         if (this.state === PLAYER_STATES.GRABBED) this.endGrab(grab.attacker);
         else this._endGetUp();
@@ -986,6 +1004,8 @@ export default class Player extends Character {
         if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return;
         this.grab.fling = { x: Math.sin(yaw), z: Math.cos(yaw), distance, time, elapsed: 0, body: attacker.model };
         this.grab.duration = Math.max(this.grab.duration, this.grab.time + time); // never stands up while still flying
+        this.grab.landing = { attacker, time: 0 }; // AIGEN: breaks the ground as he comes down
+        playSfx("grabThrow"); // AIGEN
         if (this.controls) this.controls.verticalVelocity = lift;
     }
 
@@ -1016,6 +1036,7 @@ export default class Player extends Character {
         }
         const length = hasClip ? m.actions.get("GetUp_Back").getClip().duration - GET_UP_START : 0;
         this.grab = { time: 0, duration: length, attacker: null };
+        if (hasClip) playGetUp(GET_UP_START); // AIGEN
         this.syncHandProps();
     }
 
@@ -1170,7 +1191,7 @@ export default class Player extends Character {
 
         // 3. Direct Unblocked Hit
         this._loseHealth(amount, attacker); // AIMOD: reports the damage
-        playSfx("hit"); // AIGEN
+        playWeaponHit("hit", attacker); // AIMOD: lower for a greatsword
 
         // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
         {

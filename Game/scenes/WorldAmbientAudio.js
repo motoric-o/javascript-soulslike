@@ -8,6 +8,7 @@ import * as THREE from "three";
 import AudioObject from "../../Engine/GameObjects/Audio/AudioObject.js";
 import { game } from "../scripts/Game.js";
 import { isSceneMuted } from "../audio/SoundFX.js"; // AIGEN
+import { sendToAreaReverb } from "../audio/AreaReverb.js"; // AIGEN
 import { makeSeamlessLoop } from "../audio/seamlessLoop.js"; // AIGEN: the files fade out at the end
 
 export const WORLD_AMBIENT_SOUNDS = Object.freeze({
@@ -63,6 +64,7 @@ export function createWorldAmbientAudio(scene, { torchPositions = [], fountainPo
                 rolloffFactor: 1.0,
             });
             scene.root.add(obj.root);
+            sendToAreaReverb(obj.root); // AIGEN: the torches in the Lower Kingdom echo too
             audioManager.addAudio(obj);
             torchSlots.push({ obj, ready: false });
         }

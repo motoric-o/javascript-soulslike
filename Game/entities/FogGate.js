@@ -18,6 +18,7 @@ import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { fogGateWall } from "../vfx/ShaderPresets.js";
 import { STATES } from "./Character.js";
+import { playSfx } from "../audio/SoundFX.js"; // AIGEN
 
 const FAR_AWAY = 1e6;
 
@@ -119,6 +120,7 @@ export default class FogGate {
 
     /** Fades the wall out and removes it with its collider (boss defeated). */
     dissolve(duration = 1.2) {
+        playSfx("fogFade", { at: this.base.clone().setY(this.base.y + this.height / 2) }); // AIGEN
         this._removeCollider();
         this.removed = true;
         this.position.set(FAR_AWAY, 0, FAR_AWAY);

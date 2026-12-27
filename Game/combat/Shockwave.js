@@ -32,11 +32,12 @@ export default class Shockwave {
      * - look: "debris" or "cloud"; color and glow are the cloud's, null for warm dust
      * - shape: "ring" spreads in all directions up to radius; "line" runs radius metres along yaw, width metres wide at the slam and endWidth at its end (null: the same)
      * - rollableTo: a player farther than this from its start when it leaves gets no help from the i-frames of a roll, backstep or swing; a shield still works
+     * - sound: a SOUND_BANK name to play instead of the look's own
      */
-    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, rollableTo = Infinity, color = null, glow = null } = {}) {
+    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, rollableTo = Infinity, color = null, glow = null, sound = null } = {}) { // AIMOD: + sound
         this.scene = scene;
         this.center = center.clone();
-        playSfx(look === "debris" ? "groundShockwave" : "bossShockwave", { at: this.center }); // AIGEN: every ring, also one that only shows; broken ground (Geron) has its own, louder sound
+        playSfx(sound ?? (look === "debris" ? "groundShockwave" : "bossShockwave"), { at: this.center }); // AIGEN: every ring, also one that only shows; broken ground (Geron) has its own, louder sound
         this.maxRadius = radius;
         this.speed = speed;
         this.damage = damage;

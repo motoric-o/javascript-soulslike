@@ -13,6 +13,7 @@ import { ACT_STATES, STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import CloseRangeHitbox from "../../combat/closeRange.js"; // AIGEN: point-blank hits
 import { UNARMED_ATTACKS } from "../../data/unarmed.js"; // AIGEN: punch steps
+import BladeGround from "../../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
 import { playPlayerSwing } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
 
 const DEFAULT_BLADE_HITBOX = {
@@ -39,6 +40,7 @@ export default class PlayerCombat {
         this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
         this.hitTargets = new Set();
         this._attackToken = 0;
+        this._bladeGround = new BladeGround(); // AIGEN
 
         // Swept blade state
         this._hasPrevBlade = false;
@@ -426,6 +428,7 @@ export default class PlayerCombat {
 
         // Play full weapon animation clip; only auto-end when clip finishes if no input cancelled/chained it
         const token = ++this._attackToken;
+        this._bladeGround.reset(); // AIGEN
         const model = this.player.model;
         if (model && stepData.clip && model.hasAnimation?.(stepData.clip)) {
             model.stopAllOverlays(0.06); // AIMOD: clear any upper-body idle/guard overlay before full-body attack
@@ -624,19 +627,27 @@ export default class PlayerCombat {
             }
         }
 
-        // Forward lunge step + smooth trail
-        const lungeEnd = lungeStart + (step.lungeDuration ?? 0.24);
+        /** AIMOD
+         * prompt 1: the step forward the player makes on every hit is shorter
+         * prompt 2: half was too short, make the distance 0.75 and faster
+         * Forward lunge step + smooth trail. In config.json, attackStepScale is the share of the move's own distance and
+         * attackStepTime the share of its own time. The trail fades faster too, so the distance stays exact.
+         */
+        const stepScale = this.controls.config?.combat?.attackStepScale ?? 1;
+        const stepTime = this.controls.config?.combat?.attackStepTime ?? 1;
+        const lungeDuration = Math.max(0.001, (step.lungeDuration ?? 0.24) * stepTime);
+        const lungeEnd = lungeStart + lungeDuration;
         const yaw = this.controls.facingYaw ?? this.player.model?.root?.rotation?.y ?? 0;
         const fwdX = Math.sin(yaw);
         const fwdZ = Math.cos(yaw);
 
         if (this.stateTimer >= lungeStart && this.stateTimer <= lungeEnd) {
-            const progress = (this.stateTimer - lungeStart) / Math.max(0.001, step.lungeDuration ?? 0.24);
-            const speed = (step.lungeSpeed ?? 5.5) * (1 - progress * 0.35);
+            const progress = (this.stateTimer - lungeStart) / lungeDuration;
+            const speed = (step.lungeSpeed ?? 5.5) * (stepScale / stepTime) * (1 - progress * 0.35);
             this.attackTrail.x = fwdX * speed;
             this.attackTrail.z = fwdZ * speed;
         } else {
-            const decay = Math.exp(-this.trailDecay * dt);
+            const decay = Math.exp((-this.trailDecay / stepTime) * dt);
             this.attackTrail.x *= decay;
             this.attackTrail.z *= decay;
         }
@@ -675,6 +686,12 @@ export default class PlayerCombat {
         } else {
             this._hasPrevBlade = false;
             this._setDebugBoxVisible(false);
+        }
+
+        // AIGEN: punches and shield bashes don't use the blade
+        const bladed = this.getRightWeapon();
+        if (bladed && !step.punch && !step.bash && !step.hitbox) {
+            this._bladeGround.update(this.player.model, { ...bladed.hitbox, weight: bladed.weight }, { activeStart, activeEnd }, this.stateTimer, dt);
         }
 
         // Combo chain window

@@ -57,7 +57,7 @@ export const CREDITS = [
     {
         heading: "Additional Sounds (CC0)",
         entries: [
-            "Kenney",
+            { by: "Kenney", title: "50 RPG Sound Effects", note: "opengameart.org · CC0" }, // AIMOD: names the pack: guard, grip, empty flask and tutorial sounds
             "qubodup",
             "dave.des",
             "kmontesdev",

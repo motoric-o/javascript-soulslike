@@ -10,12 +10,14 @@ import { HurtboxRegistry } from "../combat/HurtboxRig.js";
 import { game } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
-import { getLedgePush, limitToGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
+import { getLedgePush, limitToGround, moveAcrossGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
 import { applyLocomotionRate, getCurrentRate } from "./locomotionRate.js"; // AIGEN: feet match the ground
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
+import BladeGround from "../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
-import { playEnemyGrab, playEnemySwing, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
+import { grabSlam } from "../combat/grabSlam.js"; // AIGEN
+import { isDodge, playEnemyDodge, playEnemyGrab, playEnemySwing, playGetUp, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
 
 const GRAB_FX = Object.freeze({ darkBlast }); // AIGEN: effects a grab hit can name in its fx field
 
@@ -95,6 +97,7 @@ export default class EnemyAI {
         /** AIMOD
          * prompt: a move can have several hitboxes (both hands), each with its own previous position and debug wireframe
          */
+        this._bladeGround = new BladeGround(); // AIGEN
         this._blades = []; // one { prevBase, prevTip, currBase, currTip, mesh } per hitbox slot
         this._swingDir = new THREE.Vector3();
         /** AIGEN
@@ -397,6 +400,7 @@ export default class EnemyAI {
         this.enemy.setState(STATES.GET_UP);
         this.enemy.hurtboxRig.enabled = false; // untouchable for getUpIFrames seconds
         model.playOnce(clipName, 0.05);
+        playGetUp(0, this.enemy); // AIGEN
         return true;
     }
 
@@ -770,7 +774,9 @@ export default class EnemyAI {
         this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
         this._swingSoundPlayed = false; // AIGEN: one swing sound per move
+        this._bladeGround.reset(); // AIGEN
         if (move.telegraph && !this.enemy.config?.isBoss) playSfx("attackWarning", { at: this.enemy }); // AIGEN: as the weapon starts to glow; bosses get their own sounds
+        if (isDodge(move)) playEnemyDodge(this.enemy, move); // AIGEN
         this.attackTimer = move.clipStart ?? 0; // AIMOD: a chained move can start partway into its clip
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
@@ -1731,6 +1737,11 @@ export default class EnemyAI {
             ? hitWindow !== null
             : this.attackTimer >= hitStart && this.attackTimer <= activeEnd;
 
+        // AIGEN: the weapon itself is watched, also in a move that hits with something else on top; punches and rolls don't swing it
+        if (this.config.weapon && !move.harmless && !move.punch) {
+            this._bladeGround.update(this.enemy.model, this.config.weapon, { activeStart, activeEnd }, this.attackTimer, dt, this.enemy);
+        }
+
         // AIGEN: a roll's i-frames
         if (move.iFrames) this._setDodging(this.attackTimer >= move.iFrames.from && this.attackTimer <= move.iFrames.to);
 
@@ -1997,6 +2008,7 @@ export default class EnemyAI {
                 });
                 if (dealt > 0 && !hit.throw) game.hitstopTimer = last ? 0.09 : 0.05; // AIMOD: clips keep playing during hitstop, so the player would hit the floor before being thrown
                 if (hit.fx) this._playGrabFx(hit.fx, grab.target); // AIGEN
+                if (hit.slam) grabSlam(grab.target, this.enemy); // AIGEN
                 if (hit.throw) grab.target.throwFromGrab?.(this.enemy, this.facingYaw, hit.throw); // AIGEN
             }
         }
@@ -2215,15 +2227,17 @@ export default class EnemyAI {
         const decay = Math.exp(-6.0 * dt);
         this.knockback.multiplyScalar(decay);
 
-        cc.controller.computeColliderMovement(model.collider, {
-            x: totalX * dt,
-            y: leaping ? climb : 0, // AIMOD: the leap sets the height itself
-            z: totalZ * dt,
-        }, 8);
-        const hMove = cc.controller.computedMovement();
+        // AIMOD: the leap sets the height itself; on the ground, a flat floor can't hold the capsule
+        let hMove;
+        if (leaping) {
+            cc.controller.computeColliderMovement(model.collider, { x: totalX * dt, y: climb, z: totalZ * dt }, 8);
+            hMove = cc.controller.computedMovement();
+        } else {
+            hMove = moveAcrossGround(model, cc, totalX * dt, totalZ * dt);
+        }
         let dy = hMove.y;
 
-        if (leaping || (cc.grounded && this.verticalVelocity <= 0)) { // AIMOD: no gravity during the leap
+        if (leaping || (hMove.grounded && this.verticalVelocity <= 0)) { // AIMOD: no gravity during the leap
             this.verticalVelocity = 0;
         } else {
             this.verticalVelocity += -25 * dt;
