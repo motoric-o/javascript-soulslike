@@ -2,6 +2,8 @@
  * Procedural 3D Memory Echo checkpoint with dormant/activated states & spectral blue Echo NPC:
  * - Dormant until first interaction ("[E]/[A] Activate Memory Echo"), then awakens with bright blue
  *   emissive glow, rising motes, and a translucent glowing blue Orin-rig Echo NPC beside it
+ * prompt 2: an echo that only appears once a boss is defeated (options.appearsAfter is the boss's id)
+ * - Until then nothing of it can be seen, touched or used. Its light stays in the scene at zero, because adding a light later makes three.js rebuild every material
  * - Resting restores HP/Stamina/Posture, refills Eucalyptus Flasks, resets all enemies, and saves respawnPoint
  */
 import * as THREE from "three";
@@ -12,9 +14,12 @@ import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
+import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
 import { playSfx, stopSfx } from "../audio/SoundFX.js"; // AIGEN: activation, rest and fast travel sounds
 
 const DEFAULT_ECHO_GHOST_URL = "./models/Ghost2/Ghost2.glb";
+const APPEAR_TIME = 1.5; // AIGEN: seconds
+const APPEAR_CLEARANCE = 1.6; // AIGEN: metres; it waits until nobody stands where its stone will be
 
 export default class MemoryEcho {
     constructor(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
@@ -28,6 +33,11 @@ export default class MemoryEcho {
         this.activated = Boolean(options.activated);
         this.echoModelUrl = options.modelUrl ?? DEFAULT_ECHO_GHOST_URL;
         this.echoModelHeight = options.modelHeight ?? 1.8;
+        // AIGEN: 0 hidden, 1 there; `present` turns true as it starts to appear
+        this.appearsAfter = options.appearsAfter ?? null;
+        this.present = !this.appearsAfter || isBossDefeated(this.appearsAfter);
+        this._appeared = this.present ? 1 : 0;
+        this._appearing = false;
         this._activating = false;
         this._praying = false;
         this._activatingTimer = 0;
@@ -63,12 +73,53 @@ export default class MemoryEcho {
         this.colliderObj.tags.push("memory_echo", "camera_ignore");
         this.colliderObj.collisionBlacklistTags.push("camera");
         this.colliderObj.setColliderShape("cylinder", { halfHeight: 0.55, radius: 0.55 });
-        scene.addStaticObject(this.colliderObj);
+        // AIMOD: a hidden echo has no collider yet
+        if (this.present) {
+            scene.addStaticObject(this.colliderObj);
+        } else {
+            scene.root.add(this.group);
+            this._setPartsVisible(false);
+            this.light.intensity = 0;
+        }
 
         // #AI GEN - Prompt: wire Memory Echo checkpoint embers through ParticlePresets
         this.motes = memoryEchoEmbers(scene, this.position.clone().add(new THREE.Vector3(0, 0.65, 0)), {
             emitting: false,
         });
+    }
+
+    /** AIGEN
+     * prompt: the Memory Echo in Geron's court only appears after he is defeated
+     */
+    appear() {
+        if (!this.present) this._appearing = true;
+    }
+
+    _setPartsVisible(visible) {
+        for (const child of this.group.children) if (!child.isLight) child.visible = visible;
+    }
+
+    /** False while there is nothing to use yet. */
+    _updateAppearing(dt, player) {
+        if (!this.present) {
+            const pos = player?.model?.getPosition();
+            if (!this._appearing || !pos) return false;
+            if (Math.hypot(pos.x - this.position.x, pos.z - this.position.z) < APPEAR_CLEARANCE) return false;
+            this.present = true;
+            this._setPartsVisible(true);
+            this.scene.addStaticObject(this.colliderObj);
+            // the engine only registers static objects when a scene is entered
+            game.staticObjects.push(this.colliderObj);
+            game.Physics.registerBody(this.colliderObj);
+            this.motes.burst(32);
+            playSfx("echoActivate", { at: this.position });
+        }
+        if (this._appeared < 1) {
+            this._appeared = Math.min(1, this._appeared + dt / APPEAR_TIME);
+            const size = Math.max(0.001, this._appeared * (2 - this._appeared));
+            for (const child of this.group.children) if (!child.isLight) child.scale.setScalar(size);
+        }
+        return this._appeared === 1;
     }
 
     _buildMesh() {
@@ -412,6 +463,8 @@ export default class MemoryEcho {
 
     update(dt, player, isTarget = true) {
         this._time += dt;
+        const usable = this._updateAppearing(dt, player); // AIGEN
+        if (!this.present) return;
         if (this._activating) {
             this._activatingTimer -= dt;
             if (this._activatingTimer <= 0) {
@@ -442,7 +495,7 @@ export default class MemoryEcho {
         }
         if (this.light) {
             const flicker = Math.sin(this._time * 4.5) * 0.3 * b;
-            this.light.intensity = 0.35 + b * 2.45 + flicker;
+            this.light.intensity = (0.35 + b * 2.45 + flicker) * this._appeared; // AIMOD
         }
 
         // Smoothly fade in the spectral blue Echo NPC when activated
@@ -476,7 +529,7 @@ export default class MemoryEcho {
             return;
         }
 
-        if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
+        if (usable && inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
             const key = actionPrompt("interact"); // AIGEN: follows the key binding
             const action = this.activated ? "Rest at Memory Echo" : "Activate Memory Echo";
             this._showingPrompt = true;

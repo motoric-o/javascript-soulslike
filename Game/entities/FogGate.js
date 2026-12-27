@@ -9,6 +9,8 @@
  * - setLocked(true) hides the prompt (a boss fight in progress).
  * prompt 2: fog gates are one way: you can only push through from the entry side
  * - entrySide 1 enters from the side the normal points to, -1 from the other side.
+ * prompt 3: a fog wall that blocks the way until a boss is defeated
+ * - opensAfter is the boss's id. Such a gate stays locked, and BossEncounter dissolves it on the defeat.
  */
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
@@ -20,7 +22,7 @@ import { STATES } from "./Character.js";
 const FAR_AWAY = 1e6;
 
 export default class FogGate {
-    constructor(scene, { id = "FOG_GATE", position, yaw = 0, width = 5, height = 4, entrySide = 1, ...visual } = {}) {
+    constructor(scene, { id = "FOG_GATE", position, yaw = 0, width = 5, height = 4, entrySide = 1, opensAfter = null, ...visual } = {}) {
         this.id = id;
         this.entrySide = entrySide >= 0 ? 1 : -1; // AIGEN: one way
         this.scene = scene;
@@ -28,7 +30,8 @@ export default class FogGate {
         this.height = height;
         this.base = Array.isArray(position) ? new THREE.Vector3(...position) : position.clone();
         this.yaw = yaw;
-        this.locked = false;
+        this.opensAfter = opensAfter; // AIGEN
+        this.locked = Boolean(opensAfter); // AIMOD
         this.removed = false;
         this.interactRadius = 1.6;
         this.position = new THREE.Vector3(FAR_AWAY, 0, FAR_AWAY);

@@ -7,7 +7,7 @@ export function findNearestInteractable(candidates, playerPos) {
     let best = null;
     let bestD = Infinity;
     for (const c of candidates) {
-        if (!c) continue;
+        if (!c || c.present === false) continue; // AIMOD: nor an echo that hasn't appeared yet
         const dx = playerPos.x - c.position.x;
         const dz = playerPos.z - c.position.z;
         const d = dx * dx + dz * dz;

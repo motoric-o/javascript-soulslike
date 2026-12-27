@@ -36,6 +36,7 @@ import { createAreaAmbience } from "../audio/AreaAmbience.js"; // AIGEN: looping
 import AreaBanner from "../ui/hud/AreaBanner.js"; // AIGEN: souls-like area name banner
 import TutorialMessages from "../ui/hud/TutorialMessages.js"; // AIGEN: tutorial messages in the forest
 import { game } from "../scripts/Game.js";
+import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
 
 export const MAP_ASSETS = Object.freeze({
     markersUrl: "/models/map/markers.json",
@@ -879,6 +880,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     for (const gateCfg of WORLD_FOG_GATES) {
         const marker = findMapMarker(markersData, gateCfg.marker);
         if (!marker?.position) continue;
+        if (gateCfg.opensAfter && isBossDefeated(gateCfg.opensAfter)) continue; // AIGEN: already open
         const yaw = (marker.rotationY ?? 0) + (gateCfg.yawOffset ?? 0);
         // AIMOD: FogGate wraps the fog wall and adds a collider and the push-through interaction
         scene.fogGates[gateCfg.marker] = new FogGate(scene, {
@@ -892,6 +894,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
             speed: gateCfg.speed,
             arched: gateCfg.arched,
             entrySide: gateCfg.entrySide ?? 1, // AIGEN: one way
+            opensAfter: gateCfg.opensAfter, // AIGEN
         });
     }
 

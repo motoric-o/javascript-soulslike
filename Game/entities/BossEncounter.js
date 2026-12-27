@@ -363,8 +363,21 @@ export default class BossEncounter {
         if (playerAlive) playSfx("bossVictory"); // AIGEN: under "RUMINATION VANQUISHED"
         if (form.config?.id === "first_remnant") playSfx("remnantDefeat", { at: form }); // AIGEN
         this._fogGate()?.dissolve();
+        this._openTheWay(); // AIGEN
         if (this.def.id === "geron") playSfx("geronDefeat", { at: form }); // AIGEN
         this._fire("boss:defeated");
+    }
+
+    /** AIGEN
+     * prompt: once Geron is defeated, the fog wall to the undercroft disappears and the Memory Echo in his court appears
+     */
+    _openTheWay() {
+        for (const gate of Object.values(this.scene.fogGates ?? {})) {
+            if (gate.opensAfter === this.id && !gate.removed) gate.dissolve(2.5);
+        }
+        for (const echo of this.scene.memoryEchoes ?? []) {
+            if (echo.appearsAfter === this.id) echo.appear();
+        }
     }
 
     _grantDrops() {

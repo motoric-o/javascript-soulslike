@@ -13,6 +13,7 @@ const FADE_IN = 1.4;
 const HOLD = 2.8;
 const FADE_OUT = 1.8;
 const COOLDOWN = 90;
+const DISMISS = 0.4; // AIGEN: seconds a fully visible name takes to clear when a cutscene starts
 
 const STYLE = `
 .mk-area-banner { position: fixed; left: 0; right: 0; top: 34%; z-index: 40; pointer-events: none;
@@ -109,6 +110,17 @@ export default class AreaBanner {
         const eased = opacity * opacity * (3 - 2 * opacity);
         this.root.style.opacity = String(eased);
         this.nameEl.style.transform = `translateY(${(1 - eased) * 4}px)`;
+    }
+
+    /** AIGEN
+     * prompt: area titles get stuck on screen when a cutscene starts while one is visible
+     * - Call every tick while the normal update() is paused; fades out from the current opacity and doesn't come back
+     */
+    dismiss(dt = 0.016) {
+        if (this.anim < 0) return;
+        const opacity = Math.max(0, Number(this.root.style.opacity) - Math.min(dt, 0.1) / DISMISS);
+        this.root.style.opacity = String(opacity);
+        if (opacity === 0) this.anim = -1;
     }
 
     destroy() {

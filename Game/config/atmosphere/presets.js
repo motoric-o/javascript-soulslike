@@ -352,6 +352,19 @@ export const WORLD_FOG_GATES = Object.freeze([
         arched: true,
         entrySide: -1, // AIMOD: flipped to -1 so player enters from L10 (+Z) toward Boss King (-Z)
     },
+    /** AIGEN
+     * prompt: block the way from Geron's court to the undercroft with a fog wall that disappears once he is defeated
+     */
+    {
+        marker: "MARKER_GATE_G1",
+        width: 5.8, // the corridor behind the arch is 5.7 m wide
+        height: 5, // the arch is 4.6 m high
+        color: 0x8ea0b8,
+        opacity: 1.0,
+        speed: 0.35,
+        arched: false,
+        opensAfter: "geron", // nobody can push through this one
+    },
 ]);
 
 export function configurePostProcessing(renderManager, graphicsSettings = {}, presetName = "soulsSurface") {

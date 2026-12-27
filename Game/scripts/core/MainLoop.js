@@ -234,7 +234,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
             screenBanner,
-            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Ghost3/Ghost3.glb" }
+            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Ghost3/Ghost3.glb", appearsAfter: "geron" } // AIMOD: only there once Geron is beaten
         );
         await MemoryEcho.spawn(
             scene,
@@ -525,6 +525,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          */
         if (cutscenes.active) {
             scene.tutorialMessages?.hide(); // AIGEN
+            scene.areaBanner?.dismiss(dt); // AIGEN: its update() is paused here, so a visible area name would stay on screen
             cutscenes.update(dt);
             const focus = cutscenes.focus ?? player.model.getPosition();
             stepRuntimeEmitters(dt);
@@ -676,7 +677,6 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         blacksmithNpc?.updateHeadLookAt(dt, player);
         spiritNpc?.updateHeadLookAt(dt, player); // AIGEN
         player.controls.updateHeadLookAt(dt);
-        player.controls.updateSwordCarryPose(dt);
         player.updateFlaskPose(); // AIGEN
         HurtboxRegistry.updateDebug(dt);
         if (game.Debug.enabled) {
