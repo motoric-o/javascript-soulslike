@@ -133,7 +133,7 @@ export const SOUND_BANK = {
             "Player/Footsteps/Stone/minetest_greave_step_02.ogg",
             "Player/Footsteps/Stone/minetest_greave_step_03.ogg",
         ],
-        volume: 0.28, // AIMOD: half, the steps were too loud
+        volume: 0.08, // AIMOD: was 0.28; now the quiet layer over stepThud
         pitch: [0.9, 1.1],
     },
     stepGrass: {
@@ -213,6 +213,7 @@ export const SOUND_BANK = {
     /** AIMOD
      * prompt 1: heard on every sprint step, at a very low volume
      * prompt 2: a different pitch for every rustle, but not too far off
+     * prompt 3: on walking and jogging steps too
      * One file at five pitches; the same one never comes twice in a row.
      */
     armorRattle: {
@@ -227,15 +228,19 @@ export const SOUND_BANK = {
         volume: 0.6,
         pitch: [0.95, 1.05],
     },
-    enemyStep: {
+    /** AIGEN
+     * prompt: play the enemies' footstep thuds at a much lower pitch, only on concrete, with the player's stone steps quietly on top; the player uses the same sounds
+     */
+    stepThud: {
         files: [
             "Enemies/Footsteps/enemy_step_armor_01.ogg",
             "Enemies/Footsteps/enemy_step_armor_02.ogg",
             "Enemies/Footsteps/enemy_step_armor_03.ogg",
             "Enemies/Footsteps/enemy_step_armor_04.ogg",
         ],
-        volume: 0.7,
-        pitch: [0.9, 1.1],
+        volume: 0.315, // AIMOD: was 0.7, too loud
+        pitch: [0.5, 0.6],
+        layer: "stepStone",
     },
     enemyHurt: {
         files: ["Enemies/Hurt/enemy_hurt_01.ogg", "Enemies/Hurt/enemy_hurt_02.ogg", "Enemies/Hurt/enemy_hurt_03.ogg"],
@@ -440,8 +445,9 @@ function placePanner(sound) {
  * - An item in `files` is a path, or { file, offset, volume, pitch } to change the entry for that file only
  * - `cooldown` in an entry is the least time in seconds between two plays
  * - `delay` is in seconds, for a sound that belongs to a later moment of an animation
+ * - `layered: false` leaves out the entry's `layer`
  */
-export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false, delay = 0 } = {}) {
+export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false, delay = 0, layered = true } = {}) {
     const entry = SOUND_BANK[name];
     const audio = game?.Audio;
     if (!entry || !audio) return null;
@@ -500,7 +506,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     voices.add(sound);
     sound.play(delay);
 
-    if (entry.layer) playSfx(entry.layer, { at, volume, delay });
+    if (entry.layer && layered) playSfx(entry.layer, { at, volume, delay });
     return sound;
 }
 
@@ -636,7 +642,7 @@ export function playRoll(heavy = false) {
 function playBackstep(player) {
     const landing = 0.28;
     playSfx("rollWhoosh", { delay: landing - 0.05 }); // it needs a moment to reach its loudest point
-    playSfx(surfaceAt(player.model.getPosition()), { delay: landing });
+    playGroundStep(player.model.getPosition(), { delay: landing });
     playSfx("rollArmor", { delay: landing + 0.04 });
 }
 
@@ -651,8 +657,20 @@ const FOOT_DOWN = 0.135;
 const FOOT_LIFTED = 0.18;
 const stepState = { model: null, feet: [], wasAirborne: false, lastState: null };
 
-function surfaceAt(pos) {
-    return game.Scene?.currentScene?.isOnSoil?.(pos) ? "stepGrass" : "stepStone";
+/** AIMOD
+ * prompt: the player and the enemies share their footsteps: a thud with a quiet stone step on concrete, the grass step on grass
+ */
+const PLAYER_THUD = 0.4; // the player's steps don't get quieter with distance, so his thud is softer
+const PLAYER_GRASS = 0.55; // AIGEN: his grass steps were too loud; the enemies keep the full volume
+
+function isOnGrass(pos) {
+    return Boolean(game.Scene?.currentScene?.isOnSoil?.(pos));
+}
+
+function playGroundStep(pos, { volume = 1, pitch = null, delay = 0 } = {}) {
+    if (isOnGrass(pos)) return playSfx("stepGrass", { volume: volume * PLAYER_GRASS, pitch, delay });
+    playSfx("stepStone", { volume, pitch, delay });
+    return playSfx("stepThud", { volume: volume * PLAYER_THUD, delay, layered: false });
 }
 
 function findFeet(model) {
@@ -674,7 +692,7 @@ export function updateFootsteps(player, dt) {
 
     if (grounded && stepState.wasAirborne && player.state !== STATES.DEAD) {
         playSfx("land");
-        playSfx(surfaceAt(model.getPosition()), { volume: 1.2, pitch: [0.8, 0.9] });
+        playGroundStep(model.getPosition(), { volume: 1.2, pitch: [0.8, 0.9] });
     }
     if (player.state !== stepState.lastState) {
         if (player.state === STATES.BACKSTEP) playBackstep(player); // AIMOD
@@ -695,10 +713,14 @@ export function updateFootsteps(player, dt) {
     }
 }
 
+/** AIMOD
+ * prompt: the armor rustles while walking and jogging too, like in a sprint
+ */
+const RUSTLE = { [STATES.SPRINT]: 1, [STATES.JOG]: 0.8 }; // walking and stairs: 0.6
+
 function playStep(player) {
-    const sprinting = player.state === STATES.SPRINT;
-    playSfx(surfaceAt(player.model.getPosition()), { volume: sprinting ? 1.15 : 1 });
-    if (sprinting) playSfx("armorRattle"); // AIMOD: on every step, not at random
+    playGroundStep(player.model.getPosition(), { volume: player.state === STATES.SPRINT ? 1.15 : 1 });
+    playSfx("armorRattle", { volume: RUSTLE[player.state] ?? 0.6 });
 }
 
 export function resetFootsteps() {
@@ -709,7 +731,57 @@ export function resetFootsteps() {
     enemyState.clear();
 }
 
-const ENEMY_STRIDE = 1.7;
+/** AIGEN
+ * prompt: enemies that wear armor rustle with every step too, like the player
+ * An enemy hit with a metal sound wears armor; `wearsArmor` in a config says it for the others.
+ */
+const ENEMY_RUSTLE = 2; // sounds in the world play at about half volume, so this is as loud as the player's
+
+function wearsArmor(config) {
+    return config?.wearsArmor ?? config?.hitSound === "hitMetal";
+}
+
+/** AIGEN
+ * prompt: enemy and boss footsteps don't sync with their feet; play each one when a foot lands, like the player's
+ * - Shares of the enemy's height above its planted ankle (ankleHeight in its config), so one rule fits every size
+ * - Measured along the body's own up axis, because enemies lean while they strafe and chase
+ * - Any clip counts, so a step inside an attack is heard too, but not the feet of an enemy lying on the floor
+ */
+const ENEMY_FOOT_DOWN = 0.006;
+const ENEMY_FOOT_LIFTED = 0.022;
+const STEP_GAP = 0.1; // seconds; a jump lands on both feet but sounds once
+const STEP_RANGE = 35; // metres from the player
+const LYING_STATES = new Set(["critical_victim", "get_up"]);
+
+function updateEnemySteps(enemy, st, pos, dt, audible) {
+    st.sinceStep += dt;
+    const height = enemy.config?.height ?? 2.2;
+    const ankle = enemy.config?.ankleHeight ?? 0.063;
+    const root = enemy.model.root.matrixWorld.elements;
+    const upLength = Math.hypot(root[4], root[5], root[6]);
+    const silent = !audible || LYING_STATES.has(st.aiState);
+    for (const foot of st.feet) {
+        const at = foot.bone.matrixWorld.elements;
+        const above = ((at[12] - root[12]) * root[4] + (at[13] - root[13]) * root[5] + (at[14] - root[14]) * root[6]) / upLength / height - ankle;
+        if (above > ENEMY_FOOT_LIFTED) {
+            foot.lifted = true;
+        } else if (foot.lifted && above < ENEMY_FOOT_DOWN) {
+            foot.lifted = false;
+            if (silent || st.sinceStep < STEP_GAP) continue;
+            st.sinceStep = 0;
+            playEnemyStep(enemy, pos);
+        }
+    }
+}
+
+function playEnemyStep(enemy, pos) {
+    const boss = enemy.config?.isBoss;
+    // AIMOD: the thud only on concrete, grass steps on grass
+    if (isOnGrass(pos)) playSfx("stepGrass", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
+    else playSfx("stepThud", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.4, 0.46] : null });
+    if (wearsArmor(enemy.config)) playSfx("armorRattle", { at: enemy, volume: ENEMY_RUSTLE });
+}
+
 const AGGRO_COOLDOWN = 8;
 const CALM_STATES = new Set(["idle", "return_home"]);
 const enemyState = new Map();
@@ -724,7 +796,7 @@ export function updateEnemySounds(enemies, player, dt) {
         const pos = enemy.model.getPosition();
         let st = enemyState.get(enemy);
         if (!st) {
-            st = { last: pos.clone(), travelled: 0, aiState: enemy.ai?.aiState, cooldown: 0 };
+            st = { feet: findFeet(enemy.model), sinceStep: 0, aiState: enemy.ai?.aiState, cooldown: 0 };
             enemyState.set(enemy, st);
             continue;
         }
@@ -737,18 +809,6 @@ export function updateEnemySounds(enemies, player, dt) {
         }
         st.aiState = aiState;
 
-        const moved = Math.hypot(pos.x - st.last.x, pos.z - st.last.z);
-        st.last.copy(pos);
-        if (moved > 3) continue;
-        if (playerPos && pos.distanceTo(playerPos) > 35) {
-            st.travelled = 0;
-            continue;
-        }
-        st.travelled += moved;
-        if (st.travelled >= ENEMY_STRIDE) {
-            st.travelled -= ENEMY_STRIDE;
-            const boss = enemy.config?.isBoss;
-            playSfx("enemyStep", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
-        }
+        updateEnemySteps(enemy, st, pos, dt, !playerPos || pos.distanceTo(playerPos) <= STEP_RANGE);
     }
 }

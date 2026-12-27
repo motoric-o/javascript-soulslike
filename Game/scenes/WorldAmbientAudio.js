@@ -8,6 +8,7 @@ import * as THREE from "three";
 import AudioObject from "../../Engine/GameObjects/Audio/AudioObject.js";
 import { game } from "../scripts/Game.js";
 import { isSceneMuted } from "../audio/SoundFX.js"; // AIGEN
+import { makeSeamlessLoop } from "../audio/seamlessLoop.js"; // AIGEN: the files fade out at the end
 
 export const WORLD_AMBIENT_SOUNDS = Object.freeze({
     torch: "/sounds/World/Torch/torch_loop_01.ogg",
@@ -68,9 +69,10 @@ export function createWorldAmbientAudio(scene, { torchPositions = [], fountainPo
 
         audioManager.loadBuffer(WORLD_AMBIENT_SOUNDS.torch)
             .then((buffer) => {
+                const seamless = makeSeamlessLoop(audioManager.listener.context, buffer); // AIGEN
                 for (const slot of torchSlots) {
                     if (slot.obj.destroyed) continue;
-                    slot.obj.setBuffer(buffer);
+                    slot.obj.setBuffer(seamless); // AIMOD
                     slot.ready = true;
                 }
             })
@@ -98,7 +100,7 @@ export function createWorldAmbientAudio(scene, { torchPositions = [], fountainPo
         audioManager.loadBuffer(WORLD_AMBIENT_SOUNDS.fountain)
             .then((buffer) => {
                 if (fountainSlot.obj.destroyed) return;
-                fountainSlot.obj.setBuffer(buffer);
+                fountainSlot.obj.setBuffer(makeSeamlessLoop(audioManager.listener.context, buffer)); // AIMOD
                 fountainSlot.ready = true;
             })
             .catch((err) => {

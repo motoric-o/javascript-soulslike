@@ -60,6 +60,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
     id: "first_remnant",
     name: "Orin, The First Remnant",
     modelUrl: "./models/Orin/Orin.glb",
+    wearsArmor: true, // AIGEN: rustles with every step
     tint: { multiply: 0.35, hueShift: 0, saturationShift: 0, lightnessShift: 0 }, // the player in the same armor stays lighter
     aura: CLOUDS,
     eyes: ORIN_EYES, // vfx/ShiningEyes.js

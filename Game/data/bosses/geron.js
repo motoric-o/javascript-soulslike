@@ -14,6 +14,8 @@ export const GERON_FORM = createBossConfig({
     id: "geron",
     name: "Geron, the Gatekeeper",
     modelUrl: "./models/Geron/Geron.glb",
+    ankleHeight: 0.054, // AIGEN: lower than the others, for his footsteps
+    wearsArmor: true, // AIGEN: rustles with every step
     height: 3.0,
     colliderRadius: 0.6,
     groundOffset: 0,

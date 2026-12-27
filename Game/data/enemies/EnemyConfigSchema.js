@@ -33,6 +33,8 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     drops: [],
     respawnDelay: 0,
     hitSound: "hit", // AIGEN: SOUND_BANK name played when it is hit; "hitMetal" for armor
+    ankleHeight: 0.063, // AIGEN: height of the ankle bone with the foot on the floor, as a share of `height`; for the footsteps
+    wearsArmor: null, // AIGEN: true or false: does its armor rustle with every step? null: only if hitSound is "hitMetal"
     deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves, for a boss with last words
 
     /** AIMOD
