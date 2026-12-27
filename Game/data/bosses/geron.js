@@ -16,6 +16,7 @@ export const GERON_FORM = createBossConfig({
     modelUrl: "./models/Geron/Geron.glb",
     ankleHeight: 0.054, // AIGEN: lower than the others, for his footsteps
     wearsArmor: true, // AIGEN: rustles with every step
+    deathFade: 3.5, // AIGEN: he fades more slowly than the others
     height: 3.0,
     colliderRadius: 0.6,
     groundOffset: 0,

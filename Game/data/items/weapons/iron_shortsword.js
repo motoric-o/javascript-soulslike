@@ -83,19 +83,23 @@ export default () => new EquipableItem({
             fadeIn: 0.08,
         },
     ],
+    /** AIMOD
+     * prompt: make the wind-up and thrust of the heavy attack faster, and move the hit and lunge timing to the new clip
+     * The thrust lands about 0.3 s earlier. lungeSpeed went up as lungeDuration went down, so the step covers the same distance.
+     */
     heavyAttack: {
         clip: "SwordHeavy",
-        stateDuration: 1.83,
-        lungeStart: 0.48,
-        lungeDuration: 0.26,
-        lungeSpeed: 10.2,
-        activeStart: 0.55, // AIMOD: damage only while the blade visibly swings
-        activeEnd: 0.76,
-        bufferWindowStart: 0.95,
-        comboWindowStart: 1.30,
-        comboWindowEnd: 2.05,
-        moveCancelStart: 1.38,
-        cancelWindowStart: 1.24,
+        stateDuration: 1.50,
+        lungeStart: 0.28,
+        lungeDuration: 0.20,
+        lungeSpeed: 12.5,
+        activeStart: 0.31, // AIMOD: damage only while the blade visibly swings
+        activeEnd: 0.52,
+        bufferWindowStart: 0.62,
+        comboWindowStart: 0.97,
+        comboWindowEnd: 1.72,
+        moveCancelStart: 1.05,
+        cancelWindowStart: 0.91,
         staminaCost: 26,
         damageMultiplier: 1.55,
         poiseDamageMultiplier: 1.8,
@@ -142,19 +146,23 @@ export default () => new EquipableItem({
             fadeIn: 0.08,
         },
     ],
+    /** AIMOD
+     * prompt: make the wind-up and thrust of the heavy attack faster, and move the hit and lunge timing to the new clip
+     * The thrust lands about 0.3 s earlier. lungeSpeed went up as lungeDuration went down, so the step covers the same distance.
+     */
     twoHandHeavyAttack: {
         clip: "SwordHeavy_2H",
-        stateDuration: 1.83,
-        lungeStart: 0.48,
-        lungeDuration: 0.26,
-        lungeSpeed: 10.4,
-        activeStart: 0.55,
-        activeEnd: 0.76,
-        bufferWindowStart: 0.95,
-        comboWindowStart: 1.30,
-        comboWindowEnd: 2.05,
-        moveCancelStart: 1.38,
-        cancelWindowStart: 1.24,
+        stateDuration: 1.50,
+        lungeStart: 0.28,
+        lungeDuration: 0.20,
+        lungeSpeed: 12.75,
+        activeStart: 0.31,
+        activeEnd: 0.52,
+        bufferWindowStart: 0.62,
+        comboWindowStart: 0.97,
+        comboWindowEnd: 1.72,
+        moveCancelStart: 1.05,
+        cancelWindowStart: 0.91,
         staminaCost: 28,
         damageMultiplier: 1.75,
         poiseDamageMultiplier: 2.1,

@@ -24,6 +24,11 @@
     "GeronSlam": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronSlam" },
     "GeronFlurry": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronFlurry" },
     "GeronSpin": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronSpin" },
+    "GeronSpinSweep": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronSpinSweep" },
+    "GeronTearThrust": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronTearThrust" },
+    "GeronTwinCleave": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronTwinCleave" },
+    "GeronQuickChop": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronQuickChop" },
+    "GeronWarning": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronWarning" },
     "GeronGrab": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrab" },
     "GeronGrabHit": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrabHit" }
   },

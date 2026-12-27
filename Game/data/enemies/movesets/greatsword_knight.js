@@ -12,6 +12,7 @@ export const GREATSWORD_KNIGHT_MOVESET = {
 
     weapon: {
         bone: "RightHand",
+        weight: 8.5, // AIGEN: pitch of the sound when it hits the ground
         modelUrl: "/models/Items/Greatsword/Greatsword.glb",
         attachConfig: {
             bone: "RightHand",

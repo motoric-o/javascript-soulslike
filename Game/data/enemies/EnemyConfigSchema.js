@@ -35,6 +35,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     hitSound: "hit", // AIGEN: SOUND_BANK name played when it is hit; "hitMetal" for armor
     ankleHeight: 0.063, // AIGEN: height of the ankle bone with the foot on the floor, as a share of `height`; for the footsteps
     wearsArmor: null, // AIGEN: true or false: does its armor rustle with every step? null: only if hitSound is "hitMetal"
+    deathFade: null, // AIGEN: seconds the body takes to dissolve; null: the usual 1.4
     deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves, for a boss with last words
 
     /** AIMOD
@@ -326,7 +327,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
             victimClip: move.grab.victimClip ?? null,
             keepShield: move.grab.keepShield ?? false,
             distance: move.grab.distance ?? 1.35, // metres between the two while they play
-            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s
+            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, slam: hit.slam ?? false, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s; slam: the player hits the ground now, which breaks it up (a throw does that by itself as it lands)
         } : null,
     }));
 
