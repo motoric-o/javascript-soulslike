@@ -8,8 +8,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Fixed combos made from the clips we have | Coder | No | DONE |
 | 2 | Ground debris, and Geron's forward shockwave | Coder | No | DONE |
-| 3 | Eight new clips | User in Blender | They are the work | IN REVIEW |
-| 4 | Wire the clips: spinning sweep, slam combo, both signatures | Coder | Yes | TODO |
+| 3 | Eight new clips | User in Blender | They are the work | DONE |
+| 4 | Wire the clips: spinning sweep, slam combo, both signatures | Coder | Yes | IN REVIEW |
 | 5 | Confirming fights and tuning | User plays, coder tunes | No | TODO |
 
 Phase 3 can start at once, next to Phases 1 and 2. Phase 4 can be done clip by clip.
@@ -480,17 +480,19 @@ The list "Before handing a clip over" in `animation_timing_sheet.md`. Add each f
 
 # Phase 4: Wire the clips
 
-**Status:** TODO
+**Status:** IN REVIEW. Geron, Orin and the King were built on December 27, 2026, and every opener was tested again with the real models. The user still has to play it.
+
+> **Changed on December 27, 2026.** The user renewed every boss clip, and every move now plays at its clip's own speed. **All speeds, holds and hit times in the tasks and the table below are outdated:** the moveset files are right. Their combos, damage, weights, cooldowns and ranges still hold. See the last Clarification and the Phase 4 Deviations.
 **Also read:** the finished rows in `animation_timing_sheet.md`.
 
-- [ ] **4.1 Build.** Add the five Geron clips to `public/models/Geron/character.json` and the four others (the three from the sheets and `FirstRemnantCombo1Seq3Quick`) to `public/models/Orin/character.json`. The King's model needs none of them. **Export all of Geron's clips, not only the new ones:** his idle changed, the openings of the old clips with it, and the right arm of six of them. **Leave the `Halberd` object out of the export.** Then check `spin` from 3 to 3.8 m: its tip reaches 0.24 m less far than before, and `maxRange` is 3.8. `Geron.fbx` also feeds the King's grab, but his model isn't rebuilt, so he keeps the old one. **Ask the user before `npm run build:character -- Geron` and `-- Orin`**, because each overwrites that model's `.glb` and `.blend` in `public/models/`.
-- [ ] **4.2 Combo E, and combo A's new chop.** The slow drill (combo B) stays as it is. Combo E is a new variant with its own ids: `spin_thrust`, a copy of `combo1_seq1` with `weight` 0.8. Then `spin_sweep`, a copy of `combo1_seq2` that plays `GeronSpinSweep`: hits 0.733 to 0.933, `comboWindowStart` 1.4, a step from 0.167 to 0.7, and `aimOffset` -0.25 because it lands on his other side. Then `spin_chop`, a copy of `combo1_seq3` that plays `GeronQuickChop`, with `clipStart` 0.4 and a 0.85 s hold. Its aim and its stillness stay as they are. `twin_chop` plays `GeronQuickChop` from the start. **Only that clip fits:** the sweep ends on its stance, and the slow chop's feet stand elsewhere.
-- [ ] **4.3 Combo D.** The single slam and the combos that end in it stay. `breaker_slam`, a copy of `slam`, fast and with the straight wave because it starts the combo: raw damage 38, `comboWindowStart` 1.5, `severity` 0.6, next `tear_thrust`. `tear_thrust` (`GeronTearThrust`): raw 26, hits 0.567 to 0.667, chain 0.833, with `lungeHome`. Then copies of `spin_sweep` and `spin_chop` with raw 26 and 38. **Why copies:** with E's damage the four hits would add up to 168 of 145.
-- [ ] **4.4 Geron's signature,** with the table below. It's only in the phase that starts at 50%.
-- [ ] **4.5 The First Remnant's signature,** in both of his phases.
-- [ ] **4.5b Clips that were changed after Phase 2,** in `first_remnant.js`. They must change in the same step as the build, because the old numbers don't fit the new clips. `combo1_seq2` (also `a_spin`): `stateDuration` 1.467, `windupSpeed` 1.0, `swing` { 0.333, 1.5 }, hits 0.433 to 0.6, `comboWindowStart` 0.733. The blade then comes round 0.44 s after the move starts (0.56 s now), and about 0.7 s after the overhead slam. `roll_slash`: hits 0.667 to 0.9; it now comes to the front at 0.79 and stays level until past his left side. `combo1_seq3` (also `a_leap` and `d_leap`): its hits, hold, leap and swing stay, and its tip reaches about 0.35 m further. He now ends the slam kneeling side-on and only turns back to the front from 63 to 80, but the move is cut at 2.1 s (frame 63), so the fade would turn him 90° at once. Start with `stateDuration` 2.567 and `recovery` 0.75, which keeps the total pause. `sig_leap_slam` then needs `recovery` 1.75 instead of 2.2. **The King uses none of these three.** **Check:** at least 0.65 s between the overhead slam and the spin.
-- [ ] **4.5c The leap slam without the hold** (`FirstRemnantCombo1Seq3Quick`), as a variant next to the one with the hold. Base move `combo1_seq3_quick`, a copy of `combo1_seq3` with `hold` null, `swing` { 0.733, 1.4 }, `leap` { from 0.4, peak 0.7, fall 0.733, land 1.067, height 2.2 }, `lungeDuration` 0.567, hits 1.1 to 1.233, `stateDuration` 2.267. Then `a_leap_quick` in `a_spin.nextMoves`, and `d_leap_quick` in `d_return.nextMoves` with the `clipStart`, `windupSpeed`, `fadeIn` and `leap.from` of `d_leap`. Give both weight 0.6, so the one with the hold stays the more common one. The signature keeps the hold. **Where it is used and the weight are a proposal, not the user's words.** The base move must not end up in his fight as a third variant, so add it to `REPLACED`. **Expected:** the slam lands about 1 s after the spin (an estimate), against about 1.9 s with the hold. **Check:** both variants show up in combos A and D, and a player can still roll the quick one after being hit by the spin.
-- [ ] **4.6 Combo B with its own clip.** One move, `b_pair` (`FirstRemnantChargedPair`), takes the place of `b_sweep` and `b_return`. Raw 18 per hit, `hitWindows` 0.933–1.067 and 1.333–1.467, `swing` { 0.8, 1.05 }, a step from 0.8 to 0.933, chain 1.8, `severity` 0.35, next `b_turn`. It keeps `b_sweep`'s range, weight and stamina. `b_turn` then starts at `clipStart` 0.333. **Check:** 0.36 to 0.4 s between the hits.
+- [x] **4.1 Build.** (The lines in both `character.json` files are in. **The King has to be built too**, because he shares the retimed moves and Orin's new half of the grab.) Add the five Geron clips to `public/models/Geron/character.json` and the four others (the three from the sheets and `FirstRemnantCombo1Seq3Quick`) to `public/models/Orin/character.json`. The King's model needs none of them. **Export all of Geron's clips, not only the new ones:** his idle changed, the openings of the old clips with it, and the right arm of six of them. **Leave the `Halberd` object out of the export.** Then check `spin` from 3 to 3.8 m: its tip reaches 0.24 m less far than before, and `maxRange` is 3.8. `Geron.fbx` also feeds the King's grab, but his model isn't rebuilt, so he keeps the old one. **Ask the user before `npm run build:character -- Geron` and `-- Orin`**, because each overwrites that model's `.glb` and `.blend` in `public/models/`.
+- [x] **4.2 Combo E, and combo A's new chop.** The slow drill (combo B) stays as it is. Combo E is a new variant with its own ids: `spin_thrust`, a copy of `combo1_seq1` with `weight` 0.8. Then `spin_sweep`, a copy of `combo1_seq2` that plays `GeronSpinSweep`: hits 0.733 to 0.933, `comboWindowStart` 1.4, a step from 0.167 to 0.7, and `aimOffset` -0.25 because it lands on his other side. Then `spin_chop`, a copy of `combo1_seq3` that plays `GeronQuickChop`, with `clipStart` 0.4 and a 0.85 s hold. Its aim and its stillness stay as they are. `twin_chop` plays `GeronQuickChop` from the start. **Only that clip fits:** the sweep ends on its stance, and the slow chop's feet stand elsewhere.
+- [x] **4.3 Combo D.** The single slam and the combos that end in it stay. `breaker_slam`, a copy of `slam`, fast and with the straight wave because it starts the combo: raw damage 38, `comboWindowStart` 1.5, `severity` 0.6, next `tear_thrust`. `tear_thrust` (`GeronTearThrust`): raw 26, hits 0.567 to 0.667, chain 0.833, with `lungeHome`. Then copies of `spin_sweep` and `spin_chop` with raw 26 and 38. **Why copies:** with E's damage the four hits would add up to 168 of 145.
+- [x] **4.4 Geron's signature,** with the table below. It's only in the phase that starts at 50%.
+- [x] **4.5 The First Remnant's signature,** in both of his phases.
+- [x] **4.5b Clips that were changed after Phase 2,** in `first_remnant.js`. They must change in the same step as the build, because the old numbers don't fit the new clips. `combo1_seq2` (also `a_spin`): `stateDuration` 1.467, `windupSpeed` 1.0, `swing` { 0.333, 1.5 }, hits 0.433 to 0.6, `comboWindowStart` 0.733. The blade then comes round 0.44 s after the move starts (0.56 s now), and about 0.7 s after the overhead slam. `roll_slash`: hits 0.667 to 0.9; it now comes to the front at 0.79 and stays level until past his left side. `combo1_seq3` (also `a_leap` and `d_leap`): its hits, hold, leap and swing stay, and its tip reaches about 0.35 m further. He now ends the slam kneeling side-on and only turns back to the front from 63 to 80, but the move is cut at 2.1 s (frame 63), so the fade would turn him 90° at once. Start with `stateDuration` 2.567 and `recovery` 0.75, which keeps the total pause. `sig_leap_slam` then needs `recovery` 1.75 instead of 2.2. **The King uses none of these three.** **Check:** at least 0.65 s between the overhead slam and the spin.
+- [x] **4.5c The leap slam without the hold** (`FirstRemnantCombo1Seq3Quick`), as a variant next to the one with the hold. Base move `combo1_seq3_quick`, a copy of `combo1_seq3` with `hold` null, `swing` { 0.733, 1.4 }, `leap` { from 0.4, peak 0.7, fall 0.733, land 1.067, height 2.2 }, `lungeDuration` 0.567, hits 1.1 to 1.233, `stateDuration` 2.267. Then `a_leap_quick` in `a_spin.nextMoves`, and `d_leap_quick` in `d_return.nextMoves` with the `clipStart`, `windupSpeed`, `fadeIn` and `leap.from` of `d_leap`. Give both weight 0.6, so the one with the hold stays the more common one. The signature keeps the hold. **Where it is used and the weight are a proposal, not the user's words.** The base move must not end up in his fight as a third variant, so add it to `REPLACED`. **Expected:** the slam lands about 1 s after the spin (an estimate), against about 1.9 s with the hold. **Check:** both variants show up in combos A and D, and a player can still roll the quick one after being hit by the spin.
+- [x] **4.6 Combo B with its own clip.** One move, `b_pair` (`FirstRemnantChargedPair`), takes the place of `b_sweep` and `b_return`. Raw 18 per hit, `hitWindows` 0.933–1.067 and 1.333–1.467, `swing` { 0.8, 1.05 }, a step from 0.8 to 0.933, chain 1.8, `severity` 0.35, next `b_turn`. It keeps `b_sweep`'s range, weight and stamina. `b_turn` then starts at `clipStart` 0.333. **Check:** 0.36 to 0.4 s between the hits.
 
 | Id | Clip or copy of | Values | Raw damage |
 | :--- | :--- | :--- | ---: |
@@ -583,6 +585,7 @@ These replace the one confirming fight per boss that Phase 2 of `COMBAT_AND_ANIM
 - **December 25, 2026, third review of the leap slam:** he keeps the old stance (left leg in front, right leg behind), turned to face X, with his body partly leaning to -Y. Until he lands it is a flip while lying down: he turns around X only, not around Y.
 - **December 25, 2026:** the user approved the leap slam, and asked for a copy of it that goes in at once, without the hold in the air.
 - **December 25, 2026, review of that copy:** the hanging pose still looked forced at frame 23, so the whole copy must be one smooth flow of movement.
+- **December 27, 2026:** the user renewed every boss clip and wants the movesets rewired and retimed. **Every move is timed from its animation alone, and the code never changes a clip's speed.** So no boss move uses `windupSpeed`, `swing` or `hold`. A move that is too fast or too slow gets a new clip, not a number.
 
 # Deviations
 
@@ -669,3 +672,38 @@ Measured: with the first size (9 by 2.4 m), the wave hit up to 1.2 m to the side
 - **One clip more than planned:** `FirstRemnantCombo1Seq3Quick`, the leap slam without the hold. It is made from the original's poses, but the jump runs into the flip as one movement: the user's hanging pose is only passed by at about 21, not reached exactly. The left hand also lets go of the grip more softly near the start. From 31 on the body is identical, 9 frames sooner (the head from 34): it lands at 32 and slams at 35. The original didn't change.
 - **Checked in Blender, not in the game yet:** every start, chain frame and ending still matches to 0.001 BU and 0.1°. In these clips and the re-baked `FirstRemnantStanceLeap`, the blade never touches the body or goes below the floor.
 - **Known limits:** the right wrist bends up to 97° in the leap slam and 88° at the end of the spins. The right forearm is twisted up to 119° as the leap slam lands.
+
+**Phase 4 (December 27, 2026)**
+
+- **Times are written as frames:** `at(frame)` in `movesets/geron.js` gives the second at which a frame of the sheet plays, (frame + 1) / 30. The hitbox opens where the weapon was measured to reach a standing player (`hitboxDelay` 0).
+- **Every follow-up starts on the frame its clip was made from.** Six joins have no shared pose and blend over 0.16 to 0.25 s: low sweep into sweep, sweep into slam, sweep into low sweep, thrust into low sweep, low sweep into twin cleave, and the First Remnant's right swing into his slams or chop. His `d_leap` skips the dragging spin (`clipStart` at frame 12).
+- **The King** lost his slower speeds (0.85 and 0.7), so he swings as fast as the First Remnant. His longer recoveries, pauses and damage stay. His grab holds the player at 1.5 m, because his arm is longer. **This ends "the King stays as he is".**
+- **Lighter pushes:** `severity` 0.15 to 0.2 in the twin thrust, both cleaves, the charged pair and `sig_low`. With more, the later hits missed a player who stood still.
+- **Steps:** the twin cleave closes in while his feet shuffle (frames 2 to 12). The grab closes its whole gap in 0.2 s, because the clip only steps from 23 to 29.
+- **`combo2_seq2`** aims 0.5 m to the side: the rising blade passes to his right, and it missed everyone beyond 1.5 m.
+- **The warning's ring** starts 0.65 m in front of him, where the butt lands.
+
+**Measured in the game** with trial builds, and the same with the real models, against a player who stands still, from the closest to the farthest distance of each opener:
+
+| Combo | Damage | Seconds between hits |
+| :--- | :--- | :--- |
+| Geron A: twin thrust, low sweep, quick chop | 20, 20, 42, 53 | 0.35, 0.90, 1.18 |
+| Geron B: drill, sweep, chop | 37, 44, 53 | 1.06 to 1.11, 1.22 to 1.25 |
+| Geron C: two sweeps | 42, 44 | 0.77 |
+| Geron C2: two sweeps, chop | 42, 44, 53 | 0.77, 1.21 |
+| Geron D: slam, thrust, spinning sweep, chop | 42, 29, 29, 42 | 1.15, 1.15, 1.18 |
+| Geron E: drill, spinning sweep, chop | 37, 44, 53 | 1.11 to 1.15, 1.17 to 1.20 |
+| Geron B2 and C3, ending in the slam | 37 or 42, 44, 57 | 1.06 to 1.11 or 0.77, then 2.38 to 2.42 |
+| Geron flurry | 26, 26, 34 | 0.35, 0.78 |
+| Geron signature (kills) | 48, 44, 42, 25, 25, 50 | 1.13, 0.98, 1.07, 0.48, 0.97 |
+| First Remnant A: overhead, spin, leap slam | 42, 54, 78 | 0.82, 1.74 (1.42 without the hang) |
+| First Remnant B: charged pair, turning sweep | 27, 27, 57 | 0.38, 0.67 |
+| First Remnant C: two swings | 54, 57 | 0.95 to 1.00 |
+| First Remnant D: two swings, leap slam | 48, 51, 78 | 0.95 to 1.00, 1.45 (1.18 without the hang) |
+| First Remnant E: two swings, chop | 48, 51, 72 | 0.95 to 1.00, 1.45 |
+| First Remnant signature (kills) | 54, 51, 27, 27, 78 | 0.83, 0.77, 0.38, 1.74 |
+
+- **Single moves, from the start to the hit:** Geron's slam 2.05 s, his grab about 1.0 s, his spin 0.8 to 1.05 s. The First Remnant's overhead 0.38 s and his punch 0.10 s. Those two are the player's own clips at full speed, so the punch can't be reacted to.
+- **One roll** to the side or back avoids both hits of the twin thrust (pressed 0.02 to 0.2 s before the first), the charged pair, the double spin and the twin cleave. The cleaves are 0.48 s apart, more than the roll's i-frames, but he still misses, because the roll also moves the player.
+- **Free fights** of 5 minutes with Geron and 6 with the King and the First Remnant, without errors. Each signature came 2 or 3 times.
+- **Not tested:** a person playing, and the sounds.

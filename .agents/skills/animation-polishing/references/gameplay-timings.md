@@ -20,10 +20,10 @@ Read this reference on-demand before shifting attack timings, dodge windows, or 
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `SwordSeq1` | `f6–f14` | **`f7–f12`** (`0.20–0.36s`) | `f21` / `f30` | `f20–f48` | `f60` (`1.97s`) |
 | `SwordSeq2` | `f6–f14` | **`f7–f13`** (`0.20–0.40s`) | `f21` / `f30` | `f20–f48` | `f60` (`1.97s`) |
-| `SwordHeavy` | `f15–f23` | **`f18–f24`** (`0.55–0.76s`) | `f38` / `f42` | `f40–f63` | `f56` (`1.83s`) |
+| `SwordHeavy` | `f9–f15` | **`f10–f17`** (`0.31–0.52s`) | `f28` / `f32` | `f30–f53` | `f46` (`1.50s`) |
 | `SwordSeq1_2H` | `f6–f14` | **`f7–f12`** (`0.20–0.38s`) | `f21` / `f30` | `f20–f48` | `f60` (`1.97s`) |
 | `SwordSeq2_2H` | `f6–f14` | **`f7–f14`** (`0.20–0.42s`) | `f21` / `f30` | `f20–f48` | `f60` (`1.97s`) |
-| `SwordHeavy_2H` | `f15–f23` | **`f18–f24`** (`0.55–0.76s`) | `f38` / `f42` | `f40–f63` | `f56` (`1.83s`) |
+| `SwordHeavy_2H` | `f9–f15` | **`f10–f17`** (`0.31–0.52s`) | `f28` / `f32` | `f30–f53` | `f46` (`1.50s`) |
 
 ### Knight Greatsword (`Game/data/items/weapons/knight_greatsword.js`)
 *Note: Game applies `windup` playback scaling (`Seq`: `0.20s` clip over `0.26s` game time; `Heavy`: `0.56s` clip over `0.44s` game time). Table shows resulting **Blender clip frames**.*

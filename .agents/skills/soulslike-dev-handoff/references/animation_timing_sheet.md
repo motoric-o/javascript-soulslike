@@ -21,9 +21,9 @@ Frames are at 30 fps, counted from 0, read from the finished clip in Blender.
 | Reach | From his centre to the tip at full extension | A first guess for `maxRange`. Trust the game over this number |
 | Hold | Frame where the drift starts, only for held attacks | `hold.at` |
 
-These are the clips' own numbers. The movesets were tuned in the game afterwards (`windupSpeed`, `swing`, `hold`), so **the moveset file is right where the two differ**.
+These are the clips' own numbers. The movesets were tuned in the game afterwards (`windupSpeed`, `swing`, `hold`), so **the moveset file is right where the two differ**. **Not so for Geron, the King and the First Remnant:** since December 27, 2026 every one of their moves plays at its clip's own speed, without any of those three. If one is too fast or too slow, change the clip.
 
-**One frame of delay:** the baked clip keeps an extra frame at its start, so frame `f` of the sheet shows at `(f + 1) ÷ 30` seconds. The movesets use `f ÷ 30`. The 0.03 s only matters for two hits very close together. (Checked in the game for Geron and the First Remnant, December 25, 2026.)
+**One frame of delay:** the baked clip keeps an extra frame at its start, so frame `f` of the sheet shows at `(f + 1) ÷ 30` seconds. The bosses' movesets use `at(f)`, which adds it. The others use `f ÷ 30`. The 0.03 s only matters for two hits very close together. (Checked in the game for Geron and the First Remnant, December 25, 2026.)
 
 ### Bandit
 
@@ -81,11 +81,11 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `GeronCombo1Seq1` | 54 | 20–23 | 29 | 15–19 | 8.7 (4.1 m) | no |
 | `GeronCombo1Seq2` | 72 | 20–26 | 32 | 15–22 | 8.4 (3.9 m) | no |
-| `GeronCombo1Seq3` | 80 | 25–27 | none | none | 8.9 (4.2 m) | 15 |
+| `GeronCombo1Seq3` | 80 | 25–28 | none | none | 8.9 (4.2 m) | no, waits at 16–23 |
 | `GeronCombo2Seq1` | 80 | 29–33 | none | 4–28 | 9.8 (4.6 m) | no |
 | `GeronCombo3Seq1` | 64 | 20–27 | none | none | 8.0 (3.8 m) | no |
-| `GeronCombo4Seq1` | 56 | 21–24 | none | 17–22 | 5.1 (2.4 m, butt) | no |
-| `GeronSlam` | 100 | 31–34 | none | 27–29 | 9.0 (4.2 m) | 21 |
+| `GeronCombo4Seq1` | 56 | 21–25 | none | 17–22 | 5.1 (2.4 m, butt) | no |
+| `GeronSlam` | 130 | 61–64 (floor at 62–63) | 75 | 56–59 | 9.0 (4.2 m) | no, waits at 25–55 |
 | `GeronFlurry` | 84 | 14–16, 24–26, 47–50 | none (stop at 21/31) | 13–15, 46–50 | 9.2 (4.3 m) | no |
 | `GeronSpin` | 78 | 24–39 (across his front at 26 and 36) | none | none | 8.2 (3.8 m) | no |
 | `GeronGrab` | 66 | 30–36 (catch) | none | 24–28 | 2.9 (1.35 m, L hand) | no |
@@ -93,10 +93,10 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 | `GeronTearThrust` | 54 | 20–23 | 29 | 15–19 | 8.8 (4.1 m) | no |
 | `GeronWarning` | 64 | none | 38 | none | none | no |
 | `GeronTwinCleave` | 88 | 20–24, 35–38 | 52 | none | 8.3 (3.9 m) | no |
-| `GeronQuickChop` | 80 | 25–27 | none | none | 8.9 (4.2 m) | 15 |
+| `GeronQuickChop` | 80 | 25–27 | none | none | 8.9 (4.2 m) | no |
 
 - Reach is how far the halberd's tip gets from his middle, in Blender units on his own rig, then in metres at 0.47 m per unit. Measured with the halberd at the size it has in the game (December 25, 2026).
-- **In the game since December 27, 2026, but the timings aren't:** `Geron.glb` has the clips of `Geron.blend`, while `movesets/geron.js` still has the numbers for the old ones (the user wants to adjust them later). To move: `GeronGrab` catch 1.0–1.2 s (now 0.8–1.0, so it misses a player who stands still), lunge at 0.8 s (now 0.533) and `stateDuration` about 2.2; `GeronFlurry` third hit 47–50 (now 34–37), its second lunge and `stateDuration`; and check `GeronSpin`, `GeronSlam` (130 frames), `GeronWalk` (48) and `GeronIntro` (96), which are longer than before. `GeronQuickChop`, `GeronSpinSweep`, `GeronTearThrust`, `GeronTwinCleave` and `GeronWarning` are in `Geron.fbx` but not in `character.json`: `BOSS_COMBOS_PLAN.md` adds them.
+- **The timings of `movesets/geron.js` fit these clips** since December 27, 2026.
 - `GeronWarning`: the butt hits the floor at 18, and he stands upright until 28.
 - `GeronSpinSweep` 45 and `GeronTwinCleave` 52 are the pose of `GeronQuickChop` 12. Its feet stay planted until 52.
 - `GeronSpin` is two sweeps from his left to his right with a full turn between them. The game's window for it (0.8–1.5 s) covers both.
@@ -104,31 +104,31 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 - `GeronTwinCleave` starts from `GeronIdle` 0 and winds up like `GeronCombo3Seq1` (coiled at 18). As a follow-up it can start inside the clip at about 12, already coiled to his left.
 - `GeronFlurry` can also be stopped at frame 21 or 31, after its first or second thrust.
 - Other clips: `GeronIdle` 60 (loop), `GeronWalk` 40 (loop), `GeronIntro` 75, `GeronPhase` 60 (butt hits the floor at 18, roar 24–42), `GeronGrabHit` 90 (squeeze at 12, slam at 60).
-- `GeronGrabVictim` (90) is Orin's half of the grab. He stands **1.35 m** in front of Geron. The King is bigger, so his hand reaches about 0.2 m past Orin's neck at that distance: about 1.55 m should fit him (calculated, not tried in the game).
+- `GeronGrabVictim` (90) is Orin's half of the grab. He stands **1.35 m** in front of Geron. The King is bigger, so his hand reaches about 0.2 m past Orin's neck at that distance: `king.js` uses 1.5 m, and the grab catches at that distance in the game.
 
 ### First Remnant and the King
 
 | Clip | Length | Hit | Chain | Step | Reach | Hold |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `FirstRemnantCombo1Seq2` | 60 | 13–17 | 22 | none | 7.47 (4.0 m) | no |
-| `FirstRemnantCombo1Seq3` | 85 | 43–44 | none | 14–40 | 7.80 (4.2 m) | 25 |
+| `FirstRemnantCombo1Seq3` | 85 | 43–44 | none | 14–40 | 7.80 (4.2 m) | no, hangs at 25–30 |
 | `FirstRemnantCombo1Seq3Quick` | 76 | 34–35 | none | 14–31 | 7.80 (4.2 m) | no |
 | `FirstRemnantCombo1Seq3Far` | 66 | 19–21 | none | 8–17 | 7.23 (4.46 m) | no |
 | `FirstRemnantCombo2Seq1` | 70 | 27–31 | 37 | 6–25 | 7.42 (4.58 m) | no |
 | `FirstRemnantCombo2Seq2` | 80 | 14–19 | none | none | 7.34 (4.53 m) | no |
 | `FirstRemnantCombo3Seq1` | 76 | 23–30 | 34 | 17–24 | 7.35 (4.54 m) | no |
-| `FirstRemnantCombo3Seq2` | 70 | 18–25 | none | 13–19 | 6.92 (4.27 m) | 7 |
-| `FirstRemnantCombo4Seq1` | 90 | 28–30 | none | 24–27 | 7.27 (4.49 m) | 18 |
+| `FirstRemnantCombo3Seq2` | 70 | 18–25 | none | 13–19 | 6.92 (4.27 m) | no |
+| `FirstRemnantCombo4Seq1` | 90 | 28–31 | none | 23–28 | 7.27 (4.49 m) | no |
 | `FirstRemnantTurnSweep` | 70 | 18–35 | none | none | 7.46 (4.61 m) | no |
 | `FirstRemnantRollSlash` | 66 | 20–27 | 30 | 15–22 | 7.39 (4.0 m) | no |
 | `FirstRemnantBurst` | 110 | 36–39 (ring) | none | none | 6.98 (4.31 m) | 24 |
 | `FirstRemnantGrab` | 131 | 82–86 (catch) | none | 10–80 | 8.15 (5.03 m, tip) | no |
-| `FirstRemnantStanceLeap` | 84 | 28–33 | 40 | 16–28 | 7.05 (3.8 m) | 12 |
+| `FirstRemnantStanceLeap` | 84 | 28–33 | 40 | 16–28 | 7.05 (3.8 m) | no, low stance at 8–17 |
 | `FirstRemnantDoubleSpin` | 74 | 13–17, 24–28 | 34 | 4–12 | 7.90 (4.3 m) | no |
 | `FirstRemnantChargedPair` | 90 | 28–32, 40–44 | 54 | 24–28 | 7.06 (3.8 m) | no |
 
 - The last three rows, `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3`, its `Quick` copy and `FirstRemnantRollSlash` use 0.54 m per Blender unit, his real size in the game. The other rows use 0.62, so their metres are too long.
-- `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3` and `FirstRemnantRollSlash` were changed on December 25, 2026. `FirstRemnantCombo1Seq3Quick` is `FirstRemnantCombo1Seq3` without the pause in the air and with the motion there smoothed, made from it: bake it again whenever that one changes. The game plays the old ones until the next Orin build, which also needs new numbers in `first_remnant.js` (`BOSS_COMBOS_PLAN.md`, task 4.5b).
+- `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3` and `FirstRemnantRollSlash` were changed on December 25, 2026. `FirstRemnantCombo1Seq3Quick` is `FirstRemnantCombo1Seq3` without the pause in the air and with the motion there smoothed, made from it: bake it again whenever that one changes.
 - `FirstRemnantStanceLeap` 40 is `FirstRemnantRollSlash` 8, `FirstRemnantDoubleSpin` 0 is `FirstRemnantRollSlash` 30 and its 34 is `FirstRemnantCombo1Seq2` 22, and `FirstRemnantChargedPair` 54 is `FirstRemnantTurnSweep` 10.
 
 - Other clips: `FirstRemnantIdle` 90 (loop), `FirstRemnantWalk` 48 (loop), `FirstRemnantRise` 90, `FirstRemnantDesperate` 78 (tip floor slam at 21, anchored-blade roar 27–53), `FirstRemnantGrabHit` 156 (thrust at 0, dark blast at 66, throw at 106, slam at 108).
@@ -136,7 +136,7 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 - **The grab was reworked on December 26, 2026.** The new clips are exported and built into Orin. Catch 2.733–2.867 s, leap 0.35 to 2.7 (starts falling at 2.5), glide until 2.667, attack over at 4.133 (the end of his last step), and no `hold`, because the 1.5 s in the air is in the clip. In the hit, the blast is at 2.2 s and the throw at 3.533 s. `leap.aimFrom` (2.2) keeps him upright in the stance and tilts him down at the player only as he leans, never steeper than for a player 2.5 m away, or the blade goes through the floor. `turnLimit` is 290 because he turns with the player for about twice as long as before.
 - **`Actions.fbx` has another rest pose than `Orin-Rig.fbx`.** Never copy its raw keys onto Orin's rig: take whole bone poses, as both `grab_victim.py` scripts do (First Remnant since December 26, 2026, Geron since December 27). The refitted `GeronGrab_Victim.fbx` ends exactly on `GetUp_Back`, and has been in the game since December 27, 2026. Always export it together with `Geron.fbx`, because the two halves only fit each other.
 - `grab.keepShield` leaves the shield on the player's arm; Geron's grab hides it, because both hands hold his wrist.
-- The King plays the same clips, slower (`movesets/king.js`). His grab is Geron's.
+- The King plays the same clips at the same speed, with longer recoveries (`movesets/king.js`). His grab is Geron's, at 1.5 m.
 - `GreatswordSeq1`, `Punch_Left`, `Backstep` and `Roll` are the player's own clips, so they have no row.
 
 ### Where each number lives
@@ -217,7 +217,7 @@ A step that happens at the same moment as the hit reads as a lunge.
 
 ### Held attacks
 
-The pose drifts for 3 frames, the tell takes 3, and the hit comes about 9 frames after the tell starts. The code stretches the drift with `hold`. Each boss has his own tell:
+The pose drifts for 3 frames, the tell takes 3, and the hit comes about 9 frames after the tell starts. The code stretches the drift with `hold`, but **not for the bosses**: their clips contain the whole wait. Each boss has his own tell:
 
 - **Geron:** the front foot slides back 0.2 and plants, the back hand pulls the butt down 0.15.
 - **First Remnant:** nothing in the head or shoulders. The front foot lifting is the only warning.
