@@ -20,6 +20,7 @@ const GRIP_Z = 0.05; // where the grip sits in the hand, the same as STRAIGHT_SW
 const GUARD_SWORD_LENGTH = 0.29 * GUARD_SWORD_SCALE; // metres per model unit along the blade
 export const GUARD_SWORD_WEAPON = {
     ...STRAIGHT_SWORD_WEAPON,
+    weight: 4.5, // AIGEN: pitch of the sound when it hits the ground
     attachConfig: {
         ...STRAIGHT_SWORD_WEAPON.attachConfig,
         scale: [0.95 * GUARD_SWORD_SCALE, GUARD_SWORD_LENGTH, 0.46 * GUARD_SWORD_SCALE],

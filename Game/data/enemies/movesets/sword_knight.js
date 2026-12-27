@@ -8,6 +8,7 @@
  */
 export const STRAIGHT_SWORD_WEAPON = {
     bone: "RightHand",
+    weight: 3.5, // AIGEN: pitch of the sound when it hits the ground
     modelUrl: "/models/Items/Straightsword/Straightsword.glb",
     attachConfig: {
         bone: "RightHand",
@@ -109,6 +110,8 @@ export const SWORD_KNIGHT_MOVESET = {
             lungeSpeed: 7.2,
             activeStart: 0.55, // AIMOD: damage only while the blade visibly swings
             activeEnd: 0.77,
+            // AIMOD: Orin's SwordHeavy winds up faster now, so slow its start here and the thrust still lands at 0.55 s as before
+            windup: { clipTime: 0.26, duration: 0.50 },
             comboWindowStart: 1.15,
             fadeIn: 0.16,
             severity: 1.35,

@@ -6,7 +6,8 @@
  * prompt 5: in both forms his eyes are two shining red particles, like Orin's at the end of the enduring kingdom ending
  * - The default export is the fight, for BossEncounter.spawn()
  * - No memories and no echo: this fight decides the ending instead
- * - All numbers are first guesses
+ * prompt 6: both forms died too fast and hit too softly: more health (damage is in their movesets)
+ * - Health and damage are tuned with testLoadout("final"); the other numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
 import { KING_EYES, ORIN_EYES } from "../../vfx/ShiningEyes.js";
@@ -29,7 +30,7 @@ export const KING_FORM = createBossConfig({
     colliderRadius: 0.6,
 
     stats: {
-        maxHealth: 2000, // the player takes 700 of it before he changes
+        maxHealth: 3300, // AIMOD: 2000, then 4650; the user chose the middle. The player takes about 1155 of it before he changes
         maxStamina: 340,
         maxPoise: 100,
         maxPosture: 200,
@@ -37,7 +38,7 @@ export const KING_FORM = createBossConfig({
         postureRegenDelay: 3.5,
         poiseRegenDelay: 2.5,
     },
-    changeAt: 0.65,
+    changeAt: 0.5,
 
     // slow and clear, with long pauses
     ai: {
@@ -46,7 +47,7 @@ export const KING_FORM = createBossConfig({
         backOffSpeed: 1.5,
         chaseSpeed: 2.4,
         chargeSpeed: 2.8,
-        attackCooldown: 1.5,
+        attackCooldown: 1.15,
         pressChance: 0.7,
         turnRate: 90,
         staminaRegen: 48,
@@ -59,6 +60,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
     id: "first_remnant",
     name: "Orin, The First Remnant",
     modelUrl: "./models/Orin/Orin.glb",
+    wearsArmor: true, // AIGEN: rustles with every step
     tint: { multiply: 0.35, hueShift: 0, saturationShift: 0, lightnessShift: 0 }, // the player in the same armor stays lighter
     aura: CLOUDS,
     eyes: ORIN_EYES, // vfx/ShiningEyes.js
@@ -66,8 +68,8 @@ export const FIRST_REMNANT_FORM = createBossConfig({
     colliderRadius: 0.6,
 
     stats: {
-        maxHealth: 1300,
-        maxStamina: 260, // about three combos
+        maxHealth: 3300, // AIMOD: 1300, then 3100; the user chose the middle
+        maxStamina: 340,
         maxPoise: 100,
         maxPosture: 200,
         postureRegenRate: 4,
@@ -82,7 +84,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
         backOffSpeed: 1.8,
         chaseSpeed: 3.4,
         chargeSpeed: 4.2,
-        attackCooldown: 1.0, // AIMOD: longer pauses, so the player gets to attack
+        attackCooldown: 0.75, // AIMOD: longer pauses, so the player gets to attack
         pressChance: 0.85,
         turnRate: 110,
         staminaRegen: 41,
@@ -91,7 +93,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
 
     phases: FIRST_REMNANT_PHASES, // AIGEN: it changes below 40% health
     intro: RISE,
-    deathLinger: 6, // AIGEN: his body stays a while for last words
+    deathLinger: 2, // AIMOD: was 6; seconds he lies there before he fades
     memoriesReward: 0,
 }, FIRST_REMNANT_MOVESET);
 

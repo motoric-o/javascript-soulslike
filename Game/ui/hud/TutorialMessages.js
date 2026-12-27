@@ -1,16 +1,19 @@
 /** AIGEN
- * prompt: short tutorial messages in the forest, in the style of a souls-like's ground messages
+ * prompt 1: short tutorial messages in the forest, in the style of a souls-like's ground messages
+ * prompt 2: a message only opens when the interact key is pressed
  * - Each message is a faint orange sigil glowing on the ground
- * - Standing on it shows its text in a panel at the bottom of the screen; walking away hides it again
+ * - Near it, the interact prompt appears; pressing it opens the text in a panel at the bottom of the screen
+ * - Pressing it again or walking away closes it. Anything else to interact with goes first
  * - Keys in the text follow the key bindings and the input in use; messages come from Game/data/tutorials.js
  */
 import * as THREE from "three";
-import { game, keybinds } from "../../scripts/Game.js";
+import { game, INPUT_CONTEXTS, keybinds } from "../../scripts/Game.js";
 import { actionPrompt, kbmLabel } from "../inputLabels.js";
 import { TUTORIAL_MESSAGES } from "../../data/tutorials.js";
+import { playSfx } from "../../audio/SoundFX.js"; // AIGEN
 
 const STYLE_ID = "mk-tutorial-style";
-const RADIUS = 2.6; // metres from the sigil that show its message
+const RADIUS = 2.6; // metres from the sigil in which its message can be read
 const HEIGHT = 3; // and at most this far above or below it
 const STYLE = `
 .mk-tutorial { position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%); z-index: 35; pointer-events: none;
@@ -121,12 +124,18 @@ export default class TutorialMessages {
             scene.root?.add(mesh);
             return { ...msg, pos, mesh };
         });
-        this.active = null;
+        this.active = null; // the message that is open
         this.mode = null;
         this.time = 0;
+        this._showingPrompt = false;
     }
 
-    update(playerPos, dt = 0.016) {
+    /**
+     * @param {THREE.Vector3 | null} playerPos null while the player is dead or in a menu, which closes the message
+     * @param {object | null} screenBanner shows the interact prompt
+     * @param {boolean} canInteract false while something else would take the key press
+     */
+    update(playerPos, dt = 0.016, screenBanner = null, canInteract = true) {
         this.time += Math.min(dt, 0.1);
         this.material.opacity = 0.75 + Math.sin(this.time * 2.2) * 0.25; // slow pulse
 
@@ -140,17 +149,36 @@ export default class TutorialMessages {
                 }
             }
         }
-        const mode = game.Input?.getInputMode?.();
-        if (near && (near !== this.active || mode !== this.mode)) {
-            this.textEl.innerHTML = formatTutorial(near.text);
+        const wasOpen = this.active;
+        if (this.active !== near) this.active = null;
+        if (near && canInteract && game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {
+            this.active = this.active ? null : near;
         }
-        this.active = near;
+        const mode = game.Input?.getInputMode?.();
+        if (this.active && (this.active !== wasOpen || mode !== this.mode)) {
+            this.textEl.innerHTML = formatTutorial(this.active.text);
+        }
+        if (this.active && this.active !== wasOpen) playSfx("tutorialMessage");
         this.mode = mode;
-        this.el.classList.toggle("mk-visible", Boolean(near));
+        this.el.classList.toggle("mk-visible", Boolean(this.active));
+
+        if (near && canInteract && !this.active) {
+            this._showingPrompt = true;
+            screenBanner?.showInteractionPrompt(`${actionPrompt("interact")} Read message`);
+        } else {
+            this._hidePrompt(screenBanner);
+        }
+    }
+
+    _hidePrompt(screenBanner) {
+        if (!this._showingPrompt) return;
+        this._showingPrompt = false;
+        screenBanner?.hideInteractionPrompt();
     }
 
     /** Hide the panel, for example while a menu or cutscene is up. */
-    hide() {
+    hide(screenBanner = null) {
+        this._hidePrompt(screenBanner);
         this.active = null;
         this.el.classList.remove("mk-visible");
     }

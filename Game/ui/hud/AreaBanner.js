@@ -1,11 +1,13 @@
 /** AIGEN
- * prompt: show the area's name when the player walks into a new area, like the area banners of Dark Souls
- * - Large serif name in the middle of the screen over a thin line, on a soft dark band
+ * prompt 1: show the area's name when the player walks into a new area, like the area banners of Dark Souls
+ * prompt 2: no black background, and the name in the vertical center of the screen
+ * - Large serif name in the middle of the screen over a thin line; only its text shadow keeps it readable on bright ground
  * - Fades in, holds, fades out; shown once the player has stayed in the new area for a moment
  * - Also shown for the starting area; an area is not shown again within COOLDOWN seconds
  * - Areas and their boxes live in Game/data/areas.js
  */
 import { AREAS } from "../../data/areas.js";
+import { playSfx } from "../../audio/SoundFX.js"; // AIGEN
 
 const STYLE_ID = "mk-area-banner-style";
 const SETTLE = 0.6;
@@ -13,15 +15,15 @@ const FADE_IN = 1.4;
 const HOLD = 2.8;
 const FADE_OUT = 1.8;
 const COOLDOWN = 90;
+const DISMISS = 0.4; // AIGEN: seconds a fully visible name takes to clear when a cutscene starts
 
 const STYLE = `
-.mk-area-banner { position: fixed; left: 0; right: 0; top: 34%; z-index: 40; pointer-events: none;
-    display: flex; flex-direction: column; align-items: center; padding: 34px 0 30px; opacity: 0;
-    background: radial-gradient(ellipse 46% 100% at 50% 50%, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%); }
+.mk-area-banner { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 40; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; opacity: 0; }
 .mk-area-banner-name { font-family: "Times New Roman", Georgia, serif; font-size: 44px; letter-spacing: 0.16em;
     padding-left: 0.16em; color: #ece9e4; text-shadow: 0 0 18px rgba(0,0,0,0.95), 0 2px 6px rgba(0,0,0,0.9);
     transform: translateY(4px); }
-.mk-area-banner-line { margin-top: 14px; width: min(520px, 60vw); height: 1px;
+.mk-area-banner-line { position: absolute; top: calc(100% + 14px); width: min(520px, 60vw); height: 1px;
     background: linear-gradient(to right, transparent, rgba(231,229,228,0.75) 30%, rgba(231,229,228,0.75) 70%, transparent); }
 `;
 
@@ -64,6 +66,7 @@ export default class AreaBanner {
     /** Show a name right away (also usable for scripted moments). */
     show(name) {
         this.nameEl.textContent = name;
+        playSfx("areaName"); // AIGEN
         this.anim = 0;
     }
 
@@ -109,6 +112,17 @@ export default class AreaBanner {
         const eased = opacity * opacity * (3 - 2 * opacity);
         this.root.style.opacity = String(eased);
         this.nameEl.style.transform = `translateY(${(1 - eased) * 4}px)`;
+    }
+
+    /** AIGEN
+     * prompt: area titles get stuck on screen when a cutscene starts while one is visible
+     * - Call every tick while the normal update() is paused; fades out from the current opacity and doesn't come back
+     */
+    dismiss(dt = 0.016) {
+        if (this.anim < 0) return;
+        const opacity = Math.max(0, Number(this.root.style.opacity) - Math.min(dt, 0.1) / DISMISS);
+        this.root.style.opacity = String(opacity);
+        if (opacity === 0) this.anim = -1;
     }
 
     destroy() {

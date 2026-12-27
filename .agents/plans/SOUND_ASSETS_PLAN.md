@@ -52,9 +52,9 @@ Dates are in the team checklist.
 ## Missing: needed to finish the game
 
 ### Music
-- [ ] Main menu
-- [ ] The King's fight
-- [ ] The First Remnant's fight (only a 19.5 s transition track exists)
+- [x] Main menu
+- [x] The King's fight (intro and loop, in `Boss - First Remnant/Phase 1`)
+- [x] The First Remnant's fight (`Boss - First Remnant/Phase 2`)
 
 ### Ambience
 - [ ] Forest trail, outside the camp
@@ -69,9 +69,9 @@ Dates are in the team checklist.
 - [ ] Lift: start, moving loop, stop
 
 ### Pickups
-- [ ] Item pickup
-- [ ] "Item acquired" popup
-- [ ] Recovering lost memories
+- [x] Item pickup
+- [x] "Item acquired" popup
+- [x] Recovering lost memories
 
 ### Player
 - [ ] Landing
@@ -99,9 +99,9 @@ Dates are in the team checklist.
 ### World loops
 - [ ] Torch or brazier
 - [ ] Fountain (C05)
-- [ ] Memory Echo hum
-- [ ] Spirit hum
-- [ ] Fog gate idle
+- [x] Memory Echo hum
+- [x] Spirit hum
+- [x] Fog gate idle
 
 ### Footsteps
 - [ ] Wood
@@ -112,7 +112,7 @@ Dates are in the team checklist.
 - [ ] Low stamina breathing
 - [ ] Death cry
 - [ ] Armour rustle
-- [ ] Sheathing a weapon, or switching to two hands
+- [x] Sheathing a weapon, or switching to two hands
 
 ### Bosses
 - [ ] Grab: catch and release (grabs are a stretch goal)
@@ -122,7 +122,7 @@ Dates are in the team checklist.
 - [ ] Releasing the Memories
 - [ ] Absorbing the Memories
 - [ ] Reading an inscription or Memory
-- [ ] Area name banner
+- [x] Area name banner
 - [ ] Dialogue text advancing (an interface sound, not a voice)
 - [ ] Verdant epilogue ambience
 - [ ] Enduring Kingdom music, only if it shouldn't share the "Bad or Neutral" credits track

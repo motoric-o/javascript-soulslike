@@ -30,7 +30,7 @@ export default class MemoryDrop extends LootOrb {
 
     pickUp(player) {
         player.addMemories(this.amount);
-        playSfx("itemPickup");
+        playSfx("itemAcquired");
         this.remove();
         this.onRecovered?.();
     }

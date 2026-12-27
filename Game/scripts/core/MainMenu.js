@@ -10,6 +10,10 @@
  * prompt 4: come back here from the pause menu, straight to the menu
  * prompt 5: lock the cursor when a controller button leaves the start screen too
  * prompt 6: take the keys in the legend from the key bindings
+ * prompt 7: play the main menu music, until New Game
+ * prompt 8: ask for a click on the page first, with the usual confirm sound; "press any key" gets a low boom
+ * prompt 9: every New Game shows the loading screen before the game appears
+ * - The browser allows sound, the cursor lock and controller input only after the page was clicked. Once per page load
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../Game.js";
@@ -18,12 +22,15 @@ import MenuNavigator from "../../ui/menu/MenuNavigator.js";
 import SettingsPanel from "../../ui/menu/SettingsPanel.js";
 import { cameraController, playerHUD } from "./MainLoop.js";
 import { playSfx, preloadSounds, setSceneMuted } from "../../audio/SoundFX.js";
+import { fadeOutScreenMusic, playScreenMusic } from "../../audio/ScreenMusic.js"; // AIGEN
+import { revealFromLoading, showLoadingScreen } from "./Loading.js"; // AIGEN
 import "../../ui/styles/ui.css";
 
 const STYLE_ID = "mnelum-title-style";
 const STYLE = `
 .mk-title-root { position: fixed; inset: 0; z-index: 60; pointer-events: auto; background: #000; }
-.mk-title-root.mk-fade-out { animation: mkFadeOut 0.45s ease-in forwards; }
+.mk-title-root.mk-fade-out > * { animation: mkFadeOut 0.45s ease-in forwards; }
+.mk-title-root.mk-fade-out > .mk-title-prompt { display: none; } /* it is already hidden, and the animation would show it again */
 .mk-title-logo { position: absolute; top: 14%; left: 0; right: 0; text-align: center; animation: mkFadeIn 1.2s ease-out;
     transition: top 0.7s ease-in-out; font-family: "Times New Roman", Georgia, serif; color: #f4f4f5; text-transform: uppercase; }
 .mk-title-root.mk-title-start .mk-title-logo { top: 27%; }
@@ -33,6 +40,8 @@ const STYLE = `
 .mk-title-prompt { position: absolute; top: 70%; left: 0; right: 0; text-align: center; font-size: 15px; letter-spacing: 0.24em;
     text-transform: uppercase; color: #a1a1aa; opacity: 0; transition: opacity 0.35s ease-out; }
 .mk-title-start .mk-title-prompt { opacity: 1; animation: mkPulse 2.6s ease-in-out infinite; }
+.mk-title-root.mk-title-click .mk-title-logo { display: none; }
+.mk-title-root.mk-title-click .mk-title-prompt { top: 50%; transform: translateY(-50%); }
 .mk-title-list { position: absolute; top: 52%; left: 50%; transform: translateX(-50%); width: 280px;
     display: flex; flex-direction: column; gap: 10px; animation: mkFadeIn 0.8s ease-out; }
 .mk-title-btn { padding: 11px 16px; background: rgba(12,12,14,0.72); border: 1.5px solid #3f3f46; color: #d4d4d8;
@@ -49,6 +58,9 @@ const STYLE = `
 `;
 
 const OPEN_DELAY = 500; // ms from the start screen to the menu
+const START_FADE = 1400; // AIGEN: ms until the loading screen; the menu fades to black meanwhile
+const CLICK_GAP = 400; // AIGEN: ms in which a double click doesn't skip the start screen
+let pageClicked = false; // AIGEN
 
 // AIGEN: the browser needs these for itself, so they don't leave the start screen
 const IGNORED_KEYS = /^(escape|tab|alt|control|shift|meta|f\d+)$/i;
@@ -73,11 +85,12 @@ class TitleScreen {
         this.onNewGame = onNewGame;
         this.panel = null;
         this.closing = false;
-        this.stage = "start"; // AIGEN: "start" -> "opening" -> "menu"
+        this.stage = pageClicked || skipStart ? "start" : "click"; // AIMOD: "click" -> "start" -> "opening" -> "menu"
         injectStyle();
 
         this.rootEl = new UIElement("title-screen", { tag: "div", interactive: true, visible: true });
         this.rootEl.addClass("ds-root").addClass("mk-title-root").addClass("mk-title-start");
+        if (this.stage === "click") this.rootEl.addClass("mk-title-click"); // AIGEN
         this.rootEl.setHTML(`
             <div class="mk-title-logo">
                 <h1>Orin</h1>
@@ -118,9 +131,14 @@ class TitleScreen {
         game.UIManager.setCursorVisible(true);
         playerHUD?.hide?.();
         setSceneMuted(true); // AIGEN: the scene is already running behind the title
+        if (this.stage !== "click") playScreenMusic("mainMenu"); // AIMOD: the first time, it starts with the click on the page
 
         // AIGEN: real key and mouse events, because the browser only locks the cursor inside one
         this._onStart = (e) => {
+            if (this.stage === "click") { // AIGEN
+                if (e.type === "mousedown") this.enterStart();
+                return;
+            }
             if (e.type === "keydown" && (e.repeat || IGNORED_KEYS.test(e.key))) return;
             this.begin();
         };
@@ -137,17 +155,30 @@ class TitleScreen {
     }
 
     /** AIGEN
+     * prompt: a click on the page comes before "press any key"; the logo fades in and the music starts with it
+     */
+    enterStart() {
+        pageClicked = true;
+        this.stage = "start";
+        this.clickedAt = performance.now();
+        this.lockCursor();
+        this.rootEl.removeClass("mk-title-click");
+        playScreenMusic("mainMenu");
+        game.Audio.listener.context.resume().then(() => playSfx("uiConfirm")).catch(() => {});
+    }
+
+    /** AIGEN
      * prompt: add a confirm screen at the start, to lock the cursor and as a transition
      */
     begin() {
-        if (this.stage !== "start") return;
+        if (this.stage !== "start" || performance.now() - (this.clickedAt ?? -Infinity) < CLICK_GAP) return; // AIMOD
         this.stage = "opening";
         this.stopListening();
         this.lockCursor();
         this.rootEl.removeClass("mk-title-start");
         // the browser only allows audio after this first input, so the sound waits for it
         game.Audio.listener.context.resume().then(() => {
-            if (this.stage === "opening") playSfx("uiConfirm");
+            if (this.stage === "opening") playSfx("uiTitleConfirm"); // AIMOD
         }).catch(() => {});
         setTimeout(() => {
             if (title === this) this.openMenu();
@@ -211,7 +242,16 @@ class TitleScreen {
         this.closing = true;
         this.lockCursor(); // AIGEN: again, in case Escape freed it
         this.rootEl.addClass("mk-fade-out");
-        setTimeout(() => this.close(), 450);
+        fadeOutScreenMusic(START_FADE / 1000); // AIGEN
+        // AIMOD: the title stays open, which freezes the game, until the loading screen fades
+        setTimeout(() => {
+            if (title !== this) return;
+            showLoadingScreen(undefined, { mute: false }); // the scene is still muted and the music is over, so the start sound can finish
+            this.rootEl.hide();
+            revealFromLoading(null, () => {
+                if (title === this) this.close();
+            });
+        }, START_FADE);
         return "uiStartGame"; // AIGEN: played by the navigator
     }
 
@@ -240,7 +280,7 @@ class TitleScreen {
         // AIGEN: the start screen waits for any input; key and mouse come from _onStart
         if (this.stage !== "menu") {
             const isCtrl = game.Input.getInputMode() === "controller";
-            this.promptEl.textContent = isCtrl ? "Press any button" : "Press any key";
+            this.promptEl.textContent = this.stage === "click" ? "Click to continue" : isCtrl ? "Press any button" : "Press any key";
             if (this.stage === "start" && isCtrl && game.Input.buttonsPressed.size > 0) this.begin();
             return;
         }

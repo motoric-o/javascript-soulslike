@@ -23,7 +23,8 @@ import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, slideCharacter } from "..
 import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
-import { playPlayerDeath, playSfx } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
+import { grabSlam } from "../../combat/grabSlam.js"; // AIGEN
+import { playGetUp, playPlayerDeath, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -195,7 +196,10 @@ export default class Player extends Character {
     }
 
     toggleTwoHand() {
-        return this.setTwoHanding(!this.isTwoHanding);
+        const before = this.isTwoHanding;
+        const now = this.setTwoHanding(!before);
+        if (now !== before) playSfx("gripSwitch"); // AIGEN: only for the button, not when gear changes end it
+        return now;
     }
 
     /** AIGEN
@@ -242,10 +246,13 @@ export default class Player extends Character {
         const shield = shieldItem?._attachedObject;
         if (shield) {
             // on the back it stays visible; in the hand it hides while the hand holds the flask or an item
-            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL && this.state !== PLAYER_STATES.GRABBED); // AIMOD: + GRABBED, both hands are on the enemy's wrist
+            shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL && (this.state !== PLAYER_STATES.GRABBED || this.grab?.keepShield)); // AIMOD: + GRABBED, both hands are on the enemy's wrist, unless the grab keeps the shield
         }
         const weaponItem = this.inventory?.getEquipped?.("rightHand");
         weaponItem?.setStowed?.(this, handsFree);
+        // AIGEN: prompt: a sound for drawing and sheathing the weapon, the same as switching between one and two hands
+        if (weaponItem && handsFree !== (this._handsFree ?? handsFree) && this.state !== STATES.DEAD) playSfx("gripSwitch");
+        this._handsFree = handsFree;
         if (weaponItem?._attachedObject) weaponItem._attachedObject.visible = true;
         const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
         if (flask) flask.visible = drinking;
@@ -302,8 +309,9 @@ export default class Player extends Character {
     /** AIGEN
      * prompt 1: fold WeaponBlock's waist turn into UpperTorso so a two-handed block on the move turns the whole upper body
      * prompt 2: do it for any two-handed guard clip, so a weapon's own block (GreatswordBlock) gets the same fix
+     * prompt 3: only for PickUp now, whose bend is in the waist; guards no longer turn the torso
      */
-    _addWaistTurnToGuard(guardName = "WeaponBlock") {
+    _addWaistTurnToGuard(guardName = "PickUp") {
         const m = this.model;
         const clipOf = (name) => m.actions.get(name)?.getClip();
         const guard = clipOf(guardName);
@@ -328,7 +336,7 @@ export default class Player extends Character {
             values.push(upper.x, upper.y, upper.z, upper.w);
         }
 
-        // A new clip: the masked one shares its tracks with WeaponBlock
+        // A new clip: the masked one shares its tracks with the full one
         const turned = new THREE.QuaternionKeyframeTrack(guardTracks[2].name, times, values);
         const tracks = masked.tracks.map((t) => (t.name === turned.name ? turned : t));
         m.mixer.uncacheClip(masked);
@@ -339,55 +347,36 @@ export default class Player extends Character {
         const m = this.model;
         if (!m || !m.root) return;
 
-        // Masked lower-body locomotion for upper-body overlays (Block / Heal)
-        if (m.hasAnimation("Jog") && !m.hasAnimation("Jog_Lower")) {
-            m.createMaskedAnimation("Jog", "Jog_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
-        if (m.hasAnimation("Walk") && !m.hasAnimation("Walk_Lower")) {
-            m.createMaskedAnimation("Walk", "Walk_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
-        if (m.hasAnimation("Idle") && !m.hasAnimation("Idle_Lower")) {
-            m.createMaskedAnimation("Idle", "Idle_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
+        /** AIMOD
+         * prompt 1: a guard or a carried weapon only holds the arms; the head and torso follow the movement clip
+         * prompt 2: picking up and healing move everything from the torso up
+         * _Arms clips play over a movement clip without arms (_NoArms), and _Upper clips (torso, head, arms) over its legs (_Lower), because two clips on one bone average.
+         */
+        const bothArms = [...R15_MASKS.LEFT_ARM, ...R15_MASKS.RIGHT_ARM];
 
         registerGetUpClips(m); // AIGEN
         registerShieldClips(m); // AIMOD: the masked shield-arm clips are shared with shield-carrying enemies
 
-        // If a baked WeaponBlock clip exists, mask it to UPPER_BODY so lower-body locomotion stays animated
         // AIMOD: weapons with their own guard clip (GreatswordBlock) get the same masked version
-        for (const guardName of ["WeaponBlock", "GreatswordBlock"]) {
-            if (m.hasAnimation(guardName) && !m.hasAnimation(`${guardName}_Upper`)) {
-                m.createMaskedAnimation(guardName, `${guardName}_Upper`, R15_MASKS.UPPER_BODY, {
-                    exclude: false,
-                    includeDescendants: true,
-                });
-                this._addWaistTurnToGuard(guardName); // AIGEN: the clip's turn is in the waist, which the mask drops
+        for (const source of ["WeaponBlock", "GreatswordBlock", "SwordIdle_2H", "GreatswordIdle_2H"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_Arms`)) {
+                m.createMaskedAnimation(source, `${source}_Arms`, bothArms, { exclude: false, includeDescendants: true });
             }
         }
-
-        /** AIMOD
-         * prompt: mask the greatsword idle clips to UPPER_BODY like the straight sword ones so walking/jogging keeps the weapon stance
-         */
-        for (const idleName of ["SwordIdle", "SwordIdle_2H", "GreatswordIdle", "GreatswordIdle_2H"]) {
-            if (m.hasAnimation(idleName) && !m.hasAnimation(`${idleName}_Upper`)) {
-                m.createMaskedAnimation(idleName, `${idleName}_Upper`, R15_MASKS.UPPER_BODY, {
-                    exclude: false,
-                    includeDescendants: true,
-                });
+        for (const source of ["Heal", "PickUp"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_Upper`)) {
+                m.createMaskedAnimation(source, `${source}_Upper`, R15_MASKS.UPPER_BODY, { exclude: false, includeDescendants: true });
+                if (source === "PickUp") this._addWaistTurnToGuard(source); // the bend is in the waist, which the mask drops
+            }
+        }
+        for (const source of ["Walk", "Jog", "Sprint", "Idle"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_Lower`)) {
+                m.createMaskedAnimation(source, `${source}_Lower`, R15_MASKS.UPPER_BODY, { exclude: true, includeDescendants: true });
             }
         }
 
         /** AIGEN
-         * prompt: a one-handed greatsword holds only its sword arm still on the move; sprint gets a lower-body clip for two-handed carry
+         * prompt: a one-handed greatsword holds only its sword arm still on the move
          */
         // AIMOD: the 2H idle too, for drinking two-handed
         for (const idleName of ["GreatswordIdle", "GreatswordIdle_2H"]) {
@@ -398,54 +387,29 @@ export default class Player extends Character {
                 });
             }
         }
-        if (m.hasAnimation("Sprint") && !m.hasAnimation("Sprint_Lower")) {
-            m.createMaskedAnimation("Sprint", "Sprint_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
 
         /** AIGEN
          * prompt: the right-arm carry averaged with the run's own arm swing; give it base clips that leave the right arm out
-         * _NoRightArm is for moving with a right-arm carry, _NoArms for the same while a shield guard holds the left arm,
+         * _NoRightArm is for moving with a right-arm carry, _NoArms for anything that holds both arms,
          * ShieldBlock_NoRightArm for a standing shield guard that keeps the weapon pose.
          */
-        const bothArms = [...R15_MASKS.LEFT_ARM, ...R15_MASKS.RIGHT_ARM];
         for (const source of ["Walk", "Jog", "Sprint", "Idle", "ShieldBlock"]) {
             if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoRightArm`)) {
                 m.createMaskedAnimation(source, `${source}_NoRightArm`, R15_MASKS.RIGHT_ARM, { exclude: true, includeDescendants: true });
             }
         }
-        for (const source of ["Walk", "Jog", "Idle"]) {
+        for (const source of ["Walk", "Jog", "Sprint", "Idle"]) { // AIMOD: + Sprint, for two-handed weapons
             if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoArms`)) {
                 m.createMaskedAnimation(source, `${source}_NoArms`, bothArms, { exclude: true, includeDescendants: true });
             }
         }
 
-        // AIGEN: mask baked Heal clip to UPPER_BODY so lower-body locomotion stays animated while drinking
-        if (m.hasAnimation("Heal") && !m.hasAnimation("Heal_Upper")) {
-            m.createMaskedAnimation("Heal", "Heal_Upper", R15_MASKS.UPPER_BODY, {
-                exclude: false,
-                includeDescendants: true,
-            });
-        }
         // AIGEN: drinking with a greatsword leaves the sword arm to the right-arm carry layer
         if (m.hasAnimation("Heal_Upper") && !m.hasAnimation("Heal_Upper_NoRightArm")) {
             m.createMaskedAnimation("Heal_Upper", "Heal_Upper_NoRightArm", R15_MASKS.RIGHT_ARM, {
                 exclude: true,
                 includeDescendants: true,
             });
-        }
-
-        /** AIGEN
-         * prompt: mask PickUp to UPPER_BODY so the player can walk while picking up; the bend is in the waist, so fold it in
-         */
-        if (m.hasAnimation("PickUp") && !m.hasAnimation("PickUp_Upper")) {
-            m.createMaskedAnimation("PickUp", "PickUp_Upper", R15_MASKS.UPPER_BODY, {
-                exclude: false,
-                includeDescendants: true,
-            });
-            this._addWaistTurnToGuard("PickUp");
         }
 
         const fallbacks = [];
@@ -455,8 +419,8 @@ export default class Player extends Character {
                 LeftLowerArm: [{ time: 0, rot: [-45, 0, 0] }],
             }, { referenceRoot: m.root, degrees: true }));
         }
-        if (!m.hasAnimation("WeaponBlock_Upper")) {
-            fallbacks.push(makePoseClip("WeaponBlock_Upper", {
+        if (!m.hasAnimation("WeaponBlock_Arms")) {
+            fallbacks.push(makePoseClip("WeaponBlock_Arms", {
                 UpperTorso: [{ time: 0, rot: [-4, 18, 0] }],
                 RightUpperArm: [{ time: 0, rot: [-62, -26, -10] }],
                 RightLowerArm: [{ time: 0, rot: [-55, 0, 0] }],
@@ -975,7 +939,7 @@ export default class Player extends Character {
         return !this.invulnerable && ![STATES.DEAD, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.state);
     }
 
-    beginGrabbed({ clip = null, duration = null, yaw = null, attacker = null } = {}) {
+    beginGrabbed({ clip = null, duration = null, yaw = null, attacker = null, keepShield = false } = {}) { // AIMOD: + keepShield, a grab can leave the shield on the arm
         if (!this.canBeGrabbed() || !this.model) return false;
         const m = this.model;
         this.controls?.beginGrabbed(yaw);
@@ -991,7 +955,7 @@ export default class Player extends Character {
             m.currentAction.timeScale = 1; // playOnce() keeps the last timeScale
         }
         const length = hasClip ? m.actions.get(name)?.getClip?.()?.duration : null;
-        this.grab = { time: 0, duration: duration ?? length ?? 2, attacker };
+        this.grab = { time: 0, duration: duration ?? length ?? 2, attacker, keepShield }; // AIMOD
         this.syncHandProps();
         return true;
     }
@@ -999,7 +963,7 @@ export default class Player extends Character {
     /** Only the enemy holding the player can hurt them. HP may reach 0 here, but death waits for the end of the clip. */
     takeGrabHit(amount, attacker, hitInfo = {}) {
         if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return 0;
-        this.health = Math.max(0, this.health - amount);
+        this._loseHealth(amount, attacker, { moveId: "grab" }); // AIMOD: reports the damage
         this.hurtAnimator?.triggerHit({
             region: hitInfo.region ?? "upperTorso",
             hitDirection: hitInfo.hitDirection ?? null,
@@ -1016,6 +980,17 @@ export default class Player extends Character {
         }
         grab.time += dt;
         if (grab.fling) this._updateFling(grab, dt); // AIGEN
+        /** AIGEN
+         * prompt: a thrown player breaks the ground where they land
+         * The first moments don't count, because the feet have only just left the floor.
+         */
+        if (grab.landing) {
+            grab.landing.time += dt;
+            if (grab.landing.time > 0.2 && this.cc?.grounded) {
+                grabSlam(this, grab.landing.attacker);
+                grab.landing = null;
+            }
+        }
         if (grab.time < grab.duration) return;
         if (this.state === PLAYER_STATES.GRABBED) this.endGrab(grab.attacker);
         else this._endGetUp();
@@ -1029,6 +1004,8 @@ export default class Player extends Character {
         if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return;
         this.grab.fling = { x: Math.sin(yaw), z: Math.cos(yaw), distance, time, elapsed: 0, body: attacker.model };
         this.grab.duration = Math.max(this.grab.duration, this.grab.time + time); // never stands up while still flying
+        this.grab.landing = { attacker, time: 0 }; // AIGEN: breaks the ground as he comes down
+        playSfx("grabThrow"); // AIGEN
         if (this.controls) this.controls.verticalVelocity = lift;
     }
 
@@ -1059,6 +1036,7 @@ export default class Player extends Character {
         }
         const length = hasClip ? m.actions.get("GetUp_Back").getClip().duration - GET_UP_START : 0;
         this.grab = { time: 0, duration: length, attacker: null };
+        if (hasClip) playGetUp(GET_UP_START); // AIGEN
         this.syncHandProps();
     }
 
@@ -1097,7 +1075,9 @@ export default class Player extends Character {
 
     /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise */
     takeDamage(amount, attacker = null, hitInfo = {}) {
-        if (this.invulnerable || this.state === STATES.DEAD) {
+        // AIMOD: prompt: Geron's cone of stones can't be rolled from far away (ignoreIFrames); a critical hit, getting up or being held still protects
+        const pierced = hitInfo.ignoreIFrames && [STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, PLAYER_STATES.ROLL, PLAYER_STATES.BACKSTEP].includes(this.state);
+        if ((this.invulnerable && !pierced) || this.state === STATES.DEAD) {
             return 0;
         }
 
@@ -1176,7 +1156,7 @@ export default class Player extends Character {
                 // Clean block uses full guard negation (0 HP chip for 100% shields); guard break bleeds partial damage
                 const effectiveReduction = guardBroken ? reduction * 0.5 : reduction;
                 const chipDamage = Math.round(amount * (1 - effectiveReduction));
-                this.health = Math.max(0, this.health - chipDamage);
+                this._loseHealth(chipDamage, attacker, { blocked: true }); // AIMOD: reports the damage
 
                 this.hurtAnimator?.triggerHit({
                     region: this.isTwoHanding ? "rightArm" : "leftArm",
@@ -1210,8 +1190,8 @@ export default class Player extends Character {
         }
 
         // 3. Direct Unblocked Hit
-        this.health = Math.max(0, this.health - amount);
-        playSfx("hit"); // AIGEN
+        this._loseHealth(amount, attacker); // AIMOD: reports the damage
+        playWeaponHit("hit", attacker); // AIMOD: lower for a greatsword
 
         // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
         {
@@ -1249,6 +1229,16 @@ export default class Player extends Character {
         }
 
         return amount;
+    }
+
+    /** AIGEN
+     * prompt: tell listeners such as the fight report about every hit: how much health it cost, from whom, with which move, and whether it was blocked
+     * amount is the health really lost, so a killing blow only counts what was left. A clean block can cost 0.
+     */
+    _loseHealth(amount, attacker, { blocked = false, moveId = attacker?.ai?.currentMove?.id ?? null } = {}) {
+        const lost = Math.min(amount, this.health);
+        this.health = Math.max(0, this.health - amount);
+        game?.Event?.fire("player:damaged", { amount: lost, attacker, moveId, blocked });
     }
 
     /** AIGEN: respawn player at Memory Echo / checkpoint with full vitals & refilled flasks */

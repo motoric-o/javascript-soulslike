@@ -1550,11 +1550,24 @@ export async function createEpilogueScene() {
         return target;
     };
 
+    /** AIGEN
+     * prompt: the game goes back to the title after the credits, so give it its own bloom, vignette and resolution back
+     */
+    let restoreLook = null;
+
     // Soften bloom & vignette for peaceful golden-hour Verdant mood
     scene.onEnter.push(() => {
         const bloom = game?.Render?.getEffect?.("bloom");
+        const normalBloom = bloom?.intensity; // AIGEN
         if (bloom) bloom.intensity = 0.45;
         const vignette = game?.Render?.getEffect?.("vignette");
+        // AIGEN
+        const before = { intensity: normalBloom, offset: vignette?.offset, darkness: vignette?.darkness };
+        restoreLook = () => {
+            if (bloom) bloom.intensity = before.intensity;
+            if (vignette) Object.assign(vignette, { offset: before.offset, darkness: before.darkness });
+            game.renderer.setPixelRatio(game.settings.pixelRatio);
+        };
         if (vignette) {
             vignette.offset = 0.4;
             vignette.darkness = 0.28;
@@ -1562,6 +1575,7 @@ export async function createEpilogueScene() {
     });
 
     scene.onExit.push(() => {
+        restoreLook?.(); // AIGEN
         textures.dispose();
         caveIn.dispose();
         forest.dispose();
