@@ -45,21 +45,6 @@ export default class PlayerControls {
         this._lastOutputHeadQuat = new THREE.Quaternion();
         this._hasHeadQuatHistory = false;
         this._upAxis = new THREE.Vector3(0, 1, 0);
-        this._rightUpperArmBone = null;
-        this._rightLowerArmBone = null;
-        this._swordCarryBlend = 0;
-        this._swordCarryUpperDeg = 4;
-        this._swordCarryUpperYDeg = -6;
-        this._swordCarryUpperZDeg = -10;
-        this._swordCarryLowerDeg = 24;
-        this._armQuat = new THREE.Quaternion();
-        this._armEuler = new THREE.Euler(0, 0, 0, "XYZ");
-        this._lastBaseUpperArmQuat = new THREE.Quaternion();
-        this._lastOutputUpperArmQuat = new THREE.Quaternion();
-        this._hasUpperArmQuatHistory = false;
-        this._lastBaseLowerArmQuat = new THREE.Quaternion();
-        this._lastOutputLowerArmQuat = new THREE.Quaternion();
-        this._hasLowerArmQuatHistory = false;
         this.sprintPivotTimer = 0;
         this._sprintPivotPlaying = false;
         this._moveSpeed = 0; // AIGEN: the speed move() chose this tick, for the leg speed
@@ -1146,6 +1131,7 @@ export default class PlayerControls {
                     });
                     if (this.player.model.currentAction) {
                         this.player.model.currentAction.timeScale = 1.0;
+                        this.player.model.currentAction.time = 1 / 30; // AIGEN: the clip's first frame, so the 0.4s lock ends on frame 13
                     }
                 }
             }
@@ -1333,16 +1319,19 @@ export default class PlayerControls {
         /** AIMOD
          * prompt 1: the weapon decides which arms hold its pose on walk, jog and sprint (straight sword swings when jogging, greatsword holds)
          * prompt 2: a right-arm carry must replace the run's right arm, not average with it; also hold it while guarding with a shield
-         * "upper" plays on the "upper" overlay over legs-only clips. "rightArm" plays on its own "rightArm" overlay over
+         * prompt 3: free arms on walk, jog and sprint except with the greatsword or two hands on the weapon; the head and torso follow the movement clip
+         * prompt 4: picking up and healing hold everything from the torso up
+         * "bothArms" plays on the "upper" overlay over clips without arms (_NoArms). "rightArm" plays on its own "rightArm" overlay over
          * clips without the right arm (_NoRightArm, or _NoArms when a moving shield guard also holds the left arm).
          */
         const moveKey = { [STATES.WALK]: "walk", [STATES.JOG]: "jog", [STATES.SPRINT]: "sprint" }[this.player.state];
         const carryKey = healing ? "heal" : (shieldBlocking ? "block" : (blocking ? null : moveKey));
         const carry = !pickingUp && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
         const carryClip = carry && m.hasAnimation(carry.clip) ? carry.clip : null;
-        const weaponCarryOverlay = carryClip && carry.mask === "upper" && !blocking ? carryClip : null;
+        const weaponCarryOverlay = carryClip && carry.mask === "bothArms" && !blocking ? carryClip : null;
         const rightArmCarry = carryClip && carry.mask === "rightArm" ? carryClip : null;
-        const useLower = ((blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        const useCut = (blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay);
+        const cut = handsBusy ? "_Lower" : "_NoArms"; // AIMOD: what the base clip leaves to the overlay
         // USER
         const useNoLeftArm = shieldBlocking && !handsBusy && m.hasAnimation("Idle_NoLeftArm");
         // AIGEN: swap a base clip for its armless version while the right-arm carry is on
@@ -1360,7 +1349,10 @@ export default class PlayerControls {
         const recoveryFade = m.currentAnimation === "Backstep"
             ? (this.config.backstep?.recoveryFade ?? 0.18)
             : (this.rollCfg?.recoveryFade ?? this.config.roll?.recoveryFade ?? 0.3); // AIMOD: the heavy roll's own fade
-        const moveFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12);
+        // AIMOD: Sprint takes over as the left foot lands in both clips, and a long fade pushes that foot through the floor
+        const moveFade = m.currentAnimation === "SprintPivot"
+            ? (this.config.movement.sprintPivotFade ?? 0.08)
+            : (fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12));
         const idleFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.15);
 
         // AIGEN: a blocker standing still takes the guard stance with the whole body
@@ -1371,29 +1363,29 @@ export default class PlayerControls {
         const baseIdleClip = weaponIdleClip && m.hasAnimation(weaponIdleClip) ? weaponIdleClip : "Idle";
 
         if (this.player.state === STATES.SPRINT) {
-            m.play(useLower && m.hasAnimation("Sprint_Lower") ? "Sprint_Lower" : withoutRightArm("Sprint"), moveFade); // AIMOD: legs only under a 2H carry, no right arm under a 1H one
+            m.play(useCut && m.hasAnimation(`Sprint${cut}`) ? `Sprint${cut}` : withoutRightArm("Sprint"), moveFade); // AIMOD: no arms under a 2H carry, no right arm under a 1H one
         } else if (this.player.state === STATES.JOG) {
-            const clip = useLower && m.hasAnimation("Jog_Lower")
-                ? "Jog_Lower"
+            const clip = useCut && m.hasAnimation(`Jog${cut}`)
+                ? `Jog${cut}`
                 : (useNoLeftArm && m.hasAnimation("Jog_NoLeftArm")
                     ? "Jog_NoLeftArm"
                     : (m.hasAnimation("Jog") ? "Jog" : "Walk"));
-            m.play(useLower ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
+            m.play(useCut ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
         } else if (this.player.state === STATES.WALK) {
-            const clip = useLower
-                ? "Walk_Lower"
+            const clip = useCut
+                ? `Walk${cut}`
                 : (useNoLeftArm && m.hasAnimation("Walk_NoLeftArm")
                     ? "Walk_NoLeftArm"
                     : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
-            m.play(useLower ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
+            m.play(useCut ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
         } else {
-            const clip = fullBlockClip ?? (useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : baseIdleClip));
-            m.play(useLower ? clip : withoutRightArm(clip), idleFade); // AIMOD: a standing shield guard keeps the sword pose
+            const clip = fullBlockClip ?? (useCut ? `Idle${cut}` : (useNoLeftArm ? "Idle_NoLeftArm" : baseIdleClip));
+            m.play(useCut ? clip : withoutRightArm(clip), idleFade); // AIMOD: a standing shield guard keeps the sword pose
         }
 
         // AIMOD: crossfade upper-body overlays cleanly between moving block and 1H/2H walk/jog carry
         const blockClip = this.player.isTwoHanding
-            ? (m.hasAnimation(`${guardClip}_Upper`) ? `${guardClip}_Upper` : "WeaponBlock_Upper")
+            ? (m.hasAnimation(`${guardClip}_Arms`) ? `${guardClip}_Arms` : "WeaponBlock_Arms")
             : "Block_Upper";
         const desiredOverlay = (blocking && !fullBlockClip && m.hasAnimation(blockClip))
             ? blockClip
@@ -1480,73 +1472,6 @@ export default class PlayerControls {
 
         this._lastOutputHeadQuat.copy(this._headBone.quaternion);
         this._hasHeadQuatHistory = true;
-    }
-
-    /** AIGEN: lower Orin's sword-holding right arm/forearm during walk/jog/sprint (post-mixer, 240Hz-safe) */
-    updateSwordCarryPose(dt) {
-        const model = this.player.model;
-        if (!model?.root) return;
-
-        if (!this._rightUpperArmBone) {
-            this._rightUpperArmBone = model.root.getObjectByName("RightUpperArm") ?? null;
-        }
-        if (!this._rightLowerArmBone) {
-            this._rightLowerArmBone = model.root.getObjectByName("RightLowerArm") ?? null;
-        }
-        if (!this._rightUpperArmBone || !this._rightLowerArmBone) return;
-
-        if (this._hasUpperArmQuatHistory && this._rightUpperArmBone.quaternion.equals(this._lastOutputUpperArmQuat)) {
-            this._rightUpperArmBone.quaternion.copy(this._lastBaseUpperArmQuat);
-        } else {
-            this._lastBaseUpperArmQuat.copy(this._rightUpperArmBone.quaternion);
-        }
-
-        if (this._hasLowerArmQuatHistory && this._rightLowerArmBone.quaternion.equals(this._lastOutputLowerArmQuat)) {
-            this._rightLowerArmBone.quaternion.copy(this._lastBaseLowerArmQuat);
-        } else {
-            this._lastBaseLowerArmQuat.copy(this._rightLowerArmBone.quaternion);
-        }
-
-        const hasRightHandWeapon = Boolean(this.player.inventory?.equipment?.rightHand);
-        const isLocomotion = [STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.player.state);
-        // AIMOD: skip procedural 1H right-arm offset while an upper-body overlay (1H/2H carry/block/heal) is active
-        const active = hasRightHandWeapon && isLocomotion && this.player.actState === ACT_STATES.IDLE && !model.hasOverlay("upper") && !model.hasOverlay("rightArm"); // AIMOD: nor the right-arm carry
-        const target = active ? 1 : 0;
-        const targetUpperDeg = this.player.state === STATES.JOG ? 6 : 4;
-        const targetUpperYDeg = this.player.state === STATES.JOG ? -8 : -5;
-        const targetUpperZDeg = this.player.state === STATES.JOG ? -14 : -10;
-        const targetLowerDeg = this.player.state === STATES.JOG ? 46 : 24;
-        const alpha = 1 - Math.exp(-14 * dt);
-        this._swordCarryBlend += (target - this._swordCarryBlend) * alpha;
-        this._swordCarryUpperDeg += (targetUpperDeg - this._swordCarryUpperDeg) * alpha;
-        this._swordCarryUpperYDeg += (targetUpperYDeg - this._swordCarryUpperYDeg) * alpha;
-        this._swordCarryUpperZDeg += (targetUpperZDeg - this._swordCarryUpperZDeg) * alpha;
-        this._swordCarryLowerDeg += (targetLowerDeg - this._swordCarryLowerDeg) * alpha;
-
-        if (this._swordCarryBlend > 0.001) {
-            this._armEuler.set(
-                THREE.MathUtils.degToRad(this._swordCarryUpperDeg * this._swordCarryBlend),
-                THREE.MathUtils.degToRad(this._swordCarryUpperYDeg * this._swordCarryBlend),
-                THREE.MathUtils.degToRad(this._swordCarryUpperZDeg * this._swordCarryBlend),
-                "XYZ"
-            );
-            this._armQuat.setFromEuler(this._armEuler);
-            this._rightUpperArmBone.quaternion.multiply(this._armQuat);
-
-            this._armEuler.set(
-                THREE.MathUtils.degToRad(this._swordCarryLowerDeg * this._swordCarryBlend),
-                0,
-                THREE.MathUtils.degToRad(-6 * this._swordCarryBlend),
-                "XYZ"
-            );
-            this._armQuat.setFromEuler(this._armEuler);
-            this._rightLowerArmBone.quaternion.multiply(this._armQuat);
-        }
-
-        this._lastOutputUpperArmQuat.copy(this._rightUpperArmBone.quaternion);
-        this._hasUpperArmQuatHistory = true;
-        this._lastOutputLowerArmQuat.copy(this._rightLowerArmBone.quaternion);
-        this._hasLowerArmQuatHistory = true;
     }
 
     /** AIMOD

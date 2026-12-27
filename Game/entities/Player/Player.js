@@ -302,8 +302,9 @@ export default class Player extends Character {
     /** AIGEN
      * prompt 1: fold WeaponBlock's waist turn into UpperTorso so a two-handed block on the move turns the whole upper body
      * prompt 2: do it for any two-handed guard clip, so a weapon's own block (GreatswordBlock) gets the same fix
+     * prompt 3: only for PickUp now, whose bend is in the waist; guards no longer turn the torso
      */
-    _addWaistTurnToGuard(guardName = "WeaponBlock") {
+    _addWaistTurnToGuard(guardName = "PickUp") {
         const m = this.model;
         const clipOf = (name) => m.actions.get(name)?.getClip();
         const guard = clipOf(guardName);
@@ -328,7 +329,7 @@ export default class Player extends Character {
             values.push(upper.x, upper.y, upper.z, upper.w);
         }
 
-        // A new clip: the masked one shares its tracks with WeaponBlock
+        // A new clip: the masked one shares its tracks with the full one
         const turned = new THREE.QuaternionKeyframeTrack(guardTracks[2].name, times, values);
         const tracks = masked.tracks.map((t) => (t.name === turned.name ? turned : t));
         m.mixer.uncacheClip(masked);
@@ -339,55 +340,36 @@ export default class Player extends Character {
         const m = this.model;
         if (!m || !m.root) return;
 
-        // Masked lower-body locomotion for upper-body overlays (Block / Heal)
-        if (m.hasAnimation("Jog") && !m.hasAnimation("Jog_Lower")) {
-            m.createMaskedAnimation("Jog", "Jog_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
-        if (m.hasAnimation("Walk") && !m.hasAnimation("Walk_Lower")) {
-            m.createMaskedAnimation("Walk", "Walk_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
-        if (m.hasAnimation("Idle") && !m.hasAnimation("Idle_Lower")) {
-            m.createMaskedAnimation("Idle", "Idle_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
+        /** AIMOD
+         * prompt 1: a guard or a carried weapon only holds the arms; the head and torso follow the movement clip
+         * prompt 2: picking up and healing move everything from the torso up
+         * _Arms clips play over a movement clip without arms (_NoArms), and _Upper clips (torso, head, arms) over its legs (_Lower), because two clips on one bone average.
+         */
+        const bothArms = [...R15_MASKS.LEFT_ARM, ...R15_MASKS.RIGHT_ARM];
 
         registerGetUpClips(m); // AIGEN
         registerShieldClips(m); // AIMOD: the masked shield-arm clips are shared with shield-carrying enemies
 
-        // If a baked WeaponBlock clip exists, mask it to UPPER_BODY so lower-body locomotion stays animated
         // AIMOD: weapons with their own guard clip (GreatswordBlock) get the same masked version
-        for (const guardName of ["WeaponBlock", "GreatswordBlock"]) {
-            if (m.hasAnimation(guardName) && !m.hasAnimation(`${guardName}_Upper`)) {
-                m.createMaskedAnimation(guardName, `${guardName}_Upper`, R15_MASKS.UPPER_BODY, {
-                    exclude: false,
-                    includeDescendants: true,
-                });
-                this._addWaistTurnToGuard(guardName); // AIGEN: the clip's turn is in the waist, which the mask drops
+        for (const source of ["WeaponBlock", "GreatswordBlock", "SwordIdle_2H", "GreatswordIdle_2H"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_Arms`)) {
+                m.createMaskedAnimation(source, `${source}_Arms`, bothArms, { exclude: false, includeDescendants: true });
             }
         }
-
-        /** AIMOD
-         * prompt: mask the greatsword idle clips to UPPER_BODY like the straight sword ones so walking/jogging keeps the weapon stance
-         */
-        for (const idleName of ["SwordIdle", "SwordIdle_2H", "GreatswordIdle", "GreatswordIdle_2H"]) {
-            if (m.hasAnimation(idleName) && !m.hasAnimation(`${idleName}_Upper`)) {
-                m.createMaskedAnimation(idleName, `${idleName}_Upper`, R15_MASKS.UPPER_BODY, {
-                    exclude: false,
-                    includeDescendants: true,
-                });
+        for (const source of ["Heal", "PickUp"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_Upper`)) {
+                m.createMaskedAnimation(source, `${source}_Upper`, R15_MASKS.UPPER_BODY, { exclude: false, includeDescendants: true });
+                if (source === "PickUp") this._addWaistTurnToGuard(source); // the bend is in the waist, which the mask drops
+            }
+        }
+        for (const source of ["Walk", "Jog", "Sprint", "Idle"]) {
+            if (m.hasAnimation(source) && !m.hasAnimation(`${source}_Lower`)) {
+                m.createMaskedAnimation(source, `${source}_Lower`, R15_MASKS.UPPER_BODY, { exclude: true, includeDescendants: true });
             }
         }
 
         /** AIGEN
-         * prompt: a one-handed greatsword holds only its sword arm still on the move; sprint gets a lower-body clip for two-handed carry
+         * prompt: a one-handed greatsword holds only its sword arm still on the move
          */
         // AIMOD: the 2H idle too, for drinking two-handed
         for (const idleName of ["GreatswordIdle", "GreatswordIdle_2H"]) {
@@ -398,54 +380,29 @@ export default class Player extends Character {
                 });
             }
         }
-        if (m.hasAnimation("Sprint") && !m.hasAnimation("Sprint_Lower")) {
-            m.createMaskedAnimation("Sprint", "Sprint_Lower", R15_MASKS.UPPER_BODY, {
-                exclude: true,
-                includeDescendants: true,
-            });
-        }
 
         /** AIGEN
          * prompt: the right-arm carry averaged with the run's own arm swing; give it base clips that leave the right arm out
-         * _NoRightArm is for moving with a right-arm carry, _NoArms for the same while a shield guard holds the left arm,
+         * _NoRightArm is for moving with a right-arm carry, _NoArms for anything that holds both arms,
          * ShieldBlock_NoRightArm for a standing shield guard that keeps the weapon pose.
          */
-        const bothArms = [...R15_MASKS.LEFT_ARM, ...R15_MASKS.RIGHT_ARM];
         for (const source of ["Walk", "Jog", "Sprint", "Idle", "ShieldBlock"]) {
             if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoRightArm`)) {
                 m.createMaskedAnimation(source, `${source}_NoRightArm`, R15_MASKS.RIGHT_ARM, { exclude: true, includeDescendants: true });
             }
         }
-        for (const source of ["Walk", "Jog", "Idle"]) {
+        for (const source of ["Walk", "Jog", "Sprint", "Idle"]) { // AIMOD: + Sprint, for two-handed weapons
             if (m.hasAnimation(source) && !m.hasAnimation(`${source}_NoArms`)) {
                 m.createMaskedAnimation(source, `${source}_NoArms`, bothArms, { exclude: true, includeDescendants: true });
             }
         }
 
-        // AIGEN: mask baked Heal clip to UPPER_BODY so lower-body locomotion stays animated while drinking
-        if (m.hasAnimation("Heal") && !m.hasAnimation("Heal_Upper")) {
-            m.createMaskedAnimation("Heal", "Heal_Upper", R15_MASKS.UPPER_BODY, {
-                exclude: false,
-                includeDescendants: true,
-            });
-        }
         // AIGEN: drinking with a greatsword leaves the sword arm to the right-arm carry layer
         if (m.hasAnimation("Heal_Upper") && !m.hasAnimation("Heal_Upper_NoRightArm")) {
             m.createMaskedAnimation("Heal_Upper", "Heal_Upper_NoRightArm", R15_MASKS.RIGHT_ARM, {
                 exclude: true,
                 includeDescendants: true,
             });
-        }
-
-        /** AIGEN
-         * prompt: mask PickUp to UPPER_BODY so the player can walk while picking up; the bend is in the waist, so fold it in
-         */
-        if (m.hasAnimation("PickUp") && !m.hasAnimation("PickUp_Upper")) {
-            m.createMaskedAnimation("PickUp", "PickUp_Upper", R15_MASKS.UPPER_BODY, {
-                exclude: false,
-                includeDescendants: true,
-            });
-            this._addWaistTurnToGuard("PickUp");
         }
 
         const fallbacks = [];
@@ -455,8 +412,8 @@ export default class Player extends Character {
                 LeftLowerArm: [{ time: 0, rot: [-45, 0, 0] }],
             }, { referenceRoot: m.root, degrees: true }));
         }
-        if (!m.hasAnimation("WeaponBlock_Upper")) {
-            fallbacks.push(makePoseClip("WeaponBlock_Upper", {
+        if (!m.hasAnimation("WeaponBlock_Arms")) {
+            fallbacks.push(makePoseClip("WeaponBlock_Arms", {
                 UpperTorso: [{ time: 0, rot: [-4, 18, 0] }],
                 RightUpperArm: [{ time: 0, rot: [-62, -26, -10] }],
                 RightLowerArm: [{ time: 0, rot: [-55, 0, 0] }],

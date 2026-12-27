@@ -10,6 +10,9 @@ Run through tools/build-character.js (npm run build:character -- <Folder>), or d
   "base": "Orin-attack1.fbx",               // FBX whose mesh + skeleton are kept (default: first clip's FBX)
   "clips": { "OrinAttack1": "Orin-attack1.fbx" },
                                             // clip name -> FBX (default: every .fbx, named after its file)
+                                            // or { "file": ..., "action": ..., "trimEnd": 2, "startAtZero": true }
+                                            // startAtZero: for loops. Clips normally start at frame 1 (0.033 s), so a
+                                            // loop would hold its first pose for one frame every time round
   "texture": null,                          // optional single texture override for all materials
   "alpha": "opaque",                        // "opaque" (default) | "clip" | "blend" | { "default": "opaque", "Helmet": "clip" }
   "partBones": {},                          // optional mesh-part name -> bone name override
@@ -559,12 +562,15 @@ def build():
     # 2. Take only the armature action from every clip FBX
     clips = {}
     trim_ends = {}
+    start_at_zero = set()  # AIGEN
     for clip, entry in cfg["clips"].items():
         if isinstance(entry, dict):
             fname = entry["file"]
             action_name = entry.get("action")
             if entry.get("trimEnd"):
                 trim_ends[clip] = int(entry["trimEnd"])
+            if entry.get("startAtZero"):  # AIGEN
+                start_at_zero.add(clip)
         else:
             fname = entry
             action_name = None
@@ -698,7 +704,11 @@ def build():
         arm.animation_data.action = None
         track = arm.animation_data.nla_tracks.new()
         track.name = name
-        strip = track.strips.new(name, int(act.frame_range[0]), act)
+        """AIGEN
+        prompt: Walk, Jog and Sprint froze for one frame per loop because every clip starts at 0.033 s; let chosen clips start at 0
+        without moving the others, because attack timings are tuned to the late start
+        """
+        strip = track.strips.new(name, 0 if name in start_at_zero else int(act.frame_range[0]), act)
         if name in trim_ends:
             strip.frame_end = max(strip.frame_start + 1, strip.frame_end - trim_ends[name])
             log(f"trimmed {name} strip end by {trim_ends[name]} -> ({strip.frame_start}, {strip.frame_end})")

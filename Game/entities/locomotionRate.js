@@ -1,14 +1,15 @@
 /** AIGEN
  * prompt 1: play the walk, jog and sprint clips at the speed the character really moves, up to 1.5x, so the feet stop skating over the floor
  * prompt 2: 1.5x looks way too fast, so never play them faster than normal until the clips with longer strides exist
+ * prompt 3: set Walk, Jog and Sprint to the ground speeds of the reworked clips (made for 1.1, 4.3 and 6.7 m/s at 1.8 m)
  * Used by Orin (PlayerControls.syncAnimation) and by every enemy (EnemyAI._playWalk and _playJog).
  */
 
 /** Ground speed of each clip at normal speed, in m/s per metre of character height. clipSpeeds() in the console measures them again. */
 export const CLIP_GROUND_SPEEDS = Object.freeze({
-    Walk: 0.44,
-    Jog: 0.86,
-    Sprint: 2.13,
+    Walk: 0.61,
+    Jog: 2.39,
+    Sprint: 3.72,
     RemnantRun: 1.11,
     GeronWalk: 0.31,
     FirstRemnantWalk: 0.36,
