@@ -6,7 +6,7 @@ import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
 import { getLedgePush, moveAcrossGround } from "../groundChecks.js"; // AIGEN: slide off ledge corners
-import { applyLocomotionRate, getCurrentRate } from "../locomotionRate.js"; // AIGEN: feet match the ground
+import { applyLocomotionRate, getCurrentRate, getStride, keepStride } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
 /** AIMOD
@@ -91,7 +91,7 @@ export default class PlayerControls {
 
     /** AIGEN: toggle lock-on to best in-sight target in range (falls back to camera reset) */
     toggleLockOn() {
-        if (!this.cameraController) return;
+        if (!this.cameraController || this.combat?.isCritical) return; // AIMOD: no locking on during a riposte or backstab
         if (this.cameraController.lockTarget) {
             this.cameraController.setLockTarget(null);
             return;
@@ -658,7 +658,7 @@ export default class PlayerControls {
         // playOnce() keeps the action's timeScale and the Roll clip is shared, so set it on every roll
         const action = this.player.model.currentAction;
         if (action) action.timeScale = hasOwnClip ? 1 : (cfg.fallbackSpeed ?? 1);
-        playRoll(cfg === this.config.rollHeavy); // AIGEN: heard as the body lands
+        playRoll(cfg === this.config.rollHeavy, this.player.model.getPosition()); // AIGEN: heard as the body lands; the position is for a splash in the pool
     }
 
     /** AIGEN: neutral-input Souls-like backstep dodge (hops backward while keeping forward facing) */
@@ -1317,6 +1317,7 @@ export default class PlayerControls {
         }
 
         const previousRate = getCurrentRate(m); // AIGEN: before a new clip starts
+        const stride = getStride(m); // AIGEN
         const pickingUp = this.player.actState === ACT_STATES.PICKING_UP;
         if (pickingUp && this.player.state === STATES.IDLE && m.currentAnimation === "PickUp") return;
 
@@ -1373,7 +1374,8 @@ export default class PlayerControls {
         const baseIdleClip = weaponIdleClip && m.hasAnimation(weaponIdleClip) ? weaponIdleClip : "Idle";
 
         if (this.player.state === STATES.SPRINT) {
-            m.play(useCut && m.hasAnimation(`Sprint${cut}`) ? `Sprint${cut}` : withoutRightArm("Sprint"), moveFade); // AIMOD: no arms under a 2H carry, no right arm under a 1H one
+            const clip = useNoLeftArm && m.hasAnimation("Sprint_NoLeftArm") ? "Sprint_NoLeftArm" : "Sprint"; // AIGEN: prompt: raise the shield fully while sprinting
+            m.play(useCut && m.hasAnimation(`Sprint${cut}`) ? `Sprint${cut}` : withoutRightArm(clip), moveFade); // AIMOD: no arms under a 2H carry, no right arm under a 1H one
         } else if (this.player.state === STATES.JOG) {
             const clip = useCut && m.hasAnimation(`Jog${cut}`)
                 ? `Jog${cut}`
@@ -1393,10 +1395,12 @@ export default class PlayerControls {
             m.play(useCut ? clip : withoutRightArm(clip), idleFade); // AIMOD: a standing shield guard keeps the sword pose
         }
 
+        keepStride(m, stride); // AIGEN: prompt: guarding and switching grip must not restart the walk
+
         // AIMOD: crossfade upper-body overlays cleanly between moving block and 1H/2H walk/jog carry
         const blockClip = this.player.isTwoHanding
             ? (m.hasAnimation(`${guardClip}_Arms`) ? `${guardClip}_Arms` : "WeaponBlock_Arms")
-            : "Block_Upper";
+            : (this.player.state === STATES.SPRINT && m.hasAnimation("Block_Sprint") ? "Block_Sprint" : "Block_Upper"); // AIMOD: held higher in a sprint
         const desiredOverlay = (blocking && !fullBlockClip && m.hasAnimation(blockClip))
             ? blockClip
             : weaponCarryOverlay;

@@ -40,6 +40,26 @@ export function getCurrentRate(model) {
     return isMoving && model.currentAction ? model.currentAction.timeScale : null;
 }
 
+/** AIGEN
+ * prompt: the walk restarted whenever the player started guarding or switched between one and two hands
+ * Each arm setup has its own masked copy of a movement clip, and a new clip starts at its first frame. Walk, Jog and Sprint also
+ * lead with the same foot at the same share of their length, so the stride can go on through any switch between them.
+ * Read it before switching clips.
+ * @returns {{ action: object, phase: number }|null} null during any other clip
+ */
+export function getStride(model) {
+    const action = model?.currentAction;
+    if (!action || getLocomotionRate(model.currentAnimation, 1, 0) === null) return null;
+    return { action, phase: action.time / action.getClip().duration };
+}
+
+/** AIGEN: continue the stride from getStride() in the movement clip that plays now. */
+export function keepStride(model, stride) {
+    const action = model?.currentAction;
+    if (!stride || !action || action === stride.action || getLocomotionRate(model.currentAnimation, 1, 0) === null) return;
+    action.time = stride.phase * action.getClip().duration;
+}
+
 /**
  * Ease the playing movement clip toward its rate. Other clips are left alone, because attacks set their own timeScale.
  * @param {number|null} previousRate From getCurrentRate(). null starts at the right rate, so an old timeScale is never inherited
