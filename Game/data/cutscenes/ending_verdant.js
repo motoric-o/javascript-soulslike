@@ -88,6 +88,7 @@ export default {
         sounds: {
             cues: [ // the falling stones have their own sounds, see vfx/Rockfall.js
                 { frame: 1, sound: "echoOrbHum", loop: true, until: 478, fade: 3.5 }, // goes silent as the orb turns to dust
+                { frame: 34, sound: "verdantSwell" }, // AIGEN: a reverse swell that ends as the first word begins
                 { frame: 52, sound: "verdantLine1" },
                 { frame: 334, sound: "verdantLine2" },
                 { frame: 439, sound: "verdantLine3" },

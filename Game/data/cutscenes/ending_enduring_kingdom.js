@@ -53,6 +53,7 @@ export default {
             onlyVoiceFrom: 983, // the cut to black
             cues: [ // the files start with a short silence, so the subtitles come a few frames later
                 { frame: 1, sound: "echoOrbHum", loop: true, until: 705, fade: 3.5 }, // goes silent as the echo breaks apart
+                { frame: 5, sound: "enduringSwell" }, // AIGEN: a reverse swell that ends as the first word begins
                 { frame: 22, sound: "enduringLine1" },
                 { frame: 116, sound: "enduringLine2" },
                 { frame: 228, sound: "enduringLine3" },
