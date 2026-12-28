@@ -10,6 +10,7 @@ const EFFECT = "ashenWorld";
 const HAZE = new THREE.Color(0.42, 0.425, 0.44);
 const HAZE_DENSITY = 0.0125;
 const SKY = new THREE.Color(0.95, 0.96, 1);
+const CLOUDS = new THREE.Color(1.35, 1.38, 1.45); // AIGEN: about as light as the haze
 const GROUND = new THREE.Color(0.2, 0.2, 0.21);
 const FLAKES = 14000;
 
@@ -122,6 +123,11 @@ export default class AshenWorld {
             root.fog.density = HAZE_DENSITY;
         }
         if (root.background?.isColor) root.background.copy(HAZE);
+        // AIGEN: prompt: the skybox: pale clouds that barely show through the haze
+        if (this.scene.sky) {
+            this.scene.sky.tint.copy(CLOUDS);
+            this.scene.sky.amount = 0.55;
+        }
         const { ambient, hemi, sun, lamps } = this.lights;
         ambient.intensity = 0.25;
         hemi.color.copy(SKY);
