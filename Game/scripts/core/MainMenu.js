@@ -10,13 +10,16 @@
  * prompt 4: come back here from the pause menu, straight to the menu
  * prompt 5: lock the cursor when a controller button leaves the start screen too
  * prompt 6: take the keys in the legend from the key bindings
+ * prompt 7: Continue goes on from the saved game, and New Game asks before it replaces one
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../Game.js";
 import { actionPrompt, menuLegend } from "../../ui/inputLabels.js";
 import MenuNavigator from "../../ui/menu/MenuNavigator.js";
 import SettingsPanel from "../../ui/menu/SettingsPanel.js";
-import { cameraController, playerHUD } from "./MainLoop.js";
+import { cameraController, continueGame, playerHUD } from "./MainLoop.js";
+import { readProgress } from "./SaveGame.js"; // AIGEN
+import { showConfirm } from "../../ui/menu/ConfirmPrompt.js"; // AIGEN
 import { playSfx, preloadSounds, setSceneMuted } from "../../audio/SoundFX.js";
 import "../../ui/styles/ui.css";
 
@@ -98,19 +101,7 @@ class TitleScreen {
         this.promptEl = el.querySelector('[data-ref="prompt"]');
 
         this.nav = new MenuNavigator({ cols: 1 });
-        this.items = [
-            { label: "New Game", action: () => this.newGame() },
-            { label: "Settings", action: () => this.openSettings() },
-        ].map(({ label, action }) => {
-            const btn = document.createElement("button");
-            btn.className = "mk-title-btn ui";
-            btn.textContent = label;
-            this.listEl.appendChild(btn);
-            return {
-                el: btn,
-                onConfirm: action, // AIGEN: the navigator plays the sounds
-            };
-        });
+        this.buildList();
 
         game.UIManager.addElement(this.rootEl);
         pushInputContext(INPUT_CONTEXTS.MENU);
@@ -134,6 +125,28 @@ class TitleScreen {
 
         this._update = (dt) => this.update(dt);
         game.bindToUpdate(this._update);
+    }
+
+    /** AIMOD
+     * prompt: Continue comes first, and only when there is a saved game; built again after Clear Data
+     */
+    buildList() {
+        this.progress = readProgress();
+        this.listEl.innerHTML = "";
+        this.items = [
+            ...(this.progress ? [{ label: "Continue", action: () => this.continueGame() }] : []),
+            { label: "New Game", action: () => (this.progress ? this.askNewGame() : this.newGame()) },
+            { label: "Settings", action: () => this.openSettings() },
+        ].map(({ label, action }) => {
+            const btn = document.createElement("button");
+            btn.className = "mk-title-btn ui";
+            btn.textContent = label;
+            this.listEl.appendChild(btn);
+            return {
+                el: btn,
+                onConfirm: action, // AIGEN: the navigator plays the sounds
+            };
+        });
     }
 
     /** AIGEN
@@ -181,6 +194,7 @@ class TitleScreen {
     }
 
     showBody() {
+        this.openedFrom = this.items[this.nav.focusIndex]?.el.textContent; // AIGEN
         this.logoEl.style.display = "none";
         this.listEl.style.display = "none";
         this.bodyEl.innerHTML = "";
@@ -194,7 +208,9 @@ class TitleScreen {
         this.bodyEl.innerHTML = "";
         this.logoEl.style.display = "block";
         this.listEl.style.display = "flex";
-        this.nav.setItems(this.items, this.nav.focusIndex);
+        const focus = this.items.findIndex(({ el }) => el.textContent === this.openedFrom); // AIGEN
+        this.buildList(); // AIGEN
+        this.nav.setItems(this.items, Math.min(Math.max(focus, 0), this.items.length - 1));
         this.updateLegend();
     }
 
@@ -204,6 +220,37 @@ class TitleScreen {
         this.bodyEl.appendChild(this.panel.root);
         this.panel.render();
         this.updateLegend();
+    }
+
+    /** AIGEN
+     * prompt: starting over replaces the only saved game, so ask first
+     */
+    askNewGame() {
+        this.showBody();
+        this.bodyEl.style.minHeight = "210px";
+        showConfirm(this.bodyEl, this.nav, "Start a new game? Your saved game will be replaced.", () => this.newGame(), () => {
+            this.bodyEl.style.minHeight = "";
+            this.backToList();
+        });
+        this.updateLegend();
+    }
+
+    /** AIGEN
+     * prompt: Continue goes on from the saved game
+     */
+    continueGame() {
+        if (this.closing) return null;
+        this.closing = true;
+        this.lockCursor();
+        // no fade: the scene behind the title isn't the saved one. The wait is for the sound, which loading cuts off.
+        setTimeout(() => {
+            this.close();
+            continueGame(this.progress).catch((err) => {
+                console.error("[MainMenu] can't load the saved game:", err);
+                window.location.reload(); // back to the title
+            });
+        }, 450);
+        return "uiStartGame";
     }
 
     newGame() {

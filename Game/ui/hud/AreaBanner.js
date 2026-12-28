@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: show the area's name when the player walks into a new area, like the area banners of Dark Souls
+ * prompt 1: show the area's name when the player walks into a new area, like the area banners of Dark Souls
+ * prompt 2: the name must not stay on screen during a cutscene, which pauses update()
  * - Large serif name in the middle of the screen over a thin line, on a soft dark band
  * - Fades in, holds, fades out; shown once the player has stayed in the new area for a moment
  * - Also shown for the starting area; an area is not shown again within COOLDOWN seconds
@@ -65,6 +66,13 @@ export default class AreaBanner {
     show(name) {
         this.nameEl.textContent = name;
         this.anim = 0;
+    }
+
+    /** Take the name away at once; it doesn't come back afterwards. */
+    hide() {
+        if (this.anim < 0) return;
+        this.anim = -1;
+        this.root.style.opacity = "0";
     }
 
     update(playerPos, dt = 0.016) {

@@ -7,7 +7,7 @@ import defaultSettings from "../config/game/game_settings.json";
 import gameConfig from "../config/game/config.json";
 import EngineGame from "../../Engine/Game.js";
 import { configurePostProcessing, syncPostProcessingSettings } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: wire Phase 2 RenderManager presets
-import { startMainLoop } from "./core/MainLoop.js";
+import { saveGame, startMainLoop } from "./core/MainLoop.js";
 import { startMainMenu } from "./core/MainMenu.js";
 import { setSceneMuted } from "../audio/SoundFX.js"; // AIGEN
 
@@ -122,6 +122,7 @@ export function clearSavedData() {
  * The scene is built again from nothing. The cursor is still locked, so the start screen is skipped.
  */
 export async function returnToTitle() {
+    saveGame(); // AIGEN: before the scene and its progress are thrown away
     setSceneMuted(true); // now, so the new scene isn't heard before the title covers it
     await startMainMenu(() => startMainLoop(gameConfig.defaultScene ?? "greybox", { fresh: true }), null, { skipStart: true });
 }

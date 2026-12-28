@@ -206,7 +206,7 @@ export default class SettingsPanel {
             this.root.querySelector('[data-ref="toast"]').textContent = text;
             this._toastTimer = 1.8;
         };
-        showConfirm(this.root, this.navigator, "Clear all saved data? Settings and key bindings return to default.", () => {
+        showConfirm(this.root, this.navigator, "Clear all saved data? Your saved game is deleted, and settings and key bindings return to default.", () => {
             clearSavedData();
             done("Data Cleared");
         }, () => done());
@@ -219,7 +219,7 @@ export default class SettingsPanel {
         backdrop.innerHTML = `
             <div class="ds-panel ds-modal">
                 <div style="font-size:16px;letter-spacing:0.08em;text-transform:uppercase;">Return to Title Screen?</div>
-                <div class="ds-stat-label" style="margin-top:10px;">All progress since New Game will be lost.</div>
+                <div class="ds-stat-label" style="margin-top:10px;">Your progress is saved. You will continue at your last Memory Echo.</div>
                 <div class="ds-modal-actions">
                     <button class="ds-btn ui" data-ref="confirm">Confirm</button>
                     <button class="ds-btn ui" data-ref="cancel">Cancel</button>

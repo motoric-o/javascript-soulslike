@@ -1102,6 +1102,41 @@
     text-shadow: 0 0 4px #000000, 0 1px 8px rgba(0, 0, 0, 0.9);
 }
 
+/** AIGEN
+ * prompt: a black gradient behind the dialogue, transparent at the top and dark at the bottom
+ * It waits a moment before fading out, so it doesn't flicker between two lines.
+ */
+.ds-cutscene-subtitle::before,
+.ds-spoken-lines::before {
+    content: "";
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.5s ease 0.5s;
+}
+
+.ds-cutscene-subtitle:not(:empty)::before,
+.ds-spoken-lines:not(:empty)::before {
+    opacity: 1;
+    transition: opacity 0.35s ease;
+}
+
+.ds-cutscene-subtitle::before {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 32vh;
+    background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0.9));
+}
+
+/* during play the line stands above the HUD, so its shade ends softly on every side */
+.ds-spoken-lines::before {
+    position: absolute;
+    inset: -28px 0;
+    background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.7) 50%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000000 30%, #000000 70%, transparent);
+}
+
 /* AIGEN: the final choice (Game/ui/menu/EndingChoiceUI.js) and the screen after an ending (Game/ui/menu/EndingScreen.js) */
 .ds-ending-choice {
     width: min(420px, 90vw);
@@ -1179,12 +1214,59 @@
     pointer-events: auto;
 }
 
+/* AIGEN: the credits (Game/data/credits.js), which roll after the ending's name */
+.ds-credits {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+}
+
+.ds-credits-shown .ds-credits {
+    opacity: 1;
+}
+
+/* over the epilogue: a shaded column on the left, beside Orin */
+.ds-ending-view .ds-credits {
+    right: 56%;
+    background: linear-gradient(to right, rgba(0, 0, 0, 0.7) 40%, transparent);
+}
+
+.ds-credits-roll {
+    transform: translateY(100vh);
+    text-shadow: 0 0 4px #000000, 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+.ds-credits-heading {
+    padding: 9vh 0 1.6vh;
+    font-size: clamp(13px, 2vh, 22px);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #a1a1aa;
+}
+
+.ds-credits-line {
+    font-size: clamp(18px, 3.2vh, 36px);
+    line-height: 1.7;
+    color: #f4f4f5;
+}
+
+.ds-credits-shown .ds-ending-button {
+    position: absolute;
+    right: 28px;
+    bottom: 22px;
+    min-width: 120px;
+}
+
 /* AIGEN: a beaten boss's last words during play (Game/ui/hud/SpokenLines.js), above the interact prompt */
 .ds-spoken-lines {
     position: fixed;
     left: 12%;
     right: 12%;
-    bottom: 26%;
+    bottom: max(26%, 300px); /* AIGEN: clear of the equipment slots, which have a fixed size */
     z-index: 30;
     pointer-events: none;
     text-align: center;

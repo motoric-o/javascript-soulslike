@@ -379,6 +379,13 @@ export default class BossEncounter {
         this._fire("boss:defeated");
     }
 
+    /** AIGEN
+     * prompt: a save made right after the win must already contain the boss's reward
+     */
+    get unpaidDrops() {
+        return this._pendingDrops ?? [];
+    }
+
     _grantDrops() {
         const drops = this._pendingDrops;
         this._pendingDrops = null;

@@ -7,7 +7,7 @@ import { ENDINGS, pickEnding } from "../../data/endings.js";
 import { setSceneMuted } from "../../audio/SoundFX.js";
 import EndingScreen from "../../ui/menu/EndingScreen.js";
 import { hideLoadingScreen } from "./Loading.js";
-import { startMainLoop } from "./MainLoop.js";
+import { saveGame, startMainLoop } from "./MainLoop.js";
 
 const EPILOGUE_VIEW = 8; // seconds of the ruins before the title
 
@@ -24,6 +24,7 @@ export function preloadEndings(scene) {
  * @param {import("../../entities/FinalEcho.js").default} finalEcho hidden meanwhile, because the cutscene has its own
  */
 export function startEnding(choice, player, finalEcho) {
+    saveGame(); // Continue returns to before the choice
     const ending = pickEnding(choice, player.releasedEchoes);
     finalEcho.setShown(false);
     const started = playCutscene(ending.cutscene, { onComplete: () => showEnding(ending) });
@@ -31,21 +32,21 @@ export function startEnding(choice, player, finalEcho) {
 }
 
 /** The screen is black here and stays black. */
-function showEnding({ title, epilogue }) {
+function showEnding({ title, music, epilogue }) {
     setSceneMuted(true); // the kingdom's ambience still runs behind the black
     if (!epilogue || !HAS_EPILOGUE) {
-        new EndingScreen({ title });
+        new EndingScreen({ title, music });
         return;
     }
     // Later, because travelling removes the CutsceneDirector, which is still finishing right now
     setTimeout(async () => {
         try {
             await startMainLoop("epilogue");
-            new EndingScreen({ title, black: false, delay: EPILOGUE_VIEW });
+            new EndingScreen({ title, music, black: false, delay: EPILOGUE_VIEW });
         } catch (err) {
             console.error("[Endings] the epilogue can't load:", err);
             hideLoadingScreen(); // the failed load left it on top
-            new EndingScreen({ title });
+            new EndingScreen({ title, music });
         }
     }, 0);
 }

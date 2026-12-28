@@ -53,6 +53,18 @@ export function loseMemories(scene, player, tracker) {
     if (amount > 0) lost = { sceneName: scene.name, amount, x: spot.x, y: spot.y, z: spot.z };
 }
 
+/** AIGEN
+ * prompt: save the lost memories too, or closing the page after dying would lose them for good
+ */
+export function getLostMemories() {
+    return lost ? { ...lost } : null;
+}
+
+export function setLostMemories(saved) {
+    clearLostMemories();
+    lost = saved ? { ...saved } : null;
+}
+
 // AIGEN: a new game starts without memories lying around
 export function clearLostMemories() {
     drop?.remove();

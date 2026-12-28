@@ -5,10 +5,13 @@
  */
 import { ECHO_RELEASE_COSTS } from "./items/echoes/reminiscence_echoes.js";
 
+// the credits music, in public/sounds/Music/End Credits/
+const OTHER_ENDINGS = "Bad or Neutral/lasercheese_ashen_echo_theme_01.ogg";
+
 export const ENDINGS = Object.freeze({
-    enduring: { cutscene: "ending_enduring_kingdom", title: "Enduring Kingdom" },
-    ashen: { cutscene: "ending_ashen", title: "Ashen" },
-    verdant: { cutscene: "ending_verdant", title: "Verdant", epilogue: true }, // scenes/EpilogueScene.js follows
+    enduring: { cutscene: "ending_enduring_kingdom", title: "Enduring Kingdom", music: OTHER_ENDINGS },
+    ashen: { cutscene: "ending_ashen", title: "Ashen", music: OTHER_ENDINGS },
+    verdant: { cutscene: "ending_verdant", title: "Verdant", music: "True/lasercheese_sorrowful_memory_01.ogg", epilogue: true }, // scenes/EpilogueScene.js follows
 });
 
 /**
