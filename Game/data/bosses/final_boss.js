@@ -94,7 +94,23 @@ export const FIRST_REMNANT_FORM = createBossConfig({
 
     phases: FIRST_REMNANT_PHASES, // AIGEN: it changes below 40% health
     intro: RISE,
-    deathLinger: 24.5, // AIMOD: was 2; seconds he lies there before he fades. His last words end about 26 s after his defeat
+    deathLinger: 2, // AIMOD: he fades 1.55 s later than this, from 3.55 to 4.95 s, while his arm is still up; the clip lasts 6 s. His last words are heard after he is gone
+    /** AIGEN
+     * prompt: his own death clip in the game, with a sound for every part of him that hits the ground, at the moment it does in FirstRemnantDeath (frame / 30)
+     */
+    deathSounds: [
+        { at: 0.05, sound: "remnantDeathCry" }, // AIGEN: prompt: his new death recording
+        { at: 0.27, sound: "remnantStep", volume: 0.8, inPool: true }, // one step back
+        { at: 0.6, sound: "heavyThud", volume: 0.5 }, // seat
+        { at: 0.6, sound: "splash", volume: 1.5, inPool: true },
+        { at: 0.7, sound: "heavyThud", volume: 1 }, // back
+        { at: 0.72, sound: "splash", volume: 3, inPool: true },
+        { at: 0.73, sound: "remnantFallClang", volume: 0.5 }, // sword
+        { at: 0.77, sound: "armorRattle", volume: 1.3 },
+        { at: 0.87, sound: "heavyThud", volume: 0.3 }, // he bounces once
+        { at: 0.9, sound: "armorRattle", volume: 0.8 },
+        { at: 1.8, sound: "armorRattle", volume: 0.5 }, // his arm drags itself up
+    ],
     memoriesReward: 0,
 }, FIRST_REMNANT_MOVESET);
 
@@ -106,14 +122,15 @@ export default {
     intermission: KING_CHANGE,
     autoStart: true,
     // AIGEN
-    victoryAt: 3.5, // seconds after the killing blow; the words follow the text
+    victoryAt: 3.5, // seconds after the killing blow, as he starts to fade; the words follow the text
+    // AIMOD: each with its recording and that recording's length in seconds
     lastWords: [
-        "So... this is how it ends.",
-        "After everything I have carried...",
-        "All the hatred. All the sorrow. All the wounds that were never allowed to heal.",
-        "Tell me, Orin...",
-        "What is it that you truly seek?",
-        "For this kingdom... and for me?",
+        { text: "So... this is how it ends.", voice: "remnantLastLine1", seconds: 3.7 },
+        { text: "After everything I have carried...", voice: "remnantLastLine2", seconds: 2.3 },
+        { text: "All the hatred. All the sorrow. All the wounds that were never allowed to heal.", voice: "remnantLastLine3", seconds: 8 },
+        { text: "Tell me, Orin...", voice: "remnantLastLine4", seconds: 2.7 },
+        { text: "What is it that you truly seek?", voice: "remnantLastLine5", seconds: 2.4 },
+        { text: "For this kingdom... and for me?", voice: "remnantLastLine6", seconds: 3.4 },
     ],
     victoryText: "RUMINATION VANQUISHED",
 };

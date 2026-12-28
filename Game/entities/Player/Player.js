@@ -24,9 +24,12 @@ import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AI
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 import { grabSlam } from "../../combat/grabSlam.js"; // AIGEN
-import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
+import { KNOCKDOWNS } from "../../combat/knockdowns.js"; // AIGEN
+import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playPlayerHurt, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
 import EchoRelease, { CONSUME, RELEASES, findNearbyReminiscence } from "./EchoRelease.js"; // AIGEN
 import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
+
+const STRONG_HIT = 0.3; // AIGEN: share of max health from which a hit gets a louder hurt sound
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -213,16 +216,18 @@ export default class Player extends Character {
     /** AIMOD
      * prompt 1: let the player pay memories to raise attributes, updating max HP and stamina
      * prompt 2: raising max HP must not raise current HP
+     * prompt 3: + damage absorption from Vitality
      * Set attributes and everything calculated from them. A new object is used so default_config.json is never changed.
      */
     applyLevels(levels) {
         const next = { ...this.stats.levels, ...levels };
-        const { maxHealth, maxStamina, baseMaxHealth } = this.getCalculatedStats(next);
+        const { maxHealth, maxStamina, baseMaxHealth, damageAbsorption } = this.getCalculatedStats(next);
         const addedStamina = Math.max(0, maxStamina - this.stats.maxStamina);
         this.stats.levels = next;
         this.stats.maxHealth = maxHealth;
         this.stats.baseMaxHealth = baseMaxHealth; // AIGEN: for the HUD's HP limiter
         this.stats.maxStamina = maxStamina;
+        this.stats.damageAbsorption = damageAbsorption; // AIGEN
         this.health = Math.min(maxHealth, this.health); // AIMOD: a higher max HP does not heal
         this.stamina = Math.min(maxStamina, this.stamina + addedStamina);
     }
@@ -1002,6 +1007,14 @@ export default class Player extends Character {
 
     beginGrabbed({ clip = null, duration = null, yaw = null, attacker = null, keepShield = false } = {}) { // AIMOD: + keepShield, a grab can leave the shield on the arm
         if (!this.canBeGrabbed() || !this.model) return false;
+        this._lockIntoClip({ clip, duration, yaw, attacker, keepShield });
+        return true;
+    }
+
+    /** AIMOD
+     * prompt: a knockdown takes over the player the same way as a grab, so both share this
+     */
+    _lockIntoClip({ clip = null, duration = null, yaw = null, attacker = null, keepShield = false, fade = 0.08 } = {}) {
         const m = this.model;
         this.controls?.beginGrabbed(yaw);
         this.setActState(ACT_STATES.IDLE);
@@ -1012,19 +1025,39 @@ export default class Player extends Character {
         const name = clip && m.hasAnimation(clip) ? clip : "CriticalVictim";
         const hasClip = m.hasAnimation(name);
         if (hasClip) {
-            m.playOnce(name, 0.08);
+            m.playOnce(name, fade);
             m.currentAction.timeScale = 1; // playOnce() keeps the last timeScale
         }
         const length = hasClip ? m.actions.get(name)?.getClip?.()?.duration : null;
         this.grab = { time: 0, duration: duration ?? length ?? 2, attacker, keepShield }; // AIMOD
         this.syncHandProps();
+    }
+
+    /** AIGEN
+     * prompt: moves marked in the moveset data knock the player down: thrown backwards by a thrust, or upwards by a launch. They get up like after a grab, and nothing can hurt them until they stand
+     * The player turns to face where the hit came from, because both clips fall backwards.
+     * @param {string} kind a name from KNOCKDOWNS
+     * @param {THREE.Vector3 | null} pushDir unit vector away from the attacker; null: backwards
+     * @returns {boolean} false when the kind or its clip is missing, so the caller can stagger the player instead
+     */
+    beginKnockdown(kind, pushDir = null, attacker = null) {
+        const fall = KNOCKDOWNS[kind];
+        if (!fall || !this.controls || !this.model?.hasAnimation(fall.clip)) return false;
+        const facing = this.controls.facingYaw;
+        const x = pushDir?.x ?? -Math.sin(facing);
+        const z = pushDir?.z ?? -Math.cos(facing);
+        this._lockIntoClip({ clip: fall.clip, duration: fall.getUp, yaw: Math.atan2(-x, -z), keepShield: true, fade: 0.04 }); // the hit is over in two frames
+        this.grab.fling = { x, z, distance: fall.distance, time: fall.stop, full: fall.slam / fall.stop, elapsed: 0, body: attacker?.model ?? null };
+        this.grab.impacts = [...fall.impacts];
         return true;
     }
 
     /** Only the enemy holding the player can hurt them. HP may reach 0 here, but death waits for the end of the clip. */
     takeGrabHit(amount, attacker, hitInfo = {}) {
         if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return 0;
+        amount = this._absorb(amount); // AIGEN
         this._loseHealth(amount, attacker, { moveId: "grab" }); // AIMOD: reports the damage
+        if (this.health > 0) playPlayerHurt((hitInfo.severity ?? 1) > 1.3); // AIGEN: prompt: grabs hurt too, the last hit most
         shakeCamera(0.4); // AIGEN
         this.hurtAnimator?.triggerHit({
             region: hitInfo.region ?? "upperTorso",
@@ -1042,6 +1075,13 @@ export default class Player extends Character {
         }
         grab.time += dt;
         if (grab.fling) this._updateFling(grab, dt); // AIGEN
+        // AIGEN: the slam and the bounces of a knockdown
+        while (grab.impacts?.length && grab.time >= grab.impacts[0].time) {
+            const { volume, shake } = grab.impacts.shift();
+            playSfx("bodyDrop", { volume });
+            playSfx("armorRattle", { volume: volume * 2 });
+            shakeCamera(shake, { duration: 0.35 });
+        }
         /** AIGEN
          * prompt: a thrown player breaks the ground where they land
          * The first moments don't count, because the feet have only just left the floor.
@@ -1073,7 +1113,9 @@ export default class Player extends Character {
 
     _updateFling(grab, dt) {
         const fling = grab.fling;
-        const covered = (t) => fling.distance * (1 - (1 - t) ** 2);
+        // AIMOD: a knockdown keeps its full speed for the first part (full, 0 to 1) and only then slows down
+        const full = fling.full ?? 0;
+        const covered = (t) => (fling.distance * (t - Math.max(0, t - full) ** 2 / (2 * (1 - full)))) / ((1 + full) / 2);
         const from = covered(fling.elapsed / fling.time);
         fling.elapsed = Math.min(fling.time, fling.elapsed + dt);
         const step = covered(fling.elapsed / fling.time) - from;
@@ -1219,7 +1261,7 @@ export default class Player extends Character {
 
                 // Clean block uses full guard negation (0 HP chip for 100% shields); guard break bleeds partial damage
                 const effectiveReduction = guardBroken ? reduction * 0.5 : reduction;
-                const chipDamage = Math.round(amount * (1 - effectiveReduction));
+                const chipDamage = this._absorb(Math.round(amount * (1 - effectiveReduction))); // AIMOD: Vitality absorbs part of what gets through
                 this._loseHealth(chipDamage, attacker, { blocked: true }); // AIMOD: reports the damage
 
                 this.hurtAnimator?.triggerHit({
@@ -1242,6 +1284,8 @@ export default class Player extends Character {
                     return chipDamage;
                 }
 
+                if (guardBroken) playPlayerHurt(true); // AIGEN: prompt: a loud hurt sound also fits a broken guard
+
                 // Guard break when stamina is exhausted; otherwise brief block-stun movement lock
                 if (guardBroken || this.stamina <= 0 || this.staminaExhausted) {
                     this.setActState(ACT_STATES.IDLE);
@@ -1254,6 +1298,7 @@ export default class Player extends Character {
         }
 
         // 3. Direct Unblocked Hit
+        amount = this._absorb(amount); // AIGEN: only here, because blocking takes stamina for the full hit
         this._loseHealth(amount, attacker); // AIMOD: reports the damage
         playWeaponHit("hit", attacker); // AIMOD: lower for a greatsword
         shakeCamera(hitsWithHeavyBlade(attacker) ? 0.55 : 0.28, { duration: 0.35 }); // AIGEN: prompt: shake the camera where it fits: hits taken
@@ -1266,6 +1311,12 @@ export default class Player extends Character {
             if (scene && point) bloodSpurt(scene, point, bloodDirection(hitInfo.hitDirection, this.model.getPosition(), attacker?.model?.getPosition?.()));
         }
 
+        // AIGEN: a hit that knocks down moves the whole body, so the small recoil on top of it is left out
+        if (this.health > 0 && hitInfo.knockdown && this.beginKnockdown(hitInfo.knockdown, getPushDir(), attacker)) {
+            playPlayerHurt(true); // AIMOD: thrown off his feet
+            return amount;
+        }
+
         this.hurtAnimator?.triggerHit({
             region: hitInfo.region ?? "upperTorso",
             hitDirection: hitInfo.hitDirection ?? null,
@@ -1276,7 +1327,7 @@ export default class Player extends Character {
             this._enterDeath(attacker); // AIMOD: use shared death path; the dust blows away from the killer
             return amount;
         }
-        playSfx("playerHurt"); // AIGEN: a grunt, only for a hit the player survives
+        playPlayerHurt(amount >= this.stats.maxHealth * STRONG_HIT); // AIMOD: a grunt, only for a hit the player survives; louder when it takes a lot
 
         // Hyper-armor poise only resists stagger while attacking; otherwise any direct hit staggers.
         // Only apply knockback when the hit actually staggers or stuns the player.
@@ -1294,6 +1345,13 @@ export default class Player extends Character {
         }
 
         return amount;
+    }
+
+    /** AIGEN
+     * prompt: Vitality absorbs a share of the damage of every hit; a hit that hurts still costs at least 1 HP
+     */
+    _absorb(damage) {
+        return damage > 0 ? Math.max(1, Math.round(damage * (1 - this.stats.damageAbsorption))) : damage;
     }
 
     /** AIGEN

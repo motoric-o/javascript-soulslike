@@ -36,7 +36,8 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     ankleHeight: 0.063, // AIGEN: height of the ankle bone with the foot on the floor, as a share of `height`; for the footsteps
     wearsArmor: null, // AIGEN: true or false: does its armor rustle with every step? null: only if hitSound is "hitMetal"
     deathFade: null, // AIGEN: seconds the body takes to dissolve; null: the usual 1.4
-    deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves, for a boss with last words
+    deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves
+    deathSounds: null, // AIGEN: [{ at, sound, volume, inPool }] with `at` in seconds into its own death clip; inPool: only in the final arena's water; null: one body drop
 
     /** AIMOD
      * prompt: make enemies more aggressive with charge, hold-back, stamina and back-off tuning values
@@ -225,12 +226,19 @@ export function createEnemyConfig(data = {}, moveset = null) {
         /** AIGEN
          * prompt: let one move hit several times (Geron's flurry): [{ start, end, damage }] in clip time, in order, where damage is a multiplier; null keeps the single activeStart..activeEnd window
          */
-        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1 })) : null,
+        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1, knockdown: w.knockdown ?? null })) : null, // AIMOD: + knockdown, for one window only
         windup: move.windup ? { ...move.windup } : null, // AIGEN: slowed start of the clip
         telegraph: move.telegraph ?? false, // AIGEN: the weapon glows red until the active frames
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
         fadeIn: move.fadeIn ?? 0.14,
         severity: move.severity ?? 1.0,
+        /** AIGEN
+         * prompt: mark in the moveset data which moves knock the player down, and how
+         * - "thrust": thrown backwards; "launch": thrown up, then down on the back; null: the usual stagger (Game/combat/knockdowns.js)
+         * - Only an unblocked hit knocks down. The player can't be hurt until they stand again, so leave it off every hit that a combo goes on after
+         * - A move's shockwave doesn't take it over: it has a knockdown of its own
+         */
+        knockdown: move.knockdown ?? null,
         /** AIGEN
          * prompt: copy the new optional move fields (combo reactions, rear attacks, held attacks, two-handed hitboxes, side steps) so createEnemyConfig doesn't drop them
          */
@@ -283,6 +291,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
             forward: move.shockwave.forward ?? 1,
             damage: move.shockwave.damage ?? 25,
             poiseDamage: move.shockwave.poiseDamage ?? 30,
+            knockdown: move.shockwave.knockdown ?? null, // AIGEN
             // AIGEN: prompt: slams break up the ground, and Geron's sends its wave straight ahead
             look: move.shockwave.look ?? "debris", // or "cloud"
             shape: move.shockwave.shape ?? "ring", // or "line": radius metres straight ahead

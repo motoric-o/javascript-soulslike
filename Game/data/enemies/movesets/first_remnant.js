@@ -12,6 +12,7 @@
  * prompt 11: match the grab's timings, leap and hold to its reworked clips: a 1.5 s stance in the air, then the lean and the thrust; a slower lift and dark blast before he throws the player
  * prompt 12: all of his clips are new: rewire and retime every move to its animation, without speeding up, slowing down or holding a clip in code. If a move is too fast or too slow, change the clip
  * prompt 13: add the leap slam without the hang, the charged pair, and his signature combo
+ * prompt 14: mark which moves knock the player down: the rising slashes after the lunging thrust and after the roll throw them up. A hit that a combo goes on after never does, so not the thrust itself
  * - Clips come from Orin.glb (FirstRemnant<Name>). at(frame) turns a clip's frame into seconds
  * - It opens with the player's own greatsword swing, then follows it with something the player doesn't know
  * - The second hit of combo 1 leads to two slams; their ranges don't overlap, so the player's distance picks one
@@ -222,6 +223,7 @@ export const FIRST_REMNANT_ATTACKS = [
         aimOffset: 0.5, // the blade rises half a metre to his right
         fadeIn: 0.12,
         severity: 1.2,
+        knockdown: "launch", // AIGEN: the blade comes up from the floor
     },
     {
         id: "combo3_seq1", // wide sweep, right to left
@@ -434,6 +436,7 @@ export const FIRST_REMNANT_ATTACKS = [
         aimOffset: 0,
         fadeIn: 0.14,
         severity: 1.2,
+        knockdown: "launch", // AIGEN: the blade comes up from the floor
     },
     {
         id: "punch", // the player's own punch, for a player who hugs it
@@ -688,7 +691,7 @@ const FIGHT_ATTACKS = [
         fadeIn: 0.16,
         severity: 0.4,
     },
-    copy("roll_slash", { ...PAID, id: "sig_rise", clipStart: at(8), nextMoves: ["sig_spin"], damage: 34, severity: 0.4 }),
+    copy("roll_slash", { ...PAID, id: "sig_rise", clipStart: at(8), nextMoves: ["sig_spin"], damage: 34, severity: 0.4, knockdown: null }), // AIMOD: no knockdown, the combo goes on
     {
         id: "sig_spin", // starts like the single spin, but doesn't stop
         clip: "FirstRemnantDoubleSpin",
@@ -746,7 +749,7 @@ export const FIRST_REMNANT_MOVESET = {
         jog: "FirstRemnantWalk", // the shared Jog would swing the sword arm
         stagger: "Stagger",
         stunned: "GuardBreak",
-        death: "Death", // BossDefeat, once that clip exists
+        death: "FirstRemnantDeath", // AIMOD: his own clip: falls backwards and reaches up with a shaking arm that slowly sinks
         criticalVictim: "CriticalVictim",
     },
     weapon: { ...REMNANT_GREATSWORD },

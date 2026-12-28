@@ -204,9 +204,15 @@ export default class BossEncounter {
      */
     notePhase(index) {
         this._fire("boss:phase", { phase: index + 1 });
-        if (this.def.id === "geron") playSfx("geronPhase", { at: this.currentForm });
+        if (this.def.id === "geron") {
+            playSfx("geronPhase", { at: this.currentForm });
+            playSfx("geronRoar", { at: this.currentForm, delay: 0.25 }); // AIGEN: prompt: his new roar; it swells up to full strength as he throws his chest open (0.73 s into GeronPhase)
+        }
         // AIGEN: the First Remnant's desperate phase
-        if (index > 0 && this.currentForm?.config?.id === "first_remnant") playSfx("remnantPhase", { at: this.currentForm });
+        if (index > 0 && this.currentForm?.config?.id === "first_remnant") {
+            playSfx("remnantPhase", { at: this.currentForm });
+            playSfx("bossRoar", { at: this.currentForm, delay: 0.85 }); // AIGEN: prompt: his new roar, with the roar in FirstRemnantDesperate (0.9 to 1.77 s)
+        }
     }
 
     update(dt, player) {
@@ -380,21 +386,21 @@ export default class BossEncounter {
         this._pendingDrops = (form.config.drops ?? [])
             .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
             .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
-        this._rewardTimer = REWARD_DELAY;
+        this._rewardTimer = this.def.rewardDelay ?? REWARD_DELAY; // AIMOD: a boss with last words pays after them
 
         // AIMOD: both can fall at once: "YOU DIED" keeps the screen, but the win still counts
         this._victoryWaits = playerAlive;
         if (form.config?.id === "first_remnant") playSfx("remnantDefeat", { at: form }); // AIGEN
         this._fogGate()?.dissolve();
         this._openTheWay(); // AIGEN
-        if (this.def.id === "geron") playSfx("geronDefeat", { at: form }); // AIGEN
         this._fire("boss:defeated");
     }
 
     /** AIGEN
      * prompt 1: a boss does his death animation first, then a delay, and only then the victory text appears
      * prompt 2: the text appears as he starts to fade away, and stays longer
-     * prompt 3: a boss with last words gets the text first (victoryAt in his data), speaks after it, and only then fades away
+     * prompt 3: a boss with last words gets the text first (victoryAt in his data) and speaks after it
+ * prompt 4: he fades away first and his last words follow, instead of fading only after them
      * A player who dies meanwhile gets "YOU DIED" instead, and the reward after respawning.
      */
     _waitForVictory(playerAlive) {

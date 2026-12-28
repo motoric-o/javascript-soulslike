@@ -1847,6 +1847,7 @@ export default class EnemyAI {
             yaw: this.facingYaw,
             color: wave.color, // AIGEN
             glow: wave.glow, // AIGEN
+            knockdown: wave.knockdown, // AIGEN
         });
     }
 
@@ -1967,6 +1968,7 @@ export default class EnemyAI {
                     hitPoint: hit.hitPoint,
                     hitDirection: this._swingDir.clone(),
                     severity: move.severity ?? 1.0,
+                    knockdown: this._hitWindow?.knockdown ?? move.knockdown ?? null, // AIGEN: a hit window can knock down on its own, like the flurry's third thrust
                 });
                 if (dealt > 0) this._moveHurt = true; // AIGEN: read by _sendShockwave()
                 // AIGEN: only a hit that staggered the player counts (not a dodge, parry, block or a powered-through hit)

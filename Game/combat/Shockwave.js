@@ -4,6 +4,7 @@
  * prompt 3: replace the flat ring with a wall of cloud, and let sphere hitboxes that spread outward decide the hit
  * prompt 4: a slam breaks up the ground instead of raising a cloud (look), and can send its wave straight ahead instead of all around (shape)
  * prompt 5: a straight wave can widen on its way like a cone (endWidth), and far from the slam not even a roll avoids it (rollableTo), so the player has to stay close
+ * prompt 6: a wave can knock the player down (knockdown)
  * - Lives in scene.shockwaves; MainLoop updates the list after the enemies
  * - The spheres overlap even at full radius, so there is no gap to stand in. Press ] to see them
  * - The first sphere that touches a body part is the only check
@@ -28,14 +29,15 @@ export default class Shockwave {
      * @param {object} scene
      * @param {THREE.Vector3} center Where the slam landed, at floor height
      * @param {object} enemy The enemy that slammed
-     * @param {object} options { radius, speed, damage, poiseDamage, spent, moveId, look, shape, yaw, width, endWidth, rollableTo, color, glow }
+     * @param {object} options { radius, speed, damage, poiseDamage, spent, moveId, look, shape, yaw, width, endWidth, rollableTo, color, glow, sound, knockdown }
      * - spent: only show the wave, it hurts nobody
      * - look: "debris" or "cloud"; color and glow are the cloud's, null for warm dust
      * - shape: "ring" spreads in all directions up to radius; "line" runs radius metres along yaw, width metres wide at the slam and endWidth at its end (null: the same)
      * - rollableTo: a player farther than this from its start when it leaves gets no help from the i-frames of a roll, backstep or swing; a shield still works
      * - sound: a SOUND_BANK name to play instead of the look's own
+     * - knockdown: how it knocks the player down, a name from knockdowns.js
      */
-    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, rollableTo = Infinity, color = null, glow = null, sound = null } = {}) { // AIMOD: + sound
+    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, rollableTo = Infinity, color = null, glow = null, sound = null, knockdown = null } = {}) { // AIMOD: + sound, knockdown
         this.scene = scene;
         this.center = center.clone();
         playSfx(sound ?? (look === "debris" ? "groundShockwave" : "bossShockwave"), { at: this.center }); // AIGEN: every ring, also one that only shows; broken ground (Geron) has its own, louder sound
@@ -44,6 +46,7 @@ export default class Shockwave {
         this.speed = speed;
         this.damage = damage;
         this.poiseDamage = poiseDamage;
+        this.knockdown = knockdown; // AIGEN
         this.spent = spent;
         this.time = 0;
         this.radius = 0;
@@ -170,6 +173,7 @@ export default class Shockwave {
                 hitDirection: this.line ? this.ahead.clone() : dist > 0.001 ? new THREE.Vector3(dx / dist, 0, dz / dist) : null,
                 severity: 1.2,
                 ignoreIFrames: this.pierces, // AIGEN
+                knockdown: this.knockdown, // AIGEN
             });
             return;
         }

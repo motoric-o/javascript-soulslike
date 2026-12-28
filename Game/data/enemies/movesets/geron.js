@@ -7,6 +7,7 @@
  * prompt 5: bring his flurry and the old sweep endings back next to the new combos, so he has a lot more variance
  * prompt 6: all of his clips are new: rewire and retime every move to its animation, without speeding up, slowing down or holding a clip in code. If a move is too fast or too slow, change the clip
  * prompt 7: add the spinning sweep, the slam that he rips into a thrust, and his signature combo
+ * prompt 8: mark which moves knock the player down: the charge and only the third thrust of the flurry throw them backwards, a slam and its broken ground throw them up. A hit that a combo goes on after never does, or the player would lie safely through the rest
  * - Clips come from Geron.glb (Geron<Name>). at(frame) turns a clip's frame into seconds
  * - GERON_PHASE1_ATTACKS is what he starts with, GERON_PHASE2_ATTACKS adds the slams, flurry, spin, grab and signature. data/bosses/geron.js switches between them by health
  * - Every follow-up starts on the frame its clip was animated from. Where two clips don't share a pose, fadeIn is 0.2 s or longer
@@ -144,6 +145,7 @@ const MOVES = {
         aimSkew: { distance: 3.9, slope: 0.18 },
         fadeIn: 0.14,
         severity: 1.4,
+        knockdown: "thrust", // AIGEN
     },
     lowSweep: { // very wide low sweep, left to right
         clip: "GeronCombo3Seq1",
@@ -200,7 +202,7 @@ const MOVES = {
         hitWindows: [
             { start: 0.483, end: at(17) },
             { start: 0.817, end: at(27) },
-            { start: at(47), end: at(50), damage: 1.3 },
+            { start: at(47), end: at(50), damage: 1.3, knockdown: "thrust" }, // AIMOD: + knockdown, only for the third
         ],
         hitboxDelay: 0,
         recovery: 1.1,
@@ -315,7 +317,8 @@ const MOVES = {
         ...CHOP_AIM,
         fadeIn: 0.16,
         severity: 1.7,
-        shockwave: { time: at(63), shape: "line", radius: 16, width: 1.6, endWidth: 16, rollableTo: 5, speed: 12, forward: 2.9, damage: 28, poiseDamage: 40 }, // broken ground that runs straight ahead from where the axe lands and widens like a cone. A player about 8 m from him or farther when the axe lands can only block it, not roll through it
+        knockdown: "launch", // AIGEN: the floor bursts under the player
+        shockwave: { time: at(63), shape: "line", radius: 16, width: 1.6, endWidth: 16, rollableTo: 5, speed: 12, forward: 2.9, damage: 28, poiseDamage: 40, knockdown: "launch" }, // broken ground that runs straight ahead from where the axe lands and widens like a cone. A player about 8 m from him or farther when the axe lands can only block it, not roll through it
     },
     spin: { // a sweep, a full turn and a second sweep, for a player beside or behind him
         clip: "GeronSpin",
@@ -417,7 +420,7 @@ export const GERON_PHASE2_ATTACKS = [
         aimSkew: null,
         leadWave: true, // so the cone runs over a moving player instead of starting beside them
     }),
-    opener("slam", "breaker_slam", { weight: 0.8, staminaCost: 100, cooldown: 6, damage: 38, comboWindowStart: at(75), nextMoves: ["tear_thrust"], severity: 0.6 }), // 34 + 18 + 22 + 26
+    opener("slam", "breaker_slam", { weight: 0.8, staminaCost: 100, cooldown: 6, damage: 38, comboWindowStart: at(75), nextMoves: ["tear_thrust"], severity: 0.6, knockdown: null, shockwave: { ...MOVES.slam.shockwave, knockdown: null } }), // 34 + 18 + 22 + 26. AIMOD: no knockdown, the combo goes on
     next("tearThrust", "tear_thrust", { chainRange: 9, nextMoves: ["breaker_sweep"] }),
     next("spinSweep", "breaker_sweep", { damage: 26, nextMoves: ["breaker_chop"] }),
     next("quickChop", "breaker_chop", { ...RAISED, clipStart: at(11), damage: 38 }),
@@ -499,11 +502,11 @@ export const GERON_PHASE2_ATTACKS = [
         fadeIn: 0.16,
         shockwave: { time: at(18), radius: 1.6, speed: 6, forward: 0.65, damage: 0, poiseDamage: 0 },
     },
-    next("charge", "sig_thrust", { minRange: 0, clipStart: at(4), chainRange: 12, lungeHome: { standoff: 3.0, max: 10 }, comboWindowStart: at(39), nextMoves: ["sig_sweep"], severity: 0.4 }),
+    next("charge", "sig_thrust", { minRange: 0, clipStart: at(4), chainRange: 12, lungeHome: { standoff: 3.0, max: 10 }, comboWindowStart: at(39), nextMoves: ["sig_sweep"], severity: 0.4, knockdown: null }), // AIMOD: no knockdown, the combo goes on
     next("sweep", "sig_sweep", { chainRange: 7, fadeIn: 0.2, lungeHome: { standoff: 2.8, max: 7 }, comboWindowStart: at(34), nextMoves: ["sig_low"], severity: 0.4 }),
     next("lowSweep", "sig_low", { minRange: 0, chainRange: 6, clipStart: at(4), fadeIn: 0.2, nextMoves: ["sig_cleave"], severity: 0.2 }),
     next("twinCleave", "sig_cleave", { chainRange: 6, fadeIn: 0.25, nextMoves: ["sig_slam"] }),
-    next("quickChop", "sig_slam", { ...RAISED, chainRange: 6, clipStart: at(12), damage: 45, poiseDamage: 70, parryable: false, telegraph: true, recovery: 2.5, shockwave: { ...COMBO_SLAM.shockwave, time: at(27) } }),
+    next("quickChop", "sig_slam", { ...RAISED, chainRange: 6, clipStart: at(12), damage: 45, poiseDamage: 70, parryable: false, telegraph: true, recovery: 2.5, knockdown: "launch", shockwave: { ...COMBO_SLAM.shockwave, time: at(27) } }), // AIMOD: + knockdown
 ];
 
 export const GERON_MOVESET = {
@@ -513,7 +516,7 @@ export const GERON_MOVESET = {
         jog: "GeronWalk", // the shared Jog swings both arms, which would whip a 5 m halberd around
         stagger: "Stagger",
         stunned: "GuardBreak",
-        death: "Death",
+        death: "GeronDeath", // AIGEN: his own; he kneels on one leg, then falls forwards
         criticalVictim: "CriticalVictim",
     },
     weapon: { ...GERON_HALBERD },

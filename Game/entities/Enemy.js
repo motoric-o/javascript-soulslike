@@ -27,7 +27,7 @@ import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
-import { playEnemyDeath, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
+import { playDeathSounds, playEnemyDeath, playCriticalCry, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -391,7 +391,7 @@ export default class Enemy extends Character {
 
         this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
         playWeaponHit(this.config.hitSound, attacker, { at: this }); // AIMOD: flesh or metal, lower for a greatsword
-        playEnemyHurt(this); // AIGEN: hurt voice (remnant growl, boss voice or grunt)
+        playEnemyHurt(this); // AIMOD: hurt voice (remnant growl or grunt); bosses only cry out on critical hits
 
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
@@ -508,6 +508,7 @@ export default class Enemy extends Character {
         // AIGEN: the stab and pulling the blade out have their own sounds
         const criticalSound = { 1: "criticalImpale", 2: "criticalRipOut" }[hitInfo.beat] ?? this.config.hitSound;
         playWeaponHit(criticalSound, attacker, { at: this, volume: 1.25 }); // AIMOD
+        playCriticalCry(this, hitInfo.beat); // AIGEN: prompt: bosses only have hurt sounds on critical hits
 
         if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 
@@ -662,7 +663,8 @@ export default class Enemy extends Character {
         const linger = this.config.deathLinger ?? 0; // AIGEN
         const fadeStart = (useClip ? DEATH.clipFadeStart : DEATH.fadeStart) + linger; // AIMOD
         const end = (useClip ? DEATH.clipEnd : DEATH.end) + linger; // AIMOD
-        this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false };
+        const sounds = useClip && !keepCriticalFall ? this.config.deathSounds : null; // AIGEN: they belong to its own death clip
+        this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false, sounds }; // AIMOD: + sounds
 
         // AIMOD: white dissolve with dust blowing away from the killer (the enemy's back without one)
         const wind = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -684,6 +686,7 @@ export default class Enemy extends Character {
         const d = this._death;
         if (!d) return;
         d.time += dt;
+        playDeathSounds(this, d, d.time - dt); // AIGEN
 
         if (!d.useClip) {
             const t = Math.min(1, d.time / DEATH.fall);
