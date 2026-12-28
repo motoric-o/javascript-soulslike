@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { STATES } from "../entities/Character.js";
 import { game } from "../scripts/Game.js";
 import { playSfx } from "../audio/SoundFX.js"; // AIGEN: shockwave sound
+import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import WaveCloud, { CLOUD_LINGER } from "../vfx/WaveCloud.js";
 import GroundDebris, { DEBRIS_LINGER } from "../vfx/GroundDebris.js"; // AIGEN
 
@@ -38,6 +39,7 @@ export default class Shockwave {
         this.scene = scene;
         this.center = center.clone();
         playSfx(sound ?? (look === "debris" ? "groundShockwave" : "bossShockwave"), { at: this.center }); // AIGEN: every ring, also one that only shows; broken ground (Geron) has its own, louder sound
+        shakeCamera(Math.min(1, 0.45 + radius * 0.06), { at: this.center, range: 26, duration: 0.6 }); // AIGEN: prompt: ground slams shake the camera, bigger waves more
         this.maxRadius = radius;
         this.speed = speed;
         this.damage = damage;
