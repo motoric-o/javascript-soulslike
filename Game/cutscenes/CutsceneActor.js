@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: let a cutscene pose a character of the game, and give the character back exactly as it was
  * prompt 2: also for holding one pose while nothing plays, like the King kneeling before the fight
+ * prompt 3: a weapon with a bone of its own (Geron's halberd) stays in the hand that holds it when the cutscene doesn't move that bone
  * Only the picture moves: the body in the physics world stays where it is.
  */
 import * as THREE from "three";
@@ -31,6 +32,7 @@ export default class CutsceneActor {
             animation: model.currentAnimation,
             loops: action?.loop === THREE.LoopRepeat,
             culled: [],
+            weapon: null,
         };
         // three.js keeps the bounds of an older pose, and would drop the crown or the head in a close-up
         root.traverse((child) => {
@@ -39,6 +41,18 @@ export default class CutsceneActor {
             this._before.culled.push(child);
         });
         this._useClip();
+        this._before.weapon = this._findUnmovedWeapon();
+    }
+
+    /** AIGEN
+     * prompt: Geron's halberd hangs on its own bone, which his intro cutscene doesn't move; find that bone, and where it rests, so it can be given back
+     */
+    _findUnmovedWeapon() {
+        const { model } = this;
+        const weapon = model.ownerEnemy?.config.weapon;
+        const bone = weapon?.cutsceneGrip && model.getBone(weapon.bone);
+        if (!bone || model.currentAction.getClip().tracks.some((track) => track.name.startsWith(`${bone.name}.`))) return null;
+        return { bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() };
     }
 
     get posing() {
@@ -67,12 +81,14 @@ export default class CutsceneActor {
         currentAction.time = Math.min(moment.clipTime, currentAction.getClip().duration);
         mixer.update(0);
         root.updateMatrixWorld(true);
+        if (this._before?.weapon) this.model.ownerEnemy.holdWeaponAsInCutscene();
         this.model.ownerEnemy?.keepWeaponOffFloor?.(); // AIGEN: Geron's halberd, as in the game
     }
 
     boneAt(name, out) {
         if (!this._bones.has(name)) this._bones.set(name, this.model.getBone(name) ?? null);
         const bone = this._bones.get(name);
+        bone?.updateWorldMatrix(true, false); // AIGEN: this frame's pose, so what he carries doesn't trail behind
         return bone ? out.setFromMatrixPosition(bone.matrixWorld) : out.copy(this.model.root.position);
     }
 
@@ -82,6 +98,10 @@ export default class CutsceneActor {
         this._before = null;
         const { model } = this;
         model.stopAnimations();
+        if (before.weapon) {
+            before.weapon.bone.position.copy(before.weapon.position);
+            before.weapon.bone.quaternion.copy(before.weapon.quaternion);
+        }
         model.root.position.copy(before.position);
         model.root.quaternion.copy(before.quaternion);
         model.root.visible = before.visible;

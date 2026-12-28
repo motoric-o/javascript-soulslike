@@ -222,10 +222,16 @@ export default class ArenaPool {
     }
 
     /** AIGEN
-     * prompt: falling stones splash in the pool and raise dust next to it
+     * prompt 1: falling stones splash in the pool and raise dust next to it
+     * prompt 2: footsteps in the pool sound like water
      */
     contains(position) {
         return this._isInside(position, 0);
+    }
+
+    /** For a character's position. The map has other floors above the pool, so the height counts too. */
+    isStandingIn(position) {
+        return Math.abs(position.y - this.center.y) < 1.5 && this._isInside(position, 0);
     }
 
     _isInside(position, margin) {

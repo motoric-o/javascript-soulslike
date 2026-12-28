@@ -1,7 +1,7 @@
 {
   "model": { "url": "/models/Orin/Orin.glb", "height": 1.8, "colliderRadius": 0.4 },
   "movement": {
-    "walkSpeed": 2,
+    "walkSpeed": 1.1,
     "jogSpeed": 4.3,
     "sprintSpeed": 6.7,
     "blockSpeedMultiplier": 0.85,
@@ -10,6 +10,7 @@
     "walkStickThreshold": 0.5,
     "sprintHoldThreshold": 0.5,
     "sprintPivotDuration": 0.4,
+    "sprintPivotFade": 0.08,
     "pickUpGrabTime": 0.37,
     "knockbackDecay": 6.0,
     "gravity": -22.0
@@ -82,6 +83,9 @@
     "duration": 0.9
   },
   "combat": {
+    "swingIFrameShare": 0.5,
+    "attackStepScale": 0.75,
+    "attackStepTime": 0.6,
     "inputBufferTime": 0.4
   },
   "fogGate": { "holdAt": 0.6, "holdFor": 0.7, "pushStart": 0.65, "pushEnd": 2.3, "exitDistance": 1.6, "maxDuration": 4.0 }

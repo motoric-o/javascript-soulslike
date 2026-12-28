@@ -30,7 +30,8 @@ const LEAVE_TIME = 3; // seconds outside the arena before the fight resets
 const INTERMISSION = 3; // seconds between two forms, unless def.intermission.duration says otherwise
 const FORM_CLEARANCE = 1.8; // metres a new form keeps from a player standing where the last one fell
 const CUTSCENE_GRACE = 1.5; // AIGEN: seconds before a boss may attack after a cutscene; the screen is still fading in
-const REWARD_DELAY = 3; // the item popup pauses input and would cover the victory banner
+export const VICTORY_SHOWN = 5; // AIGEN: seconds the victory text stays
+const REWARD_DELAY = VICTORY_SHOWN + 0.2; // after the victory text; the item popup pauses input and would cover the victory banner
 
 export default class BossEncounter {
     constructor(scene, def, { position, yaw = 0, coordinator = null, screenBanner = null } = {}) {
@@ -48,6 +49,7 @@ export default class BossEncounter {
         this._player = null;
         this._pendingDrops = null;
         this._rewardTimer = 0;
+        this._victoryWaits = false; // AIGEN: true from the killing blow until the victory text
         this._intermission = null; // { time, spot, wasLocked } between two forms
         this._prepared = false; // AIGEN: files of the cutscenes requested, boss in its waiting pose
         this._lockedOn = false; // the player was locked onto the boss last tick; a death clears the lock before the encounter sees it
@@ -203,6 +205,8 @@ export default class BossEncounter {
     notePhase(index) {
         this._fire("boss:phase", { phase: index + 1 });
         if (this.def.id === "geron") playSfx("geronPhase", { at: this.currentForm });
+        // AIGEN: the First Remnant's desperate phase
+        if (index > 0 && this.currentForm?.config?.id === "first_remnant") playSfx("remnantPhase", { at: this.currentForm });
     }
 
     update(dt, player) {
@@ -210,7 +214,12 @@ export default class BossEncounter {
         const playerAlive = Boolean(player?.model) && player.state !== STATES.DEAD;
 
         if (this.state === "defeated") {
-            if (!this._pendingDrops || !playerAlive) return; // never open the item popup over "YOU DIED"
+            if (this._victoryWaits) { // AIGEN
+                this._waitForVictory(playerAlive);
+                return;
+            }
+            // never open the item popup over "YOU DIED"; AIMOD: nor while he rests or gets up from resting after it
+            if (!this._pendingDrops || !playerAlive || player.state === PLAYER_STATES.BONFIRE_REST) return;
             this._rewardTimer -= dt;
             if (this._rewardTimer <= 0) this._grantDrops();
             return;
@@ -282,6 +291,7 @@ export default class BossEncounter {
         const form = this.currentForm;
         const next = this.forms[this.formIndex + 1];
         this.state = "intermission";
+        if (form.config?.id === "king") playSfx("kingFall", { at: form }); // AIGEN: the King falls before his transformation
         let duration = this.def.intermission?.duration ?? INTERMISSION;
         if (!form.isDead) form.ai.dropGrab(); // first, or the player would still get up from it after the cutscene
         // AIGEN: seen for the first time, the change is a cutscene, and its end brings in the next form
@@ -370,13 +380,45 @@ export default class BossEncounter {
         this._pendingDrops = (form.config.drops ?? [])
             .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
             .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
-        this._rewardTimer = this.def.rewardDelay ?? REWARD_DELAY; // AIMOD: a boss with last words pays after them
+        this._rewardTimer = REWARD_DELAY;
 
-        // both can fall at once: "YOU DIED" keeps the screen, but the win still counts
-        if (playerAlive) this.screenBanner?.showBanner(this.def.victoryText ?? "RUMINATION VANQUISHED", "bonfire", REWARD_DELAY - 0.2);
+        // AIMOD: both can fall at once: "YOU DIED" keeps the screen, but the win still counts
+        this._victoryWaits = playerAlive;
+        if (form.config?.id === "first_remnant") playSfx("remnantDefeat", { at: form }); // AIGEN
         this._fogGate()?.dissolve();
+        this._openTheWay(); // AIGEN
         if (this.def.id === "geron") playSfx("geronDefeat", { at: form }); // AIGEN
         this._fire("boss:defeated");
+    }
+
+    /** AIGEN
+     * prompt 1: a boss does his death animation first, then a delay, and only then the victory text appears
+     * prompt 2: the text appears as he starts to fade away, and stays longer
+     * prompt 3: a boss with last words gets the text first (victoryAt in his data), speaks after it, and only then fades away
+     * A player who dies meanwhile gets "YOU DIED" instead, and the reward after respawning.
+     */
+    _waitForVictory(playerAlive) {
+        if (!playerAlive) {
+            this._victoryWaits = false;
+            return;
+        }
+        const death = this.currentForm._death;
+        if (death && death.time < (this.def.victoryAt ?? death.fadeStart)) return; // AIMOD: + victoryAt
+        this._victoryWaits = false;
+        this.screenBanner?.showBanner(this.def.victoryText ?? "RUMINATION VANQUISHED", "bonfire", VICTORY_SHOWN);
+        playSfx("bossVictory");
+    }
+
+    /** AIGEN
+     * prompt: once Geron is defeated, the fog wall to the undercroft disappears and the Memory Echo in his court appears
+     */
+    _openTheWay() {
+        for (const gate of Object.values(this.scene.fogGates ?? {})) {
+            if (gate.opensAfter === this.id && !gate.removed) gate.dissolve(2.5);
+        }
+        for (const echo of this.scene.memoryEchoes ?? []) {
+            if (echo.appearsAfter === this.id) echo.appear();
+        }
     }
 
     /** AIGEN

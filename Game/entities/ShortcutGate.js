@@ -3,11 +3,11 @@
  * - An invisible box stops the player, enemies and the camera until the way is clear.
  * - Opening is remembered at once, so dying during the animation still counts. A gate opened earlier is built open.
  * - Doors swing toward local +Z.
- * prompt 2: scale stretches a model to fit an opening it wasn't made for; the blocker keeps using width and height
  */
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { playSfx } from "../audio/SoundFX.js";
+import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import { game } from "../scripts/Game.js";
 import { isOpened, markOpened } from "../scripts/core/Mechanisms.js";
 import { removeStaticObject } from "../scripts/core/removeStaticObject.js";
@@ -29,7 +29,7 @@ export default class ShortcutGate {
     }
 
     /** position is the bottom centre of the opening */
-    constructor(scene, model, { id, kind, position, yaw = 0, width, height, scale = [1, 1, 1] }) {
+    constructor(scene, model, { id, kind, position, yaw = 0, width, height }) {
         this.id = id;
         this.scene = scene;
         this.kind = kind;
@@ -40,7 +40,6 @@ export default class ShortcutGate {
         this.model = model;
         model.position.copy(this.base);
         model.rotation.y = yaw;
-        model.scale.set(...scale); // AIGEN
         model.traverse((child) => {
             if (child.isMesh) child.castShadow = child.receiveShadow = true;
         });
@@ -79,6 +78,7 @@ export default class ShortcutGate {
         if (this._progress < 1) return;
         this.opening = false;
         if (this.settings.endSound) playSfx(this.settings.endSound, { at: this.soundPos });
+        shakeCamera(0.3, { at: this.soundPos, range: 16 }); // AIGEN: prompt: shake the camera where it fits: the gate comes to a stop
     }
 
     _pose() {

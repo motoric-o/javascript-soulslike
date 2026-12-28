@@ -1,15 +1,17 @@
 /** AIGEN
- * prompt: a beaten boss speaks his last words as subtitles while the player can still move, and other code hears when he is done
+ * prompt 1: a beaten boss speaks his last words as subtitles while the player can still move, and other code hears when he is done
+ * prompt 2: they look like the subtitles of the cutscenes, and start when the victory text is gone
  * - The words are `lastWords` on the boss's fight, in data/bosses
  * - Fires boss:lastWordsEnded with { id } after the last line; at once if the boss has none, or if the player dies meanwhile
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { readingTimes } from "../../cutscenes/readingTimes.js";
+import { VICTORY_SHOWN } from "../../entities/BossEncounter.js";
 import { STATES } from "../../entities/Character.js";
 import { game } from "../../scripts/Game.js";
 import "../styles/ui.css";
 
-const AFTER_BANNER = 3; // seconds until the victory banner is gone
+const AFTER_VICTORY = 0.2; // AIMOD: seconds between the victory text and the first line
 
 export default class SpokenLines {
     constructor() {
@@ -21,7 +23,7 @@ export default class SpokenLines {
         this._offDefeated = game.Event.on("boss:defeated", ({ id, encounter }) => {
             const ended = () => game.Event.fire("boss:lastWordsEnded", { id });
             const words = encounter.def.lastWords;
-            if (words?.length) this.say(words, { delay: AFTER_BANNER, onEnd: ended });
+            if (words?.length) this.say(words, { delay: (encounter.def.victoryAt ?? 0) + VICTORY_SHOWN + AFTER_VICTORY, onEnd: ended }); // AIMOD
             else ended();
         });
     }

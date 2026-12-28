@@ -1,52 +1,85 @@
 /** AIGEN
- * prompt 1: play the ending that follows from the final choice, then show its name and the way back to the title
- * prompt 2: Verdant goes on to the epilogue in the castle ruins; if that isn't there or can't load, the plain ending screen shows instead
+ * prompt 1: after an ending cutscene, play the end credits with their music, for the true ending over its scenery, then return to the title screen
+ * prompt 2: the true ending's scenery appears with birds and wind; after a few seconds the music fades in and they go down
+ * prompt 3: the final choice picks and starts the ending; its name shows before the credits
+ * playCutscene() calls rollCredits() by itself after each ending.
  */
-import { playCutscene } from "../../cutscenes/playCutscene.js";
-import { ENDINGS, pickEnding } from "../../data/endings.js";
+import {
+    fadeOutEpilogueAmbience, loadEpilogueAmbience, lowerEpilogueAmbience, startEpilogueAmbience, stopEpilogueAmbience,
+} from "../../audio/EpilogueAmbience.js"; // AIGEN
+import { MUSIC_FADE, fadeOutScreenMusic, playScreenMusic, preloadScreenMusic } from "../../audio/ScreenMusic.js";
 import { setSceneMuted } from "../../audio/SoundFX.js";
-import EndingScreen from "../../ui/menu/EndingScreen.js";
-import { hideLoadingScreen } from "./Loading.js";
-import { saveGame, startMainLoop } from "./MainLoop.js";
+import { playCutscene } from "../../cutscenes/playCutscene.js"; // AIGEN
+import { ENDINGS, endingOfCutscene, pickEnding } from "../../data/endings.js"; // AIGEN
+import EndCredits from "../../ui/menu/EndCredits.js";
+import { game, INPUT_CONTEXTS, returnToTitle, setInputContext } from "../Game.js";
+import { saveGame, startMainLoop } from "./MainLoop.js"; // AIMOD: + saveGame
 
-const EPILOGUE_VIEW = 8; // seconds of the ruins before the title
+let credits = null;
 
-// empty until feat/sprint6-epilogue-e01 is merged, which also adds the "epilogue" scene to startMainLoop()
-const HAS_EPILOGUE = Object.keys(import.meta.glob("../../scenes/EpilogueScene.js")).length > 0;
+export function hasCredits(cutsceneId) {
+    return endingOfCutscene(cutsceneId) !== null; // AIMOD: from data/endings.js
+}
 
-/** Load all three while the player decides, so the start isn't delayed. */
+/** True from the end of the cutscene until the title screen is back; MainLoop freezes the game meanwhile. */
+export function areCreditsOpen() {
+    return credits !== null;
+}
+
+/** AIGEN: load all three while the player decides, so the start isn't delayed */
 export function preloadEndings(scene) {
     for (const { cutscene } of Object.values(ENDINGS)) scene.cutscenes?.preload(cutscene);
 }
 
-/**
+/** AIGEN
+ * prompt: play the ending that follows from the final choice; the credits come by themselves
  * @param {"consume" | "release"} choice
  * @param {import("../../entities/FinalEcho.js").default} finalEcho hidden meanwhile, because the cutscene has its own
  */
 export function startEnding(choice, player, finalEcho) {
     saveGame(); // Continue returns to before the choice
-    const ending = pickEnding(choice, player.releasedEchoes);
     finalEcho.setShown(false);
-    const started = playCutscene(ending.cutscene, { onComplete: () => showEnding(ending) });
-    if (!started) finalEcho.setShown(true);
+    if (!playCutscene(pickEnding(choice, player.releasedEchoes).cutscene)) finalEcho.setShown(true);
 }
 
-/** The screen is black here and stays black. */
-function showEnding({ title, music, epilogue }) {
-    setSceneMuted(true); // the kingdom's ambience still runs behind the black
-    if (!epilogue || !HAS_EPILOGUE) {
-        new EndingScreen({ title, music });
-        return;
-    }
-    // Later, because travelling removes the CutsceneDirector, which is still finishing right now
-    setTimeout(async () => {
+export async function rollCredits(cutsceneId) {
+    if (credits) return;
+    const { title, music, scene } = endingOfCutscene(cutsceneId); // AIMOD: + title
+    credits = new EndCredits({ onDone: leaveCredits });
+    // AIMOD
+    credits.onOpen = startEpilogueAmbience;
+    credits.onMusic = () => {
+        playScreenMusic(music);
+        lowerEpilogueAmbience(MUSIC_FADE);
+    };
+    credits.onFade = (seconds) => {
+        fadeOutScreenMusic(seconds);
+        fadeOutEpilogueAmbience(seconds);
+    };
+    setSceneMuted(true); // until New Game
+    setInputContext(INPUT_CONTEXTS.CUTSCENE);
+    preloadScreenMusic(music); // AIMOD: the credits start it, see onMusic
+
+    let scenery = false;
+    if (scene) {
         try {
-            await startMainLoop("epilogue");
-            new EndingScreen({ title, music, black: false, delay: EPILOGUE_VIEW });
+            await startMainLoop(scene, { loadingScreen: false });
+            scenery = true;
+            await loadEpilogueAmbience().catch((err) => console.warn("[Endings] no birds:", err)); // AIGEN
         } catch (err) {
-            console.error("[Endings] the epilogue can't load:", err);
-            hideLoadingScreen(); // the failed load left it on top
-            new EndingScreen({ title, music });
+            console.error(`[Endings] "${scene}" didn't load, so the credits stay on black:`, err);
         }
-    }, 0);
+    }
+    game.UIManager.setCursorVisible(false);
+    credits.begin({ scenery, name: title }); // AIMOD: + name
+}
+
+async function leaveCredits() {
+    stopEpilogueAmbience(); // AIGEN
+    try {
+        await returnToTitle();
+    } finally {
+        credits.destroy();
+        credits = null;
+    }
 }

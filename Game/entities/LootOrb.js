@@ -10,7 +10,6 @@ import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { createItem } from "../items/ItemFactory.js";
 import { STATES, ACT_STATES } from "./Character.js";
-import { playSfx } from "../audio/SoundFX.js";
 
 const PICKUP_RADIUS = 1.8;
 const HOVER_HEIGHT = 0.55;
@@ -151,8 +150,6 @@ export default class LootOrb {
     }
 
     pickUp(player) {
-        playSfx("itemPickup");
-        playSfx("itemAcquired");
         LootOrb.grant(player, this.drops); // AIMOD: shared with directDrop loot
         this.onPickedUp?.(player); // AIGEN: world pickups remember they were taken
         this.remove();

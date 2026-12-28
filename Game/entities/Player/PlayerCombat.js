@@ -13,7 +13,9 @@ import { ACT_STATES, STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import CloseRangeHitbox from "../../combat/closeRange.js"; // AIGEN: point-blank hits
 import { UNARMED_ATTACKS } from "../../data/unarmed.js"; // AIGEN: punch steps
-import { playPlayerSwing } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
+import BladeGround from "../../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
+import { hitsWithHeavyBlade, playPlayerSwing } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
+import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
 
 const DEFAULT_BLADE_HITBOX = {
     bone: "RightHand",
@@ -39,6 +41,7 @@ export default class PlayerCombat {
         this.bufferedInput = null; // AIMOD: "light" | "heavy" | "left"
         this.hitTargets = new Set();
         this._attackToken = 0;
+        this._bladeGround = new BladeGround(); // AIGEN
 
         // Swept blade state
         this._hasPrevBlade = false;
@@ -288,6 +291,7 @@ export default class PlayerCombat {
             ? Math.atan2(snapX - ePos.x, snapZ - ePos.z)
             : eYaw;
         enemy.beginCriticalVictim?.(type, this.criticalDuration, enemyAlignYaw);
+        this.controls.cameraController?.startSideView(eModel, faceEnemyYaw, () => this.isCritical && this.criticalTarget === enemy); // AIGEN: prompt: criticals are seen from the side, without the lock-on
 
         const token = ++this._criticalToken;
         if (pModel.hasAnimation?.(clipName)) {
@@ -426,6 +430,7 @@ export default class PlayerCombat {
 
         // Play full weapon animation clip; only auto-end when clip finishes if no input cancelled/chained it
         const token = ++this._attackToken;
+        this._bladeGround.reset(); // AIGEN
         const model = this.player.model;
         if (model && stepData.clip && model.hasAnimation?.(stepData.clip)) {
             model.stopAllOverlays(0.06); // AIMOD: clear any upper-body idle/guard overlay before full-body attack
@@ -524,6 +529,7 @@ export default class PlayerCombat {
                     hitDirection: hitDir,
                 });
                 game.hitstopTimer = 0.07;
+                shakeCamera(0.45); // AIGEN: prompt: shakes for ripostes: the stab, then a stronger one as the blade comes out
             }
 
             if (!this.criticalBeat2Done && this.criticalTimer >= beat2Time) {
@@ -539,6 +545,7 @@ export default class PlayerCombat {
                     knockback: 14.0,
                 });
                 game.hitstopTimer = 0.09;
+                shakeCamera(0.7, { duration: 0.5 }); // AIGEN
             }
 
             if (this.criticalTimer >= this.criticalDuration + 0.08) {
@@ -624,19 +631,27 @@ export default class PlayerCombat {
             }
         }
 
-        // Forward lunge step + smooth trail
-        const lungeEnd = lungeStart + (step.lungeDuration ?? 0.24);
+        /** AIMOD
+         * prompt 1: the step forward the player makes on every hit is shorter
+         * prompt 2: half was too short, make the distance 0.75 and faster
+         * Forward lunge step + smooth trail. In config.json, attackStepScale is the share of the move's own distance and
+         * attackStepTime the share of its own time. The trail fades faster too, so the distance stays exact.
+         */
+        const stepScale = this.controls.config?.combat?.attackStepScale ?? 1;
+        const stepTime = this.controls.config?.combat?.attackStepTime ?? 1;
+        const lungeDuration = Math.max(0.001, (step.lungeDuration ?? 0.24) * stepTime);
+        const lungeEnd = lungeStart + lungeDuration;
         const yaw = this.controls.facingYaw ?? this.player.model?.root?.rotation?.y ?? 0;
         const fwdX = Math.sin(yaw);
         const fwdZ = Math.cos(yaw);
 
         if (this.stateTimer >= lungeStart && this.stateTimer <= lungeEnd) {
-            const progress = (this.stateTimer - lungeStart) / Math.max(0.001, step.lungeDuration ?? 0.24);
-            const speed = (step.lungeSpeed ?? 5.5) * (1 - progress * 0.35);
+            const progress = (this.stateTimer - lungeStart) / lungeDuration;
+            const speed = (step.lungeSpeed ?? 5.5) * (stepScale / stepTime) * (1 - progress * 0.35);
             this.attackTrail.x = fwdX * speed;
             this.attackTrail.z = fwdZ * speed;
         } else {
-            const decay = Math.exp(-this.trailDecay * dt);
+            const decay = Math.exp((-this.trailDecay / stepTime) * dt);
             this.attackTrail.x *= decay;
             this.attackTrail.z *= decay;
         }
@@ -644,12 +659,16 @@ export default class PlayerCombat {
         vel.x = this.attackTrail.x;
         vel.z = this.attackTrail.z;
 
-        // Active hitbox window & attack i-frames (starts with hitbox, ends ~80ms before comboWindowStart)
+        /** AIMOD
+         * prompt: fewer i-frames while attacking: only in the middle of the swing, not from its start to its end
+         * swingIFrameShare in config.json is the share of the damage window they cover, centred on its middle. A move's own iFrameStart / iFrameEnd win (shield bash).
+         */
         const activeStart = step.activeStart ?? 0.16;
         const activeEnd = step.activeEnd ?? 0.36;
         const comboWindowStart = step.comboWindowStart ?? 0.68;
-        const attackIFrameStart = step.iFrameStart ?? activeStart;
-        const attackIFrameEnd = step.iFrameEnd ?? Math.max(activeEnd, comboWindowStart - 0.08);
+        const iFrameMargin = (activeEnd - activeStart) * (1 - (this.controls.config?.combat?.swingIFrameShare ?? 0.5)) / 2;
+        const attackIFrameStart = step.iFrameStart ?? activeStart + iFrameMargin;
+        const attackIFrameEnd = step.iFrameEnd ?? activeEnd - iFrameMargin;
         this.player.invulnerable =
             !step.punch && // AIMOD: punches give no i-frames
             this.stateTimer >= attackIFrameStart &&
@@ -668,9 +687,20 @@ export default class PlayerCombat {
 
         if (isActive) {
             this._checkBladeHitbox(step);
+            // AIGEN: prompt: the greatsword's heavy attack also shakes the camera when it hits nothing; a hit's own shake is stronger and wins
+            if (this.isHeavy && this._swingShakeToken !== this._attackToken && this.stateTimer >= (activeStart + activeEnd) / 2 && hitsWithHeavyBlade(this.player)) {
+                this._swingShakeToken = this._attackToken;
+                shakeCamera(0.35);
+            }
         } else {
             this._hasPrevBlade = false;
             this._setDebugBoxVisible(false);
+        }
+
+        // AIGEN: punches and shield bashes don't use the blade
+        const bladed = this.getRightWeapon();
+        if (bladed && !step.punch && !step.bash && !step.hitbox) {
+            this._bladeGround.update(this.player.model, { ...bladed.hitbox, weight: bladed.weight }, { activeStart, activeEnd }, this.stateTimer, dt);
         }
 
         // Combo chain window
@@ -813,6 +843,9 @@ export default class PlayerCombat {
                     hitDirection: this._swingDir.clone(),
                     severity: this.isHeavy ? 1.45 : 1.0,
                 });
+                // AIGEN: prompt: heavy weapons shake the camera when they hit; strong attacks and bashes of the others only a little
+                if (hitsWithHeavyBlade(this.player)) shakeCamera(this.isHeavy ? 0.6 : 0.42);
+                else if (this.isHeavy) shakeCamera(0.2, { duration: 0.25 });
             }
         }
     }

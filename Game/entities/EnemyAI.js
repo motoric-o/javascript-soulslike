@@ -10,11 +10,14 @@ import { HurtboxRegistry } from "../combat/HurtboxRig.js";
 import { game } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
-import { getLedgePush, limitToGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
+import { getLedgePush, limitToGround, moveAcrossGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
+import { applyLocomotionRate, getCurrentRate } from "./locomotionRate.js"; // AIGEN: feet match the ground
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
+import BladeGround from "../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
-import { playEnemyGrab, playEnemySwing, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
+import { grabSlam } from "../combat/grabSlam.js"; // AIGEN
+import { isDodge, playEnemyDodge, playEnemyGrab, playEnemySwing, playGetUp, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
 
 const GRAB_FX = Object.freeze({ darkBlast }); // AIGEN: effects a grab hit can name in its fx field
 
@@ -70,6 +73,7 @@ export default class EnemyAI {
          */
         this.navigator = new EnemyNavigator();
         this.moveVel = { x: 0, z: 0 }; // smoothed walking velocity
+        this._tickDt = 0; // AIGEN: length of the current tick, for the leg speed
         this.edgeBlocked = false; // AIGEN: a ledge stopped last tick's movement completely
         this._closeRange = new CloseRangeHitbox(); // AIGEN
         this._windupAction = null; // AIGEN
@@ -93,6 +97,7 @@ export default class EnemyAI {
         /** AIMOD
          * prompt: a move can have several hitboxes (both hands), each with its own previous position and debug wireframe
          */
+        this._bladeGround = new BladeGround(); // AIGEN
         this._blades = []; // one { prevBase, prevTip, currBase, currTip, mesh } per hitbox slot
         this._swingDir = new THREE.Vector3();
         /** AIGEN
@@ -134,11 +139,24 @@ export default class EnemyAI {
         this.behavior = config.behavior ?? {};
         this.anims = config.animations ?? { idle: "Idle", walk: "Walk", jog: "Jog" };
         this.attacks = config.attacks ?? [];
+        const known = this.attackMap; // AIGEN: the last phase's moves
         this.attackMap = new Map(this.attacks.map((m) => [m.id, m]));
+        this._startOnCooldown(known); // AIGEN
         // AIGEN: winded means it cannot afford its cheapest opening attack
         this.minOpenerCost = this.attacks.reduce((min, m) => (m.isOpener && !m.harmless && m.rearAngle == null ? Math.min(min, m.staminaCost ?? 20) : min), Infinity); // AIMOD: rear moves and rolls are left out
         this.damageScale = damageScale;
         this.nextOpener = null; // the planned move may not exist in the new phase
+    }
+
+    /** AIGEN
+     * prompt: a move with a startCooldown can't open an attack right away in a new fight, or in the health phase that adds it
+     * @param {Map} [known] Moves it already had; their cooldowns stay as they are
+     */
+    _startOnCooldown(known = null) {
+        if (!this._moveCooldowns) return; // still in the constructor: _resetBehaviour() calls this again
+        for (const move of this.attacks) {
+            if (move.startCooldown > 0 && !known?.has(move.id)) this._moveCooldowns.set(move.id, move.startCooldown);
+        }
     }
 
     /** AIGEN
@@ -220,9 +238,11 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const walkClip = this.anims.walk ?? "Walk";
         const jogClip = this.anims.jog ?? "Jog";
+        const previousRate = getCurrentRate(model); // AIGEN
         if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
         else if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
         else this._playIdle(fadeIn);
+        this._matchLegSpeed(previousRate); // AIGEN
     }
 
     _playJog(fadeIn = 0.15) {
@@ -235,9 +255,27 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const jogClip = this.anims.jog ?? "Jog";
         const walkClip = this.anims.walk ?? "Walk";
+        const previousRate = getCurrentRate(model); // AIGEN
         if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
         else if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
         else this._playIdle(fadeIn);
+        this._matchLegSpeed(previousRate); // AIGEN
+    }
+
+    /** AIGEN
+     * prompt: play an enemy's walk and jog at the speed it really moves, and backwards when it backs off while facing the player
+     * A pivot stands still, so it gets the lowest rate.
+     */
+    _matchLegSpeed(previousRate) {
+        const { x, z } = this.moveVel;
+        const speed = Math.hypot(x, z);
+        const forward = x * Math.sin(this.facingYaw) + z * Math.cos(this.facingYaw);
+        applyLocomotionRate(this.enemy.model, previousRate, {
+            height: this.config.height ?? 2.2,
+            speed,
+            backwards: speed > 0.1 && forward < -0.5 * speed, // more than 120 degrees away from where it looks
+            dt: this._tickDt,
+        });
     }
 
     isCurrentMoveParryable() {
@@ -362,6 +400,7 @@ export default class EnemyAI {
         this.enemy.setState(STATES.GET_UP);
         this.enemy.hurtboxRig.enabled = false; // untouchable for getUpIFrames seconds
         model.playOnce(clipName, 0.05);
+        playGetUp(0, this.enemy); // AIGEN
         return true;
     }
 
@@ -486,6 +525,7 @@ export default class EnemyAI {
         this.chargeTimer = 0;
         this.nextOpener = null; // AIMOD: the opener this enemy is closing in to use
         this._moveCooldowns = new Map(); // AIGEN: move id -> seconds until it may open an attack again
+        this._startOnCooldown(); // AIGEN
         this.sawHeal = false;
         this.strafeDir = Math.random() < 0.5 ? 1 : -1;
         this.strafeSwitchTimer = this._nextStrafeInterval();
@@ -723,9 +763,10 @@ export default class EnemyAI {
         if (!move || (!free && this.enemy.stamina < (move.staminaCost ?? 20))) return false; // AIMOD: a guaranteed chain is not stopped by stamina
         /** AIMOD
          * prompt: aim on the fly through the whole combo, like Dark Souls 3: the turn budget is filled once when the opener starts and shared by all of its follow-ups, instead of being refilled for every sequence
+         * prompt 2: an opener can bring its own budget (turnLimit), because a signature combo has up to five follow-ups
          */
         this._isFollowup = followup;
-        if (!followup) this._chainTurnLeft = this._openerTurnLeft = THREE.MathUtils.degToRad(this.aiCfg.chainTurnLimit ?? 150);
+        if (!followup) this._chainTurnLeft = this._openerTurnLeft = THREE.MathUtils.degToRad(move.turnLimit ?? this.aiCfg.chainTurnLimit ?? 150);
 
         this.enemy.consumeStamina(move.staminaCost ?? 20, 0);
         this.aiState = AI_STATES.ATTACK;
@@ -733,7 +774,9 @@ export default class EnemyAI {
         this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
         this._swingSoundPlayed = false; // AIGEN: one swing sound per move
+        this._bladeGround.reset(); // AIGEN
         if (move.telegraph && !this.enemy.config?.isBoss) playSfx("attackWarning", { at: this.enemy }); // AIGEN: as the weapon starts to glow; bosses get their own sounds
+        if (isDodge(move)) playEnemyDodge(this.enemy, move); // AIGEN
         this.attackTimer = move.clipStart ?? 0; // AIMOD: a chained move can start partway into its clip
         this.attackTrail.x = 0;
         this.attackTrail.z = 0;
@@ -1168,6 +1211,7 @@ export default class EnemyAI {
         const model = this.enemy.model;
         const cc = this.enemy.cc;
         if (!model || !cc?.controller || !model.collider) return;
+        this._tickDt = dt; // AIGEN
 
         if (this.enemy.state === STATES.DEAD) {
             this.aiState = AI_STATES.DEAD;
@@ -1243,6 +1287,7 @@ export default class EnemyAI {
                 this._applyPhysics(dt, vel);
                 return;
             }
+            if (this._finishAttack(dt, vel, player)) return; // AIGEN
             if (this.aiState !== AI_STATES.RETURN_HOME) {
                 this._cancelAttack();
                 this.coordinator?.releaseToken(this.enemy, 0);
@@ -1570,7 +1615,7 @@ export default class EnemyAI {
          */
         const isFollowup = this._isFollowup;
         // AIMOD: every sequence, opener or follow-up, keeps steering until just before its swing commits
-        const trackUntil = Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04));
+        const trackUntil = move.trackUntil ?? Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04)); // AIMOD: a move can set its own
         if (this._faceYaw !== null) {
             // AIGEN: turn into the roll, then back to the player once the step is over
             const rolling = this.attackTimer <= lungeStart + (move.lungeDuration ?? 0.28);
@@ -1587,16 +1632,17 @@ export default class EnemyAI {
             const plainYaw = Math.atan2(px, pz); // where a normal lock-on looks
             let aimYaw = plainYaw;
             if (Math.hypot(px, pz) > 0.5) {
-                const predict = isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0);
+                const predict = move.predict ?? (isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0)); // AIMOD: a move can set its own
                 const aS = move.activeStart ?? 0.34;
                 const hitStart = aS + ((move.activeEnd ?? 0.60) - aS) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
                 const speedNow = this._clipSpeed || 1;
                 // how far ahead the player is predicted: the real time until the hit lands, capped
-                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (hitStart - this.attackTimer) / speedNow)) * predict;
+                const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (hitStart - this.attackTimer) / speedNow)) * predict
+                    + (move.leadWave ? Math.max(0, Math.hypot(px, pz) - move.shockwave.forward) / move.shockwave.speed : 0); // AIGEN: plus the wave's way to the player
                 let ox = this._playerVel.x * lead;
                 let oz = this._playerVel.z * lead;
                 const len = Math.hypot(ox, oz);
-                const cap = this.aiCfg.chainPredictMax ?? 2.2;
+                const cap = move.leadWave ? Infinity : this.aiCfg.chainPredictMax ?? 2.2; // AIMOD: the angle limit below is enough for a wave
                 if (len > cap) { ox *= cap / len; oz *= cap / len; }
                 let ax = px + ox;
                 let az = pz + oz;
@@ -1692,6 +1738,11 @@ export default class EnemyAI {
             ? hitWindow !== null
             : this.attackTimer >= hitStart && this.attackTimer <= activeEnd;
 
+        // AIGEN: the weapon itself is watched, also in a move that hits with something else on top; punches and rolls don't swing it
+        if (this.config.weapon && !move.harmless && !move.punch) {
+            this._bladeGround.update(this.enemy.model, this.config.weapon, { activeStart, activeEnd }, this.attackTimer, dt, this.enemy);
+        }
+
         // AIGEN: a roll's i-frames
         if (move.iFrames) this._setDodging(this.attackTimer >= move.iFrames.from && this.attackTimer <= move.iFrames.to);
 
@@ -1742,6 +1793,36 @@ export default class EnemyAI {
     }
 
     /** AIGEN
+     * prompt: when the player dies, enemies finish their attack animation first, and only then go on to their next state
+     * No follow-up is started, and the short recovery after the attack still plays. The dead player can't be hit again.
+     * Moves end before their clip does (stateDuration), which keeps a fight going; here the clip plays to its real end.
+     * @returns {boolean} false once there is nothing left to finish
+     */
+    _finishAttack(dt, vel, player) {
+        if (this.aiState === AI_STATES.ATTACK && this.currentMove) {
+            const pos = this.enemy.model.getPosition();
+            const body = player?.model?.getPosition() ?? pos;
+            this._playerVel.x = 0; // nothing left to aim ahead of
+            this._playerVel.z = 0;
+            this._comboChecked = true;
+            this._lastSwing = this.enemy.model.currentAction;
+            this._updateAttack(dt, vel, Math.hypot(body.x - pos.x, body.z - pos.z), Math.atan2(body.x - pos.x, body.z - pos.z));
+        } else if (this.aiState === AI_STATES.RECOVER && this.stateTimer > 0) {
+            const swing = this._lastSwing;
+            const playing = swing && swing === this.enemy.model.currentAction && swing.time < swing.getClip().duration - 0.05;
+            if (!playing) {
+                this.stateTimer -= dt;
+                this._playIdle(0.2);
+            }
+        } else {
+            this._lastSwing = null;
+            return false;
+        }
+        this._applyPhysics(dt, vel);
+        return true;
+    }
+
+    /** AIGEN
      * prompt: start a slam's ring in front of the enemy; a player the blade already hurt isn't hit again by the ring of the same swing
      */
     _sendShockwave(wave, first = true) {
@@ -1755,7 +1836,15 @@ export default class EnemyAI {
             speed: wave.speed,
             damage: Math.round(wave.damage * this.damageScale),
             poiseDamage: wave.poiseDamage,
-            spent: first && this._moveHurt, // AIMOD: later rings always have to be dodged
+            spent: Boolean(this.currentMove?.harmless) || (first && this._moveHurt), // AIMOD: later rings always have to be dodged; a harmless move only shows its wave
+            moveId: this.currentMove?.id, // AIGEN: for the fight report
+            // AIGEN: prompt: a slam can break up the ground and send its wave straight ahead
+            look: wave.look,
+            shape: wave.shape,
+            width: wave.width,
+            endWidth: wave.endWidth,
+            rollableTo: wave.rollableTo,
+            yaw: this.facingYaw,
             color: wave.color, // AIGEN
             glow: wave.glow, // AIGEN
         });
@@ -1894,7 +1983,7 @@ export default class EnemyAI {
         if (!target.canBeGrabbed?.()) return false;
         const enemy = this.enemy;
         const model = enemy.model;
-        const { hitClip, victimClip, distance, hits } = move.grab;
+        const { hitClip, victimClip, keepShield, distance, hits } = move.grab; // AIMOD: + keepShield
 
         // Face each other on the line between them. The player is moved to the distance; what a wall or an edge
         // behind them doesn't allow, the enemy steps back instead.
@@ -1919,7 +2008,7 @@ export default class EnemyAI {
         this.leanPitch = 0;
         this.leanRoll = 0;
         model.setRotation(0, yaw, 0);
-        target.beginGrabbed({ clip: victimClip, yaw: yaw + Math.PI, attacker: enemy });
+        target.beginGrabbed({ clip: victimClip, yaw: yaw + Math.PI, attacker: enemy, keepShield }); // AIMOD: + keepShield
 
         this.aiState = AI_STATES.GRABBING;
         playEnemyGrab(enemy); 
@@ -1950,6 +2039,7 @@ export default class EnemyAI {
                 });
                 if (dealt > 0 && !hit.throw) game.hitstopTimer = last ? 0.09 : 0.05; // AIMOD: clips keep playing during hitstop, so the player would hit the floor before being thrown
                 if (hit.fx) this._playGrabFx(hit.fx, grab.target); // AIGEN
+                if (hit.slam) grabSlam(grab.target, this.enemy); // AIGEN
                 if (hit.throw) grab.target.throwFromGrab?.(this.enemy, this.facingYaw, hit.throw); // AIGEN
             }
         }
@@ -2108,12 +2198,15 @@ export default class EnemyAI {
     }
 
     /** AIGEN
-     * prompt: during the grab's leap he looks straight down at the player, up and down as well as left and right, so it's clear he is about to thrust at them
+     * prompt 1: during the grab's leap he looks straight down at the player, up and down as well as left and right, so it's clear he is about to thrust at them
+     * prompt 2: he holds his stance upright in the air first and only leans down at the player just before the thrust (leap.aimFrom)
      * The angle follows his height, so he is upright again when he lands.
      */
     _aimLeap(leap, distToPlayer) {
-        const rise = Math.max(0, Math.min(1, (this.attackTimer - leap.from) / (leap.peak - leap.from)));
-        this.leanPitch = Math.atan2(this._leapHeight(), Math.max(1, distToPlayer)) * rise;
+        const from = leap.aimFrom ?? leap.from;
+        const u = Math.max(0, Math.min(1, (this.attackTimer - from) / (leap.fall - from)));
+        const lean = u * u * (3 - 2 * u); // starts and ends softly
+        this.leanPitch = Math.atan2(this._leapHeight(), Math.max(2.5, distToPlayer)) * lean; // no steeper for a player right under him, or the long blade goes through the floor
         this.enemy.model.setRotation(this.leanPitch, this.facingYaw, this.leanRoll);
     }
 
@@ -2165,15 +2258,17 @@ export default class EnemyAI {
         const decay = Math.exp(-6.0 * dt);
         this.knockback.multiplyScalar(decay);
 
-        cc.controller.computeColliderMovement(model.collider, {
-            x: totalX * dt,
-            y: leaping ? climb : 0, // AIMOD: the leap sets the height itself
-            z: totalZ * dt,
-        }, 8);
-        const hMove = cc.controller.computedMovement();
+        // AIMOD: the leap sets the height itself; on the ground, a flat floor can't hold the capsule
+        let hMove;
+        if (leaping) {
+            cc.controller.computeColliderMovement(model.collider, { x: totalX * dt, y: climb, z: totalZ * dt }, 8);
+            hMove = cc.controller.computedMovement();
+        } else {
+            hMove = moveAcrossGround(model, cc, totalX * dt, totalZ * dt);
+        }
         let dy = hMove.y;
 
-        if (leaping || (cc.grounded && this.verticalVelocity <= 0)) { // AIMOD: no gravity during the leap
+        if (leaping || (hMove.grounded && this.verticalVelocity <= 0)) { // AIMOD: no gravity during the leap
             this.verticalVelocity = 0;
         } else {
             this.verticalVelocity += -25 * dt;

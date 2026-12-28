@@ -6,7 +6,11 @@ import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
 import { actionPrompt } from "../inputLabels.js"; // AIGEN
 import MenuNavigator from "../menu/MenuNavigator.js";
+import { playSfx } from "../../audio/SoundFX.js"; // AIGEN
+import { RELEASED_TEXT } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN
 import "../styles/ui.css";
+
+const RELEASED_SHOWN = 4; // AIGEN: seconds
 
 export default class ScreenBanner {
     constructor() {
@@ -51,6 +55,7 @@ export default class ScreenBanner {
         this._lootOpen = false;
         this._lootSkipFrames = 0;
         this._offLoot = game.Event?.on("loot:acquired", (loot) => this.showLootPopup(loot));
+        this._offReleased = game.Event?.on("player:echoReleased", () => this.showBanner(RELEASED_TEXT, "bonfire", RELEASED_SHOWN)); // AIGEN
 
         game.UIManager?.addElement(this.rootEl);
 
@@ -135,6 +140,7 @@ export default class ScreenBanner {
         this._updateLootHint();
         this.refs.lootPopup.classList.add("ds-visible");
         if (first) {
+            playSfx("itemAcquired"); // AIGEN: also for boss rewards. Only for the first item, because closing one already has its own boom
             this._lootOpen = true;
             game.allowCameraInMenu = true; // AIGEN: keep camera look working while the popup pauses other input
             pushInputContext(INPUT_CONTEXTS.MENU);
@@ -306,6 +312,7 @@ export default class ScreenBanner {
             if (this._lootSkipFrames > 0) {
                 this._lootSkipFrames--;
             } else if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.MENU)) {
+                playSfx("uiPopupClose"); // AIGEN
                 if (this._lootQueue.length > 0) {
                     this._openNextLoot(false);
                 } else {
@@ -318,6 +325,7 @@ export default class ScreenBanner {
     destroy() {
         this._offLoot?.(); // AIGEN: avoid stacking listeners across fast travel
         this._offLoot = null;
+        this._offReleased?.(); // AIGEN
         this.closeLootPopup();
         this.hideRestMenu();
         this._restNavigator?.destroy();

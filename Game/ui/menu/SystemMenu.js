@@ -142,7 +142,7 @@ export default class SystemMenu {
         if (id === "equipment") {
             this.activePanel = new EquipmentPanel(this.player, () => this.exitPanel());
         } else if (id === "inventory") {
-            this.activePanel = new InventoryPanel(this.player, () => this.exitPanel());
+            this.activePanel = new InventoryPanel(this.player, () => this.exitPanel(), () => this.close()); // AIMOD: releasing an echo closes the menu
         } else if (id === "status") {
             this.activePanel = new StatusPanel(this.player, () => this.exitPanel());
         } else if (id === "controls") { // AIGEN

@@ -33,6 +33,9 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     drops: [],
     respawnDelay: 0,
     hitSound: "hit", // AIGEN: SOUND_BANK name played when it is hit; "hitMetal" for armor
+    ankleHeight: 0.063, // AIGEN: height of the ankle bone with the foot on the floor, as a share of `height`; for the footsteps
+    wearsArmor: null, // AIGEN: true or false: does its armor rustle with every step? null: only if hitSound is "hitMetal"
+    deathFade: null, // AIGEN: seconds the body takes to dissolve; null: the usual 1.4
     deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves, for a boss with last words
 
     /** AIMOD
@@ -247,12 +250,21 @@ export function createEnemyConfig(data = {}, moveset = null) {
         windupSpeed: move.windupSpeed ?? 1,
         /** AIGEN
          * prompt: lift the whole body off the ground during a leap, so the locked-on camera looks up: rises from `from` to `peak`, stays up until `fall`, is back down at `land` (clip time); height in metres; aim: true tilts the body down at the player while it is up there
+         * prompt 2: he holds an upright stance in the air first, so the tilt can start later (aimFrom, clip time; default: from) and is complete at `fall`
          */
         leap: move.leap ? { ...move.leap } : null,
         farChance: move.farChance ?? 0, // AIGEN: chance per second to open with this move while chasing a player who is within its range
         closeOnly: move.closeOnly ?? false, // AIGEN: prompt: only picked, by chance, when the player stands within maxRange
         closeChance: move.closeChance ?? null,
         freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
+        /** AIGEN
+         * prompt: the same chop can be accurate in one combo and easier to walk out of in another
+         * - trackUntil: clip time at which it stops aiming, instead of just before the active frames
+         * - predict: how much of the player's walking it leads, from 0 to 1, instead of ai.chainPredict / ai.openerPredict
+         */
+        trackUntil: move.trackUntil ?? null,
+        leadWave: move.leadWave ?? false, // AIGEN: aims where the player will be when the move's straight wave reaches them, not when the weapon lands
+        predict: move.predict ?? null,
         hitboxDelay: move.hitboxDelay ?? null, // fraction of the active window before the hitbox starts, instead of ai.hitboxDelay
         aimOffset: move.aimOffset ?? null, // metres toward its left, instead of ai.aimOffset
         /** AIGEN
@@ -271,6 +283,12 @@ export function createEnemyConfig(data = {}, moveset = null) {
             forward: move.shockwave.forward ?? 1,
             damage: move.shockwave.damage ?? 25,
             poiseDamage: move.shockwave.poiseDamage ?? 30,
+            // AIGEN: prompt: slams break up the ground, and Geron's sends its wave straight ahead
+            look: move.shockwave.look ?? "debris", // or "cloud"
+            shape: move.shockwave.shape ?? "ring", // or "line": radius metres straight ahead
+            width: move.shockwave.width ?? 2.4, // of a line
+            endWidth: move.shockwave.endWidth ?? null, // AIGEN: a line that widens to this at its end, like a cone
+            rollableTo: move.shockwave.rollableTo ?? Infinity, // AIGEN: a player farther than this from its start when it leaves can't roll through it
             // AIGEN: prompt: the First Remnant's burst sends out black rings, two of them when it is nearly beaten
             color: move.shockwave.color ?? null, // AIMOD: smoke color; null for warm dust
             glow: move.shockwave.glow ?? null, // AIGEN: color of the light and sparks in the smoke
@@ -278,6 +296,13 @@ export function createEnemyConfig(data = {}, moveset = null) {
             interval: move.shockwave.interval ?? 0.6, // seconds between two rings
         } : null,
         cooldown: move.cooldown ?? 0,
+        /** AIGEN
+         * prompt: long boss combos need more room to turn, and a signature combo must never be the first thing a boss does
+         * - turnLimit: degrees all follow-ups of the combo this move opens may turn in total, instead of ai.chainTurnLimit
+         * - startCooldown: seconds before the move can open an attack once it first becomes available (a new fight or a new health phase)
+         */
+        turnLimit: move.turnLimit ?? null,
+        startCooldown: move.startCooldown ?? 0,
         /** AIGEN
          * prompt: let an enemy roll and backstep like the player, to close in or to answer the player's attacks
          * - harmless: the move never opens its hitbox; iFrames { from, to } (clip time): nothing can hit the enemy
@@ -295,12 +320,14 @@ export function createEnemyConfig(data = {}, moveset = null) {
         nextDelay: move.nextDelay ?? null,
         /** AIGEN
          * prompt: a move can grab the player: the move's own clip is the reach and its hitbox the grabbing hand; on a catch both play a paired clip and the hits land at set times (seconds into hitClip)
+         * prompt 2: the shield vanished while the player was run through: keepShield leaves it on the arm during a grab that doesn't need both of their hands
          */
         grab: move.grab ? {
             hitClip: move.grab.hitClip ?? null,
             victimClip: move.grab.victimClip ?? null,
+            keepShield: move.grab.keepShield ?? false,
             distance: move.grab.distance ?? 1.35, // metres between the two while they play
-            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s
+            hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, slam: hit.slam ?? false, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s; slam: the player hits the ground now, which breaks it up (a throw does that by itself as it lands)
         } : null,
     }));
 

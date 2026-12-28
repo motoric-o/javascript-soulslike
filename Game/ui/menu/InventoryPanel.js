@@ -16,8 +16,10 @@ const CATEGORIES = [
 ];
 
 export default class InventoryPanel {
-    constructor(player, onBack) {
+    // AIMOD: onLeave closes the whole menu
+    constructor(player, onBack, onLeave = onBack) {
         this.player = player;
+        this.onLeave = onLeave;
         this.onBack = onBack;
         this.root = document.createElement("div");
         this.categoryIdx = 0;
@@ -160,9 +162,15 @@ export default class InventoryPanel {
         if (!panel || !this.modalNav) return;
         panel.classList.add("ds-modal--confirm");
         showConfirm(panel, this.modalNav, choice.confirm, () => {
-            choice.run();
+            // AIMOD: prompt: releasing an echo closes the menu so its animation can be seen; a refused choice makes the refused sound
+            const done = choice.run();
             this.closeModal();
+            if (done && choice.closesMenu) {
+                this.onLeave();
+                return null; // closing the menu has its own sound
+            }
             this.render();
+            return done === false ? false : undefined;
         }, () => {
             panel.classList.remove("ds-modal--confirm");
             this.modalNav?.setItems(this._modalItems, 0);

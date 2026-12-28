@@ -32,10 +32,13 @@ import WorldMemories from "../vfx/WorldMemories.js"; // #AI GEN - Prompt: discov
 import { createWorldAmbientAudio } from "./WorldAmbientAudio.js"; // #AI GEN - Prompt: positional torch and fountain ambient audio
 import { createWorldMechanisms } from "./WorldMechanisms.js"; // AIGEN: levers and shortcut gates
 import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
+import { updateAreaReverb } from "../audio/AreaReverb.js"; // AIGEN
 import { createAreaAmbience } from "../audio/AreaAmbience.js"; // AIGEN: looping ambience per area
+import SkyDome, { SKIES } from "../vfx/SkyDome.js"; // AIGEN
 import AreaBanner from "../ui/hud/AreaBanner.js"; // AIGEN: souls-like area name banner
 import TutorialMessages from "../ui/hud/TutorialMessages.js"; // AIGEN: tutorial messages in the forest
 import { game } from "../scripts/Game.js";
+import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
 
 export const MAP_ASSETS = Object.freeze({
     markersUrl: "/models/map/markers.json",
@@ -286,6 +289,7 @@ function createSoilCheck(colliderRoot) {
 }
 
 const SUN_OFFSET = new THREE.Vector3(45, 80, 35);
+const NIGHT_SKY = Object.freeze({ tint: 0x77859a, contrast: 1.5, horizon: [0.02, 0.34] }); // AIGEN: moonlit clouds, dark and blue like the fog
 const SHADOW_EXTENT = 70;
 const SHADOW_MAP_SIZE = 2048;
 const SHADOW_FADE_TOP = -16;
@@ -421,6 +425,11 @@ function createAtmosphereController({ scene, ambient, hemi, sun, markersData }) 
         }
         if (scene.root.background?.isColor) {
             scene.root.background.copy(tmpFog);
+        }
+        // AIGEN: prompt: the skybox: no sky underground. The ashen ending sets its own over this
+        if (scene.sky) {
+            scene.sky.amount = 1 - underT;
+            scene.sky.tint.set(NIGHT_SKY.tint);
         }
 
         const bloom = game?.Render?.getEffect?.("bloom");
@@ -879,6 +888,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     for (const gateCfg of WORLD_FOG_GATES) {
         const marker = findMapMarker(markersData, gateCfg.marker);
         if (!marker?.position) continue;
+        if (gateCfg.opensAfter && isBossDefeated(gateCfg.opensAfter)) continue; // AIGEN: already open
         const yaw = (marker.rotationY ?? 0) + (gateCfg.yawOffset ?? 0);
         // AIMOD: FogGate wraps the fog wall and adds a collider and the push-through interaction
         scene.fogGates[gateCfg.marker] = new FogGate(scene, {
@@ -892,6 +902,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
             speed: gateCfg.speed,
             arched: gateCfg.arched,
             entrySide: gateCfg.entrySide ?? 1, // AIGEN: one way
+            opensAfter: gateCfg.opensAfter, // AIGEN
         });
     }
 
@@ -935,6 +946,12 @@ export async function createWorldScene() {
     const scene = new GameScene("world", camera, env);
     scene.markers = markersData;
     scene.getMarker = (name) => findMapMarker(markersData, name);
+    // AIGEN: prompt: a skybox for the world, with the moon where the light comes from
+    scene.sky = await SkyDome.load(SKIES.night, { ...NIGHT_SKY, toward: SUN_OFFSET, fog: env.fog.color });
+    if (scene.sky) {
+        scene.root.add(scene.sky.root);
+        scene.onExit.push(() => scene.sky.dispose());
+    }
     scene.killPlaneY = -70; // AIGEN: lowest map collider is at -52.7; below this the player/enemies are dead
 
     scene.surfaceVisualRoot = await addMapBundle(scene, "surface", MAP_ASSETS.surfaceVisual, MAP_ASSETS.surfaceCollider);
@@ -969,6 +986,8 @@ export async function createWorldScene() {
     
     scene.areaAmbience = createAreaAmbience({ 
         geronPos: markerWorldPos(markersData, "BOSS_GERON"),
+        campPos: markerWorldPos(markersData, "REST_MEMORY_ECHO_F05"), // AIGEN
+        finalPos: markerWorldPos(markersData, "BOSS_KING"), // AIGEN
     });
     scene.areaBanner = new AreaBanner(); // AIGEN
     scene.tutorialMessages = new TutorialMessages(scene, [scene.surfaceVisualRoot].filter(Boolean)); // AIGEN
@@ -992,6 +1011,7 @@ export async function createWorldScene() {
         scene.worldMemories.update(playerPos);
         updateAmbientAudio(playerPos);
         scene.areaAmbience.update(playerPos); 
+        updateAreaReverb(playerPos); // AIGEN: the Lower Kingdom echoes
     };
 
     return scene;

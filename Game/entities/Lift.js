@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { playSfx, stopSfx } from "../audio/SoundFX.js";
+import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import { game } from "../scripts/Game.js";
 import { removeStaticObject } from "../scripts/core/removeStaticObject.js";
 import { STATES } from "./Character.js";
@@ -329,6 +330,7 @@ export default class Lift {
         this._setBarriers();
         this._stopLoop();
         playSfx("liftStop", { at: this._soundPos() });
+        shakeCamera(0.3, { at: this._soundPos(), range: 14 }); // AIGEN: prompt: shake the camera where it fits
     }
 
     _setBarriers() {

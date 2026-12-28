@@ -5,7 +5,8 @@ import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
-import { getLedgePush } from "../groundChecks.js"; // AIGEN: slide off ledge corners
+import { getLedgePush, moveAcrossGround } from "../groundChecks.js"; // AIGEN: slide off ledge corners
+import { applyLocomotionRate, getCurrentRate, getStride, keepStride } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
 /** AIMOD
@@ -14,6 +15,7 @@ import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
 import { game, settings, INPUT_CONTEXTS } from "../../scripts/Game.js";
 
 // USER
+
 export default class PlayerControls {
     /** AIMOD
      * prompt: add knockback, rollDir, and wasSprinting state for shared Souls-like sprint/roll button
@@ -44,27 +46,15 @@ export default class PlayerControls {
         this._lastOutputHeadQuat = new THREE.Quaternion();
         this._hasHeadQuatHistory = false;
         this._upAxis = new THREE.Vector3(0, 1, 0);
-        this._rightUpperArmBone = null;
-        this._rightLowerArmBone = null;
-        this._swordCarryBlend = 0;
-        this._swordCarryUpperDeg = 4;
-        this._swordCarryUpperYDeg = -6;
-        this._swordCarryUpperZDeg = -10;
-        this._swordCarryLowerDeg = 24;
-        this._armQuat = new THREE.Quaternion();
-        this._armEuler = new THREE.Euler(0, 0, 0, "XYZ");
-        this._lastBaseUpperArmQuat = new THREE.Quaternion();
-        this._lastOutputUpperArmQuat = new THREE.Quaternion();
-        this._hasUpperArmQuatHistory = false;
-        this._lastBaseLowerArmQuat = new THREE.Quaternion();
-        this._lastOutputLowerArmQuat = new THREE.Quaternion();
-        this._hasLowerArmQuatHistory = false;
         this.sprintPivotTimer = 0;
         this._sprintPivotPlaying = false;
+        this._moveSpeed = 0; // AIGEN: the speed move() chose this tick, for the leg speed
+        this._walkingBackwards = false; // AIGEN: locked on and walking away from the target
         this.staggerTimer = 0;
         this.blockStunTimer = 0;
         this.pickUp = null; // AIGEN: { time, duration, onGrab } while an item is being picked up
         this.drink = null; // AIGEN: { item, time, healed } while a flask is being drunk
+        this.consume = null; // AIGEN: { time, at, ends, onSpend } while an echo is being consumed
         this.inputBuffer = new InputBuffer(this.config.combat?.inputBufferTime ?? 0.4); // AIGEN: early presses wait here
         this.knockback = Vector3(0, 0, 0);
 
@@ -102,7 +92,7 @@ export default class PlayerControls {
 
     /** AIGEN: toggle lock-on to best in-sight target in range (falls back to camera reset) */
     toggleLockOn() {
-        if (!this.cameraController) return;
+        if (!this.cameraController || this.combat?.isCritical) return; // AIMOD: no locking on during a riposte or backstab
         if (this.cameraController.lockTarget) {
             this.cameraController.setLockTarget(null);
             return;
@@ -333,6 +323,7 @@ export default class PlayerControls {
         this.inputBuffer.clear();
         this.drink = null;
         this.pickUp = null;
+        this.endConsume(); // AIGEN
         this.knockback.set(0, 0, 0);
         this.rollTrail.set(0, 0, 0);
         this.rollTimer = 0;
@@ -434,6 +425,7 @@ export default class PlayerControls {
 
         this._updatePickUp(dt); // AIGEN
         this._updateDrink(dt); // AIGEN
+        this._updateConsume(dt); // AIGEN
         const moveDir = this.getMoveDirection();
         this.updateStates(dt, moveDir, justEnteredGameplay);
 
@@ -458,7 +450,7 @@ export default class PlayerControls {
         this.player.updateStamina(dt, this.config.stamina.regenRate);
         this.player.updatePostureAndPoise(dt);
         this.player.syncHandProps(); // AIGEN
-        this.syncAnimation();
+        this.syncAnimation(dt); // AIMOD: + dt, to ease the leg speed
     }
 
     /** AIMOD
@@ -489,8 +481,10 @@ export default class PlayerControls {
 
         // 1. Concurrent upper-body actions (Block)
         if (input.isActionDown("block", ctx) && this.player.canBlock()) {
+            if (this.player.actState !== ACT_STATES.BLOCK) playSfx("guardRaise"); // AIGEN
             this.player.setActState(ACT_STATES.BLOCK);
         } else if (this.player.actState === ACT_STATES.BLOCK) {
+            playSfx("guardLower"); // AIGEN
             this.player.setActState(ACT_STATES.IDLE);
         }
 
@@ -667,7 +661,7 @@ export default class PlayerControls {
         // playOnce() keeps the action's timeScale and the Roll clip is shared, so set it on every roll
         const action = this.player.model.currentAction;
         if (action) action.timeScale = hasOwnClip ? 1 : (cfg.fallbackSpeed ?? 1);
-        playRoll(cfg === this.config.rollHeavy); // AIGEN: heard as the body lands
+        playRoll(cfg === this.config.rollHeavy, this.player.model.getPosition()); // AIGEN: heard as the body lands; the position is for a splash in the pool
     }
 
     /** AIGEN: neutral-input Souls-like backstep dodge (hops backward while keeping forward facing) */
@@ -764,7 +758,11 @@ export default class PlayerControls {
      * R and the inventory's Use both go through Inventory.use() -> ConsumableItem.use() -> startDrink().
      */
     tryHeal() {
-        return this.player.inventory.useEquippedConsumable();
+        // AIGEN: prompt: a sound for reaching for an empty flask
+        const { inventory } = this.player;
+        const flask = inventory.getEquipped("consumable");
+        if (flask && !inventory.getEntry(flask.id)?.qty) playSfx("flaskEmpty");
+        return inventory.useEquippedConsumable();
     }
 
     /** AIGEN
@@ -813,6 +811,7 @@ export default class PlayerControls {
         const clip = model.hasAnimation("PushThrough") ? "PushThrough" : "Walk";
         this.fogTraverse.action = model.actions?.get(clip) ?? null;
         model.playOnce(clip, 0.15, () => this.endFogTraverse());
+        playSfx("fogVeil"); // AIMOD: the veil swells for 1.6 s while he reaches out and holds the wall
         return true;
     }
 
@@ -842,6 +841,14 @@ export default class PlayerControls {
         const ax = t.from.x + (t.contact.x - t.from.x) * r;
         const az = t.from.z + (t.contact.z - t.from.z) * r;
         this.player.model.setPosition(ax + (t.to.x - ax) * e, t.from.y, az + (t.to.z - az) * e);
+        /** AIGEN
+         * prompt 1: the pass sound as he walks through the fog
+         * prompt 2: a little earlier: as he starts to walk, because the sound itself takes 0.3 s to swell
+         */
+        if (!t.passed && t.time >= holdAt + holdFor) {
+            t.passed = true;
+            playSfx("fogPass");
+        }
         if (t.time >= (cfg.maxDuration ?? 3.0)) this.endFogTraverse();
     }
 
@@ -919,6 +926,9 @@ export default class PlayerControls {
     endMechanism() {
         if (!this.mechanism) return;
         this.mechanism = null;
+        // AIGEN: the echo he was releasing goes with it
+        this.player.echoRelease?.destroy();
+        this.player.echoRelease = null;
         this.player.invulnerable = false;
         if (this.player.state === PLAYER_STATES.MECHANISM) {
             this.player.setState(STATES.IDLE);
@@ -929,7 +939,7 @@ export default class PlayerControls {
     // USER
     startDrink(item) {
         if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
-        this.drink = { item, time: 0, healed: 0 };
+        this.drink = { item, amount: item.getHealAmount(this.player), time: 0, healed: 0 }; // AIMOD: the flask heals a percentage of max health
         this.player.setActState(ACT_STATES.HEALING);
         // AIMOD: a weapon that holds its arm while healing (greatsword) drinks with the clip that leaves the right arm out
         const m = this.player.model;
@@ -946,6 +956,49 @@ export default class PlayerControls {
             },
         });
         return true;
+    }
+
+    /** AIGEN
+     * prompt 1: consuming an echo plays its clip on the upper body and slows him down like healing
+     * prompt 2: only on the arms; the body and head follow the walk
+     * @param {{ clip: string, at: number, ends: number }} timing in seconds
+     * @param {Function} onSpend runs at `at`; never if a hit or a fall interrupts first
+     * @returns false if the player is busy
+     */
+    startConsume({ clip, at, ends }, onSpend) {
+        if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
+        this.player.setActState(ACT_STATES.CONSUMING);
+        this.consume = { time: 0, at, ends, onSpend, clip: `${clip}_Arms` };
+        this.player.model.playOverlay("upper", this.consume.clip, { fadeTime: 0.15, loop: false });
+        return true;
+    }
+
+    // AIGEN
+    _updateConsume(dt) {
+        const { consume } = this;
+        if (!consume) return;
+        if (this.player.actState !== ACT_STATES.CONSUMING || !this.player.canMove()) {
+            this.endConsume();
+            return;
+        }
+        consume.time += dt;
+        if (consume.onSpend && consume.time >= consume.at) {
+            const { onSpend } = consume;
+            consume.onSpend = null;
+            onSpend();
+        }
+        if (consume.time >= consume.ends) this.endConsume();
+    }
+
+    // AIGEN: finished or interrupted; safe to call at any time
+    endConsume() {
+        const { consume, player } = this;
+        if (!consume) return;
+        this.consume = null;
+        player.echoRelease?.destroy();
+        player.echoRelease = null;
+        if (player.actState === ACT_STATES.CONSUMING) player.setActState(ACT_STATES.IDLE);
+        if (player.model.overlays.get("upper")?.name === consume.clip) player.model.stopOverlay("upper", 0.25);
     }
 
     /** AIGEN
@@ -973,7 +1026,7 @@ export default class PlayerControls {
     // Runs on a timer, not the clip's end, because the clip can change halfway when the player starts walking
     /** AIGEN
      * prompt: a flask charge is spent on the press and heals over the drink; a hit stops the rest
-     * HP rises linearly from item.healStart to item.healEnd. Anything that ends HEALING early
+     * drink.amount HP rises linearly from item.healStart to item.healEnd. Anything that ends HEALING early
      * (stagger, guard break, fall, death) loses whatever hadn't come in yet.
      */
     _updateDrink(dt) {
@@ -984,14 +1037,14 @@ export default class PlayerControls {
             return;
         }
         drink.time += dt;
-        const { healAmount, healStart, healEnd } = drink.item;
+        const { healStart, healEnd } = drink.item;
         // AIGEN: heard once the flask is at the mouth, so a drink stopped before that stays silent
         if (!drink.heard && drink.time >= healStart - 0.05) {
             drink.heard = true;
             playSfx("flaskDrink");
         }
         const k = THREE.MathUtils.clamp((drink.time - healStart) / Math.max(healEnd - healStart, 0.001), 0, 1);
-        const target = Math.round(healAmount * k);
+        const target = Math.round(drink.amount * k);
         if (target > drink.healed) {
             this.player.health = Math.min(this.player.stats.maxHealth, this.player.health + (target - drink.healed));
             drink.healed = target;
@@ -1026,6 +1079,8 @@ export default class PlayerControls {
      */
     move(dt, moveDir) {
         const velocity = Vector3(0, 0, 0);
+        this._moveSpeed = 0; // AIGEN
+        this._walkingBackwards = false; // AIGEN: updateFacing() sets it again while it is true
         if (this.sprintPivotTimer > 0) {
             if (!this.player.canMove()) {
                 this.sprintPivotTimer = 0;
@@ -1126,20 +1181,7 @@ export default class PlayerControls {
         }
 
         if (this.player.canMove() && this.blockStunTimer <= 0 && moveDir.lengthSq() > 0) {
-            let speed = 0;
-            if (this.player.state === STATES.SPRINT) {
-                speed = this.config.movement.sprintSpeed;
-            } else if (this.player.state === STATES.JOG) {
-                speed = this.config.movement.jogSpeed;
-            } else if (this.player.state === STATES.WALK) {
-                speed = this.config.movement.walkSpeed;
-            }
-
-            if (this.player.actState === ACT_STATES.BLOCK) {
-                speed *= this.config.movement.blockSpeedMultiplier;
-            } else if (this.player.actState === ACT_STATES.HEALING) {
-                speed *= this.config.movement.healSpeedMultiplier ?? 0.45;
-            }
+            let speed = this._getMoveSpeed(); // AIMOD: moved into its own method
 
             const dir = moveDir.clone().normalize();
             const dot = Math.sin(this.facingYaw) * dir.x + Math.cos(this.facingYaw) * dir.z;
@@ -1154,12 +1196,14 @@ export default class PlayerControls {
                     });
                     if (this.player.model.currentAction) {
                         this.player.model.currentAction.timeScale = 1.0;
+                        this.player.model.currentAction.time = 1 / 30; // AIGEN: the clip's first frame, so the 0.4s lock ends on frame 13
                     }
                 }
             }
             if (this.sprintPivotTimer > 0) {
                 speed = 0;
             }
+            this._moveSpeed = speed; // AIGEN: after the block and heal multipliers
             velocity.copy(dir).multiplyScalar(speed);
             this.updateFacing(dt, dir);
         } else if (this.player.canMove()) {
@@ -1212,6 +1256,7 @@ export default class PlayerControls {
 
             if (Math.abs(relAngle) >= backThreshold) {
                 // Walking backwards: always angle & lean to the character's right
+                this._walkingBackwards = true; // AIGEN: the legs step backwards too
                 targetYaw = lockYaw - Math.PI * 0.38 * 0.5;
                 targetRoll = 0.14;
                 targetPitch = Math.cos(relAngle) * 0.10;
@@ -1246,17 +1291,11 @@ export default class PlayerControls {
         this.knockback.multiplyScalar(decay);
 
         // 1. Horizontal pass with y = 0 avoids Rapier's capsule-on-cuboid GJK/EPA zero-TOI freeze
-        // 8 = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
-        cc.controller.computeColliderMovement(model.collider, {
-            x: totalX * dt,
-            y: 0,
-            z: totalZ * dt,
-        }, 8);
-        const hMove = cc.controller.computedMovement();
+        const hMove = moveAcrossGround(model, cc, totalX * dt, totalZ * dt); // AIMOD: frees him when a flat floor holds the capsule
         let dy = hMove.y;
 
         // 2. Vertical pass only when airborne or moving upward (snapToGround handles flat/slope grounding)
-        if (cc.grounded && this.verticalVelocity <= 0) {
+        if (hMove.grounded && this.verticalVelocity <= 0) {
             this.verticalVelocity = 0;
             this.airborneTime = 0;
             if (this.player.state === STATES.FALL) {
@@ -1307,7 +1346,7 @@ export default class PlayerControls {
      * prompt 2: block with the whole body while standing still, and only overlay the guard while moving
      * prompt 3: pick up items with the whole body while standing still, and only the upper body while walking
      */
-    syncAnimation() {
+    syncAnimation(dt) {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
@@ -1326,6 +1365,8 @@ export default class PlayerControls {
             this._sprintPivotPlaying = false;
         }
 
+        const previousRate = getCurrentRate(m); // AIGEN: before a new clip starts
+        const stride = getStride(m); // AIGEN
         const pickingUp = this.player.actState === ACT_STATES.PICKING_UP;
         if (pickingUp && this.player.state === STATES.IDLE && m.currentAnimation === "PickUp") return;
 
@@ -1334,20 +1375,24 @@ export default class PlayerControls {
         const blocking = this.player.actState === ACT_STATES.BLOCK;
         const shieldBlocking = blocking && !this.player.isTwoHanding;
         const healing = this.player.actState === ACT_STATES.HEALING;
-        const handsBusy = healing || pickingUp; // the action has its own upper-body overlay
+        const consuming = this.player.actState === ACT_STATES.CONSUMING; // AIGEN
+        const handsBusy = healing || pickingUp || consuming; // the action has its own upper-body overlay // AIMOD: + consuming
         /** AIMOD
          * prompt 1: the weapon decides which arms hold its pose on walk, jog and sprint (straight sword swings when jogging, greatsword holds)
          * prompt 2: a right-arm carry must replace the run's right arm, not average with it; also hold it while guarding with a shield
-         * "upper" plays on the "upper" overlay over legs-only clips. "rightArm" plays on its own "rightArm" overlay over
+         * prompt 3: free arms on walk, jog and sprint except with the greatsword or two hands on the weapon; the head and torso follow the movement clip
+         * prompt 4: picking up and healing hold everything from the torso up
+         * "bothArms" plays on the "upper" overlay over clips without arms (_NoArms). "rightArm" plays on its own "rightArm" overlay over
          * clips without the right arm (_NoRightArm, or _NoArms when a moving shield guard also holds the left arm).
          */
         const moveKey = { [STATES.WALK]: "walk", [STATES.JOG]: "jog", [STATES.SPRINT]: "sprint" }[this.player.state];
         const carryKey = healing ? "heal" : (shieldBlocking ? "block" : (blocking ? null : moveKey));
-        const carry = !pickingUp && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
+        const carry = !pickingUp && !consuming && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
         const carryClip = carry && m.hasAnimation(carry.clip) ? carry.clip : null;
-        const weaponCarryOverlay = carryClip && carry.mask === "upper" && !blocking ? carryClip : null;
+        const weaponCarryOverlay = carryClip && carry.mask === "bothArms" && !blocking ? carryClip : null;
         const rightArmCarry = carryClip && carry.mask === "rightArm" ? carryClip : null;
-        const useLower = ((blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay)) && m.hasAnimation("Walk_Lower") && m.hasAnimation("Idle_Lower");
+        const useCut = (blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay);
+        const cut = handsBusy && !consuming ? "_Lower" : "_NoArms"; // AIMOD: what the base clip leaves to the overlay; consuming only takes the arms
         // USER
         const useNoLeftArm = shieldBlocking && !handsBusy && m.hasAnimation("Idle_NoLeftArm");
         // AIGEN: swap a base clip for its armless version while the right-arm carry is on
@@ -1365,7 +1410,10 @@ export default class PlayerControls {
         const recoveryFade = m.currentAnimation === "Backstep"
             ? (this.config.backstep?.recoveryFade ?? 0.18)
             : (this.rollCfg?.recoveryFade ?? this.config.roll?.recoveryFade ?? 0.3); // AIMOD: the heavy roll's own fade
-        const moveFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12);
+        // AIMOD: Sprint takes over as the left foot lands in both clips, and a long fade pushes that foot through the floor
+        const moveFade = m.currentAnimation === "SprintPivot"
+            ? (this.config.movement.sprintPivotFade ?? 0.08)
+            : (fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.12));
         const idleFade = fromAttack ? 0.28 : (fromRecovery ? recoveryFade : 0.15);
 
         // AIGEN: a blocker standing still takes the guard stance with the whole body
@@ -1376,30 +1424,33 @@ export default class PlayerControls {
         const baseIdleClip = weaponIdleClip && m.hasAnimation(weaponIdleClip) ? weaponIdleClip : "Idle";
 
         if (this.player.state === STATES.SPRINT) {
-            m.play(useLower && m.hasAnimation("Sprint_Lower") ? "Sprint_Lower" : withoutRightArm("Sprint"), moveFade); // AIMOD: legs only under a 2H carry, no right arm under a 1H one
+            const clip = useNoLeftArm && m.hasAnimation("Sprint_NoLeftArm") ? "Sprint_NoLeftArm" : "Sprint"; // AIGEN: prompt: raise the shield fully while sprinting
+            m.play(useCut && m.hasAnimation(`Sprint${cut}`) ? `Sprint${cut}` : withoutRightArm(clip), moveFade); // AIMOD: no arms under a 2H carry, no right arm under a 1H one
         } else if (this.player.state === STATES.JOG) {
-            const clip = useLower && m.hasAnimation("Jog_Lower")
-                ? "Jog_Lower"
+            const clip = useCut && m.hasAnimation(`Jog${cut}`)
+                ? `Jog${cut}`
                 : (useNoLeftArm && m.hasAnimation("Jog_NoLeftArm")
                     ? "Jog_NoLeftArm"
                     : (m.hasAnimation("Jog") ? "Jog" : "Walk"));
-            m.play(useLower ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
+            m.play(useCut ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
         } else if (this.player.state === STATES.WALK) {
-            const clip = useLower
-                ? "Walk_Lower"
+            const clip = useCut
+                ? `Walk${cut}`
                 : (useNoLeftArm && m.hasAnimation("Walk_NoLeftArm")
                     ? "Walk_NoLeftArm"
                     : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
-            m.play(useLower ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
+            m.play(useCut ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
         } else {
-            const clip = fullBlockClip ?? (useLower ? "Idle_Lower" : (useNoLeftArm ? "Idle_NoLeftArm" : baseIdleClip));
-            m.play(useLower ? clip : withoutRightArm(clip), idleFade); // AIMOD: a standing shield guard keeps the sword pose
+            const clip = fullBlockClip ?? (useCut ? `Idle${cut}` : (useNoLeftArm ? "Idle_NoLeftArm" : baseIdleClip));
+            m.play(useCut ? clip : withoutRightArm(clip), idleFade); // AIMOD: a standing shield guard keeps the sword pose
         }
+
+        keepStride(m, stride); // AIGEN: prompt: guarding and switching grip must not restart the walk
 
         // AIMOD: crossfade upper-body overlays cleanly between moving block and 1H/2H walk/jog carry
         const blockClip = this.player.isTwoHanding
-            ? (m.hasAnimation(`${guardClip}_Upper`) ? `${guardClip}_Upper` : "WeaponBlock_Upper")
-            : "Block_Upper";
+            ? (m.hasAnimation(`${guardClip}_Arms`) ? `${guardClip}_Arms` : "WeaponBlock_Arms")
+            : (this.player.state === STATES.SPRINT && m.hasAnimation("Block_Sprint") ? "Block_Sprint" : "Block_Upper"); // AIMOD: held higher in a sprint
         const desiredOverlay = (blocking && !fullBlockClip && m.hasAnimation(blockClip))
             ? blockClip
             : weaponCarryOverlay;
@@ -1427,6 +1478,16 @@ export default class PlayerControls {
         } else if (m.hasOverlay("rightArm")) {
             m.stopOverlay("rightArm", fade);
         }
+
+        /** AIGEN
+         * prompt: play Orin's walk, jog and sprint at the speed he really moves, and backwards when he backs away from a locked-on enemy
+         */
+        applyLocomotionRate(m, previousRate, {
+            height: this.config.model?.height ?? 1.8,
+            speed: this._moveSpeed,
+            backwards: this._walkingBackwards,
+            dt,
+        });
     }
 
     /** AIGEN: smoothly turn Orin's Head bone toward the locked-on enemy (called post-mixer in renderCallbacks) */
@@ -1477,71 +1538,25 @@ export default class PlayerControls {
         this._hasHeadQuatHistory = true;
     }
 
-    /** AIGEN: lower Orin's sword-holding right arm/forearm during walk/jog/sprint (post-mixer, 240Hz-safe) */
-    updateSwordCarryPose(dt) {
-        const model = this.player.model;
-        if (!model?.root) return;
-
-        if (!this._rightUpperArmBone) {
-            this._rightUpperArmBone = model.root.getObjectByName("RightUpperArm") ?? null;
-        }
-        if (!this._rightLowerArmBone) {
-            this._rightLowerArmBone = model.root.getObjectByName("RightLowerArm") ?? null;
-        }
-        if (!this._rightUpperArmBone || !this._rightLowerArmBone) return;
-
-        if (this._hasUpperArmQuatHistory && this._rightUpperArmBone.quaternion.equals(this._lastOutputUpperArmQuat)) {
-            this._rightUpperArmBone.quaternion.copy(this._lastBaseUpperArmQuat);
-        } else {
-            this._lastBaseUpperArmQuat.copy(this._rightUpperArmBone.quaternion);
+    /** AIMOD
+     * prompt: the speed of the current walk, jog or sprint, shared by move() and the tick a roll ends, so the legs start at the right speed
+     */
+    _getMoveSpeed() {
+        let speed = 0;
+        if (this.player.state === STATES.SPRINT) {
+            speed = this.config.movement.sprintSpeed;
+        } else if (this.player.state === STATES.JOG) {
+            speed = this.config.movement.jogSpeed;
+        } else if (this.player.state === STATES.WALK) {
+            speed = this.config.movement.walkSpeed;
         }
 
-        if (this._hasLowerArmQuatHistory && this._rightLowerArmBone.quaternion.equals(this._lastOutputLowerArmQuat)) {
-            this._rightLowerArmBone.quaternion.copy(this._lastBaseLowerArmQuat);
-        } else {
-            this._lastBaseLowerArmQuat.copy(this._rightLowerArmBone.quaternion);
+        if (this.player.actState === ACT_STATES.BLOCK) {
+            speed *= this.config.movement.blockSpeedMultiplier;
+        } else if ([ACT_STATES.HEALING, ACT_STATES.CONSUMING].includes(this.player.actState)) { // AIMOD: + CONSUMING
+            speed *= this.config.movement.healSpeedMultiplier ?? 0.45;
         }
-
-        const hasRightHandWeapon = Boolean(this.player.inventory?.equipment?.rightHand);
-        const isLocomotion = [STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.player.state);
-        // AIMOD: skip procedural 1H right-arm offset while an upper-body overlay (1H/2H carry/block/heal) is active
-        const active = hasRightHandWeapon && isLocomotion && this.player.actState === ACT_STATES.IDLE && !model.hasOverlay("upper") && !model.hasOverlay("rightArm"); // AIMOD: nor the right-arm carry
-        const target = active ? 1 : 0;
-        const targetUpperDeg = this.player.state === STATES.JOG ? 6 : 4;
-        const targetUpperYDeg = this.player.state === STATES.JOG ? -8 : -5;
-        const targetUpperZDeg = this.player.state === STATES.JOG ? -14 : -10;
-        const targetLowerDeg = this.player.state === STATES.JOG ? 46 : 24;
-        const alpha = 1 - Math.exp(-14 * dt);
-        this._swordCarryBlend += (target - this._swordCarryBlend) * alpha;
-        this._swordCarryUpperDeg += (targetUpperDeg - this._swordCarryUpperDeg) * alpha;
-        this._swordCarryUpperYDeg += (targetUpperYDeg - this._swordCarryUpperYDeg) * alpha;
-        this._swordCarryUpperZDeg += (targetUpperZDeg - this._swordCarryUpperZDeg) * alpha;
-        this._swordCarryLowerDeg += (targetLowerDeg - this._swordCarryLowerDeg) * alpha;
-
-        if (this._swordCarryBlend > 0.001) {
-            this._armEuler.set(
-                THREE.MathUtils.degToRad(this._swordCarryUpperDeg * this._swordCarryBlend),
-                THREE.MathUtils.degToRad(this._swordCarryUpperYDeg * this._swordCarryBlend),
-                THREE.MathUtils.degToRad(this._swordCarryUpperZDeg * this._swordCarryBlend),
-                "XYZ"
-            );
-            this._armQuat.setFromEuler(this._armEuler);
-            this._rightUpperArmBone.quaternion.multiply(this._armQuat);
-
-            this._armEuler.set(
-                THREE.MathUtils.degToRad(this._swordCarryLowerDeg * this._swordCarryBlend),
-                0,
-                THREE.MathUtils.degToRad(-6 * this._swordCarryBlend),
-                "XYZ"
-            );
-            this._armQuat.setFromEuler(this._armEuler);
-            this._rightLowerArmBone.quaternion.multiply(this._armQuat);
-        }
-
-        this._lastOutputUpperArmQuat.copy(this._rightUpperArmBone.quaternion);
-        this._hasUpperArmQuatHistory = true;
-        this._lastOutputLowerArmQuat.copy(this._rightLowerArmBone.quaternion);
-        this._hasLowerArmQuatHistory = true;
+        return speed;
     }
 
     /** AIGEN: exit ROLL/BACKSTEP straight into the active locomotion state so Roll -> Jog crossfades directly without a 1-frame Idle snap */
@@ -1556,6 +1571,7 @@ export default class PlayerControls {
             ? input.isActionDown("walk", "any")
             : mag < (this.config.movement.walkStickThreshold ?? 0.5);
         this.player.setState(wantsWalk ? STATES.WALK : STATES.JOG);
+        this._moveSpeed = this._getMoveSpeed(); // AIGEN
     }
 
     /** AIMOD

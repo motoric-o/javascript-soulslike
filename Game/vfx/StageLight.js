@@ -1,7 +1,8 @@
 /** AIGEN
  * prompt: light from the echo, the red Memories and the last flake in the endings, without adding a light to the scene (that would rebuild every material)
  * Borrows one of the world's pooled torch lights: an unlit one, or else the one furthest behind the camera, whose wall isn't in the picture.
- * Nothing to give back: the pool (createLightAndVfxManager in WorldScene.js) sets every lamp again on the next tick.
+ * prompt 2: releasing an echo outside the world left a lamp dark, so the lamp gets its own look back
+ * In the world the pool (createLightAndVfxManager in WorldScene.js) also sets every lamp again on the next tick; other scenes have no pool.
  */
 import * as THREE from "three";
 
@@ -17,10 +18,16 @@ export default class StageLight {
         this.distance = distance;
         this.decay = decay;
         this._light = null;
+        this._before = null; // how the lamp was when it was borrowed
     }
 
-    /** Pick again, after a cut to another camera. */
+    /** Gives the lamp back. The next set() picks again, for example after a cut to another camera. */
     release() {
+        if (!this._light) return;
+        const { position, color, distance, decay, intensity } = this._before;
+        this._light.position.copy(position);
+        this._light.color.copy(color);
+        Object.assign(this._light, { distance, decay, intensity });
         taken.delete(this._light);
         this._light = null;
     }
@@ -51,7 +58,10 @@ export default class StageLight {
             best = light;
             furthest = behind;
         }
-        if (best) taken.add(best);
+        if (best) {
+            taken.add(best);
+            this._before = { position: best.position.clone(), color: best.color.clone(), distance: best.distance, decay: best.decay, intensity: best.intensity };
+        }
         return best;
     }
 }
