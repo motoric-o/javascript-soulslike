@@ -3,6 +3,8 @@
  * prompt 2: connect it to the boss fight: hold a waiting boss in his first pose, and tell onComplete where everyone ended up
  * prompt 3: the last shot keeps moving until the screen is black, instead of stopping before the fade
  * prompt 4: the endings and Geron's intro: a stage without anyone else, his gear standing in the pool, fades inside the shots, and a cutscene that moves to another part of the map
+ * prompt 5: a cutscene can fade in slowly (fadeIn in its data)
+ * prompt 6: let the last sounds finish on black, with a little pause, before the next scene (lingers in its data, seconds)
  * - One per scene (scene.cutscenes). Start a cutscene with playCutscene(), not with this class
  * - Order: fade to black, take over the characters, play, black, give everything back, onComplete, fade back
  * - A cutscene without shots, or whose files or characters are missing here, is a short fade with its lines as text
@@ -10,6 +12,7 @@
  * - While active, MainLoop freezes the game and calls update() (fixed step) and render() (every frame, after the engine's own animation)
  */
 import * as THREE from "three";
+import { setOnlyVoiceLines } from "../audio/SoundFX.js"; // AIGEN
 import { CUTSCENES } from "../data/cutscenes/index.js";
 import BossEncounter from "../entities/BossEncounter.js";
 import { ACT_STATES, STATES } from "../entities/Character.js";
@@ -25,6 +28,7 @@ const SETTLE_TIME = 0.3; // still black: the lamps of the arena light up
 const START_FADE = 0.3;
 const CLOSE_TIME = 0.25;
 const RETURN_TIME = 0.5;
+const SILENCE_TIME = 1.6; // AIGEN: seconds before the end of `lingers` in which the hall itself goes quiet too
 const FADE_MARGIN = 0.07; // the browser starts a fade a few frames late; wait until it is really black
 const NEAR = 0.05; // some shots are closer to a character than the gameplay camera ever is
 const FRAMED_ASPECT = 16 / 9;
@@ -145,7 +149,11 @@ export default class CutsceneDirector {
 
     skip() {
         const run = this._run;
-        if (!run || run.skipped || run.stage === "closing") return;
+        if (!run || run.skipped) return;
+        if (run.stage === "closing") { // AIGEN: already black, only its last sounds are left
+            if (run.lingering) run.timer = 0;
+            return;
+        }
         run.skipped = true;
         if (run.stage !== "playing") return; // ends as soon as the screen is black
         game.Cutscene.stop();
@@ -159,6 +167,7 @@ export default class CutsceneDirector {
         if (run.stage === "playing") return; // GSAP runs the clock
         if (run.stage === "settling" && run.rehearsal?.length) return;
         run.timer -= dt;
+        if (run.stage === "closing" && run.def.lingers && (run.skipped || run.timer < SILENCE_TIME)) setOnlyVoiceLines(true, run.skipped ? CLOSE_TIME : 0.8); // AIGEN: another scene follows, so nothing may still play then; effects.destroy() turns it off again
         if (run.timer > 0) return;
         if (run.stage === "opening") {
             if (run.skipped) this._finish();
@@ -268,7 +277,7 @@ export default class CutsceneDirector {
         run.stage = "playing";
         run.shot = null; // all lamps are lit by now, so the first shot counts as a cut too
         run.black = true;
-        this._cutToBlack(run, !run.shots, START_FADE); // the short version stays black behind its lines
+        this._cutToBlack(run, !run.shots, run.def.fadeIn ?? START_FADE); // the short version stays black behind its lines
         game.Cutscene.play((timeline) => {
             timeline.to(run.clock, { time: run.duration, duration: run.duration, ease: "none" });
         }, { lockInput: false, onComplete: () => this._close() });
@@ -280,7 +289,9 @@ export default class CutsceneDirector {
         if (!run || run.stage === "closing") return;
         run.stage = "closing";
         const faded = run.fadingSince === null ? 0 : (performance.now() - run.fadingSince) / 1000;
-        run.timer = CLOSE_TIME + FADE_MARGIN - faded;
+        run.timer = Math.max(0, CLOSE_TIME + FADE_MARGIN - faded); // AIGEN: never below 0, or a slow computer shortens `lingers`
+        run.lingering = !run.skipped && Boolean(run.def.lingers); // AIGEN
+        if (run.lingering) run.timer += run.def.lingers;
         run.black = true;
         this.screen.showSubtitle("");
         if (run.fadingSince === null) this.screen.setBlack(true, CLOSE_TIME);

@@ -1,12 +1,17 @@
 /** AIGEN
- * prompt: the arena collapses at the end of the verdant ending: stones fall around Orin, close the entrance and end the last shot, at the places and frames set in Blender
+ * prompt 1: the arena collapses at the end of the verdant ending: stones fall around Orin, close the entrance and end the last shot, at the places and frames set in Blender
  * - Stones that land in the pool splash, the others raise dust
+ * prompt 2: every stone is heard as it lands, larger ones louder and deeper
+ * prompt 3: now and then a stone breaks right after it lands
  * - One draw call for all stones, one for the dust
  */
 import * as THREE from "three";
+import { playSfx } from "../audio/SoundFX.js";
 import DustPuffs from "./DustPuffs.js";
 
 const FACETS = 13;
+const BREAKS_EVERY = 5; // stones, in the order they land
+const BREAK_DELAY = 0.2; // seconds after the landing
 const STONE = 0x6b5546;
 
 const _matrix = new THREE.Matrix4();
@@ -22,6 +27,7 @@ export default class Rockfall {
      */
     constructor(parent, stones, pool) {
         this.pool = pool;
+        this.landings = 0;
         this.stones = stones.map(([start, land, x, z, top, rest, w, h, d, fromX = x, fromZ = z]) => ({
             start, land,
             from: new THREE.Vector3(fromX, top, fromZ),
@@ -57,7 +63,12 @@ export default class Rockfall {
             this.mesh.setMatrixAt(i, _matrix.compose(_position, _turn, _scale));
             if (rehearsing || stone.landed || fallen < 1) return;
             stone.landed = true;
-            if (stone.wet) this.pool.splash(to, 1.1 + 0.9 * Math.max(size.x, size.z));
+            const width = Math.max(size.x, size.z);
+            playSfx("stoneFall", { at: to, volume: 0.4 + 0.35 * width, rate: 1.2 - 0.2 * width });
+            if (++this.landings % BREAKS_EVERY === 2) playSfx("stoneBreak", { at: to, volume: 0.4 + 0.35 * width, delay: BREAK_DELAY });
+            if (!stone.wet) return;
+            this.pool.splash(to, 1.1 + 0.9 * width);
+            playSfx("stoneFallSplash", { at: to, volume: 0.4 + 0.35 * width });
         });
         this.mesh.instanceMatrix.needsUpdate = true;
         this.dust.update(frame);

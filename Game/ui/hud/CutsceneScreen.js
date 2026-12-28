@@ -50,9 +50,17 @@ export default class CutsceneScreen {
         document.body.classList.remove(HIDE_HUD_CLASS);
     }
 
+    /** AIGEN
+     * prompt: skipping during the slow fade of the King's intro must still get fully black before the fight shows
+     * It starts from how dark the screen is now. Otherwise the browser keeps a running fade to the same value, with its old length.
+     */
     setBlack(on, seconds = 0) {
-        this.refs.black.style.transitionDuration = `${seconds}s`;
-        this.refs.black.style.opacity = on ? "1" : "0";
+        const { black } = this.refs;
+        black.style.opacity = getComputedStyle(black).opacity;
+        black.style.transitionDuration = "0s";
+        void black.offsetWidth; // applies both before the new fade
+        black.style.transitionDuration = `${seconds}s`;
+        black.style.opacity = on ? "1" : "0";
     }
 
     showSubtitle(text, seconds = 0) {
