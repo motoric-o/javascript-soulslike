@@ -1,6 +1,6 @@
 /** AIGEN
  * Reusable Weapon Reinforcement UI (powered by MenuNavigator) for the Blacksmith / Home Echo NPC.
- * Restricts reinforcement to weapons, displaying Attack/Poise deltas, Memory Shard & Memories costs.
+ * Restricts reinforcement to weapons, displaying Attack/Poise deltas, Smith Shard & Memories costs.
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
@@ -136,7 +136,7 @@ export default class WeaponReinforceUI {
                 <div style="font-size:16px;font-weight:bold;color:#fff;">${item.name} +${item.level} &rarr; <span class="ds-stat-up">+${preview.nextLevel}</span></div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Attack</span><span class="ds-stat-val">${curAtk} &rarr; <span class="ds-stat-up">${preview.attack}</span></span></div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Poise Damage</span><span class="ds-stat-val">${curPoise} &rarr; <span class="ds-stat-up">${preview.poiseDamage}</span></span></div>
-                <div class="ds-stat-row"><span class="ds-stat-label">Memory Shards</span><span class="ds-stat-val ${shardOk ? "" : "ds-cost-insufficient"}">${cost.materialQty ?? 0} (Owned: ${ownedShards})</span></div>
+                <div class="ds-stat-row"><span class="ds-stat-label">Smith Shards</span><span class="ds-stat-val ${shardOk ? "" : "ds-cost-insufficient"}">${cost.materialQty ?? 0} (Owned: ${ownedShards})</span></div>
                 <div class="ds-stat-row"><span class="ds-stat-label">Memories</span><span class="ds-stat-val ${memOk ? "" : "ds-cost-insufficient"}">${cost.memories ?? 0} (Owned: ${ownedMem})</span></div>
             `;
         };
@@ -166,7 +166,7 @@ export default class WeaponReinforceUI {
                     // AIGEN: ask before spending materials
                     const { nextLevel, cost } = item.getNextLevelPreview();
                     const price = [`${cost.memories ?? 0} Memories`];
-                    if (cost.materialId) price.push(`${cost.materialQty ?? 0} Memory Shard(s)`);
+                    if (cost.materialId) price.push(`${cost.materialQty ?? 0} Smith Shard(s)`);
                     this._dismissConfirm = showConfirm(
                         this.refs.panel,
                         this.navigator,
