@@ -20,6 +20,8 @@
     "BackstabVictim": { "file": "../../animations/Actions.fbx", "action": "BackstabVictim" },
     "GetUp_Back": { "file": "../../animations/Actions.fbx", "action": "GetUp_Back" },
     "GetUp_Front": { "file": "../../animations/Actions.fbx", "action": "GetUp_Front" },
+    "Knockdown_Thrust": { "file": "../../animations/Actions.fbx", "action": "Knockdown_Thrust" },
+    "Knockdown_Launch": { "file": "../../animations/Actions.fbx", "action": "Knockdown_Launch" },
     "PullLever": { "file": "../../animations/Actions.fbx", "action": "PullLever" },
     "PickUp": { "file": "../../animations/Actions.fbx", "action": "PickUp" },
     "PushThrough": { "file": "../../animations/Actions.fbx", "action": "PushThrough" },
@@ -73,6 +75,7 @@
     "FirstRemnantGrab": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantGrab" },
     "FirstRemnantGrabHit": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantGrabHit" },
     "FirstRemnantDesperate": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantDesperate" },
+    "FirstRemnantDeath": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantDeath" },
     "FirstRemnantGrabVictim": "../../animations/enemies/FirstRemnantGrab_Paired.fbx"
   },
   "height": 1.8,
