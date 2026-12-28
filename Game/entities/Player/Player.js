@@ -25,6 +25,7 @@ import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' d
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 import { grabSlam } from "../../combat/grabSlam.js"; // AIGEN
 import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
+import EchoRelease, { CONSUME, RELEASES, findNearbyReminiscence } from "./EchoRelease.js"; // AIGEN
 import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
 
 // AIGEN: scratch objects for updateFlaskPose()
@@ -68,6 +69,7 @@ export default class Player extends Character {
         this.memories = 250;
         this.isTwoHanding = false;
         this.grab = null; // AIGEN: { time, duration, attacker } while grabbed or getting up
+        this.echoRelease = null; // AIGEN: the echo in his hands while he releases or consumes one
         this.inventory = new Inventory(this);
         this.inventory.addItem("iron_shortsword", 1);
         this.inventory.addItem("knight_greatsword", 1);
@@ -89,10 +91,27 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: consuming a Reminiscence Echo gives 2,000 memories and leaves max HP alone
+     * prompt: consuming plays a clip that only slows him down, like healing
+     * The echo is spent as he crushes it, so a hit before that costs nothing.
+     * @returns false if he can't do it right now
      */
     consumeEcho(item) {
         if (!item || !this.inventory.getEntry(item.id)) return false;
+        const scene = game.Scene?.currentScene;
+        if (!scene || !this.model?.hasAnimation(`${CONSUME.clip}_Arms`)) return this._spendConsumedEcho(item);
+        const started = this.controls.startConsume(CONSUME, () => {
+            this.echoRelease?.scatter();
+            this._spendConsumedEcho(item);
+        });
+        if (started) this.echoRelease = new EchoRelease(scene, this.model, CONSUME);
+        return started;
+    }
+
+    /** AIGEN
+     * prompt: consuming a Reminiscence Echo gives 2,000 memories and leaves max HP alone
+     */
+    _spendConsumedEcho(item) {
+        if (!this.inventory.getEntry(item.id)) return false;
         this.consumedEchoes.push(item.id);
         playSfx("echoConsume"); // AIGEN
         this.inventory.removeItem(item.id, 1);
@@ -102,14 +121,53 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: releasing a Reminiscence Echo raises the HUD counter and lowers max HP for good
+     * prompt: releasing plays a clip: a prayer near a Reminiscence, crushing the echo anywhere else; he can't walk meanwhile
+     * The echo is spent when it bursts or starts to fade, so a release that is cut short before that costs nothing.
+     * @returns false if he can't act right now
      */
     releaseEcho(item) {
         if (!item || !this.inventory.getEntry(item.id)) return false;
+        const { model, controls } = this;
+        const scene = game.Scene?.currentScene;
+        const pos = model?.getPosition();
+        const place = pos ? findNearbyReminiscence(scene, pos) : null;
+        const release = place ? RELEASES.pray : RELEASES.crush;
+        if (!scene || !model?.hasAnimation(release.clip)) return this._spendReleasedEcho(item);
+        const started = controls.startMechanism({
+            clip: release.clip,
+            stand: { x: pos.x, z: pos.z },
+            yaw: place ? Math.atan2(place.position.x - pos.x, place.position.z - pos.z) : controls.facingYaw,
+            duration: model.actions.get(release.clip).getClip().duration,
+            events: [{ time: release.at, run: () => {
+                this.echoRelease?.scatter();
+                this._spendReleasedEcho(item);
+            } }],
+        });
+        if (started) this.echoRelease = new EchoRelease(scene, model, release);
+        return started;
+    }
+
+    /** AIGEN
+     * prompt: the glowing echo in his hands while he releases or consumes it
+     * Call after the animation mixer has updated.
+     */
+    updateEchoRelease(dt) {
+        const { controls } = this;
+        if (controls.consume && this.actState !== ACT_STATES.CONSUMING) controls.endConsume(); // a hit, a grab, a fall or death
+        const time = (controls.mechanism ?? controls.consume)?.time;
+        if (this.echoRelease && time !== undefined) this.echoRelease.update(dt, time, this.controls.cameraController.camera.root);
+    }
+
+    /** AIGEN
+     * prompt: releasing a Reminiscence Echo raises the HUD counter and lowers max HP for good
+     */
+    _spendReleasedEcho(item) {
+        if (!this.inventory.getEntry(item.id)) return false;
         this.releasedEchoes.push(item.id);
         playSfx("echoRelease");
         this.inventory.removeItem(item.id, 1);
         this.applyLevels(this.stats.levels); // recomputes max HP with the new cost
+        game?.Event?.fire("player:echoReleased", item.id); // AIGEN: the text on the screen, see ScreenBanner.js
         game?.Event?.fire("player:echoesChanged", { consumed: this.consumedEchoes.length, released: this.releasedEchoes.length });
         return true;
     }
@@ -240,7 +298,8 @@ export default class Player extends Character {
          * prompt: praying, pushing through fog and two-handing put the shield on his back; praying and pushing
          * through fog sheathe the sword (straight sword at the left hip, greatsword on the back)
          */
-        const handsFree = [PLAYER_STATES.BONFIRE_REST, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM].includes(this.state); // AIMOD: + MECHANISM
+        const handsFree = [PLAYER_STATES.BONFIRE_REST, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM].includes(this.state) // AIMOD: + MECHANISM
+            || this.actState === ACT_STATES.CONSUMING; // AIMOD: and while he consumes an echo
         const shieldItem = this.inventory?.getEquipped?.("leftHand");
         const shieldStowed = handsFree || this.isTwoHanding;
         shieldItem?.setStowed?.(this, shieldStowed);
@@ -359,7 +418,8 @@ export default class Player extends Character {
         registerShieldClips(m); // AIMOD: the masked shield-arm clips are shared with shield-carrying enemies
 
         // AIMOD: weapons with their own guard clip (GreatswordBlock) get the same masked version
-        for (const source of ["WeaponBlock", "GreatswordBlock", "SwordIdle_2H", "GreatswordIdle_2H"]) {
+        // AIMOD: + consuming an echo, whose body and head follow the walk
+        for (const source of ["WeaponBlock", "GreatswordBlock", "SwordIdle_2H", "GreatswordIdle_2H", CONSUME.clip]) {
             if (m.hasAnimation(source) && !m.hasAnimation(`${source}_Arms`)) {
                 m.createMaskedAnimation(source, `${source}_Arms`, bothArms, { exclude: false, includeDescendants: true });
             }

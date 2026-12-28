@@ -31,10 +31,10 @@ const WORLD_ITEM_SPAWNS = [
 // 4 scattered Reminiscence Echoes (-5% Max HP each when released; Geron's 5th echo is a boss directDrop)
 const REMINISCENCE_ECHO_SPAWNS = [
     {
-        // #1 Echo of the Departed — A1 Forest (F05), southern overgrown clearing off the main trail
+        // #1 Echo of the Departed — A1 Forest (F05)
+        // AIMOD: prompt: at the dead end of the shortcut path, past the postern door, beside the broken cart (the map has no marker there)
         id: "ECHO_DEPARTED_F05",
-        marker: "ITEM_F05_03",
-        fallback: [59.75, -9.33, 40.38],
+        fallback: [183.5, -14, 60.4],
         drops: [{ itemId: "reminiscence_departed", qty: 1 }],
     },
     {

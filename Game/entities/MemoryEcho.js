@@ -4,6 +4,7 @@
  *   emissive glow, rising motes, and a translucent glowing blue Orin-rig Echo NPC beside it
  * prompt 2: an echo that only appears once a boss is defeated (options.appearsAfter is the boss's id)
  * - Until then nothing of it can be seen, touched or used. Its light stays in the scene at zero, because adding a light later makes three.js rebuild every material
+ * prompt 3: Geron stands at the camp's echo until his Reminiscence Echo is released (options.leavesAfter is the item's id); then he fades away for good
  * - Resting restores HP/Stamina/Posture, refills Eucalyptus Flasks, resets all enemies, and saves respawnPoint
  */
 import * as THREE from "three";
@@ -20,6 +21,7 @@ import { fadeOutSfx, fadeSfx, playRestStand, playSfx, stopSfx } from "../audio/S
 
 const DEFAULT_ECHO_GHOST_URL = "./models/Ghost2/Ghost2.glb";
 const APPEAR_TIME = 1.5; // AIGEN: seconds
+const LEAVE_TIME = 4; // AIGEN: seconds the person takes to fade away once released
 const TRAVEL_FADE = 1.0; // AIGEN: seconds; the black curtain takes 0.9 s to close
 // AIGEN: seconds of black before the loading screen, so the 2 s travel sound ends before the next scene stops all sounds
 const TRAVEL_BLACK_HOLD = 1.2;
@@ -49,6 +51,8 @@ export default class MemoryEcho {
         this.present = !this.appearsAfter || isBossDefeated(this.appearsAfter);
         this._appeared = this.present ? 1 : 0;
         this._appearing = false;
+        this.leavesAfter = options.leavesAfter ?? null; // AIGEN
+        this._npcPresence = null; // AIGEN: 1 there, 0 gone; null until the first update knows which echoes are released
         this._activating = false;
         this._praying = false;
         this._activatingTimer = 0;
@@ -558,7 +562,7 @@ export default class MemoryEcho {
 
         // Smoothly fade in the spectral blue Echo NPC when activated
         if (this._npcMaterials.length > 0) {
-            const npcOpacity = b * (0.42 + Math.sin(this._time * 3.0) * 0.04);
+            const npcOpacity = b * (0.42 + Math.sin(this._time * 3.0) * 0.04) * this._updateNpcPresence(dt, player); // AIMOD
             for (const mat of this._npcMaterials) {
                 mat.opacity = npcOpacity;
                 mat.emissiveIntensity = 1.3 + Math.sin(this._time * 3.0) * 0.25;
@@ -617,6 +621,19 @@ export default class MemoryEcho {
             this._showingPrompt = false;
             this.screenBanner?.hideInteractionPrompt();
         }
+    }
+
+    /** AIGEN
+     * prompt: Geron disappears from the camp's echo after his Reminiscence Echo is released
+     * Already gone when the scene loads after the release.
+     */
+    _updateNpcPresence(dt, player) {
+        if (!this.leavesAfter) return 1;
+        const released = Boolean(player?.releasedEchoes?.includes(this.leavesAfter));
+        if (this._npcPresence === null) this._npcPresence = released ? 0 : 1;
+        else if (released) this._npcPresence = Math.max(0, this._npcPresence - dt / LEAVE_TIME);
+        if (this._npcPresence === 0 && this.echoNpc?.root) this.echoNpc.root.visible = false;
+        return this._npcPresence;
     }
 
     /** AIGEN: smoothly turn only the Echo NPC's Head bone toward the player when in range (post-mixer) */

@@ -54,6 +54,7 @@ export default class PlayerControls {
         this.blockStunTimer = 0;
         this.pickUp = null; // AIGEN: { time, duration, onGrab } while an item is being picked up
         this.drink = null; // AIGEN: { item, time, healed } while a flask is being drunk
+        this.consume = null; // AIGEN: { time, at, ends, onSpend } while an echo is being consumed
         this.inputBuffer = new InputBuffer(this.config.combat?.inputBufferTime ?? 0.4); // AIGEN: early presses wait here
         this.knockback = Vector3(0, 0, 0);
 
@@ -322,6 +323,7 @@ export default class PlayerControls {
         this.inputBuffer.clear();
         this.drink = null;
         this.pickUp = null;
+        this.endConsume(); // AIGEN
         this.knockback.set(0, 0, 0);
         this.rollTrail.set(0, 0, 0);
         this.rollTimer = 0;
@@ -423,6 +425,7 @@ export default class PlayerControls {
 
         this._updatePickUp(dt); // AIGEN
         this._updateDrink(dt); // AIGEN
+        this._updateConsume(dt); // AIGEN
         const moveDir = this.getMoveDirection();
         this.updateStates(dt, moveDir, justEnteredGameplay);
 
@@ -923,6 +926,9 @@ export default class PlayerControls {
     endMechanism() {
         if (!this.mechanism) return;
         this.mechanism = null;
+        // AIGEN: the echo he was releasing goes with it
+        this.player.echoRelease?.destroy();
+        this.player.echoRelease = null;
         this.player.invulnerable = false;
         if (this.player.state === PLAYER_STATES.MECHANISM) {
             this.player.setState(STATES.IDLE);
@@ -950,6 +956,49 @@ export default class PlayerControls {
             },
         });
         return true;
+    }
+
+    /** AIGEN
+     * prompt 1: consuming an echo plays its clip on the upper body and slows him down like healing
+     * prompt 2: only on the arms; the body and head follow the walk
+     * @param {{ clip: string, at: number, ends: number }} timing in seconds
+     * @param {Function} onSpend runs at `at`; never if a hit or a fall interrupts first
+     * @returns false if the player is busy
+     */
+    startConsume({ clip, at, ends }, onSpend) {
+        if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
+        this.player.setActState(ACT_STATES.CONSUMING);
+        this.consume = { time: 0, at, ends, onSpend, clip: `${clip}_Arms` };
+        this.player.model.playOverlay("upper", this.consume.clip, { fadeTime: 0.15, loop: false });
+        return true;
+    }
+
+    // AIGEN
+    _updateConsume(dt) {
+        const { consume } = this;
+        if (!consume) return;
+        if (this.player.actState !== ACT_STATES.CONSUMING || !this.player.canMove()) {
+            this.endConsume();
+            return;
+        }
+        consume.time += dt;
+        if (consume.onSpend && consume.time >= consume.at) {
+            const { onSpend } = consume;
+            consume.onSpend = null;
+            onSpend();
+        }
+        if (consume.time >= consume.ends) this.endConsume();
+    }
+
+    // AIGEN: finished or interrupted; safe to call at any time
+    endConsume() {
+        const { consume, player } = this;
+        if (!consume) return;
+        this.consume = null;
+        player.echoRelease?.destroy();
+        player.echoRelease = null;
+        if (player.actState === ACT_STATES.CONSUMING) player.setActState(ACT_STATES.IDLE);
+        if (player.model.overlays.get("upper")?.name === consume.clip) player.model.stopOverlay("upper", 0.25);
     }
 
     /** AIGEN
@@ -1326,7 +1375,8 @@ export default class PlayerControls {
         const blocking = this.player.actState === ACT_STATES.BLOCK;
         const shieldBlocking = blocking && !this.player.isTwoHanding;
         const healing = this.player.actState === ACT_STATES.HEALING;
-        const handsBusy = healing || pickingUp; // the action has its own upper-body overlay
+        const consuming = this.player.actState === ACT_STATES.CONSUMING; // AIGEN
+        const handsBusy = healing || pickingUp || consuming; // the action has its own upper-body overlay // AIMOD: + consuming
         /** AIMOD
          * prompt 1: the weapon decides which arms hold its pose on walk, jog and sprint (straight sword swings when jogging, greatsword holds)
          * prompt 2: a right-arm carry must replace the run's right arm, not average with it; also hold it while guarding with a shield
@@ -1337,12 +1387,12 @@ export default class PlayerControls {
          */
         const moveKey = { [STATES.WALK]: "walk", [STATES.JOG]: "jog", [STATES.SPRINT]: "sprint" }[this.player.state];
         const carryKey = healing ? "heal" : (shieldBlocking ? "block" : (blocking ? null : moveKey));
-        const carry = !pickingUp && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
+        const carry = !pickingUp && !consuming && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
         const carryClip = carry && m.hasAnimation(carry.clip) ? carry.clip : null;
         const weaponCarryOverlay = carryClip && carry.mask === "bothArms" && !blocking ? carryClip : null;
         const rightArmCarry = carryClip && carry.mask === "rightArm" ? carryClip : null;
         const useCut = (blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay);
-        const cut = handsBusy ? "_Lower" : "_NoArms"; // AIMOD: what the base clip leaves to the overlay
+        const cut = handsBusy && !consuming ? "_Lower" : "_NoArms"; // AIMOD: what the base clip leaves to the overlay; consuming only takes the arms
         // USER
         const useNoLeftArm = shieldBlocking && !handsBusy && m.hasAnimation("Idle_NoLeftArm");
         // AIGEN: swap a base clip for its armless version while the right-arm carry is on
@@ -1503,7 +1553,7 @@ export default class PlayerControls {
 
         if (this.player.actState === ACT_STATES.BLOCK) {
             speed *= this.config.movement.blockSpeedMultiplier;
-        } else if (this.player.actState === ACT_STATES.HEALING) {
+        } else if ([ACT_STATES.HEALING, ACT_STATES.CONSUMING].includes(this.player.actState)) { // AIMOD: + CONSUMING
             speed *= this.config.movement.healSpeedMultiplier ?? 0.45;
         }
         return speed;

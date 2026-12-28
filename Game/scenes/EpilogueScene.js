@@ -5,6 +5,7 @@
  * - Applies Option 1 Stylized Painterly textures (warm hand-painted limestone + upward-facing moss, painterly meadow grass + warm
  *   sandy-earth pool shoreline, calm rippling teal water with soft edge fade, and 1-draw-call swaying foreground grass tufts)
  * - Golden hour morning lighting, a cloudy morning sky with in-frame sun glow, light valley mist, and 1-draw-call golden dust motes
+ * prompt 2: Orin sits dead against his rock in his own Death_Verdant clip instead of the last frame of the cutscene
  * - Exposes scene.epilogueAnchors and scene.attachOrin() for Lead's resting Orin pose and GavMS's Verdant ending handoff
  */
 import * as THREE from "three";
@@ -20,7 +21,6 @@ export const EPILOGUE_ASSETS = Object.freeze({
     visualUrl: "/models/map/epilogue_e01.glb",
     treesUrl: "/models/map/epilogue_trees.glb",
     orinUrl: "/models/Orin/Orin.glb",
-    orinPoseUrl: "/cutscenes/ending_verdant/player.glb",
     swordUrl: "/models/Items/Straightsword/Straightsword.glb",
     shieldUrl: "/models/Items/Shield/Kite Shield.glb",
     textures: Object.freeze({
@@ -36,24 +36,25 @@ export const EPILOGUE_ASSETS = Object.freeze({
 export const EPILOGUE_MARKERS = Object.freeze({
     heroSlabOrigin: Object.freeze([-0.6, 0.0, -3.2]),
     orinSeat: Object.freeze([0.60, 0.08, 1.35]),
-    bladeShield: Object.freeze([0.16, 0.08, 2.19]),
+    bladeShield: Object.freeze([0.11, 0.08, 2.39]), // AIMOD: moved with the sword and shield
     camStart: Object.freeze([-3.24, 0.92, 1.15]),
     camTarget: Object.freeze([8.76, 1.12, 0.65]),
 });
 
-// Exact ending_verdant SHOT_05 final-frame seated pose & gear transforms (from shots.json frame 1088 + stage.js ENDING.gear)
+const ORIN_POSE_CLIP = "Death_Verdant"; // AIGEN: in Orin.glb, one pose held
+
+// Orin's place & gear transforms from ending_verdant SHOT_05's final frame (from shots.json frame 1088 + stage.js ENDING.gear)
 const CUTSCENE_FINAL_POSE = Object.freeze({
     rigYaw: 0.9599, // aligns cutscene camera forward onto +X
     orinHeight: 1.8,
-    clipTime: 36.27, // AIMOD: was 30.73; the voice lines made the cutscene 166 frames longer
-    clipScale: 0.32556,
     orinQuat: Object.freeze([0, -1, 0, 0]),
-    swordHandPos: Object.freeze([-0.8118, 0.9023, 0.3386]),
+    // AIMOD: sword and shield stand 0.2 m further from him than in the cutscene, or the shield hides his open left hand
+    swordHandPos: Object.freeze([-1.0043, 0.9023, 0.4124]),
     swordHandQuat: Object.freeze([-0.74485, 0.06926, 0.07829, 0.65899]),
     swordAttachPos: Object.freeze([-0.01, 0.18, 0.05]),
     swordAttachRot: Object.freeze([-Math.PI / 2, 0, 0]),
     swordAttachScale: Object.freeze([0.95, 0.29, 0.46]),
-    shieldHandPos: Object.freeze([-0.9484, 0.4252, 0.1163]),
+    shieldHandPos: Object.freeze([-1.1409, 0.4252, 0.1901]),
     shieldHandQuat: Object.freeze([0.51292, 0.60291, -0.48674, 0.36947]),
     shieldAttachPos: Object.freeze([0.14, 0.084, 0.105]),
     shieldAttachRot: Object.freeze([-Math.PI / 2, Math.PI / 2, 0]),
@@ -1193,8 +1194,11 @@ function buildOvergrownCaveIn(visualRoot, textures) {
     // -------------------------------------------------------------------------
     // 4. ORIN'S LEANING BACKREST BOULDER, POOL BOULDERS & FOREGROUND STONES
     // -------------------------------------------------------------------------
-    // Mossy backrest boulder tucked cleanly behind Orin's armor backplate (zero clipping into his body or sword)
-    addBoulder(0.50, 1, 291, [1.05, 1.06, 1.10], [1.34, 0.44, 1.72], [0.12, 0.95, -0.18], mossyRockMat);
+    /** AIGEN
+     * prompt 1: mossy backrest boulder behind Orin's armor backplate
+     * prompt 2: it leans back 20 degrees like him and touches his backplate at 0.64 m, instead of cutting 13 cm into it
+     */
+    addBoulder(0.50, 1, 291, [1.312, 1.187, 0.935], [1.273, 0.34, 1.822], [-0.35, CUTSCENE_FINAL_POSE.rigYaw + Math.PI, 0, "YXZ"], mossyRockMat);
     addBoulder(0.32, 1, 297, [1.18, 0.68, 1.08], [1.66, 0.18, 1.32], [-0.06, 0.40, 0.08], caveBoulderMat);
 
     // Half-submerged mossy boulders in the shallow pool
@@ -1275,14 +1279,17 @@ function buildOvergrownCaveIn(visualRoot, textures) {
     };
 }
 
-/** Builds Orin frozen in ending_verdant's final resting pose leaning back against the boulder alongside his sword & shield */
+/** AIGEN
+ * prompt 1: builds Orin leaning back against the boulder alongside his sword & shield
+ * prompt 2: he sits in the Death_Verdant clip, which already leans back, instead of the cutscene's last frame
+ */
 function buildRestingOrinRig(orinRoot, poseClips, swordRoot, shieldRoot) {
     const rigGroup = new THREE.Group();
     rigGroup.name = "EpilogueRestingOrinRig";
     rigGroup.position.set(...EPILOGUE_MARKERS.orinSeat);
     rigGroup.rotation.y = CUTSCENE_FINAL_POSE.rigYaw;
 
-    // 1. Scale & ground Orin to exact gameplay height (1.8m), with subtle backward lean against his backrest boulder
+    // 1. Scale & ground Orin to exact gameplay height (1.8m)
     orinRoot.updateMatrixWorld(true);
     const skinBox = new THREE.Box3();
     orinRoot.traverse((child) => {
@@ -1294,8 +1301,6 @@ function buildRestingOrinRig(orinRoot, poseClips, swordRoot, shieldRoot) {
     orinRoot.scale.setScalar(CUTSCENE_FINAL_POSE.orinHeight / rawHeight);
     applyGroundOffset(orinRoot, 0);
     orinRoot.quaternion.set(...CUTSCENE_FINAL_POSE.orinQuat);
-    orinRoot.rotateX(-0.14);
-    orinRoot.position.y -= 0.02;
     orinRoot.traverse((child) => {
         if (child.isMesh) {
             child.castShadow = true;
@@ -1305,39 +1310,16 @@ function buildRestingOrinRig(orinRoot, poseClips, swordRoot, shieldRoot) {
     });
     rigGroup.add(orinRoot);
 
-    // 2. Freeze Orin on ending_verdant's final seated frame (exact CutsceneActor + ModelObject.getBone sanitization)
+    // 2. Hold him in his resting pose
     let mixer = null;
-    const rawClip = poseClips?.[0] ?? null;
-    if (rawClip) {
-        const findBone = (name) =>
-            orinRoot.getObjectByName(name) ??
-            orinRoot.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
-
-        const clip = rawClip.clone();
-        clip.name = "epilogue_orin_rest";
-        clip.tracks = clip.tracks.filter((track) => {
-            const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(track.name);
-            return propertyName !== "scale" && Boolean(findBone(nodeName));
-        });
-        for (const track of clip.tracks) {
-            if (track.name.endsWith(".position")) {
-                track.values = track.values.map((v) => v * CUTSCENE_FINAL_POSE.clipScale);
-            }
-        }
-        if (clip.tracks.length) {
-            mixer = new THREE.AnimationMixer(orinRoot);
-            const action = mixer.clipAction(clip);
-            action.reset();
-            action.setLoop(THREE.LoopOnce, 1);
-            action.clampWhenFinished = true;
-            action.play();
-            action.paused = true;
-            action.time = Math.min(CUTSCENE_FINAL_POSE.clipTime, clip.duration);
-            mixer.update(0);
-            orinRoot.updateMatrixWorld(true);
-        } else {
-            console.warn("[EpilogueScene] No matching bone tracks found for Orin resting pose.");
-        }
+    const clip = poseClips?.find(({ name }) => name === ORIN_POSE_CLIP);
+    if (clip) {
+        mixer = new THREE.AnimationMixer(orinRoot);
+        mixer.clipAction(clip).play().paused = true;
+        mixer.update(0);
+        orinRoot.updateMatrixWorld(true);
+    } else {
+        console.warn(`[EpilogueScene] Orin.glb has no "${ORIN_POSE_CLIP}" clip.`);
     }
 
     // 3. Attach Iron Shortsword at ending_verdant's exact final planted rightHand transform
@@ -1454,7 +1436,7 @@ export async function createEpilogueScene() {
         game.Assets.instantiate(EPILOGUE_ASSETS.visualUrl),
         game.Assets.instantiate(EPILOGUE_ASSETS.treesUrl),
         game.Assets.instantiate(EPILOGUE_ASSETS.orinUrl),
-        game.Assets.getAnimations(EPILOGUE_ASSETS.orinPoseUrl),
+        game.Assets.getAnimations(EPILOGUE_ASSETS.orinUrl),
         game.Assets.instantiate(EPILOGUE_ASSETS.swordUrl),
         game.Assets.instantiate(EPILOGUE_ASSETS.shieldUrl),
     ]);

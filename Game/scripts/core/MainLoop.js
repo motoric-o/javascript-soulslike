@@ -81,9 +81,16 @@ export const MEMORY_ECHO_DESTINATIONS = [
     { id: "greybox_geron", name: "Boss Test: Geron", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "greybox_final_boss", name: "Boss Test: The King", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "rest_f05", name: "Forest Main Rest (F05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
+    { id: "rest_s2", name: "Castle Postern Rest (S2)", sceneName: "world", activated: false }, // AIGEN: outside the shortcut door from the forest to the town
     { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
     { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
 ];
+
+/** AIGEN
+ * prompt: another Memory Echo outside the shortcut door between the forest and the town (GATE_S2)
+ * The map has no marker for it. This is the flat ground west of the door, clear of its wings when they swing open.
+ */
+const POSTERN_ECHO_POSITION = Vector3(148, -14, 60);
 
 // AIGEN: the echoes a new game starts with
 const FIRST_ECHOES = new Set(MEMORY_ECHO_DESTINATIONS.filter((e) => e.activated).map((e) => e.id));
@@ -175,7 +182,6 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             EPILOGUE_ASSETS.visualUrl,
             EPILOGUE_ASSETS.treesUrl,
             EPILOGUE_ASSETS.orinUrl,
-            EPILOGUE_ASSETS.orinPoseUrl,
             EPILOGUE_ASSETS.swordUrl,
             EPILOGUE_ASSETS.shieldUrl,
         ]);
@@ -233,7 +239,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_F05", Vector3(3.125, 0.0759, -8.75)),
             screenBanner,
-            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: "./models/Ghost2/Ghost2.glb" } // AIMOD: smaller so it doesn't overlap the Spirit's prompt
+            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: "./models/Geron/Geron.glb", modelHeight: 3, leavesAfter: "reminiscence_geron" } // AIMOD: smaller so it doesn't overlap the Spirit's prompt; Geron, as tall as in his fight, until his echo is released
+        );
+        // AIGEN: outside the shortcut door
+        await MemoryEcho.spawn(
+            scene,
+            POSTERN_ECHO_POSITION,
+            screenBanner,
+            { id: "rest_s2", name: "Castle Postern Rest (S2)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_s2")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
         );
         await MemoryEcho.spawn(
             scene,
@@ -714,6 +727,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         spiritNpc?.updateHeadLookAt(dt, player); // AIGEN
         player.controls.updateHeadLookAt(dt);
         player.updateFlaskPose(); // AIGEN
+        player.updateEchoRelease(dt); // AIGEN
         HurtboxRegistry.updateDebug(dt);
         if (game.Debug.enabled) {
             const parryActive = Boolean(player.controls?.combat?.isParryActive?.());

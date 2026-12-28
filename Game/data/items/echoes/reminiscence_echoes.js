@@ -4,6 +4,11 @@
  */
 import ReminiscenceEcho from "../../../items/ReminiscenceEcho.js";
 
+/** AIGEN
+ * prompt: a poetic line on the screen every time an echo is released
+ */
+export const RELEASED_TEXT = "REMINISCENCE UNBOUND";
+
 const ECHOES = {
     reminiscence_departed: {
         name: "Echo of the Departed",
