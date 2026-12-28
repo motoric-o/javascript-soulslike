@@ -10,6 +10,9 @@ Run through tools/build-character.js (npm run build:character -- <Folder>), or d
   "base": "Orin-attack1.fbx",               // FBX whose mesh + skeleton are kept (default: first clip's FBX)
   "clips": { "OrinAttack1": "Orin-attack1.fbx" },
                                             // clip name -> FBX (default: every .fbx, named after its file)
+                                            // or { "file": ..., "action": ..., "trimEnd": 2, "startAtZero": true }
+                                            // startAtZero: for loops. Clips normally start at frame 1 (0.033 s), so a
+                                            // loop would hold its first pose for one frame every time round
   "texture": null,                          // optional single texture override for all materials
   "alpha": "opaque",                        // "opaque" (default) | "clip" | "blend" | { "default": "opaque", "Helmet": "clip" }
   "partBones": {},                          // optional mesh-part name -> bone name override
@@ -21,6 +24,10 @@ Run through tools/build-character.js (npm run build:character -- <Folder>), or d
                                             // (retargeted by absolute orientation) turn the parts the same way
   "removeParts": ["Head"]                   // optional: mesh parts to leave out (bones are kept), e.g. a
                                             // body part that a helmet/accessory fully covers
+  "extraBones": { "Weapon": { "parent": "LeftHand", "offset": [0, 0.593, 0], "length": 0.5 } }
+                                            // optional: bones the base FBX doesn't have, e.g. for a held weapon.
+                                            // Offset and length in the FBX's units, along the parent's own axes.
+                                            // A clip without this bone leaves it at rest
 }
 """
 import bpy
@@ -445,6 +452,32 @@ def apply_reference_bone_frames(arm, cfg):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+# AIGEN
+# prompt: Geron's halberd moves on its own Weapon bone in his clips, but his base rig doesn't have that bone; let character.json add it
+def add_extra_bones(arm, cfg):
+    """Add bones the base rig doesn't have, with the parent's orientation, so clips can move them."""
+    spec = cfg.get("extraBones")
+    if not spec:
+        return
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    bones = arm.data.edit_bones
+    for name, bone in spec.items():
+        parent = bones.get(bone["parent"])
+        if parent is None or name in bones:
+            raise RuntimeError(f"extraBones: {name!r} {'already exists' if name in bones else 'has no parent ' + repr(bone['parent'])}")
+        eb = bones.new(name)
+        eb.head, eb.tail = (0, 0, 0), (0, bone.get("length", 0.5), 0)
+        eb.parent = parent
+        eb.use_connect = False
+        eb.use_deform = False
+        eb.matrix = parent.matrix @ Matrix.Translation(bone.get("offset", (0, 0, 0)))
+        log(f"extraBones: added {name!r} under {bone['parent']!r}")
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def rest_poses_match(arm, other, tol=1e-4):
     for b in arm.data.bones:
         ob = other.data.bones.get(b.name)
@@ -524,16 +557,20 @@ def build():
 
     apply_reference_bone_frames(arm, cfg)
     bind_rigid_parts(arm, meshes, cfg, base_action)
+    add_extra_bones(arm, cfg)  # AIGEN: after the parts, so none of them can end up on an extra bone
 
     # 2. Take only the armature action from every clip FBX
     clips = {}
     trim_ends = {}
+    start_at_zero = set()  # AIGEN
     for clip, entry in cfg["clips"].items():
         if isinstance(entry, dict):
             fname = entry["file"]
             action_name = entry.get("action")
             if entry.get("trimEnd"):
                 trim_ends[clip] = int(entry["trimEnd"])
+            if entry.get("startAtZero"):  # AIGEN
+                start_at_zero.add(clip)
         else:
             fname = entry
             action_name = None
@@ -667,7 +704,11 @@ def build():
         arm.animation_data.action = None
         track = arm.animation_data.nla_tracks.new()
         track.name = name
-        strip = track.strips.new(name, int(act.frame_range[0]), act)
+        """AIGEN
+        prompt: Walk, Jog and Sprint froze for one frame per loop because every clip starts at 0.033 s; let chosen clips start at 0
+        without moving the others, because attack timings are tuned to the late start
+        """
+        strip = track.strips.new(name, 0 if name in start_at_zero else int(act.frame_range[0]), act)
         if name in trim_ends:
             strip.frame_end = max(strip.frame_start + 1, strip.frame_end - trim_ends[name])
             log(f"trimmed {name} strip end by {trim_ends[name]} -> ({strip.frame_start}, {strip.frame_end})")

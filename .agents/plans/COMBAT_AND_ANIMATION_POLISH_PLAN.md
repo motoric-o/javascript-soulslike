@@ -1,0 +1,449 @@
+# Combat and Animation Polish Plan
+
+**Status:** IN PROGRESS (approved December 25, 2026)
+**Branch:** `feat/combat-and-animation-polish` (from `development` at `41c96e5`)
+**Written:** December 25, 2026. Feature freeze is Saturday, January 9, 2027.
+
+| Phase | Content | Who | Edits `Engine/`? | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Feet match the ground | Coder | No | DONE |
+| 2 | Fight report and boss tuning | Coder, then the user plays | No | IN REVIEW (one confirming fight per boss left) |
+| 3 | Starting kit, economy and regular enemies | Coder, then the user plays | No | TODO |
+| 4 | Hit timing and blending review | User fills the table, coder fixes | No | TODO |
+| 5 | New and corrected clips | User in Blender, coder wires them | No | TODO |
+| 6 | Combat sounds | Coder adds the tools, user listens, coder adjusts | No | TODO |
+
+The user can work on Phase 5 in Blender while Phases 1 to 4 are being coded. Phase 6 needs none of the others. Doing its first part (6.1 to 6.4) early lets the user judge the sounds while playing Phases 2 to 4.
+
+**If time runs short,** drop the SHOULD and OPTIONAL clips first, then the lower-priority rows of Phases 4 and 6. Phases 1 to 3 and the MUST clips stay.
+
+## Goal
+
+- Characters no longer skate over the floor.
+- Bosses last 2 to 3 minutes and punish mistakes without killing from full health in one combo.
+- Enemies get harder from the Forest to the Lower Kingdom, and upgrades last until the final boss.
+- Every hit lands when the weapon visibly reaches the target.
+- The bosses' placeholder clips are replaced.
+- Every combat sound fits the dark fantasy mood, and none stands out as too loud, too bright or late.
+
+## Non-goals
+
+- Boss placement, New Game's starting scene, doors, levers and the lift (GavMS).
+- Lighting and where enemies stand in the world (Hans-Maulana).
+- Menus, UI and all sounds outside combat (FerdinandBrian, and later `fix/ui-and-audio-polish`).
+- Combat sounds that don't play yet: the First Remnant's hurt, charge and shockwave, the King's transformation, the victory sound and the boss music. Those are FerdinandBrian's open jobs, and so is the volume balance of the whole game. Phase 6 only adjusts sounds that already play.
+- New mechanics: sprint, roll and plunging attacks, guard counters, fall damage.
+- The pending spear and tower shield elite (see "Never made" in `animation_timing_sheet.md`).
+- The cutscenes' own animation and cameras.
+
+## Context
+
+### Read first
+
+- `Game/entities/Player/PlayerControls.js`: `move()`, `updateFacing()`, `syncAnimation()`
+- `Game/entities/EnemyAI.js`: `applyConfig()`, `_playWalk()`, `_playJog()`, `_holdDistance()`, `_startAttackMove()`, `_updateAttack()`
+- `Game/entities/Enemy.js`: `takeDamage()`, `setPhase()`, `_beginDeath()`, the `DEATH` constant
+- `Game/entities/BossEncounter.js`, `Game/data/bosses/*.js`, `Game/data/enemies/movesets/{geron,king,first_remnant}.js`
+- `Game/scripts/core/DebugCommands.js`
+
+### Numbers this plan is based on
+
+**Measured in the running greybox.** Orin did nothing but walk up and press light attack, with the +0 Iron Shortsword unless noted. He couldn't die, so "HP lost" can be above 100. Each enemy was fought alone, with its world health and damage.
+
+| Enemy | Fights | Seconds to kill | Average HP lost |
+| :--- | :--- | :--- | :--- |
+| Bandit (Forest) | 10 | 2.9 | 0 |
+| Guard Knight (Town) | 10 | 11.6 | 80 |
+| Veteran Guard (Town) | 8 | 22.3 | 212 |
+| Remnant (Lower) | 10 | 10.0 | 58 |
+| Guard Knight, +4 sword | 8 | 4.1 | 25 |
+| Remnant, +4 sword | 8 | 3.4 | 0 |
+| Greatsword elite, +4 sword | 4 | 27.0 | 565 |
+
+Two more results: a Bandit with 20 poise instead of 18 took 10 HP on average, and a Remnant with 570 HP and 28 poise still took only 9 HP against the +4 sword. Pairs were **not** tested.
+
+**Foot speed.** The clips' own ground speed was measured from the foot bones. In the game, the planted foot slid at 1.20 m/s (Orin walking), 2.75 m/s (Orin jogging) and 1.75 m/s (Geron chasing). It should be close to 0.
+
+| Clip | Clip's ground speed | Speed in the game | Too slow by |
+| :--- | :--- | :--- | :--- |
+| `Walk` (Orin, 1.8 m) | 0.80 m/s | 2.0 | 2.5x |
+| `Jog` (Orin, 1.8 m) | 1.55 | 4.3 | 2.8x |
+| `Sprint` (Orin, 1.8 m) | 3.83 | 6.7 | 1.7x |
+| `Jog` (Bandit, 2.1 m) | 1.86 | 5.2 to 6.0 | 2.8 to 3.2x |
+| `Jog` (Guard, 2.1 m) | 1.78 | 4.4 to 5.2 | 2.5 to 2.9x |
+| `RemnantRun` (2.2 m) | 2.44 | 7.0 to 8.5 | 2.9 to 3.5x |
+| `GeronWalk` (3 m) | 0.92 | 1.5 circling, 2.6 to 3.6 chasing | 1.6 to 3.9x |
+| `FirstRemnantWalk` (3 m) | 1.08 | 1.3 to 1.6 circling, 2.4 to 4.2 chasing | 1.2 to 3.9x |
+
+**Already fine, leave it alone:**
+
+- Follow-up hits of Geron, the King and the First Remnant come at least 0.84 s apart, and the player's stagger is 0.45 s, so there's always time to roll.
+- The i-frames in Orin's swings prevented fewer than one hit per fight. (Measured with the old, longer i-frames. The user shortened them in Phase 2, see Clarifications.)
+
+### Player strength to balance for
+
+Level 1 is all attributes at 10, with 100 HP. These two loadouts are the targets for every tuning step. They assume the player skips some enemies.
+
+| Loadout | Sword | Attributes (Vig / Vit / Str / Dex) | Level | HP | Memories spent |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `geron` | +3 (61 attack) | 13 / 12 / 11 / 10 | 7 | 145 | 2,050 |
+| `final` | +5 (74 attack) | 16 / 13 / 10 / 10 | 10 | 190 | 5,130 |
+
+### Gotchas
+
+- `playOnce()` and `play()` keep an action's old `timeScale`. Anything that changes it must set it on every tick or put it back.
+- Attack clips set their own `timeScale` for windups, holds and swing speed. Phase 1 must never touch them.
+- `Game/cutscenes/CutsceneActor.js` plays clips on the same models.
+- Configs are shared between enemies of a type. Never edit one at runtime.
+- `npm run build:character` overwrites that character's `.glb` and `.blend` in `public/models/`.
+- Attribution tags with a `prompt:` line are required on all code. See `CLAUDE.md`.
+
+## Engine changes
+
+None.
+
+---
+
+# Phase 1: Feet match the ground
+
+**Status:** DONE
+**Also read:** `updateFootsteps()` in `Game/audio/SoundFX.js`. Orin's step sounds follow his real foot height, so they will speed up with the clip on their own.
+
+**Decision:** play movement clips faster to match the real speed, up to **1.5x**. Beyond that the legs blur, so the rest has to come from longer strides in Phase 5. This phase removes part of the sliding, not all of it.
+
+- [x] **1.1 Shared rule (new file `Game/entities/locomotionRate.js`).**
+  - A table of each clip's ground speed, in m/s per metre of character height: `Walk` 0.44, `Jog` 0.86, `Sprint` 2.13, `RemnantRun` 1.11, `GeronWalk` 0.31, `FirstRemnantWalk` 0.36.
+  - `getLocomotionRate(clipName, height, speed, backwards)` returns `speed / (table value * height)`, kept between 0.8 and 1.5, and negative when `backwards` is true. It returns `null` for a clip that isn't in the table.
+  - Remove the masked endings first (`_Lower`, `_NoLeftArm`, `_NoRightArm`, `_NoArms`), because those clips have the same legs.
+- [x] **1.2 Orin (`PlayerControls.js`).**
+  - In `move()`, remember the speed it chose after the block and heal multipliers.
+  - At the end of `syncAnimation()`, ease `currentAction.timeScale` toward the rate, at about 10 per second. Skip it when the rate is `null`.
+  - `updateFacing()` already knows when he walks backwards while locked on (`backThreshold`). Remember that and pass it on, so the clip plays in reverse. Clear it when he isn't locked on, sprints or stops.
+- [x] **1.3 Enemies (`EnemyAI.js`).**
+  - Do the same in one helper, called at the end of `_playWalk()` and `_playJog()`, with the length of `moveVel` and `enemy.config.height`.
+  - Backwards means `moveVel` points away from `facingYaw` by more than about 120°. That covers backing off in `_holdDistance()`.
+  - A pivot uses the walk clip while standing still, so it gets the lowest rate, 0.8.
+- [x] **1.4 Cutscenes.** Check `CutsceneActor.js`. If a cutscene can play a clip from the table, set its `timeScale` to 1 when the cutscene takes over the model.
+- [x] **1.5 Console command `clipSpeeds()` (`DebugCommands.js`).** Phase 5 changes the clips, so the table needs new values.
+  - For the locked-on enemy, or Orin without a target, print each table clip's m/s per metre of height.
+  - Load a **separate copy** of the model with its own `AnimationMixer`, so the live character's pose isn't touched.
+  - Method: sample both foot bones 60 times over the loop. Keep the samples where a foot is within 2% of the character's height above its lowest point. The clip's speed is the median backwards speed of those.
+
+### Checks
+
+`npx vite build`, then in the greybox:
+
+1. Run `clipSpeeds()`. The values match the table within about 5%.
+2. Walk, jog and sprint. The legs move faster than before and slide less. The change between walk and jog has no visible jump in leg speed.
+3. Lock on and walk straight backwards. The legs step backwards.
+4. Jog, then attack, roll, drink and block. Those clips play at their normal speed.
+5. Let Geron circle, back off and chase you. His legs match each speed better than before.
+6. Watch the King's intro cutscene. Nobody moves at the wrong speed.
+
+---
+
+# Phase 2: Fight report and boss tuning
+
+**Status:** IN REVIEW. 2.1 to 2.5 are done. 2.6 and 2.7 wait for one confirming fight per boss
+**Also read:** `Game/data/progression.js`, `Game/data/enemies/movesets/king.js` (`DAMAGE`, line 13), `FIRST_REMNANT_PHASES` in `first_remnant.js`.
+
+### Targets
+
+| | Geron | King | First Remnant |
+| :--- | :--- | :--- | :--- |
+| Loadout | `geron` | `final` | `final` |
+| Length of a win | 2 to 3 min | 45 to 60 s | 2 to 3 min |
+| Biggest normal hit | Up to 40% of max HP | Up to 35% | Up to 40% |
+| Whole combo from full health | Survivable | Survivable | Survivable |
+| Grab | About 50% | About 50% | About 50% |
+
+**Problem to fix:** the First Remnant is the final boss but hits softer than Geron. A sword hit takes 15 to 27% of the health a player should have by then. Geron's takes 23 to 40%.
+
+### Tasks
+
+- [x] **2.1 Report damage (`Player.js`).** Fire `player:damaged` with `{ amount, attacker, moveId, blocked }` in the three places where health is lost: the block branch and the direct hit in `takeDamage()`, and `takeGrabHit()`. `moveId` is `attacker?.ai?.currentMove?.id ?? null`.
+- [x] **2.2 Fight report (`DebugCommands.js`, dev server only).**
+  - Start on `boss:started`. Print on `boss:defeated` and `boss:reset`.
+  - Print with `console.table`: result, seconds per form, hits taken, damage taken, biggest streak (damage with less than 2.2 s between hits), flasks used, boss health left, damage per move, level and sword level.
+  - `boss:formChanged` splits the time between the King and the First Remnant.
+  - Keep the last ten in memory. `fightReport()` prints them again.
+- [x] **2.3 Test loadouts (`DebugCommands.js`).** `testLoadout("geron")` and `testLoadout("final")` set the attributes with `player.applyLevels()`, the sword level and the flasks, then refill health and stamina. Use the table under **Player strength to balance for**.
+- [x] **2.4 First Remnant damage.** Add `damage: 1.25` to both entries of `FIRST_REMNANT_PHASES`. `Enemy.setPhase()` already passes it to the AI, and it also covers his waves and grab. His hits become 35 to 65, and the grab 94.
+- [x] **2.5 King damage.** Raise `DAMAGE` in `king.js` from 0.9 to 1.1, so he doesn't feel weaker than Geron. His grab doesn't use it: leave it at 70.
+- [ ] **2.6 Boss health (user plays, coder edits).**
+  1. Run `testLoadout(...)`, then win each boss three times without `god()`. Greybox platforms are fine.
+  2. New health = current health × target seconds ÷ average seconds. Use the middle of the target range and round to 50.
+  3. The King's real health is 35% of `maxHealth`, because he changes at `changeAt: 0.65`. Change `maxHealth`, not `changeAt`.
+  4. Play each once more to confirm.
+  - Assumption: with one hit every 3.5 to 4 s, all three would be too short today. Geron needs about 22 light hits, the King 9 and the First Remnant 17.
+- [ ] **2.7 Record the results** in a table at the end of this phase: the health before and after, and the average time, flasks and biggest streak.
+
+| Boss | Health before | Average win (s) | Flasks | Biggest streak | Health after |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Geron | 1400 | 60 (68, 61, 52) | 1.3 (1, 3, 0) | 74 | 2450 |
+| King | 2000 (700 real) | 23 (19, 32, 17) | 0 | 70 | 3300 (1155 real) |
+| First Remnant | 1300 | 63 (72, 66, 50) | 1.3 (1, 2, 1) | 55 | 2200 |
+
+Damage was raised in the same step, because the user found all three too soft. Percentages are of the loadout's health:
+
+| Boss | Multiplier | Biggest normal hit | Strongest combo | Grab |
+| :--- | :--- | :--- | :--- | :--- |
+| Geron | 1.1 (was 1) | 57 (39%) | 143 of 145 | 78 (54%) |
+| King | 1.35 (was 1.1) | 65 (34%) | 100 of 190 | 95 (50%) |
+| First Remnant | 1.5 (was 1.25) | 78 (41%) | 174 of 190 | 99 (52%) |
+
+Geron can't go higher without one combo killing from full health.
+
+### Checks
+
+`npx vite build`, then:
+
+1. Beat a boss and lose to one. The report prints once each time, and its damage total matches the health you lost.
+2. With `testLoadout("geron")`, stand still and take Geron's three-hit combo. You survive with about 11 HP (6 or 2 HP after the sweep combos).
+3. With `testLoadout("final")`, take the First Remnant's three-hit combo. You survive with about 16 HP.
+4. The three targets above are met, or the difference is written down and accepted.
+
+---
+
+# Phase 3: Starting kit, economy and regular enemies
+
+**Status:** TODO
+**Also read:** the `Player` constructor (starter items), `startMainLoop()` in `MainLoop.js` (`prevSnapshot`), `Game/scenes/WorldItems.js`, `AREA_SCALING` in `Game/data/enemies/index.js`.
+
+**Why:** 20 shards can be collected before Geron on average, and a +5 sword needs 16. Orin also starts with every weapon and shield, so three of the world's pick-ups are duplicates.
+
+- [ ] **3.1 Real starting kit (`Player.js`).** Iron Shortsword, Kite Shield (parry), 5 flasks, 0 shards and 0 memories. The Knight Greatsword, the bash shield and the tower shield come from their pick-ups.
+- [ ] **3.2 Test kit for the greybox.** Move what 3.1 removes into a `grantTestKit()` method on the player: both other shields, the greatsword, 3 shards and 250 memories. Call it in `startMainLoop()` only when the scene is the greybox **and** there is no `prevSnapshot`.
+  - New Game still opens the greybox, so travelling from there to the world keeps the test kit until GavMS changes the starting scene. That's expected.
+- [ ] **3.3 Shards.** Lower the Guard Knight's drop chance from 0.5 to 0.3. With 3.1, a player finds about 15 before Geron, which is enough for +4 and nearly +5. The Lower Kingdom then finishes the first weapon and starts a second.
+- [ ] **3.4 Bandit.** Raise `maxPoise` from 18 to 20 in `bandit.js`. The +0 sword does 18, so the first hit no longer staggers him and he gets to swing back. He stays the easiest enemy on purpose.
+- [ ] **3.5 Remnant (user plays first).** Play the pair at L06 with `testLoadout("final")`.
+  - If the pair dies without landing a hit in most tries, raise `AREA_SCALING.lower.health` from 1.45 to 1.9 and try again.
+  - If they still can't, raise his `ai.pressChance` or lower `attackCooldown` next, because more health and poise barely helped in the tests. Don't raise his speed: he already outruns a sprint.
+- [ ] **3.6 Fix the outdated comment** above `AREA_SCALING`. `WorldEnemies.js` uses all three areas.
+
+### Checks
+
+`npx vite build`, then:
+
+1. Start in the greybox. You have all weapons and shields, as today.
+2. Start a new game, then run `(await import("/Game/scripts/core/MainLoop.js")).startMainLoop("world", { fresh: true })` in the console. `fresh` skips the snapshot of the old player. You have one sword, one shield, 5 flasks, 0 shards and 0 memories.
+3. Pick up the greatsword and both shields in the world. Each can be equipped.
+4. Mash light attack on the Bandit five times. He lands a hit in most of them.
+5. Walk from the Forest to Geron's gate, fighting normally. Write down the memories and shards you have at the gate. About 3,000 and 12 to 17 are expected.
+
+---
+
+# Phase 4: Hit timing and blending review
+
+**Status:** TODO
+**Also read:** "Timing sheet" in `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`.
+
+The user plays, writes down what looks wrong, and the coder fixes only those rows. Nothing here is a confirmed bug yet.
+
+### What to look at (user)
+
+Press `]` to show the hitboxes, and `god()` to stay alive.
+
+1. **Each attack of each enemy and boss:** is the damage window open exactly while the weapon passes through the target?
+2. **Each of Orin's attacks:** both weapons, one-handed and two-handed, light 1, light 2 and heavy.
+3. **`Roll_Heavy`:** the clip is 1.33 s, but the move ends at 1.15 s. Does the end look cut off?
+4. **Blends:** attack to idle, stagger to idle, block to walk, roll to jog, get-up to fight. Is there a pop or a foot that jumps?
+5. **Two-handed grips:** does the second hand stay on the weapon?
+6. **Reactions:** do `Stagger` and `GuardBreak` look right on Geron, the King and the First Remnant, who hold long weapons?
+
+| # | Who | Move or change | What looks wrong | Priority | Fixed |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | | | | | |
+
+### Fixing (coder)
+
+- [ ] **4.1 Damage too early or late:** change `activeStart` and `activeEnd` in the moveset or weapon file. Keep `comboWindowStart` after `activeEnd`.
+- [ ] **4.2 Follow-up gaps:** after any timing change, (`comboWindowStart` − `activeStart`) + the next move's `activeStart` must stay at **0.65 s or more**. The Bandit's combos and the Remnant's first follow-up are the exceptions, because they chain on hit by design (0.33 to 0.37 s).
+- [ ] **4.3 Pops:** try the move's `fadeIn` or the player's `recoveryFade` first. If the poses are too far apart, move the row to Phase 5.
+- [ ] **4.4 `Roll_Heavy`:** if the end is cut, raise `rollHeavy.recoveryFade` in `config.json` before touching `stateDuration`, which would make the roll slower.
+
+### Checks
+
+`npx vite build`, then the user replays every row marked Fixed.
+
+---
+
+# Phase 5: New and corrected clips
+
+**Status:** TODO
+**Also read:** "Making a clip" in `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`.
+
+### In Blender (user)
+
+**How far one loop must travel** is how far a planted foot slides back during its time on the floor, added up for both steps. These targets let the clip play at about 1.25x.
+
+| Priority | Clip | For | What it needs |
+| :--- | :--- | :--- | :--- |
+| **MUST** | `BossDefeat` | Geron, and Orin for the First Remnant | About 2 s. Drops to one knee, leans on the weapon, holds the last frame. |
+| **MUST** | `Jog` (longer steps) | Orin, Bandit, Guard | 0.83 s loop covering **2.9 m** at Orin's height. Today it covers 1.3 m. |
+| **MUST** | `GeronAdvance` (new) | Geron | Heavy, fast stride for chasing, halberd held like in `GeronWalk`. About 1 s, covering **2.4 m**. |
+| **MUST** | `FirstRemnantAdvance` (new) | First Remnant, King | The same idea with the sword on the shoulder. About 1 s, covering **2.7 m**. |
+| SHOULD | `Walk` (longer steps) | Everyone | 1.1 s loop covering **1.8 m** at Orin's height. Today 0.9 m. |
+| SHOULD | `RemnantRun` (longer steps) | Remnant | 0.7 s loop covering **3.9 m**. Today 1.7 m. Make it bound rather than step. |
+| SHOULD | `KingIntro` | King | About 3 s, ends in `FirstRemnantIdle`. Only shows on retries. |
+| SHOULD | `KingTransform` | King | About 3 s, collapses in the fog. Only shows on retries. |
+| OPTIONAL | `Backstab` | Orin | Hits at 14% and 73% of the clip. |
+
+`KingGrab`, `KingGrabHit` and `KingGrabVictim` are **not** needed: the King uses Geron's grab clips.
+
+### In code (coder), as each clip arrives
+
+- [ ] **5.1 Build.** Add each clip to `character.json` for every model that uses it, then run `npm run build:character -- <Name>` for each. Ask the user before building if their `.blend` for that character is in `public/models/`, because the build overwrites it.
+- [ ] **5.2 Strides.** Run `clipSpeeds()` and update the table in `locomotionRate.js`, including the two new clips. Then raise `MAX_RATE` from 1.0 to about 1.25 and let the user judge it. The limit is shared, so clips that still have short steps speed up too.
+- [ ] **5.3 Chasing.** Set `animations.jog` to `GeronAdvance` in `movesets/geron.js` and to `FirstRemnantAdvance` in `movesets/first_remnant.js`. The King inherits it.
+- [ ] **5.4 `BossDefeat`.** Set `animations.death` in the same two movesets. Give `GERON_FORM` the same `deathLinger: 6` as the First Remnant, so the pose stays for his last words. Tell GavMS how long that is, because he adds the dialogue.
+- [ ] **5.5 King.** In `final_boss.js`, set the clips of `KING_INTRO` and `KING_CHANGE`, and their `duration` to the clip lengths.
+- [ ] **5.6 Backstab.** `startCritical()` in `PlayerCombat.js` always prefers the riposte clip. Use `Backstab` for that type when the model has it, and check that `BackstabVictim` still matches.
+
+### Checks
+
+`npx vite build`, then:
+
+1. `BUILD_OK` lists each new clip.
+2. Jog on stone next to a wall edge. The planted foot stays close to one spot.
+3. Fight a Bandit, a Guard and both bosses. Their chases don't skate.
+4. Beat Geron and the First Remnant. Each kneels and stays for about 6 s before he dissolves.
+5. Lose to the King once, then fight him again. The short intro and the change play without a jump.
+
+---
+
+# Phase 6: Combat sounds
+
+**Status:** TODO
+**Also read:** `SOUND_BANK`, `playSfx()`, `playEnemySwing()` and `updateEnemySounds()` in `Game/audio/SoundFX.js`; the "Sounds" bullets in `references/architecture_and_gotchas.md` of the handoff.
+
+Two stops: the coder does 6.1 to 6.4 and stops, the user fills in the table, then the coder does 6.5 and 6.6.
+
+**Before starting,** the user tells FerdinandBrian that the combat entries of `SOUND_BANK` are being edited on this branch. He works in the same file.
+
+### Tools and fixes (coder)
+
+- [ ] **6.1 Listening commands (`DebugCommands.js`, dev server only).** Most sounds pick a random file, so by ear alone you can't tell which file was the bad one.
+  - `soundLog()` switches a log on or off. Each combat sound then prints its name, file, volume and pitch as it starts, and a layered sound prints its own line. Leave out footsteps, armor rattle and `ui` sounds. `playSfx()` needs a small exported switch for this.
+  - `sound("hit")` plays the next file of that entry on every call and prints its number and name. `sound("hit", 2)` plays the second file. It plays at the locked-on enemy if there is one, because sounds in the world are quieter than the player's own. `playSfx()` needs an option to choose the file.
+  - `tuneSound("hit", { volume: 0.7, pitch: [0.8, 0.95] })` changes the entry until the page reloads and prints the result, so the user can find the right value while fighting.
+- [ ] **6.2 Critical hit files (`SOUND_BANK`).** `criticalRipOut` still lists `Rip Out/eminyildirim_ripout_slam_1.ogg`, which is no longer there. Every second rip-out is completely silent and prints a warning, because a missing file also skips the `hitThud` layer.
+  - Remove that path, so `criticalRipOut` has only `ripout_crunch_1`.
+  - Add `Impale/eminyildirim_ripout_slam_1.ogg` to `criticalImpale` as an item with its own `offset` of 0.05. The entry's 0.3 belongs to the other file and would skip this one's hit.
+  - **See Question 1 under Clarifications first.** The file in `Impale` isn't the one that was in `Rip Out`.
+- [ ] **6.3 Geron's `flurry` (`EnemyAI._updateAttack()`).** It has three thrusts but only one swing sound, because `_swingSoundPlayed` allows one per move. For a move with `hitWindows`, play the swing once as each window reaches its `start`. The voice has its own cooldown, so it won't repeat three times.
+- [ ] **6.4 Remnants noticing the player (`updateEnemySounds()`).** They use the human `enemyAggro` voice, while every other sound they make is a growl. Play `remnantGrowl` for them, with the same `REMNANT` check as `playEnemyHurt()`.
+
+### Listening table (user)
+
+Play in the greybox with `soundLog()` and `god()` on. Use the game's normal volume settings. Verdicts: **Keep**, **Quieter**, **Louder**, **Darker** or **Replace**. If only one file is wrong, write its name.
+
+The numbers were measured from the files, not heard. dB is the loudest moment with the entry's volume, so -5 is much louder than -11. Sounds from enemies come out about 7 dB quieter than the number, and quieter still from far away.
+
+| # | Sound | How to hear it | Worth checking | Verdict and note |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `swingSword` (4 files) | Attack with the shortsword | About -11 dB. Compare the others to this one | |
+| 2 | `swingHeavy` (1 file) | Attack with the greatsword; Geron and the final boss | -3 dB, the loudest sound in combat. One file for every heavy weapon, so it repeats | |
+| 3 | `swingPunch` (2) | Unequip the sword and attack; a Bandit's shove | | |
+| 4 | `remnantClaw` (3) | Remnant attacks | The third file is 2.6 s long, twice the others | |
+| 5 | `shieldBash` (3) | Skill with the bash shield | The second file is loudest at 0.40 s, the others at 0.10 to 0.16 s, so it sounds late | |
+| 6 | `hit` (4, with `hitThud`) | Hit the Bandit or a boss; get hit yourself | Orin and all three bosses use this flesh sound. Would metal suit any of them? | |
+| 7 | `hitMetal` (4, with `hitThud`) | Hit a Guard Knight | The two `aggro_steel` files are about twice as bright as the two `steel_draw` files | |
+| 8 | `criticalImpale`, `criticalRipOut` | Parry and riposte; backstab the Greatsword elite | The rip-out is louder than the stab (-6 and -10 dB). See 6.2 | |
+| 9 | `block` (5) | Block any attack | `block_heavy_2` is a bright clang, the other four are deep thuds | |
+| 10 | `guardBreak` (2) | Block until your stamina is gone; break the Shield elite's guard | `guard_break` is 6 dB louder than `shield_clank_04` | |
+| 11 | `parry` (6) | Parry the Guard Knight | | |
+| 12 | `postureBreak` (1) | Empty an enemy's posture | | |
+| 13 | `attackWarning` (2) | The Veteran Guard's or Greatsword elite's glowing attack | Very deep, may be hard to hear on laptop speakers | |
+| 14 | `playerHurt` (1) | Get hit | One file, so it repeats. At most once every 2 s | |
+| 15 | `playerAttackVoice` (2) | Heavy attacks, half of the time | Loudest about 0.3 s after the swing starts | |
+| 16 | `enemyAttackVoice` (5), `enemyHurt` (3) | Fight a Guard Knight or Bandit | | |
+| 17 | `enemyAggro` (3) | Walk up to a Guard Knight or Bandit | | |
+| 18 | `enemyDeathVoice` (4), `bodyDrop` (2), `deathDissolve` (1) | `kill()` on a Bandit | The first body drop file is much brighter than the second. Does the drop match the fall? | |
+| 19 | `remnantGrowl` (6) | Fight the Remnant and the First Remnant | Also the First Remnant's attack voice, until he gets his own | |
+| 20 | `playerDeathCry` | Die | | |
+| 21 | `geronAttack` (4), `geronHurt` (3), `geronGrab` | Fight Geron | `attack_voice_03` is loudest 1.06 s in, long after the swing | |
+| 22 | `kingAttack` (4), `kingHurt` (3), `kingGrab` | Fight the King | `attack_voice_04` starts with 0.5 s of near silence. The grab is 4 dB louder than Geron's | |
+| 23 | `geronPhase`, `geronDefeat` | `damage("60%")`, then `kill()` on Geron | | |
+| 24 | `bossRoar` (2), `firstRemnantGrab` | Fight the First Remnant again after his transformation cutscene has been watched | The roar is the second loudest sound (-3 dB). `roar_02` starts with 0.4 s of near silence | |
+
+**Unused files that may fit:** `Combat/Swings/Greatsword/eminyildirim_swing_heavy_3` (taken out before, it sounded like the straight sword), `Combat/Hits/Flesh/groarke_aggro_ready_01` (starts slowly for a hit) and `Enemies/Death Voice/telegraph_throw_grunt_01`.
+
+**Already adjusted by the user, left out on purpose:** rolling, backstepping, footsteps, armor rattle and the flask.
+
+**New files the user finds:** put them in the matching folder in `public/sounds/` as `.ogg`, and write the name, source and license here. The credits need them.
+
+| File | Folder | Source | License |
+| :--- | :--- | :--- | :--- |
+| | | | |
+
+### Adjusting (coder)
+
+- [ ] **6.5 Apply the verdicts in `SOUND_BANK`.** Change only the entries in the table, so merging with FerdinandBrian's work stays easy.
+  - **Quieter / Louder:** the entry's `volume`, or the item's if only one file is off. Use the value the user found with `tuneSound()`. Don't change `POSITIONAL_LEVEL`: it moves every sound in the world.
+  - **Darker:** lower both ends of `pitch` by 10 to 15%. This also makes the sound longer and slower, so check that it still ends in time. If it still sounds wrong, it's a Replace.
+  - **Flesh or metal:** set `hitSound` in the enemy's or boss form's config. Orin's is the `playSfx("hit")` in `Player.takeDamage()`.
+  - **Late:** give the item an `offset` that skips its quiet start.
+  - **Replace:** swap the path. Leave the old file in its folder, and ask the user before deleting any.
+- [ ] **6.6 Missing files.** For every Replace without a new file, add a line to the Sound section of `KNOWN_ISSUES.md` with what it should sound like, so someone can search for it.
+
+### Checks
+
+`npx vite build`, then in the greybox:
+
+1. Run `sound("block")` five times. All five files play, and each prints its name.
+2. Riposte the same enemy type five times. Every stab and every rip-out has its sound, and the console has no `[SoundFX] Could not load` warning.
+3. Let Geron use his three thrusts. Each has its own swing sound.
+4. Walk up to the Remnant. It growls when it notices you.
+5. Replay every row that wasn't marked Keep. The user confirms each one.
+6. Fight the Hollow Knight and the bosses once without `soundLog()`. Nothing stands out as too loud, and glowing attacks can still be heard.
+
+---
+
+## Risks
+
+| Risk | Look at first |
+| :--- | :--- |
+| Legs look rushed after `MAX_RATE` goes up in 5.2 | Lower it again in `locomotionRate.js`; 1.0 is the original speed |
+| A clip stays slow or reversed after moving | `currentAction.timeScale` on a clip that isn't in the table |
+| A longer `Jog` breaks the upper-body layers (carry, block, drink) | The masked clips are made from `Jog` at load. Check block and two-handed jogging |
+| Step sounds come too fast | `FOOT_DOWN` and `FOOT_LIFTED` in `SoundFX.js` |
+| Bosses feel long instead of hard | Lower health before damage, and use the report's flask count |
+| `damage: 1.25` makes the double wave below 40% health unfair | The burst and wave damage in `first_remnant.js` |
+| `player:damaged` fires twice for one hit | It must be sent once in each of the three places, never after a `return` |
+| Merge conflict in `SoundFX.js` with FerdinandBrian's work | Keep both sides: this plan only touches the entries in the Phase 6 table |
+| A sound is fine alone but messy in a fight | `hitThud`, which plays under every hit. Lower it before the main sounds |
+
+## Assumptions
+
+- A careful player lands one light attack every 3.5 to 4 s on a boss. The fight report replaces this guess.
+- Balance numbers for pairs of enemies are unknown until they're played in the world.
+- The Phase 6 notes come from measuring the files. Whether something really sounds wrong is the user's decision.
+
+## Deviations
+
+- **2.4 and 2.5:** replaced by the damage table at the end of Phase 2. The King's grab now has its own numbers (70 to 95), the base of the First Remnant's grab is lower (75 to 65), and Geron's slam went from 58 to 52, so its combo stays survivable at 1.1x.
+- **1.2 and 1.3:** the easing lives in `locomotionRate.js` (`getCurrentRate()` and `applyLocomotionRate()`), shared by Orin and the enemies. It eases only between two movement clips. After an idle, attack or roll, the clip starts straight at its rate, so an old or reversed `timeScale` is never inherited.
+- **1.2:** the speed choice in `move()` moved into `_getMoveSpeed()`, unchanged. The tick a roll ends uses it too, otherwise the legs started at 0.8x for about 0.25 s after every roll.
+- **1.4:** no code was needed. A cutscene stops the model's clips and plays its own `cutscene:...` clip, which is paused and posed by time, so it never uses a clip from the table.
+- **1.5:** Geron's model also has the shared `Walk` and `Jog`, which measure 13% below the table. He never plays them, so the table keeps one value per clip.
+- **2.1:** the three places call one new method, `Player._loseHealth()`. `amount` is the health really lost, so a killing blow only counts what was left. A grab clears `currentMove`, so its `moveId` is always `"grab"`. A shockwave's attacker is a stand-in, so `Shockwave` got a `moveId` option and reports for example `"slam (wave)"`.
+- **2.2:** the report is its own file, `Game/scripts/core/FightReport.js`, started from `startMainLoop()` because `game` doesn't exist yet when `DebugCommands.js` is installed. It shows one row per form (time, hits, damage, streak, flasks, boss health left). It reads the current form every tick, so it doesn't need `boss:formChanged`. Time in intros, form changes and cutscenes isn't counted.
+- **2.3:** `testLoadout()` sets the level of the equipped weapon, so other weapons can be tested too.
+
+## Clarifications
+
+- **December 25, 2026 (2.6):** the user, an experienced player, won all three fights almost unhurt by playing aggressively. The bosses hit too softly and died too fast to teach patience, and the sword upgrades alone were enough without Strength, Dexterity or Vitality. Health and damage were raised for the first part.
+- **December 25, 2026 (2.6):** the health from the formula (3500, 4650 and 3100) was replaced by the middle between old and new, at the user's request. New, longer combos will make the fights harder instead. They get their own plan, after a discussion, so the 2 to 3 minute target waits for them.
+- **December 25, 2026 (extra):** the flask heals 45% of max health instead of 45 HP (`healPercent`), because nothing in the game raises a fixed amount.
+- **December 25, 2026 (extra):** the parry window lasts 0.13 s, from 0.133 to 0.266 s after the press, on every shield that parries. It ended at 0.467, 0.355 and 0.3 before.
+- **December 25, 2026 (Phase 2):** the new combos have their own plan, `BOSS_COMBOS_PLAN.md`. Its last phase also does the one confirming fight per boss that is still open here, because fighting the old combos again would tell us nothing.
+- **Open, decide in Phase 3:** should attributes be worth more? A Dexterity point adds 2 attack to the Iron Shortsword and a Strength point 1, while one reinforcement adds about 6. Judge it after the confirming fights, because longer fights already make attributes count for more.
+- **December 25, 2026 (Phase 2, before the boss fights of 2.6):** the user wants fewer i-frames while attacking, only in the middle of the swing. They now cover the middle half of the damage window (`combat.swingIFrameShare` in the player's `config.json`), instead of running from its start until 0.08 s before the combo window. The shield bash keeps its own i-frames, and punches still have none. The "Average HP lost" numbers under Context were measured before this, so expect somewhat more damage taken.
+- **December 25, 2026 (Phase 1):** the user found 1.5x way too fast, so `MAX_RATE` in `locomotionRate.js` is 1.0. This replaces the 1.5x in the Phase 1 decision and its checks 2 and 5: forward movement looks as before, and the feet slide until Phase 5. Slower legs at low speed and backwards steps stay.
+- **December 25, 2026:** the user approved the plan, including the new starting kit (one sword, one shield, 5 flasks, 0 shards, 0 memories).
+- **December 25, 2026:** the user adjusts the combat sounds on this branch too, which added Phase 6.
+- **Question 1, open (task 6.2):** which sound belongs in `Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg`? The file there now is an exact copy of `Bosses/First Remnant/Hurt/eminyildirim_boss_slam_01.ogg` (2.0 s). The original with that name was a different file, and it's now only in git.
+  - **A:** the copy is intended. Do 6.2 as written.
+  - **B:** it was a mix-up. The user restores the original, and 6.2 lists it in the folder they choose.

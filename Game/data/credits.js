@@ -3,6 +3,7 @@
  * - sections are shown top to bottom; each has a heading and entries
  * - an entry is { title, by, note } (title and note are optional), or a plain string for a name
  * - Fill in the team names in TEAM before release
+ * - From FerdinandBrian's PR 31; also read by the end credits (Game/ui/menu/EndCredits.js)
  */
 
 export const CREDITS_TITLE = "Orin: Distant Memories";
@@ -33,6 +34,10 @@ export const CREDITS = [
             { by: "Matthew Pablo", title: "The Dark Amulet", note: "opengameart.org · CC-BY 3.0" },
             { by: "lasercheese", title: "Space Orchestral", note: "opengameart.org · CC-BY 3.0" },
             { by: "Alexandr Zhelanov", title: "Don't Close Your Eyes (North Wind)", note: "opengameart.org · CC-BY 3.0" },
+            // AIGEN: the final boss's fight and the true ending; TODO: add their licenses
+            { by: "alkakrab", title: "The Unseen Monarch" },
+            { by: "atlasaudio", title: "Melancholic", note: "pixabay.com" },
+            { by: "leberch", title: "Sad Emotional", note: "pixabay.com" },
         ],
     },
     {
@@ -52,7 +57,7 @@ export const CREDITS = [
     {
         heading: "Additional Sounds (CC0)",
         entries: [
-            "Kenney",
+            { by: "Kenney", title: "50 RPG Sound Effects", note: "opengameart.org · CC0" }, // AIMOD: names the pack: guard, grip, empty flask and tutorial sounds
             "qubodup",
             "dave.des",
             "kmontesdev",

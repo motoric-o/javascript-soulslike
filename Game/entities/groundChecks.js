@@ -45,6 +45,30 @@ export function getLedgePush(model, cc) {
 }
 
 /** AIGEN
+ * prompt: the player gets slow and choppy while fighting on the lift, and sometimes something invisible stops him from walking off it
+ * Rapier can't move a capsule that rests a hair closer to a flat floor than the controller's offset. Leaning while locked on tilts
+ * the capsule into that range, and stepping off the platform can leave it there for good. If most of a step gets lost, this tries
+ * it again with a tiny lift and keeps the result that gets further, so a real wall still stops the character.
+ * @returns {{ x: number, y: number, z: number, grounded: boolean }}
+ */
+const UNSTICK_LIFT = 0.002; // metres
+export function moveAcrossGround(model, cc, x, z) {
+    const { controller } = cc;
+    // 8 = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+    controller.computeColliderMovement(model.collider, { x, y: 0, z }, 8);
+    const first = controller.computedMovement();
+    const grounded = controller.computedGrounded();
+    const wanted = Math.hypot(x, z);
+    const moved = Math.hypot(first.x, first.z);
+    if (wanted < 1e-5 || !grounded || moved > wanted * 0.5) return { x: first.x, y: first.y, z: first.z, grounded };
+
+    controller.computeColliderMovement(model.collider, { x, y: UNSTICK_LIFT, z }, 8);
+    const second = controller.computedMovement();
+    const best = Math.hypot(second.x, second.z) > moved + wanted * 0.3 ? second : first;
+    return { x: best.x, y: best.y, z: best.z, grounded };
+}
+
+/** AIGEN
  * prompt: put two characters at a fixed distance for a grab without pushing either into a wall or over an edge
  * Slides a character by (x, z) metres at once, ignoring the other character's collider. Returns how many metres of it were possible.
  */

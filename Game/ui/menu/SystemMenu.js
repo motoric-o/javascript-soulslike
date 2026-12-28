@@ -9,6 +9,7 @@ import EquipmentPanel from "./EquipmentPanel.js";
 import InventoryPanel from "./InventoryPanel.js";
 import SettingsPanel from "./SettingsPanel.js";
 import StatusPanel from "./StatusPanel.js";
+import ControlsPanel from "./ControlsPanel.js"; // AIGEN: Controls screen
 import { playSfx } from "../../audio/SoundFX.js";
 import "../styles/ui.css";
 
@@ -16,6 +17,7 @@ const TABS = [
     { id: "equipment", label: "Equipment" },
     { id: "inventory", label: "Inventory" },
     { id: "status", label: "Status" },
+    { id: "controls", label: "Controls" }, // AIGEN
     { id: "settings", label: "Settings" },
 ];
 
@@ -143,6 +145,8 @@ export default class SystemMenu {
             this.activePanel = new InventoryPanel(this.player, () => this.exitPanel());
         } else if (id === "status") {
             this.activePanel = new StatusPanel(this.player, () => this.exitPanel());
+        } else if (id === "controls") { // AIGEN
+            this.activePanel = new ControlsPanel(() => this.exitPanel());
         } else {
             this.activePanel = new SettingsPanel(
                 this.cameraController,

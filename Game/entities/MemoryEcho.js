@@ -2,19 +2,35 @@
  * Procedural 3D Memory Echo checkpoint with dormant/activated states & spectral blue Echo NPC:
  * - Dormant until first interaction ("[E]/[A] Activate Memory Echo"), then awakens with bright blue
  *   emissive glow, rising motes, and a translucent glowing blue Orin-rig Echo NPC beside it
+ * prompt 2: an echo that only appears once a boss is defeated (options.appearsAfter is the boss's id)
+ * - Until then nothing of it can be seen, touched or used. Its light stays in the scene at zero, because adding a light later makes three.js rebuild every material
  * - Resting restores HP/Stamina/Posture, refills Eucalyptus Flasks, resets all enemies, and saves respawnPoint
  */
 import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { memoryEchoEmbers } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: use soft-dot memoryEchoEmbers preset for checkpoints
-import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
+import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../scripts/Game.js"; // AIMOD: + push and pop
+import { revealFromLoading, showLoadingScreen } from "../scripts/core/Loading.js"; // AIGEN
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { ACT_STATES, STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js";
-import { playSfx, stopSfx } from "../audio/SoundFX.js"; // AIGEN: activation, rest and fast travel sounds
+import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
+import { fadeOutSfx, fadeSfx, playRestStand, playSfx, stopSfx } from "../audio/SoundFX.js"; // AIGEN: activation, rest and fast travel sounds
 
 const DEFAULT_ECHO_GHOST_URL = "./models/Ghost2/Ghost2.glb";
+const APPEAR_TIME = 1.5; // AIGEN: seconds
+const TRAVEL_FADE = 1.0; // AIGEN: seconds; the black curtain takes 0.9 s to close
+// AIGEN: seconds of black before the loading screen, so the 2 s travel sound ends before the next scene stops all sounds
+const TRAVEL_BLACK_HOLD = 1.2;
+/** AIGEN
+ * prompt: no resting while an enemy is too close to the echo
+ * The nearest one to any echo in the world lives 28 m away, and in the greybox 20 m, so none blocks it from its own place.
+ */
+const ENEMY_NEAR = 15; // metres
+const ENEMY_NEAR_HEIGHT = 5; // an enemy on another floor doesn't count
+const REST_MENU_AT = 1.7; // AIGEN: seconds after sitting down starts; the fog is just past its thickest
+const APPEAR_CLEARANCE = 1.6; // AIGEN: metres; it waits until nobody stands where its stone will be
 
 export default class MemoryEcho {
     constructor(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
@@ -28,6 +44,11 @@ export default class MemoryEcho {
         this.activated = Boolean(options.activated);
         this.echoModelUrl = options.modelUrl ?? DEFAULT_ECHO_GHOST_URL;
         this.echoModelHeight = options.modelHeight ?? 1.8;
+        // AIGEN: 0 hidden, 1 there; `present` turns true as it starts to appear
+        this.appearsAfter = options.appearsAfter ?? null;
+        this.present = !this.appearsAfter || isBossDefeated(this.appearsAfter);
+        this._appeared = this.present ? 1 : 0;
+        this._appearing = false;
         this._activating = false;
         this._praying = false;
         this._activatingTimer = 0;
@@ -63,12 +84,53 @@ export default class MemoryEcho {
         this.colliderObj.tags.push("memory_echo", "camera_ignore");
         this.colliderObj.collisionBlacklistTags.push("camera");
         this.colliderObj.setColliderShape("cylinder", { halfHeight: 0.55, radius: 0.55 });
-        scene.addStaticObject(this.colliderObj);
+        // AIMOD: a hidden echo has no collider yet
+        if (this.present) {
+            scene.addStaticObject(this.colliderObj);
+        } else {
+            scene.root.add(this.group);
+            this._setPartsVisible(false);
+            this.light.intensity = 0;
+        }
 
         // #AI GEN - Prompt: wire Memory Echo checkpoint embers through ParticlePresets
         this.motes = memoryEchoEmbers(scene, this.position.clone().add(new THREE.Vector3(0, 0.65, 0)), {
             emitting: false,
         });
+    }
+
+    /** AIGEN
+     * prompt: the Memory Echo in Geron's court only appears after he is defeated
+     */
+    appear() {
+        if (!this.present) this._appearing = true;
+    }
+
+    _setPartsVisible(visible) {
+        for (const child of this.group.children) if (!child.isLight) child.visible = visible;
+    }
+
+    /** False while there is nothing to use yet. */
+    _updateAppearing(dt, player) {
+        if (!this.present) {
+            const pos = player?.model?.getPosition();
+            if (!this._appearing || !pos) return false;
+            if (Math.hypot(pos.x - this.position.x, pos.z - this.position.z) < APPEAR_CLEARANCE) return false;
+            this.present = true;
+            this._setPartsVisible(true);
+            this.scene.addStaticObject(this.colliderObj);
+            // the engine only registers static objects when a scene is entered
+            game.staticObjects.push(this.colliderObj);
+            game.Physics.registerBody(this.colliderObj);
+            this.motes.burst(32);
+            playSfx("echoActivate", { at: this.position });
+        }
+        if (this._appeared < 1) {
+            this._appeared = Math.min(1, this._appeared + dt / APPEAR_TIME);
+            const size = Math.max(0.001, this._appeared * (2 - this._appeared));
+            for (const child of this.group.children) if (!child.isLight) child.scale.setScalar(size);
+        }
+        return this._appeared === 1;
     }
 
     _buildMesh() {
@@ -178,6 +240,8 @@ export default class MemoryEcho {
     static async spawn(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
         const echo = new MemoryEcho(scene, position, screenBanner, options);
         await echo._spawnEchoNpc();
+        // AIGEN: no fog on the echo (see RestFog.js). Its materials are its own, and update() changes them, so no copies
+        for (const root of echo._clearParts()) root.traverse((part) => { if (part.material) part.material.fog = false; });
         if (echo.activated && echo.motes) {
             echo.motes.emitting = true;
         }
@@ -258,7 +322,7 @@ export default class MemoryEcho {
     }
 
     rest(player) {
-        if (!player || player.state === STATES.DEAD || this._resting || this._activating) return;
+        if (!player || player.state === STATES.DEAD || this._resting || this._activating || this._isEnemyNear()) return; // AIMOD
 
         player.health = player.stats.maxHealth;
         player.stamina = player.stats.maxStamina;
@@ -269,17 +333,35 @@ export default class MemoryEcho {
         player.respawnPoint = this.restPoint.clone();
         player.inventory?.refillBonfireItems?.();
 
-        if (Array.isArray(this.scene.enemies)) {
-            for (const enemy of this.scene.enemies) {
-                enemy.resetToSpawn?.();
-            }
+        // AIMOD: prompt: fog covers the map as he starts resting; the enemies come back while it is thickest
+        const resetEnemies = () => {
+            for (const enemy of this.scene.enemies ?? []) enemy.resetToSpawn?.();
+        };
+        if (this.scene.restFog) {
+            this.scene.restFog.start({ player: player.model.root, echo: this.position, clear: this._clearParts(), onPeak: resetEnemies }); // AIMOD
         }
+        else resetEnemies();
 
         this.motes.burst(24);
         this.screenBanner?.hideInteractionPrompt();
         this._playRestAnimation(player);
-        playSfx("echoRestSit");
-        playSfx("echoRestKindle");
+        playSfx("echoRestStart"); // AIMOD
+        playSfx("getUp", { delay: 0.1 }); // AIGEN: his clothes as he sits down
+    }
+
+    // AIGEN: prompt: only the player and the echo can be seen in the resting fog
+    _clearParts() {
+        return [this.group, this.echoNpc?.root, this.motes?.root].filter(Boolean);
+    }
+
+    // AIGEN
+    _isEnemyNear() {
+        return (this.scene.enemies ?? []).some((enemy) => {
+            if (enemy.isDead || enemy.present === false || enemy.dormant || !enemy.model) return false;
+            const pos = enemy.model.getPosition();
+            return Math.abs(pos.y - this.position.y) < ENEMY_NEAR_HEIGHT
+                && Math.hypot(pos.x - this.position.x, pos.z - this.position.z) < ENEMY_NEAR;
+        });
     }
 
     _playRestAnimation(player) {
@@ -302,6 +384,13 @@ export default class MemoryEcho {
         player.model.playOnce("Rest_Down", 0.18, () => {
             if (!this._resting) return;
             player.model.play("Rest_Loop", 0.08);
+        });
+        // AIMOD: the menu waits for the fog. No input and no system menu until then
+        pushInputContext(INPUT_CONTEXTS.CUTSCENE);
+        this._menuTimer = REST_MENU_AT;
+        this._openRestMenu = () => {
+            popInputContext();
+            if (!this._resting) return;
             if (this.screenBanner?.showRestMenu) {
                 this.screenBanner.showRestMenu({
                     title: this.name,
@@ -312,7 +401,7 @@ export default class MemoryEcho {
             } else {
                 this._standUpFromRest(player);
             }
-        });
+        };
     }
 
     fastTravelTo(targetEcho, player) {
@@ -323,9 +412,10 @@ export default class MemoryEcho {
         this._travelState = {
             targetEcho,
             player,
-            timer: 0.45,
+            timer: TRAVEL_FADE + TRAVEL_BLACK_HOLD, // AIMOD: was 0.45; the screen is fully black and the sound over before the loading screen
         };
         playSfx("fastTravel"); // AIGEN: rises while the screen fades to black
+        fadeSfx(this._restLoop, TRAVEL_FADE); // AIGEN: no sudden cut when it stops
         this.screenBanner?.setFadeBlack(true);
     }
 
@@ -353,6 +443,7 @@ export default class MemoryEcho {
             return;
         }
 
+        showLoadingScreen(); // AIGEN
         const dest = targetEcho.restPoint.clone();
         player.model.setPosition(dest.x, dest.y + 0.35, dest.z);
         player.respawnPoint = dest.clone();
@@ -369,28 +460,46 @@ export default class MemoryEcho {
             }
         }
 
-        const camCtrl = player.controls?.cameraController;
-        if (camCtrl) {
-            camCtrl.setLockTarget?.(null);
-            camCtrl.smoothedPivot = null;
-            camCtrl.resetBehindTarget?.();
-        }
-
         this._resting = false;
-        player.invulnerable = false; // AIMOD: end rest i-frames (same-scene fast travel)
-        this._setEquippedHandMeshesVisible(player, true);
-        if (player.state === PLAYER_STATES.BONFIRE_REST) {
-            player.setState(STATES.IDLE);
-        }
-        player.model.play("Idle", 0.1);
+        targetEcho.arrive(player); // AIMOD: rests there behind the loading screen, then gets up
         targetEcho.motes?.burst(24);
         this.screenBanner?.setFadeBlack(false);
     }
 
+    /** AIGEN
+     * prompt: after fast travel and death, the loading screen gives way to a fade in from black while the player gets up from resting
+     * The caller has shown the loading screen and put the player at restPoint. He can't act or be hurt until he stands.
+     */
+    arrive(player) {
+        if (!player?.model) return;
+        const controls = player.controls;
+        controls?.combat?.cancelAttack(); // before the i-frames, which it clears
+        if (player.model.hasAnimation?.("Rest_Loop")) {
+            const yaw = Math.atan2(this.position.x - this.restPoint.x, this.position.z - this.restPoint.z);
+            if (controls) controls.facingYaw = yaw;
+            player.model.setRotation(0, yaw, 0);
+            player.model.stopAllOverlays(0);
+            this._resting = true;
+            player.invulnerable = true;
+            player.setActState(ACT_STATES.IDLE);
+            player.setState(PLAYER_STATES.BONFIRE_REST);
+            this._setEquippedHandMeshesVisible(player, false);
+            player.model.play("Rest_Loop", 0.05);
+        }
+        controls?.cameraController?.setLockTarget?.(null);
+        controls?.cameraController?.snapBehindTarget?.();
+
+        pushInputContext(INPUT_CONTEXTS.CUTSCENE); // no input and no system menu behind the loading screen
+        revealFromLoading(() => {
+            popInputContext();
+            if (this._resting) this._standUpFromRest(player);
+        });
+    }
+
     _standUpFromRest(player) {
-        stopSfx(this._restLoop); 
+        fadeOutSfx(this._restLoop, 0.8); // AIMOD
         this._restLoop = null;
-        playSfx("echoRestStand"); 
+        playRestStand(); // AIMOD
         if (!player?.model || !player.model.hasAnimation?.("Rest_Up")) {
             this._resting = false;
             if (player) player.invulnerable = false; // AIMOD: end rest i-frames (no Rest_Up clip)
@@ -412,6 +521,8 @@ export default class MemoryEcho {
 
     update(dt, player, isTarget = true) {
         this._time += dt;
+        const usable = this._updateAppearing(dt, player); // AIGEN
+        if (!this.present) return;
         if (this._activating) {
             this._activatingTimer -= dt;
             if (this._activatingTimer <= 0) {
@@ -442,7 +553,7 @@ export default class MemoryEcho {
         }
         if (this.light) {
             const flicker = Math.sin(this._time * 4.5) * 0.3 * b;
-            this.light.intensity = 0.35 + b * 2.45 + flicker;
+            this.light.intensity = (0.35 + b * 2.45 + flicker) * this._appeared; // AIMOD
         }
 
         // Smoothly fade in the spectral blue Echo NPC when activated
@@ -460,6 +571,17 @@ export default class MemoryEcho {
         const inRange = Boolean(pPos) && (dx * dx + dz * dz <= this.interactRadius * this.interactRadius);
         this._inRange = inRange;
 
+        // AIGEN
+        if (this._openRestMenu) {
+            this._menuTimer -= dt;
+            if (this._menuTimer <= 0) {
+                const open = this._openRestMenu;
+                this._openRestMenu = null;
+                open();
+            }
+            return;
+        }
+
         if (this._travelState) {
             this._travelState.timer -= dt;
             if (this._travelState.timer <= 0) {
@@ -476,14 +598,17 @@ export default class MemoryEcho {
             return;
         }
 
-        if (inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
+        if (usable && inRange && isTarget) { // AIMOD: only the chosen interactable prompts and reacts
             const key = actionPrompt("interact"); // AIGEN: follows the key binding
             const action = this.activated ? "Rest at Memory Echo" : "Activate Memory Echo";
+            const blocked = this.activated && this._isEnemyNear(); // AIGEN
             this._showingPrompt = true;
-            this.screenBanner?.showInteractionPrompt(`${key} ${action}`);
+            this.screenBanner?.showInteractionPrompt(blocked ? "Cannot rest while an enemy is near" : `${key} ${action}`); // AIMOD
             if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {
                 if (!this.activated) {
                     this.activate(player);
+                } else if (blocked) { // AIGEN
+                    playSfx("uiError");
                 } else {
                     this.rest(player);
                 }

@@ -27,7 +27,7 @@ import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
-import { playEnemyHurt, playSfx } from "../audio/SoundFX.js"; // AIGEN: combat sounds
+import { playEnemyDeath, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -79,8 +79,7 @@ export default class Enemy extends Character {
         this.ai = new EnemyAI(this, normalized);
         if (normalized.phases?.length) this.setPhase(0); // AIGEN
 
-        this._attachWeapon();
-        this._attachShield();
+        this.gearLoaded = Promise.all([this._attachWeapon(), this._attachShield()]); // AIMOD: warmUpShaders() waits for the weapon and shield
     }
 
     /** AIMOD
@@ -92,7 +91,7 @@ export default class Enemy extends Character {
         const boneName = wb.bone ?? "RightHand";
 
         if (wb.modelUrl) {
-            game.Assets.instantiate(wb.modelUrl).then((meshRoot) => {
+            return game.Assets.instantiate(wb.modelUrl).then((meshRoot) => { // AIMOD: returns when it hangs on the bone
                 if (!meshRoot || !this.model) return;
                 const cfg = wb.attachConfig;
                 if (cfg) {
@@ -114,7 +113,6 @@ export default class Enemy extends Character {
             }).catch((err) => {
                 console.warn(`[Enemy] Failed to load weapon model ${wb.modelUrl}:`, err);
             });
-            return;
         }
 
         if (!wb.bladeBase || !wb.bladeTip) return;
@@ -153,7 +151,7 @@ export default class Enemy extends Character {
 
     /** AIGEN
      * prompt: with his higher grip, Geron's halberd sank up to 0.6 m into the floor whenever he planted it (intro, grab, roar); let it slide up through his hand instead
-     * - Only for a weapon with `floorEnd` (its lower end, in the hand's space); the shaft must run along the hand's Z
+     * - Only for a weapon with `floorEnd` (its lower end, in the space of the weapon's bone); the shaft must run along that bone's Z
      * - Called every render frame after the mixer. It is worked out from the rest position each time, so it never adds up
      * - Only the model moves, not the hitboxes. None of his swings touch the floor with the lower end
      */
@@ -172,12 +170,32 @@ export default class Enemy extends Character {
     }
 
     /** AIGEN
+     * prompt: Geron's halberd hangs on its own bone now, but his intro cutscene was animated with it fixed in his right hand; keep it there in clips that don't move that bone
+     * - Only for a weapon with `cutsceneGrip`: where the weapon's bone sits in the space of the hand that holds it
+     * - Called after the clip has posed the bones
+     */
+    holdWeaponAsInCutscene() {
+        const wb = this.config.weapon;
+        const grip = wb?.cutsceneGrip;
+        const bone = grip && this.model.getBone(wb.bone);
+        const hand = grip && this.model.getBone(grip.bone);
+        if (!bone || !hand) return;
+
+        hand.updateWorldMatrix(true, false);
+        bone.parent.updateWorldMatrix(true, false);
+        const local = bone.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld);
+        bone.position.set(...grip.position).applyMatrix4(local);
+        bone.quaternion.setFromRotationMatrix(local);
+        bone.updateMatrixWorld(true);
+    }
+
+    /** AIGEN
      * prompt: hold a shield in the left hand for configs with a shield field, attached like the weapon (not as an EquipableItem, which tracks one owner)
      */
     _attachShield() {
         const sh = this.config.shield;
         if (!sh?.modelUrl || !this.model) return;
-        game.Assets.instantiate(sh.modelUrl).then((meshRoot) => {
+        return game.Assets.instantiate(sh.modelUrl).then((meshRoot) => { // AIMOD
             if (!meshRoot || !this.model) return;
             const cfg = sh.attachConfig ?? {};
             this.model.attachToBone(cfg.bone ?? "LeftHand", meshRoot, {
@@ -372,7 +390,7 @@ export default class Enemy extends Character {
         });
 
         this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
-        playSfx(this.config.hitSound, { at: this }); // AIGEN: flesh or metal
+        playWeaponHit(this.config.hitSound, attacker, { at: this }); // AIMOD: flesh or metal, lower for a greatsword
         playEnemyHurt(this); // AIGEN: hurt voice (remnant growl, boss voice or grunt)
 
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
@@ -489,7 +507,7 @@ export default class Enemy extends Character {
         this._spurtBlood(hitInfo, attacker, 1.8); // AIGEN: a bigger spurt on each critical beat
         // AIGEN: the stab and pulling the blade out have their own sounds
         const criticalSound = { 1: "criticalImpale", 2: "criticalRipOut" }[hitInfo.beat] ?? this.config.hitSound;
-        playSfx(criticalSound, { at: this, volume: 1.25 });
+        playWeaponHit(criticalSound, attacker, { at: this, volume: 1.25 }); // AIMOD
 
         if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 
@@ -589,6 +607,7 @@ export default class Enemy extends Character {
         this.ai._cancelAttack();
         this.ai.dropGrab(); // AIGEN: a dying enemy lets go of the player
         this._beginDeath(attacker); // AIMOD: animate the death instead of hiding the model at once
+        playEnemyDeath(this, this._death); // AIGEN: death voice, body drop and dissolve
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
         if (attacker) {
@@ -653,7 +672,7 @@ export default class Enemy extends Character {
             if (away.lengthSq() > 1e-6) wind.copy(away.normalize());
         }
         this._death.dissolve = new DeathDissolve(this, {
-            scene: game.Scene?.currentScene, wind, start: fadeStart, duration: DEATH.dissolve, linger: DEATH.dustLinger,
+            scene: game.Scene?.currentScene, wind, start: fadeStart, duration: this.config.deathFade ?? DEATH.dissolve, linger: DEATH.dustLinger,
         });
     }
 
@@ -862,7 +881,9 @@ export default class Enemy extends Character {
         });
         scene.lockableTargets.push(model);
         ensureCombatMaterial(enemy); // AIGEN: compile the dissolve shader while loading, not on the first death
-        if (enemy.config.attacks?.some((move) => move.shockwave)) Shockwave.prewarm(scene); // AIGEN: the same for the wave's cloud
+        const looks = (enemy.config.attacks ?? []).filter((move) => move.shockwave).map((move) => move.shockwave.look); // AIMOD
+        if ((enemy.config.attacks ?? []).some((move) => move.grab?.hits.some((hit) => hit.slam || hit.throw))) looks.push("debris"); // AIGEN: a grab's slam breaks the ground too
+        if (looks.length > 0) Shockwave.prewarm(scene, looks); // AIGEN: the same for the wave's cloud and stones
 
         return enemy;
     }

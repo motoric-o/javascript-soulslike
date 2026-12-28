@@ -8,6 +8,9 @@
  * - Sprint 4: shield block variations, landing, backstep, item pickup, menu, level up, enemy steps/hurt/aggro,
  *   boss roar, plus world sounds (door, lever, gate, lift) ready for playSfx(name, { at: object })
  */
+import { addReverb } from "./reverb.js"; // AIGEN
+import { makeSeamlessLoop } from "./seamlessLoop.js"; // AIGEN
+import { sendToAreaReverb, setAreaReverbMuted } from "./AreaReverb.js"; // AIGEN
 import * as THREE from "three";
 import { game } from "../scripts/Game.js";
 import { STATES } from "../entities/Character.js";
@@ -31,7 +34,74 @@ export const SOUND_BANK = {
         files: ["Combat/Swings/Greatsword/squirrel404_greatsword_ring.ogg"], // AIMOD: eminyildirim_swing_heavy_3 sounded like the straight sword
         volume: 1.4,
         pitch: [0.82, 1.0],
+        layer: "swingHeavyWhoosh", // AIGEN
     },
+    /** AIGEN
+     * prompt 1: greatswords also get the straight sword's whoosh, lower and slower
+     * prompt 2: the whoosh fades in
+     */
+    swingHeavyWhoosh: {
+        files: [
+            "Combat/Swings/Sword/eminyildirim_menu_open_01.ogg",
+            "Combat/Swings/General/fast_whoosh_03.ogg",
+            "Combat/Swings/General/rest_whoosh_air_01.ogg",
+            "Combat/Swings/General/eminyildirim_menu_open_02.ogg",
+        ],
+        volume: 1.2, // was 0.8; the files peak within the fade, which takes some of their loudness
+        pitch: [0.5, 0.6],
+        fadeIn: 0.12,
+    },
+    /** AIGEN
+     * prompt: blades hitting the ground, pitched by the blade's weight (playBladeGround)
+     * There is no recording of it, so it is a short steel hit with a dull knock under it.
+     */
+    bladeGround: {
+        files: [
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_01.ogg",
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_02.ogg",
+            "Combat/Shield/Block Hit/eminyildirim_block_heavy_2.ogg",
+        ],
+        volume: 0.5,
+    },
+    bladeGroundKnock: {
+        files: [
+            "Combat/Shield/Block Hit/shield_block_01.ogg",
+            "Combat/Shield/Block Hit/shield_block_02.ogg",
+            "Combat/Shield/Block Hit/shield_block_03.ogg",
+            "Combat/Shield/Block Hit/shield_block_04.ogg",
+        ],
+        volume: 0.6,
+    },
+    /** AIGEN
+     * prompt: greatswords hitting the ground sound lower and last a little longer
+     * The same files with a short reverb, which playing them slower stretches to about 1.2 s
+     */
+    bladeGroundHeavy: {
+        files: [
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_01.ogg",
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_02.ogg",
+            "Combat/Shield/Block Hit/eminyildirim_block_heavy_2.ogg",
+        ],
+        volume: 0.35, // AIMOD: was 0.5; less raw steel over the thud
+        reverb: { seconds: 0.5, wet: 0.6, preDelay: 0.01 },
+    },
+    bladeGroundKnockHeavy: {
+        files: [
+            "Combat/Shield/Block Hit/shield_block_01.ogg",
+            "Combat/Shield/Block Hit/shield_block_02.ogg",
+            "Combat/Shield/Block Hit/shield_block_03.ogg",
+            "Combat/Shield/Block Hit/shield_block_04.ogg",
+        ],
+        volume: 0.7,
+        reverb: { seconds: 0.5, wet: 0.6, preDelay: 0.01 },
+    },
+    /** AIGEN
+     * prompt 1: a thud under the greatsword's impact, so it doesn't sound too raw
+     * prompt 2: a low thud like a boom instead, without the long tail that sounded like a reverb
+     * For the ground and for bodies. The second one adds the lowest part
+     */
+    heavyThud: { files: ["Combat/Hits/Thud/eminyildirim_enemy_hurt_01.ogg"], volume: 0.9, pitch: [0.55, 0.62], layer: "heavyThudLow" },
+    heavyThudLow: { files: ["Player/Landing/land_02.ogg", "Player/Landing/land_03.ogg"], volume: 0.9, pitch: [0.6, 0.68] },
     swingPunch: {
         files: [
             "Combat/Swings/Punch/punch_whoosh.ogg",
@@ -65,20 +135,16 @@ export const SOUND_BANK = {
     },
     // AIGEN: the two beats of a riposte or backstab: the stab, then pulling the blade out
     criticalImpale: {
-        files: ["Combat/Critical Hit/Impale/ripout_bone_crunch_01.ogg"],
-        volume: 0.7,
-        pitch: [0.95, 1.05],
-        offset: 0.3, // its loudest point is 0.36 s into the file
-        layer: "hitThud",
-    },
-    criticalRipOut: {
-        files: [
-            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_crunch_1.ogg",
-            "Combat/Critical Hit/Rip Out/eminyildirim_ripout_slam_1.ogg",
-        ],
+        files: ["Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg"], // AIMOD: the slam replaces the bone crunch; it hits right at the start, so no offset
         volume: 0.8,
         pitch: [0.95, 1.05],
-        layer: "hitThud",
+        layer: "hit", // AIMOD: a normal flesh hit under it, which brings its own hitThud
+    },
+    criticalRipOut: {
+        files: ["Combat/Critical Hit/Rip Out/eminyildirim_ripout_crunch_1.ogg"], // AIMOD: the slam moved to the impale
+        volume: 0.8,
+        pitch: [0.95, 1.05],
+        layer: "hit", // AIMOD: a normal flesh hit under it, which brings its own hitThud
     },
     hitThud: {
         files: [
@@ -137,7 +203,7 @@ export const SOUND_BANK = {
             "Player/Footsteps/Stone/minetest_greave_step_02.ogg",
             "Player/Footsteps/Stone/minetest_greave_step_03.ogg",
         ],
-        volume: 0.28, // AIMOD: half, the steps were too loud
+        volume: 0.08, // AIMOD: was 0.28; now the quiet layer over stepThud
         pitch: [0.9, 1.1],
     },
     stepGrass: {
@@ -148,14 +214,19 @@ export const SOUND_BANK = {
         volume: 0.45, // AIMOD: half, the steps were too loud
         pitch: [0.88, 1.12],
     },
-    uiTick: { files: ["UI/Tick/ui_tick_ceramic_01.ogg"], volume: 0.35, pitch: [0.97, 1.03] },
+    uiTick: { files: ["UI/Tick/ui_tick_ceramic_01.ogg"], volume: 0.25, pitch: [0.97, 1.03] },
     uiConfirm: { files: ["UI/Confirm/ui_equip_click_01.ogg"], volume: 0.8, pitch: [1, 1] },
-    uiBack: { files: ["UI/Back/eminyildirim_cancel_back_01.ogg"], volume: 0.45, pitch: [1, 1] },
-    uiOpen: { files: ["UI/Open/ui_menu_open_01.ogg"], volume: 0.6, pitch: [1, 1] },
-    uiClose: { files: ["UI/Close/ui_menu_close_01.ogg"], volume: 0.6, pitch: [1, 1] },
-    uiError: { files: ["UI/Error/ui_error_01.ogg"], volume: 0.6, pitch: [1, 1] },
+    uiBack: { files: ["UI/Back/eminyildirim_cancel_back_01.ogg"], volume: 0.15, pitch: [1, 1] },
+    // AIMOD: prompt: no bass hit with a click for the menu: the title's boom, shorter and quieter, eased in so nothing clicks. Lower when it closes
+    uiOpen: { files: ["Player/You Died Text/you_died_dramatic_01.ogg"], volume: 0.3, pitch: [1.2, 1.2], fadeIn: 0.06, reverb: { seconds: 1.2, wet: 0.35 } },
+    uiClose: { files: ["Player/You Died Text/you_died_dramatic_01.ogg"], volume: 0.24, pitch: [0.95, 0.95], fadeIn: 0.06, reverb: { seconds: 0.8, wet: 0.3 } },
+    // AIGEN: prompt: a low boom with reverb for the title's "press any key"
+    uiTitleConfirm: { files: ["Player/You Died Text/you_died_dramatic_01.ogg"], volume: 0.45, pitch: [0.85, 0.85], reverb: { seconds: 6, wet: 2 } },
+    // AIGEN: prompt: a fast low boom as the item popup closes
+    uiPopupClose: { files: ["Bosses/Rumination Vanquished Text/boss_death_distant_collapse_01.ogg"], volume: 0.45, pitch: [1.45, 1.45] },
+    uiError: { files: ["UI/Error/ui_error_01.ogg"], volume: 0.9, pitch: [1, 1] },
     // AIGEN: sounds for equipping gear and for upgrading a weapon (its file starts with 0.1 s of silence)
-    uiEquip: { files: ["UI/Equip/eminyildirim_confirm_steel_02.ogg"], volume: 0.4, pitch: [1, 1] },
+    uiEquip: { files: ["UI/Equip/eminyildirim_confirm_steel_02.ogg"], volume: 0.3, pitch: [1, 1] },
     weaponUpgrade: {
         files: ["World/Weapon Upgrade/eminyildirim_aggro_cue_02.ogg"],
         volume: 0.8,
@@ -163,13 +234,10 @@ export const SOUND_BANK = {
         offset: 0.1,
     },
     uiStartGame: { files: ["UI/Start Game/ui_start_game_01.ogg"], volume: 0.8, pitch: [1, 1] },
-    levelUp: { files: ["UI/Level Up/level_up_01.ogg"], volume: 0.8, pitch: [1, 1] },
-    itemAcquired: { files: ["UI/Item Acquired/item_acquired_01.ogg"], volume: 0.7, pitch: [1, 1] },
-    itemPickup: {
-        files: ["Player/Item Pickup/item_pickup_01.ogg", "Player/Item Pickup/item_pickup_02.ogg"],
-        volume: 0.9,
-        pitch: [0.95, 1.05],
-    },
+    // AIMOD: prompt: leveling up sounds like the title's boom (uiTitleConfirm)
+    levelUp: { files: ["Player/You Died Text/you_died_dramatic_01.ogg"], volume: 0.45, pitch: [0.85, 0.85], reverb: { seconds: 6, wet: 2 } },
+    // AIMOD: prompt: picking up and receiving items sounds like closing the item popup (uiPopupClose). Also for recovering lost memories
+    itemAcquired: { files: ["Bosses/Rumination Vanquished Text/boss_death_distant_collapse_01.ogg"], volume: 0.45, pitch: [1.45, 1.45] },
     land: {
         files: ["Player/Landing/land_01.ogg", "Player/Landing/land_02.ogg", "Player/Landing/land_03.ogg"],
         volume: 0.9,
@@ -217,6 +285,7 @@ export const SOUND_BANK = {
     /** AIMOD
      * prompt 1: heard on every sprint step, at a very low volume
      * prompt 2: a different pitch for every rustle, but not too far off
+     * prompt 3: on walking and jogging steps too
      * One file at five pitches; the same one never comes twice in a row.
      */
     armorRattle: {
@@ -231,15 +300,19 @@ export const SOUND_BANK = {
         volume: 0.6,
         pitch: [0.95, 1.05],
     },
-    enemyStep: {
+    /** AIGEN
+     * prompt: play the enemies' footstep thuds at a much lower pitch, only on concrete, with the player's stone steps quietly on top; the player uses the same sounds
+     */
+    stepThud: {
         files: [
             "Enemies/Footsteps/enemy_step_armor_01.ogg",
             "Enemies/Footsteps/enemy_step_armor_02.ogg",
             "Enemies/Footsteps/enemy_step_armor_03.ogg",
             "Enemies/Footsteps/enemy_step_armor_04.ogg",
         ],
-        volume: 0.7,
-        pitch: [0.9, 1.1],
+        volume: 0.315, // AIMOD: was 0.7, too loud
+        pitch: [0.5, 0.6],
+        layer: "stepStone",
     },
     enemyHurt: {
         files: ["Enemies/Hurt/enemy_hurt_01.ogg", "Enemies/Hurt/enemy_hurt_02.ogg", "Enemies/Hurt/enemy_hurt_03.ogg"],
@@ -264,6 +337,15 @@ export const SOUND_BANK = {
         pitch: [1, 1],
         layer: "fastTravelMist",
     },
+    /** AIGEN
+     * prompt 1: pushing through a fog wall
+     * prompt 2: the veil sound for the beginning, the other one as he passes through the fog
+     * prompt 3: a fog wall fading away after a boss
+     * prompt 4: the veil a lot quieter, below the pass sound (was 0.6)
+     */
+    fogVeil: { files: ["World/Fog Gate/fog_gate_veil_01.ogg"], volume: 0.18, pitch: [0.97, 1.03], reverb: { seconds: 6, wet: 2.5 } }, // AIMOD: a strong reverb, because the sound is so quiet
+    fogPass: { files: ["World/Fog Gate/fog_gate_pass_01.ogg"], volume: 1.4, pitch: [0.97, 1.03], reverb: { seconds: 3.5, wet: 0.9 } }, // AIMOD: + reverb on both
+    fogFade: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 2, pitch: [0.75, 0.8], refDistance: 8 },
     fastTravelMist: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 0.9, pitch: [1, 1] },
     doorOpen: { files: ["World/Door/Open/door_open_01.ogg", "World/Door/Open/door_open_02.ogg"], volume: 1, pitch: [0.95, 1.05] },
     doorClose: { files: ["World/Door/Close/door_close_01.ogg", "World/Door/Close/door_close_02.ogg"], volume: 1, pitch: [0.95, 1.05] },
@@ -273,7 +355,8 @@ export const SOUND_BANK = {
     gateOpen: { files: ["World/Gate/Open/gate_open_01.ogg"], volume: 1, pitch: [1, 1] },
     gateSlam: { files: ["World/Gate/Slam/gate_slam_01.ogg", "World/Gate/Slam/gate_slam_02.ogg"], volume: 1.1, pitch: [0.95, 1.05] },
     liftStart: { files: ["World/Lift/Start/lift_start_01.ogg"], volume: 1, pitch: [1, 1] },
-    liftLoop: { files: ["World/Lift/Loop/lift_loop_01.ogg"], volume: 0.8, pitch: [1, 1] },
+    // AIMOD: ancient gears for the ride; offset skips the quiet start, and the file is much louder than the old loop
+    liftLoop: { files: ["World/Lift/Loop/dragon-studio-ancient-mechanical-gears-487670.mp3"], volume: 0.3, pitch: [1, 1], offset: 0.5 },
     liftStop: { files: ["World/Lift/Stop/lift_stop_01.ogg"], volume: 1, pitch: [1, 1] },
     shieldBash: { files: ["Player/Shield Bash/shield_bash_01.ogg", "Player/Shield Bash/shield_bash_02.ogg", "Player/Shield Bash/shield_bash_03.ogg"], volume: 1, pitch: [0.94, 1.06] },
     enemyAttackVoice: { files: ["Enemies/Attack Voice/enemy_attack_voice_01.ogg", "Enemies/Attack Voice/enemy_attack_voice_02.ogg", "Enemies/Attack Voice/enemy_attack_voice_03.ogg", "Enemies/Attack Voice/enemy_attack_voice_04.ogg", "Enemies/Attack Voice/enemy_attack_voice_05.ogg"], volume: 0.75, pitch: [0.92, 1.08] },
@@ -288,12 +371,109 @@ export const SOUND_BANK = {
     kingHurt: { files: ["Bosses/The King/Hurt/king_hurt_01.ogg", "Bosses/The King/Hurt/king_hurt_02.ogg", "Bosses/The King/Hurt/king_hurt_03.ogg"], volume: 0.95, pitch: [0.95, 1.05] },
     kingGrab: { files: ["Bosses/The King/Grab/king_grab_01.ogg"], volume: 1, pitch: [1, 1] },
     firstRemnantGrab: { files: ["Bosses/First Remnant/Grab/first_remnant_grab_01.ogg"], volume: 1.1, pitch: [1, 1] },
-    echoRestSit: { files: ["World/Memory Echo/Rest Sit/echo_rest_sit_01.ogg"], volume: 0.9, pitch: [1, 1] },
-    echoRestKindle: { files: ["World/Memory Echo/Rest Kindle/echo_rest_kindle_01.ogg"], volume: 0.8, pitch: [1, 1] },
-    echoRestLoop: { files: ["World/Memory Echo/Rest Loop/echo_rest_loop_01.ogg"], volume: 0.55, pitch: [1, 1] },
-    echoRestStand: { files: ["World/Memory Echo/Rest Stand/echo_rest_stand_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    /** AIMOD
+     * prompt 2: the start has a reverb and lasts longer
+     * prompt 1: resting without the crackles and the fire: a dark swell and mist as the fog rolls in, a low hum while he rests, and the getting up sound at the end
+     */
+    echoRestStart: { files: ["Ambience/Boss Arena - First Remnant/shadow_intro_void_drone_01.ogg"], volume: 0.2, pitch: [0.8, 0.8], layer: "echoRestMist", reverb: { seconds: 8, wet: 1.2 } },
+    echoRestMist: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 0.6, pitch: [0.8, 0.8], reverb: { seconds: 8, wet: 1.5 } },
+    echoRestLoop: { files: ["Ambience/Boss Arena - First Remnant/echo_hum_shrine_02.ogg"], volume: 0.1, pitch: [0.45, 0.45], seamless: true, fadeIn: 2 },
     echoRelease: { files: ["World/Reminiscence Echo/Release/echo_release_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    /** AIGEN
+     * prompt: dying sounds: the player's death cry, the "YOU DIED" toll, enemy death voices, the body hitting the ground and the dissolve
+     * The death cry is the last, longest grunt of Grunt 2.ogg (4.98 s to 6.42 s), which the sound list says to cut in code.
+     */
+    echoConsume: {
+        files: ["World/Memory Consume/eminyildirim_soul_fade_01.ogg", "World/Memory Consume/eminyildirim_soul_fade_02.ogg"],
+        volume: 0.8,
+        pitch: [0.96, 1.04],
+    },
+    playerDeathCry: { files: [{ file: "Player/Hurt/Grunt 2.ogg", offset: 4.98, duration: 1.44 }], volume: 0.5, pitch: [0.95, 1.02] },
+    youDied: { files: ["Player/You Died Text/you_died_scary_toll_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    enemyDeathVoice: {
+        files: [
+            "Enemies/Death Voice/enemy_hurt_vocal_01.ogg",
+            "Enemies/Death Voice/enemy_hurt_vocal_02.ogg",
+            "Enemies/Death Voice/enemy_hurt_vocal_03.ogg",
+            "Enemies/Death Voice/enemy_hurt_vocal_05.ogg",
+        ],
+        volume: 0.85,
+        pitch: [0.9, 1.05],
+    },
+    bodyDrop: { files: ["Combat/Body Drop/ripout_flesh_tear_01.ogg", "Combat/Body Drop/ripout_flesh_tear_02.ogg"], volume: 0.45, pitch: [0.82, 0.95] },
+    deathDissolve: { files: ["Combat/Death Dissolve/dissolve_air_exhale_01.ogg"], volume: 0.6, pitch: [0.95, 1.05] },
+    /** AIGEN
+     * prompt: the bosses' last sounds: the First Remnant's hurt, phase change, charge cry and defeat, the shockwave,
+     * the King falling before his transformation, and the victory sound under "RUMINATION VANQUISHED"
+     */
+    remnantHurt: {
+        files: ["Bosses/First Remnant/Hurt/eminyildirim_boss_slam_01.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_02.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_03.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_04.ogg"],
+        volume: 0.75,
+        pitch: [0.94, 1.06],
+    },
+    remnantCharge: { files: ["Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_01.ogg", "Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_02.ogg"], volume: 0.9, pitch: [0.95, 1.03] },
+    remnantPhase: {
+        files: ["Bosses/First Remnant/Phase Transition/baradari_dark_swell_01.ogg", "Bosses/First Remnant/Phase Transition/blender_phase2_eruption_01.ogg", "Bosses/First Remnant/Phase Transition/blender_void_omen_01.ogg"],
+        volume: 0.7,
+        pitch: [1, 1],
+        layer: "remnantSurge",
+    },
+    remnantSurge: { files: ["Bosses/First Remnant/Phase Transition/eminyildirim_phase2_surge_01.ogg", "Bosses/First Remnant/Phase Transition/eminyildirim_phase2_surge_02.ogg"], volume: 0.8, pitch: [1, 1] },
+    bossShockwave: { files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"], volume: 2.4, pitch: [0.95, 1.05] }, // AIMOD: was 1.0, too quiet: the files are mostly deep bass and play some metres away
+    /** AIGEN
+     * prompt: Geron's shockwave needs to be a lot louder
+     * His wave is met 5 to 14 m away, where a normal sound has already faded, so it stays at full volume up to 10 m (refDistance).
+     * Breaking rock on top, because the shockwave files are mostly deep bass that small speakers barely play.
+     */
+    groundShockwave: {
+        files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"],
+        volume: 2.4,
+        pitch: [0.95, 1.05],
+        refDistance: 10,
+        layer: "groundBreak",
+    },
+    groundBreak: { files: ["World/Castle Collapse/gregorquendel_rock_break.ogg"], volume: 2.6, pitch: [0.92, 1.05], refDistance: 10 },
+    // AIGEN: prompt: a grab slams the player to the ground: shield_crumble_01 over Geron's debris sound
+    grabSlam: { files: ["Combat/Body Drop/shield_crumble_01.ogg"], volume: 1.8, pitch: [0.95, 1.05], refDistance: 6, layer: "groundBreak" },
+    grabThrow: { files: ["Combat/Swings/General/rest_whoosh_air_01.ogg"], volume: 0.7, pitch: [0.7, 0.78] }, // AIGEN: the player flies out of a grab
+    /** AIGEN
+     * prompt: sounds for moments that had none: getting up, the guard, two-handing, sheathing and drawing, an empty flask, the area name and tutorial messages
+     * Files that start with kenney_ are from Kenney's RPG pack. Its drawKnife files are very quiet, so each has its own volume.
+     */
+    getUp: {
+        files: ["Player/Backstep/backstep_cloth_01.ogg", "Player/Backstep/backstep_cloth_02.ogg", "Player/Backstep/backstep_cloth_03.ogg"],
+        volume: 0.3,
+        pitch: [0.8, 0.9],
+    },
+    guardRaise: {
+        files: ["Player/Guard/kenney_cloth1.ogg", { file: "Player/Guard/kenney_cloth2.ogg", volume: 1.4 }, { file: "Player/Guard/kenney_cloth3.ogg", volume: 1.6 }],
+        volume: 0.3,
+        pitch: [0.95, 1.08],
+        cooldown: 0.4,
+        layer: "armorRattle",
+    },
+    guardLower: { files: ["Player/Guard/kenney_cloth4.ogg"], volume: 0.5, pitch: [0.92, 1.05], cooldown: 0.4 },
+    // AIMOD: prompt: no clutter or rustling when switching between one and two hands, only the leather of the grip
+    gripSwitch: { files: ["Player/Equip/kenney_handleSmallLeather.ogg", "Player/Equip/kenney_handleSmallLeather2.ogg"], volume: 0.5, pitch: [0.9, 1] },
+    flaskEmpty: { files: ["Player/Flask/Empty/kenney_beltHandle1.ogg", "Player/Flask/Empty/kenney_beltHandle2.ogg"], volume: 0.5, pitch: [1, 1.1], cooldown: 0.3 },
+    // AIMOD: prompt: a low boom for the area name
+    areaName: { files: ["World/Castle Collapse/baradari_you_died_boom_02.ogg"], volume: 0.45, pitch: [0.9, 0.9] },
+    tutorialMessage: { files: [{ file: "UI/Tutorial/kenney_bookFlip1.ogg", offset: 0.35 }, "UI/Tutorial/kenney_bookFlip2.ogg", "UI/Tutorial/kenney_bookFlip3.ogg"], volume: 0.5, pitch: [0.95, 1.05] },
+    kingFall: { files: ["Bosses/Rumination Vanquished Text/boss_death_dramatic_02.ogg"], volume: 0.75, pitch: [1, 1] },
+    remnantDefeat: { files: ["Bosses/Rumination Vanquished Text/boss_death_implosion_01.ogg"], volume: 1.0, pitch: [1, 1], layer: "bossCollapse" },
+    bossCollapse: { files: ["Bosses/Rumination Vanquished Text/boss_death_distant_collapse_01.ogg"], volume: 0.8, pitch: [1, 1] },
+    bossVictory: { files: ["Bosses/Rumination Vanquished Text/blender_boss_deathflash_01.ogg"], volume: 0.65, pitch: [1, 1], reverb: { seconds: 9, wet: 3 } }, // AIMOD: + reverb, so it lasts about as long as the text
 };
+
+/** AIGEN
+ * prompt: every sound made in the Lower Kingdom has a reverb, except UI sounds
+ * Sounds of menus, popups and screen texts whose name doesn't start with `ui`
+ */
+const INTERFACE_SOUNDS = new Set(["levelUp", "weaponUpgrade", "itemAcquired", "youDied", "bossVictory", "areaName", "tutorialMessage"]); // AIMOD: + the last two
+
+function isInterfaceSound(name) {
+    return name.startsWith("ui") || INTERFACE_SOUNDS.has(name);
+}
 
 const buffers = new Map();
 const lastPick = new Map();
@@ -310,28 +490,52 @@ let sceneMuted = false;
 export function setSceneMuted(muted) {
     if (muted && !sceneMuted) stopAllSfx();
     sceneMuted = muted;
+    setAreaReverbMuted(muted); // AIGEN
 }
 
 export function isSceneMuted() {
     return sceneMuted;
 }
 
-function loadFile(file) {
-    if (buffers.has(file) || !game?.Audio) return;
-    buffers.set(file, null);
+/** AIMOD
+ * prompt: an entry can have a `reverb` (see reverb.js); the same file can be used with and without one
+ * prompt 2: `seamless` makes a loop out of a file that fades in and out
+ */
+function bufferKey(file, { reverb, seamless }) {
+    return reverb || seamless ? `${file} ${JSON.stringify({ reverb, seamless })}` : file;
+}
+
+function loadFile(file, entry) {
+    const { reverb, seamless } = entry;
+    const key = bufferKey(file, entry);
+    if (buffers.has(key) || !game?.Audio) return;
+    buffers.set(key, null);
     game.Audio.loadBuffer(ROOT + file)
-        .then((buffer) => buffers.set(file, buffer))
+        .then((buffer) => (seamless ? makeSeamlessLoop(game.Audio.listener.context, buffer) : reverb ? addReverb(buffer, reverb) : buffer))
+        .then((buffer) => buffers.set(key, buffer))
         .catch((err) => {
-            buffers.delete(file);
+            buffers.delete(key);
             console.warn(`[SoundFX] Could not load ${ROOT + file}`, err);
         });
+}
+
+/** AIGEN: sounds still playing (a loop, a long one) follow the SFX volume when it changes in Settings */
+let lastSfxChannel = null;
+function followSfxVolume() {
+    const channel = game?.Audio?.getChannelVolume("sfx");
+    if (channel === undefined || channel === lastSfxChannel) return;
+    lastSfxChannel = channel;
+    for (const sound of voices) {
+        if (sound.userData.sfxLevel !== undefined) sound.setVolume(sound.userData.sfxLevel * channel);
+    }
 }
 
 export function preloadSounds() {
     if (preloadStarted) return;
     preloadStarted = true;
+    game?.bindToUpdate?.(followSfxVolume); // AIGEN
     for (const entry of Object.values(SOUND_BANK)) {
-        for (const item of entry.files) loadFile(item.file ?? item); // AIMOD: an item can be a part of a file
+        for (const item of entry.files) loadFile(item.file ?? item, entry); // AIMOD: an item can be a part of a file
     }
 }
 
@@ -373,8 +577,11 @@ function placePanner(sound) {
  * - An item in `files` is a path, or { file, offset, volume, pitch } to change the entry for that file only
  * - `cooldown` in an entry is the least time in seconds between two plays
  * - `delay` is in seconds, for a sound that belongs to a later moment of an animation
+ * - `fadeIn` in an entry is the seconds it takes to reach its full volume
+ * - `rate` multiplies the pitch, of its layers too
+ * - `layered: false` leaves out the entry's `layer`
  */
-export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false, delay = 0 } = {}) {
+export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false, delay = 0, layered = true, rate = 1 } = {}) { // AIMOD: + rate
     const entry = SOUND_BANK[name];
     const audio = game?.Audio;
     if (!entry || !audio) return null;
@@ -391,9 +598,9 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
 
     const item = pickFile(name, entry.files);
     const file = item.file ?? item;
-    const buffer = buffers.get(file);
+    const buffer = buffers.get(bufferKey(file, entry));
     if (!buffer) {
-        loadFile(file);
+        loadFile(file, entry);
         return null;
     }
 
@@ -407,13 +614,16 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
 
     sound.setBuffer(buffer);
     const [lo, hi] = pitch ?? item.pitch ?? entry.pitch ?? [1, 1];
-    sound.setPlaybackRate(lo + Math.random() * (hi - lo));
-    sound.setVolume(level * (item.volume ?? 1) * (sound.panner ? POSITIONAL_LEVEL : 1)); // AIGEN: level is worked out above
+    sound.setPlaybackRate((lo + Math.random() * (hi - lo)) * rate);
+    const finalLevel = level * (item.volume ?? 1) * (sound.panner ? POSITIONAL_LEVEL : 1); // AIGEN: level is worked out above
+    sound.setVolume(finalLevel);
+    sound.userData.sfxLevel = finalLevel / audio.getChannelVolume("sfx"); // AIGEN: so a long sound follows the SFX slider
     sound.offset = item.offset ?? entry.offset ?? 0;
+    sound.duration = item.duration ?? entry.duration; // AIGEN: play only part of a file
     if (loop) sound.setLoop(true);
 
     if (sound.panner) { // AIMOD: was isPositionalAudio, which Three.js doesn't have, so every enemy sound stayed in the middle of the map
-        sound.setRefDistance(3);
+        sound.setRefDistance(entry.refDistance ?? 3); // AIMOD: an entry can carry farther before it fades
         sound.setMaxDistance(45);
         sound.setRolloffFactor(1.2);
         sound.position.copy(position);
@@ -428,9 +638,17 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
         try { this.disconnect(); } catch { }
     };
     voices.add(sound);
+    if (!isInterfaceSound(name)) sendToAreaReverb(sound); // AIGEN
     sound.play(delay);
+    if (entry.fadeIn) { // AIGEN
+        const { gain } = sound.gain;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(0, now);
+        gain.setValueAtTime(0, now + delay);
+        gain.linearRampToValueAtTime(finalLevel, now + delay + entry.fadeIn);
+    }
 
-    if (entry.layer) playSfx(entry.layer, { at, volume, delay });
+    if (entry.layer && layered) playSfx(entry.layer, { at, volume, delay, rate });
     return sound;
 }
 
@@ -448,7 +666,7 @@ export function playPlayerSwing(step, weapon, isHeavy = false, isTwoHanding = fa
     if (step?.bash) return playSfx("shieldBash");
     const heavyWeapon = HEAVY_WEAPON.test(weapon?.id ?? weapon?.name ?? "");
     if (isHeavy && Math.random() < 0.5) playSfx("playerAttackVoice");
-    if (heavyWeapon || (isHeavy && isTwoHanding)) return playSfx("swingHeavy");
+    if (heavyWeapon || (isHeavy && isTwoHanding)) return playSfx("swingHeavy", { layered: heavyWeapon }); // AIMOD: the low whoosh is only for heavy weapons
     return playSfx("swingSword", { pitch: isHeavy ? [0.84, 0.94] : null });
 }
 
@@ -464,7 +682,7 @@ function isBladeless(enemy, move) {
 const BOSS_VOICES = {
     geron: { attack: "geronAttack", hurt: "geronHurt", grab: "geronGrab" },
     king: { attack: "kingAttack", hurt: "kingHurt", grab: "kingGrab" },
-    first_remnant: { attack: "remnantGrowl", hurt: null, grab: "firstRemnantGrab" },
+    first_remnant: { attack: "remnantGrowl", hurt: "remnantHurt", grab: "firstRemnantGrab" },
 };
 const REMNANT = /remnant/i;
 const voiceCooldown = new WeakMap();
@@ -476,16 +694,41 @@ function voiceReady(enemy, cooldown) {
     return true;
 }
 
-function playAttackVoice(enemy) {
+const CHARGE_MOVES = /^(burst|grab)/; // AIGEN: the First Remnant's big moves get its charge cry
+
+function playAttackVoice(enemy, move) {
     const id = enemy?.config?.id ?? "";
     const boss = BOSS_VOICES[id];
-    if (boss) {
+    if (id === "first_remnant" && CHARGE_MOVES.test(move?.id ?? "")) {
+        if (voiceReady(enemy, 1.2)) playSfx("remnantCharge", { at: enemy });
+    } else if (boss) {
         if (Math.random() < 0.6 && voiceReady(enemy, 1.2)) playSfx(boss.attack, { at: enemy });
     } else if (REMNANT.test(id)) {
         if (Math.random() < 0.5 && voiceReady(enemy, 1.5)) playSfx("remnantGrowl", { at: enemy });
     } else if (Math.random() < 0.35 && voiceReady(enemy, 2)) {
         playSfx("enemyAttackVoice", { at: enemy });
     }
+}
+
+/** AIGEN
+ * prompt: an enemy's death: a death voice (a growl for Remnants, nothing for bosses), the body hitting the ground, then the dissolve
+ * @param {object} death the enemy's _death state: useClip and fadeStart say when the body lands and when it dissolves
+ */
+export function playEnemyDeath(enemy, death = {}) {
+    const id = enemy?.config?.id ?? "";
+    if (!enemy?.config?.isBoss) {
+        if (REMNANT.test(id)) playSfx("remnantGrowl", { at: enemy, pitch: [0.78, 0.86] });
+        else playSfx("enemyDeathVoice", { at: enemy });
+    }
+    playSfx("bodyDrop", { at: enemy, delay: death.useClip ? 0.9 : 0.6 });
+    playSfx("deathDissolve", { at: enemy, delay: death.fadeStart ?? 1 });
+}
+
+/** AIGEN: the player's death: the cry, the body hitting the ground, then the dissolve (Player starts it 1.3 s in) */
+export function playPlayerDeath() {
+    playSfx("playerDeathCry");
+    playSfx("bodyDrop", { delay: 0.85, volume: 1.2 });
+    playSfx("deathDissolve", { delay: 1.3 });
 }
 
 export function playEnemyHurt(enemy) {
@@ -505,19 +748,131 @@ export function playEnemyGrab(enemy) {
     if (grab) playSfx(grab, { at: enemy });
 }
 
+/** AIGEN
+ * prompt: sounds must not get cut off when fast travel loads another scene, so the rest loop fades out with the screen
+ * Only fades to silence. Stop the sound afterwards with stopSfx().
+ */
+export function fadeSfx(sound, seconds) {
+    if (!sound?.gain) return;
+    const now = sound.context.currentTime;
+    sound.gain.gain.cancelScheduledValues(now);
+    sound.gain.gain.setValueAtTime(sound.gain.gain.value, now);
+    sound.gain.gain.linearRampToValueAtTime(0, now + seconds);
+}
+
+/** AIGEN: prompt: the resting hum fades out instead of stopping at once */
+export function fadeOutSfx(sound, seconds) {
+    if (!sound) return;
+    fadeSfx(sound, seconds);
+    setTimeout(() => stopSfx(sound), seconds * 1000);
+}
+
 export function stopSfx(sound) {
     if (!sound) return;
     try { sound.stop(); } catch { }
     sound.onEnded?.();
 }
 
+const HEAVY_BLADE = 8; // AIGEN: weight from which a blade counts as heavy: greatswords, Geron's halberd, the First Remnant's sword
+const HEAVY_HIT_RATE = 0.68; // AIGEN: slower is lower, and lasts about half as long again
+
+function hitsWithHeavyBlade(attacker) {
+    const combat = attacker?.controls?.combat; // the player
+    if (combat) {
+        const step = combat.currentStep;
+        return !step?.punch && !step?.bash && combat.getRightWeapon()?.weight >= HEAVY_BLADE;
+    }
+    const move = attacker?.ai?.currentMove;
+    if (move?.punch || move?.hitbox || move?.hitboxes?.length) return false;
+    return attacker?.config?.weapon?.weight >= HEAVY_BLADE;
+}
+
+/** AIGEN
+ * prompt: the impact of greatswords is lower and lasts a little longer
+ * @param {string} name SOUND_BANK name of the hit
+ * @param {object | null} attacker a punch, a shield bash or a shockwave keeps the normal sound
+ */
+export function playWeaponHit(name, attacker, options = {}) {
+    const heavy = hitsWithHeavyBlade(attacker);
+    if (heavy) playSfx("heavyThud", options); // AIGEN
+    return playSfx(name, { ...options, rate: heavy ? HEAVY_HIT_RATE : 1 });
+}
+
+/** AIGEN
+ * prompt 1: a blade hits the ground, with its pitch set by the blade's weight
+ * prompt 2: greatswords lower and a little longer
+ * 1.5 (dagger) is high and light, 3.5 (straight sword) about normal, 8.5 (greatsword) and up low and louder. Grass and soil dull the steel.
+ * @param {THREE.Vector3} pos where the tip landed
+ * @param {object | null} enemy null for the player, whose sounds aren't placed in the world
+ */
+export function playBladeGround(pos, weight = 3.5, enemy = null) {
+    const pitch = THREE.MathUtils.clamp((3.5 / weight) ** (weight > 3.5 ? 0.95 : 0.55), 0.36, 1.35); // AIMOD: heavy blades fall off faster (8.5: 0.61 -> 0.43)
+    const heavy = weight >= HEAVY_BLADE ? "Heavy" : ""; // AIGEN
+    const range = [pitch * 0.95, pitch * 1.05];
+    const volume = THREE.MathUtils.clamp((weight / 8.5) ** 0.4, 0.5, 1.2);
+    const at = enemy ? pos : null;
+    const soft = isOnGrass(pos);
+    playSfx(`bladeGround${heavy}`, { at, volume: volume * (soft ? 0.3 : 1), pitch: range });
+    if (heavy) playSfx("heavyThud", { at }); // AIGEN
+    playSfx(`bladeGroundKnock${heavy}`, { at, volume, pitch: range });
+}
+
+/** AIGEN
+ * prompt: the First Remnant's rolls and backstep use the player's roll sounds instead of a sword swing
+ * He plays the player's own clips, so the moments are the same. Placed sounds are quieter, so these are raised.
+ * His feet landing after the backstep already sound through updateEnemySteps().
+ */
+const DODGE_LEVEL = 3;
+
+export function isDodge(move) {
+    return Boolean(move?.harmless) && (move.clip === "Roll" || move.clip === "Backstep");
+}
+
+export function playEnemyDodge(enemy, move) {
+    const roll = move.clip === "Roll";
+    const landing = 0.25;
+    playSfx("rollWhoosh", { at: enemy, delay: landing, volume: DODGE_LEVEL });
+    if (roll) playSfx("rollDrop", { at: enemy, delay: landing, volume: DODGE_LEVEL, pitch: [0.82, 0.9] });
+    playSfx("rollArmor", { at: enemy, delay: landing + 0.08, volume: DODGE_LEVEL });
+}
+
+/** AIGEN
+ * prompt 1: getting up makes a sound, for the player and for enemies
+ * prompt 2: the first sound came too early; the body lies still for the first 1.1 s of both get-up clips
+ * Cloth as the back leaves the ground and again as he rises to his feet; armor only rustles on those who wear it.
+ * @param {number} clipStart seconds of the clip that are skipped
+ * @param {object | null} enemy null for the player
+ */
+const GET_UP_SOUNDS = [1.3, 1.95]; // seconds into the clip
+
+export function playGetUp(clipStart = 0, enemy = null) {
+    const at = enemy;
+    const volume = enemy ? 2 : 1;
+    for (const time of GET_UP_SOUNDS) {
+        const delay = time - clipStart;
+        playSfx("getUp", { at, delay, volume });
+        if (!enemy || wearsArmor(enemy.config)) playSfx("armorRattle", { at, delay: delay + 0.1, volume });
+    }
+}
+
+/** AIGEN
+ * prompt: resting ends with the getting up sound
+ * One beat only: Rest_Up takes 0.45 s.
+ */
+export function playRestStand() {
+    playSfx("getUp", { delay: 0.05 });
+    playSfx("armorRattle", { delay: 0.15 });
+}
+
 export function playEnemySwing(enemy, move) {
+    if (isDodge(move)) return null; // AIGEN: playEnemyDodge() already played as the move began
     const weapon = enemy?.config?.weapon;
     const weaponName = `${weapon?.id ?? ""} ${weapon?.modelUrl ?? ""} ${move?.id ?? ""} ${move?.name ?? ""}`;
-    playAttackVoice(enemy);
+    playAttackVoice(enemy, move);
     if (REMNANT.test(enemy?.config?.id ?? "") && !weapon) return playSfx("remnantClaw", { at: enemy });
     if (move?.punch || isBladeless(enemy, move)) return playSfx("swingPunch", { at: enemy }); // AIGEN
-    if (HEAVY_WEAPON.test(weaponName) || move?.heavy) return playSfx("swingHeavy", { at: enemy });
+    const heavyWeapon = HEAVY_WEAPON.test(weaponName);
+    if (heavyWeapon || move?.heavy) return playSfx("swingHeavy", { at: enemy, layered: heavyWeapon }); // AIMOD
     return playSfx("swingSword", { at: enemy });
 }
 
@@ -541,7 +896,7 @@ export function playRoll(heavy = false) {
 function playBackstep(player) {
     const landing = 0.28;
     playSfx("rollWhoosh", { delay: landing - 0.05 }); // it needs a moment to reach its loudest point
-    playSfx(surfaceAt(player.model.getPosition()), { delay: landing });
+    playGroundStep(player.model.getPosition(), { delay: landing });
     playSfx("rollArmor", { delay: landing + 0.04 });
 }
 
@@ -556,8 +911,25 @@ const FOOT_DOWN = 0.135;
 const FOOT_LIFTED = 0.18;
 const stepState = { model: null, feet: [], wasAirborne: false, lastState: null };
 
-function surfaceAt(pos) {
-    return game.Scene?.currentScene?.isOnSoil?.(pos) ? "stepGrass" : "stepStone";
+/** AIMOD
+ * prompt: the player and the enemies share their footsteps: a thud with a quiet stone step on concrete, the grass step on grass
+ */
+const PLAYER_THUD = 0.4; // the player's steps don't get quieter with distance, so his thud is softer
+const PLAYER_GRASS = 0.37; // AIMOD: was 0.55; his grass steps were too loud; the enemies keep the full volume
+/** AIGEN
+ * prompt: the player's footsteps only a tiny bit louder than the enemies', because they were very loud with the Lower Kingdom's reverb
+ * For his whole step, rustle included: about 1 dB above an enemy 5 m from the camera.
+ */
+const PLAYER_STEPS = 0.6;
+
+function isOnGrass(pos) {
+    return Boolean(game.Scene?.currentScene?.isOnSoil?.(pos));
+}
+
+function playGroundStep(pos, { volume = 1, pitch = null, delay = 0 } = {}) {
+    if (isOnGrass(pos)) return playSfx("stepGrass", { volume: volume * PLAYER_GRASS * PLAYER_STEPS, pitch, delay });
+    playSfx("stepStone", { volume: volume * PLAYER_STEPS, pitch, delay });
+    return playSfx("stepThud", { volume: volume * PLAYER_THUD * PLAYER_STEPS, delay, layered: false });
 }
 
 function findFeet(model) {
@@ -579,7 +951,7 @@ export function updateFootsteps(player, dt) {
 
     if (grounded && stepState.wasAirborne && player.state !== STATES.DEAD) {
         playSfx("land");
-        playSfx(surfaceAt(model.getPosition()), { volume: 1.2, pitch: [0.8, 0.9] });
+        playGroundStep(model.getPosition(), { volume: 1.2, pitch: [0.8, 0.9] });
     }
     if (player.state !== stepState.lastState) {
         if (player.state === STATES.BACKSTEP) playBackstep(player); // AIMOD
@@ -600,10 +972,14 @@ export function updateFootsteps(player, dt) {
     }
 }
 
+/** AIMOD
+ * prompt: the armor rustles while walking and jogging too, like in a sprint
+ */
+const RUSTLE = { [STATES.SPRINT]: 1, [STATES.JOG]: 0.8 }; // walking and stairs: 0.6
+
 function playStep(player) {
-    const sprinting = player.state === STATES.SPRINT;
-    playSfx(surfaceAt(player.model.getPosition()), { volume: sprinting ? 1.15 : 1 });
-    if (sprinting) playSfx("armorRattle"); // AIMOD: on every step, not at random
+    playGroundStep(player.model.getPosition(), { volume: player.state === STATES.SPRINT ? 1.15 : 1 });
+    playSfx("armorRattle", { volume: (RUSTLE[player.state] ?? 0.6) * PLAYER_STEPS });
 }
 
 export function resetFootsteps() {
@@ -614,7 +990,57 @@ export function resetFootsteps() {
     enemyState.clear();
 }
 
-const ENEMY_STRIDE = 1.7;
+/** AIGEN
+ * prompt: enemies that wear armor rustle with every step too, like the player
+ * An enemy hit with a metal sound wears armor; `wearsArmor` in a config says it for the others.
+ */
+const ENEMY_RUSTLE = 2; // sounds in the world play at about half volume, so this was as loud as the player's before PLAYER_STEPS
+
+function wearsArmor(config) {
+    return config?.wearsArmor ?? config?.hitSound === "hitMetal";
+}
+
+/** AIGEN
+ * prompt: enemy and boss footsteps don't sync with their feet; play each one when a foot lands, like the player's
+ * - Shares of the enemy's height above its planted ankle (ankleHeight in its config), so one rule fits every size
+ * - Measured along the body's own up axis, because enemies lean while they strafe and chase
+ * - Any clip counts, so a step inside an attack is heard too, but not the feet of an enemy lying on the floor
+ */
+const ENEMY_FOOT_DOWN = 0.006;
+const ENEMY_FOOT_LIFTED = 0.022;
+const STEP_GAP = 0.1; // seconds; a jump lands on both feet but sounds once
+const STEP_RANGE = 35; // metres from the player
+const LYING_STATES = new Set(["critical_victim", "get_up"]);
+
+function updateEnemySteps(enemy, st, pos, dt, audible) {
+    st.sinceStep += dt;
+    const height = enemy.config?.height ?? 2.2;
+    const ankle = enemy.config?.ankleHeight ?? 0.063;
+    const root = enemy.model.root.matrixWorld.elements;
+    const upLength = Math.hypot(root[4], root[5], root[6]);
+    const silent = !audible || LYING_STATES.has(st.aiState);
+    for (const foot of st.feet) {
+        const at = foot.bone.matrixWorld.elements;
+        const above = ((at[12] - root[12]) * root[4] + (at[13] - root[13]) * root[5] + (at[14] - root[14]) * root[6]) / upLength / height - ankle;
+        if (above > ENEMY_FOOT_LIFTED) {
+            foot.lifted = true;
+        } else if (foot.lifted && above < ENEMY_FOOT_DOWN) {
+            foot.lifted = false;
+            if (silent || st.sinceStep < STEP_GAP) continue;
+            st.sinceStep = 0;
+            playEnemyStep(enemy, pos);
+        }
+    }
+}
+
+function playEnemyStep(enemy, pos) {
+    const boss = enemy.config?.isBoss;
+    // AIMOD: the thud only on concrete, grass steps on grass
+    if (isOnGrass(pos)) playSfx("stepGrass", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
+    else playSfx("stepThud", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.4, 0.46] : null });
+    if (wearsArmor(enemy.config)) playSfx("armorRattle", { at: enemy, volume: ENEMY_RUSTLE });
+}
+
 const AGGRO_COOLDOWN = 8;
 const CALM_STATES = new Set(["idle", "return_home"]);
 const enemyState = new Map();
@@ -629,7 +1055,7 @@ export function updateEnemySounds(enemies, player, dt) {
         const pos = enemy.model.getPosition();
         let st = enemyState.get(enemy);
         if (!st) {
-            st = { last: pos.clone(), travelled: 0, aiState: enemy.ai?.aiState, cooldown: 0 };
+            st = { feet: findFeet(enemy.model), sinceStep: 0, aiState: enemy.ai?.aiState, cooldown: 0 };
             enemyState.set(enemy, st);
             continue;
         }
@@ -642,18 +1068,6 @@ export function updateEnemySounds(enemies, player, dt) {
         }
         st.aiState = aiState;
 
-        const moved = Math.hypot(pos.x - st.last.x, pos.z - st.last.z);
-        st.last.copy(pos);
-        if (moved > 3) continue;
-        if (playerPos && pos.distanceTo(playerPos) > 35) {
-            st.travelled = 0;
-            continue;
-        }
-        st.travelled += moved;
-        if (st.travelled >= ENEMY_STRIDE) {
-            st.travelled -= ENEMY_STRIDE;
-            const boss = enemy.config?.isBoss;
-            playSfx("enemyStep", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
-        }
+        updateEnemySteps(enemy, st, pos, dt, !playerPos || pos.distanceTo(playerPos) <= STEP_RANGE);
     }
 }

@@ -9,6 +9,7 @@ export default class ConsumableItem extends Item {
         super({ category: "consumable", ...data }); // AIMOD: listed under Consumables in the inventory
         this.slot = data.slot ?? "consumable";
         this.healAmount = data.healAmount ?? 0;
+        this.healPercent = data.healPercent ?? 0; // AIMOD: share of max HP, 0 to 1; used instead of healAmount when set
         // AIGEN: the drink heals gradually between these clip times, see PlayerControls._updateDrink()
         this.healStart = data.healStart ?? 0.65;
         this.healEnd = data.healEnd ?? 1.35;
@@ -30,8 +31,15 @@ export default class ConsumableItem extends Item {
         if (this.modelUrl) await this._attachModel(owner, BONE_ALIASES.leftHand);
     }
 
+    /** AIMOD
+     * prompt: make the flask heal a percentage of max health, since nothing in the game raises a fixed amount
+     */
+    getHealAmount(owner) {
+        return this.healPercent > 0 ? Math.round((owner?.stats?.maxHealth ?? 0) * this.healPercent) : this.healAmount;
+    }
+
     canUse(owner) {
-        return Boolean(owner && this.healAmount > 0);
+        return Boolean(owner && this.getHealAmount(owner) > 0); // AIMOD: percentage
     }
 
     /** AIMOD
@@ -42,13 +50,14 @@ export default class ConsumableItem extends Item {
     use(owner) {
         if (!this.canUse(owner)) return false;
         if (typeof owner.controls?.startDrink === "function") return owner.controls.startDrink(this);
-        owner.health = Math.min(owner.stats.maxHealth, owner.health + this.healAmount);
+        owner.health = Math.min(owner.stats.maxHealth, owner.health + this.getHealAmount(owner)); // AIMOD: percentage
         return true;
     }
 
     getStatSummary() {
         const rows = [];
-        if (this.healAmount > 0) rows.push({ label: "Restores", value: `${this.healAmount} HP` });
+        if (this.healPercent > 0) rows.push({ label: "Restores", value: `${Math.round(this.healPercent * 100)}% HP` }); // AIMOD: percentage
+        else if (this.healAmount > 0) rows.push({ label: "Restores", value: `${this.healAmount} HP` });
         rows.push({ label: "Max Charges", value: this.maxCharges });
         return rows;
     }

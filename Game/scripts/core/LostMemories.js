@@ -17,9 +17,12 @@ export class SafeSpotTracker {
         this.nextSample = 0;
     }
 
-    update(dt, player) {
+    /** AIMOD
+     * prompt: don't sample on the lift, or lost memories could end up floating in its shaft
+     */
+    update(dt, player, isOnLift = false) {
         this.time += dt;
-        if (this.time < this.nextSample) return;
+        if (isOnLift || this.time < this.nextSample) return;
         this.nextSample = this.time + SAMPLE_INTERVAL;
         if (player.state === STATES.DEAD || !player.cc?.grounded) return;
 

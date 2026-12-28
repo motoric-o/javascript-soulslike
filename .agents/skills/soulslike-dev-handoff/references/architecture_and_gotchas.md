@@ -6,8 +6,8 @@ Read this before modifying rendering, animations, camera collision, input contex
 
 ## 1. Animation & 240Hz Post-Mixer Transforms
 - `renderCallbacks` run every display frame (up to 240Hz), while `AnimationMixer` may update at fixed physics/step intervals.
-- Any post-mixer bone override (e.g., `PlayerControls.updateHeadLookAt()`, `updateSwordCarryPose()`, `EnemyAI.updateHeadLookAt()`, `MemoryEcho.updateHeadLookAt()`, `BlacksmithNPC.updateHeadLookAt()`) **must** cache `_lastBaseQuat` and `_lastOutputQuat` and restore `_lastBaseQuat` when `bone.quaternion.equals(_lastOutputQuat)` — otherwise rotations compound exponentially every render frame!
-- **Masked Upper-Body Clips:** Full-body clips like `ShieldBlock` and `WeaponBlock` are masked in code (`R15_MASKS.UPPER_BODY` / `*_NoLeftArm` in `Player.js`). Keep baked Blender clip names clean without `_Upper`.
+- Any post-mixer bone override (e.g., `PlayerControls.updateHeadLookAt()`, `EnemyAI.updateHeadLookAt()`, `MemoryEcho.updateHeadLookAt()`, `BlacksmithNPC.updateHeadLookAt()`) **must** cache `_lastBaseQuat` and `_lastOutputQuat` and restore `_lastBaseQuat` when `bone.quaternion.equals(_lastOutputQuat)` — otherwise rotations compound exponentially every render frame!
+- **Masked clips:** Full-body clips like `ShieldBlock` and `WeaponBlock` are masked in code (`Player.js`). Guards and carried weapons only hold the arms: `*_Arms` plays over `*_NoArms`. `Heal` and `PickUp` hold everything from the torso up: `*_Upper` plays over `*_Lower`. Keep baked Blender clip names clean without `_Upper`.
 - **Clip Duration:** Always read actual clip duration from `model.actions.get(clipName)?.getClip?.()?.duration` (e.g., `Riposte`) rather than hardcoding durations.
 
 ---
@@ -57,9 +57,15 @@ Read this before modifying rendering, animations, camera collision, input contex
 ## 6. Deaths, Resting, Enemies & Scene Cleanup
 - Use `player.kill()` for deaths that must ignore i-frames and guarding (falling, scripted deaths). `takeDamage()` returns 0 during i-frames.
 - `PlayerCombat.cancelAttack()` clears `player.invulnerable`, so always set i-frames **after** calling it.
+- **Death order:** the player dies and dissolves (2.7 s), then "YOU DIED", then the fade to black and the loading screen; the times are `DEATH_FLOW` in `MainLoop.js`. A boss's victory text comes when his body starts to dissolve (`BossEncounter._waitForVictory()`), stays for `VICTORY_SHOWN`, and his drops follow it. `deathLinger` in a boss config is the wait before the dissolve and `deathFade` its length. `boss:defeated`, the fog gate and the music fade still happen at the moment he falls.
+- **Reverb:** a `SOUND_BANK` entry can have `reverb: { seconds, wet }`; `audio/reverb.js` renders it into the buffer once, when the file loads. The source must stay as long as the whole render (padded with silence), or the browser cuts the tail off.
+- **Lower Kingdom reverb:** `audio/AreaReverb.js` is one live reverb shared by all world sounds (`playSfx()` and the torches). It fades in with the player's depth, from y -20 to y -45 (the lift ride), so the undercroft has none. Left out: names starting with `ui`, the names in `INTERFACE_SOUNDS` (`SoundFX.js`), music and the area ambience. Add a new menu or screen-text sound to one of the first two; a world sound that doesn't use `playSfx()` needs `sendToAreaReverb(sound)`. Loudness and length are in `AREA_REVERB`.
+- **Loading screens mute all audio:** `showLoadingScreen()` and `hideLoadingScreen()` / `revealFromLoading()` in `Loading.js` fade a gain behind the audio listener (`listener.setFilter`), separate from the volume settings. Any new loading sequence that uses them is silent by itself. The end credits load the epilogue without a loading screen, so their music keeps playing.
+- **Arriving at a Memory Echo** (fast travel in a scene or between scenes, and death): the black curtain closes, fast travel stays black for `TRAVEL_BLACK_HOLD` (1.2 s in `MemoryEcho.js`, because a new scene calls `stopAllSfx()` and the travel sound lasts 2 s), `showLoadingScreen()`, then `MemoryEcho.arrive(player)` holds the rest pose and gets up while `revealFromLoading()` fades in from black. Input stays blocked (`CUTSCENE` context) until he starts to get up, and he is invulnerable until he stands. The timings are constants at the top of `Loading.js`; the loading screen shows for at least 2.2 s.
 - `Enemy` needs `_setColliderEnabled()` on death (off) and on `resetToSpawn()` (on). `enemy.isDead` is true while the body is still visible during the 1.6s death animation.
 - Enemy drops are spawned as a `LootOrb` (`scene.lootOrbs`), removed in `resetToSpawn()`. The orb fires `loot:acquired` on pick-up. `ScreenBanner` shows the popup, pushes the `MENU` input context, and `ScreenBanner.destroy()` must unsubscribe from the event. `game.allowCameraInMenu` keeps camera look working while the popup is open.
 - Dispose an exited scene only **after** `enterScene()`, and skip resources owned by the asset cache (`SceneCleanup.js`), since cloned models share geometry and materials with it.
+- **Shaders are compiled behind the loading screen:** `warmUpShaders(scene)` (`Game/scripts/core/ShaderWarmup.js`) runs in `startMainLoop()` after `enterScene()`. Without it, everything that first came into view froze the game for up to a second. The scene's update waits meanwhile (`warming`). A material made later, or a change in the number of lights, still compiles when first drawn. It also compiles the dissolve material for enemies, their weapons and shields, and the player (`prepareCombatMaterial()` in `ShaderPresets.js`), because switching to it at the first death of each kind froze the game. It waits for `enemy.gearLoaded`, so load any new gear for an enemy through that promise.
 
 ---
 
@@ -68,7 +74,7 @@ Read this before modifying rendering, animations, camera collision, input contex
 - `Game/combat/closeRange.js` adds a point-blank hit volume so attacks don't pass through a target that is touching the attacker.
 - Ledge checks live in `Game/entities/groundChecks.js`: `getLedgePush` slides the player off an edge, `limitToGround` stops enemies walking off. The player climbs up to 65 degrees and slides above 60.
 - Walking while a menu is open is intentional. Menus only block actions.
-- Two-handing uses dedicated baked Blender clips in `Straightsword.fbx`: `SwordIdle` (1H idle), `SwordIdle_2H` (2H idle, masked to `SwordIdle_2H_Upper` in `Player.js` for 2H walk/jog over `Walk_Lower`/`Jog_Lower`), `WeaponBlock` / `WeaponBlock_Upper`, and `SwordSeq1_2H` / `SwordSeq2_2H` / `SwordHeavy_2H` selected via `EquipableItem.getCombo(isTwoHanding)` / `getHeavyAttack(isTwoHanding)` / `getIdleClip(isTwoHanding)`. `updateSwordCarryPose()` skips procedural right-arm twisting whenever an `"upper"` overlay is active so 2H carry/guard/heal hand alignment stays intact.
+- Two-handing uses dedicated baked Blender clips in `Straightsword.fbx`: `SwordIdle` (1H idle), `SwordIdle_2H` (2H idle), `WeaponBlock` (`WeaponBlock_Arms` on the move), and `SwordSeq1_2H` / `SwordSeq2_2H` / `SwordHeavy_2H` selected via `EquipableItem.getCombo(isTwoHanding)` / `getHeavyAttack(isTwoHanding)` / `getIdleClip(isTwoHanding)`. Walk, jog and sprint move the arms freely one-handed. The greatsword and two-handed weapons hold their arms, declared in `carry` / `twoHandCarry`.
 
 - **Menu sounds:** a `MenuNavigator` handler's return value picks the sound: nothing = the normal one, `false` = `uiError`, a string = that sound, `null` = silent. Don't also call `playSfx()`, or two play at once. A handler like `() => something()` passes on what `something()` returns.
 - **Prompts:** write on-screen keys with `actionPrompt()` or `actionKey()` from `Game/ui/inputLabels.js`, never as `[E]`, so they follow the key bindings and the input mode.
@@ -77,7 +83,19 @@ Read this before modifying rendering, animations, camera collision, input contex
   - `SOUND_BANK` entries have `files`, `volume`, `pitch`, and optionally `offset`, `layer` and `cooldown`. An item in `files` can be `{ file, offset, volume, pitch }` to change one file only. `playSfx()` takes a `delay` to match a later moment of an animation.
   - `at` places a sound in the world. `POSITIONAL_LEVEL` lowers all placed sounds together. Three.js has no `isPositionalAudio`; check `sound.panner`. A new sound must be placed before it starts (`placePanner()`), or its first frame plays from the middle of the map.
   - An enemy's `hitSound` in its config picks flesh (`hit`) or armor (`hitMetal`).
-  - Footsteps play when a foot comes down (`FOOT_DOWN`, `FOOT_LIFTED`), so a new movement clip needs feet that lift above 0.18 m. Enemy steps still go by distance. `scene.isOnSoil(pos)` in `WorldScene.js` chooses grass or stone and depends on the collider name `COL_TERRAIN_F05`.
+  - Footsteps play when a foot comes down (`FOOT_DOWN`, `FOOT_LIFTED`), so a new movement clip needs feet that lift above 0.18 m. Enemy steps work the same way, as shares of their height: a model whose planted ankle isn't at 6.3% of it needs `ankleHeight` in its config, and a foot has to lift 2.2% above that. Both use the same sounds: `stepThud` with a quiet `stepStone` on stone, `stepGrass` on grass, and `armorRattle` for whoever wears armor (`hitSound: "hitMetal"`, or `wearsArmor` in the config). `scene.isOnSoil(pos)` in `WorldScene.js` chooses grass or stone and depends on the collider name `COL_TERRAIN_F05`.
+  - Blades hitting the ground: `combat/BladeGround.js` watches the weapon's real tip (`bladeTip`), or the weapon's `groundPoint` if something else lands first, like the axe of Geron's halberd, around the damage window and plays `playBladeGround()` once, when it comes down fast. New clips need no timing. The pitch comes from `weight`: the item's own for the player, the `weight` in the moveset's weapon for enemies (3.5 without one).
+  - Fog wall: `fogVeil` as the push starts, `fogPass` when his body is `FOG_PASS_LEAD` from the wall (`_updateFogTraverse()`), `fogFade` from `FogGate.dissolve()`.
+  - Idle loops: `audio/HumLoops.js` has one placed loop per kind (fog wall, Memory Echo, Spirit) at the nearest one; add a kind to `HUMS` and to the `updateHums()` call in `MainLoop.js`. Areas are in `AreaAmbience.js`; `rate` and `seamless` make a short file usable as a loop.
+  - A harmless enemy move with the clip `Roll` or `Backstep` plays `playEnemyDodge()` instead of a swing.
+  - Running out of stamina and locking on stay silent on purpose (user, 2026-12-27).
+  - A new outside sound gets its credit in `Game/data/credits.js` at once. `kenney_*` files are from Kenney's 50 RPG Sound Effects (CC0, opengameart.org).
+  - `playWeaponHit()` plays a hit lower and longer for blades from weight 8 (`HEAVY_BLADE`), and `playBladeGround()` has `...Heavy` entries for them. `rate` in `playSfx()` lowers a sound together with its layers.
+  - New Game shows the loading screen over the already loaded scene. The title stays open meanwhile, which freezes the game; `revealFromLoading(onVisible, onReveal)` closes it. It uses `showLoadingScreen(undefined, { mute: false })`, so the start sound can finish.
+  - `itemAcquired` plays when the item popup opens (`ScreenBanner._openNextLoot`), once for a group of items, so boss rewards have it too. `LootOrb` plays no sound itself.
+  - The title asks for a click on the page once per page load, then for any key: sound, the cursor lock and controllers need that click.
+  - `seamless: true` in a `SOUND_BANK` entry turns a file that fades in and out into a gapless loop; `fadeIn` is in seconds.
+  - Resting: `Game/vfx/RestFog.js` adds a circular fog to three.js's fog shader chunks, so it reaches every material that takes fog. It must be imported before materials are made. Domes hide what takes no fog, and mist puffs soften the edge. The player and the echo have `fog = false` (`keepClear()`). Enemies reset at its peak (1.2 s) and the rest menu opens at 1.7 s. Resting is refused while a living enemy is within 15 m on the same floor (`ENEMY_NEAR` in `MemoryEcho.js`), so keep new enemies' places farther than that from echoes.
   - Some file names in `public/sounds/` don't describe their sound at all. Choose by folder and by ear.
 
 ---
@@ -93,6 +111,7 @@ Read this before modifying rendering, animations, camera collision, input contex
 - `levels` travels in `prevSnapshot`; `applyLevels()` never heals. Replace `player.stats.levels`, never edit it in place.
 - Lost memories are module state in `scripts/core/LostMemories.js`, so they survive scene travel.
 - One interaction target is picked per tick in `MainLoop.js` (orb first, else nearest Echo/NPC). New interactables must take `isTarget` and join that selection.
+- Tutorial messages (`TutorialMessages`) open with the interact key and are not in that selection: `MainLoop.js` only lets them take the press when there is no other target.
 - Fog gates (`FogGate`) also join that selection through `refreshNearest()`; a gate's `position` is the closest point on its base line.
 - While the pointer is locked, the software cursor (`UIManager`) only clicks elements with the `ui` class.
 
@@ -115,6 +134,8 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **Drops:** items with `directDrop` go straight into the inventory through `LootOrb.grant()`; the rest go into the orb. `spawnWorldPickup()` remembers collected ids across scene travel.
 - **Max HP:** `Player.getCalculatedStats()` applies the released-echo costs to `baseMaxHealth`. Restore `releasedEchoes` before `applyLevels()` after fast travel.
 - **Mid-game emitters:** objects added with `scene.addObject()` after entering a scene are never ticked. Blood and dust emitters are stepped through `stepRuntimeEmitters(dt)` in `ParticlePresets.js`.
+- **Opened by a boss:** a fog gate with `opensAfter` (`WORLD_FOG_GATES`) and a Memory Echo with `appearsAfter` hold a boss id. `BossEncounter._openTheWay()` dissolves the gate and shows the echo on the defeat. Used for the undercroft (`MARKER_GATE_G1`) and the echo in Geron's court.
+- **Static objects added to a running scene** need `game.staticObjects.push(obj)` and `game.Physics.registerBody(obj)` too, as in `MemoryEcho._updateAppearing()`.
 - **FogGate:** the collider is tagged `fog_gate` but not `camera_ignore`, so the camera stays on Orin's side. `destroy()` / `dissolve()` also unregister the collider. Colliders must be built in scene builders (static objects register on scene entry). During `FOG_TRAVERSE` the position is set directly; the hold freezes `PushThrough` (`timeScale` 0) and `endFogTraverse()` sets it back to 1.
 - **Stow placements:** on `UpperTorso` / `LowerTorso`, +X is Orin's right, +Y up, +Z backward. `stowConfig.scale` defaults to the hand scale.
 - **Light pool:** score is distance only, with a 0.5 m hysteresis; `BUDGET_FADE_BAND` fades a light to zero before it loses its slot.
@@ -140,21 +161,21 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **Forms:** `def.forms` are all spawned at the start, and later ones stay hidden (`present: false`). Only the last form may have `memoriesReward` and drops. A new form keeps 1.8 m from the player.
 - **Grabs:** `grab: { hitClip, victimClip, distance, hits: [{ time, damage }] }` on a move. The player is `GRABBED`, then `GET_UP`, and safe from other damage until they stand. Interrupt an attack only through `EnemyAI._cancelAttack()`, and a grab through `dropGrab()`.
 - **Changing alive:** `changeAt: 0.65` on a form turns it into the next one at that share of its health. No hit takes it below that line, but falling out of the world still kills it.
-- **Grab hits** can also have `fx` (a name from `GRAB_FX` in `EnemyAI.js`) and `throw: { distance, time, lift }`. Clips keep playing during hitstop, so a hit that throws has none.
+- **Grab hits** can also have `fx` (a name from `GRAB_FX` in `EnemyAI.js`) and `throw: { distance, time, lift }`. Clips keep playing during hitstop, so a hit that throws has none. `slam: true` on a hit breaks the ground under the player (`combat/grabSlam.js`: Geron's debris, no damage, sound `grabSlam`); a throw does the same by itself when the player lands.
 - **Waves:** `shockwave` sends out overlapping sphere hitboxes, and `vfx/WaveCloud.js` draws the smoke around them. `color` and `glow` set the look (none: warm dust), `count` and `interval` send several. `]` shows the spheres.
 - **Leaps:** `leap: { from, peak, fall, land, height, aim }` in clip time. Be back down before `activeStart`. `aim` tilts the body down at the player.
 - **Dodges:** `reactsTo: "attack" | "heavy"` with `reactChance` and `reactsAfter` answers the player's swings; `harmless`, `iFrames` and `faceAngle` make a move a roll. Longer pauses between attacks give it more chances to dodge.
 - **`farChance`:** chance per second to switch to that move while chasing a player in its range. Without it the AI follows a distant player with a close move planned.
 - **`ai.windedMax`:** the longest time in seconds it stays out of breath.
 - **`deathLinger`:** extra seconds before the body dissolves, for last words.
-- **Geron's grip:** his clips were animated with the right hand 0.74 m from the halberd's butt, but the game and his cutscene hold it at 1.35 m (`GRIP_RAISE` in `movesets/geron.js`). A weapon with `floorEnd` slides up through the hand instead of sinking into the floor (`Enemy.keepWeaponOffFloor()`, called each render frame). It moves only the model, not the hitboxes.
+- **Geron's grip:** the halberd hangs on his `Weapon` bone (under `LeftHand`), which his clips move. His intro cutscene has no keys for it, so `CutsceneActor` calls `Enemy.holdWeaponAsInCutscene()` each frame, which puts the bone in the right hand (`cutsceneGrip` in `movesets/geron.js`), and gives it back afterwards. A weapon with `floorEnd` slides up through the hand instead of sinking into the floor (`Enemy.keepWeaponOffFloor()`, called each render frame). It moves only the model, not the hitboxes.
 - **One fight at a time:** a boss doesn't start by distance while another fight is active.
 
 ---
 
 ## 12. Cutscenes
 - **Files:** `cutscenes/playCutscene.js` (the only thing other code imports), `cutscenes/CutsceneDirector.js` (one per scene, `scene.cutscenes`), `data/cutscenes/` (lines, characters, effects), `public/cutscenes/<id>/` (exported shots and clips), `ui/hud/CutsceneScreen.js` (HUD, black, subtitles).
-- **State:** all of them have their real shots and effects, except `prologue`, which plays as a short fade with its lines as text. `king_intro` and `remnant_intro` are connected to the final boss, `geron_intro` to Geron. Nothing starts the three endings yet.
+- **State:** all of them have their real shots and effects, except `prologue`, which plays as a short fade with its lines as text. `king_intro` and `remnant_intro` are connected to the final boss, `geron_intro` to Geron. Nothing starts the three endings yet, but the end credits follow each of them.
 
 | Piece | Use |
 | :--- | :--- |
@@ -168,6 +189,8 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **Ids:** `prologue`, `geron_intro`, `king_intro`, `remnant_intro`, `ending_verdant`, `ending_ashen`, `ending_enduring_kingdom`.
 - **It never blocks the game:** an unknown id, a missing file or a missing character gives the short text version and a console warning.
 - **Endings** (`endsBlack`) stay black after `onComplete`, until the scene is left. Without an `onComplete` they fade back.
+- **End credits:** `playCutscene()` calls `rollCredits()` (`scripts/core/Endings.js`) after every ending, also after a skip. `ending_verdant` loads the `epilogue` scene and rolls them on the left; the other two stay on black. Afterwards the game returns to the title screen. The roll is `ui/menu/EndCredits.js`, its text `data/credits.js`.
+- **Music:** `audio/MusicPlayer.js` plays and fades one track at a time. `BossMusic.js` (tracks in `data/bossMusic.js`) and `ScreenMusic.js` (main menu, credits) each have their own player, because a scene change stops only the boss music. A track with an `intro` must end with the same music as that intro.
 - **Change a shot:** edit the `.blend` in `../soulslike assets/Cutscene Shots/`, save it, and run the command in the header of `tools/blender/export_cutscene.py` again. No code changes, unless lines or effects move to other frames.
 - **Last shot:** the fade to black covers its last 10 frames (`_fadeLastShot()`), so let the camera keep moving to the very end and finish the last line before that.
 - **Extra fields in the data:**
@@ -198,14 +221,24 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
   - Black bars of at most 5.5% of the screen height each. The shots fill the whole 16:9 picture, and taller bars cut off heads.
   - Subtitles stay readable on top of black. The First Remnant's last line is spoken over a black screen.
 - **GavMS, console commands:** `playCutscene("id")` exists. Only the jump to the final choice is left.
-- **GavMS, endings:** `playCutscene("ending_verdant", { onComplete })` plays the real cutscene, and the other two work the same way. Open the ending screen in `onComplete`. The screen is black then and stays black.
+- **GavMS, endings:** `playCutscene("ending_verdant", { onComplete })` plays the real cutscene, and the other two work the same way. Open the ending screen in `onComplete`. The screen is black then and stays black. The end credits start by themselves afterwards; return a promise from `onComplete` to make them wait for your screen.
+- **FerdinandBrian, credits (PR 31):** `Game/data/credits.js` was copied from that PR and has three more tracks under Music, so keep this version when merging. `CreditsScreen.js` there still plays `End Credits/True/lasercheese_sorrowful_memory_01.ogg`, which is now `Main Menu/lasercheese_sorrowful_memory_01.ogg`.
 - **GavMS, placing the final boss:** do it as in the checklist, with `autoStart: false`. The intro cutscene starts by itself 15 m from him. `finalArena()` places its own King only while the world has none, so that part of `MainLoop.js` can go afterwards.
-- **GavMS, placing Geron:** the same way, at `BOSS_GERON` with `yaw: -Math.PI / 2`, `autoStart: false` and `fogGate: "FOG_GATE_C05"`. His intro cutscene starts by itself 16 m from him, a few steps inside the gate, so `SENSOR_C05_GERON` isn't needed for it. Until then he leans on the fountain.
+- **GavMS, placing Geron:** the same way, at `BOSS_GERON` with `yaw: -Math.PI / 2`, `autoStart: false` and `fogGate: "FOG_GATE_C05"`. His intro cutscene starts by itself 16 m from him, a few steps inside the gate, so `SENSOR_C05_GERON` isn't needed for it. Until then he leans on the fountain. The undercroft stays closed until he is beaten, so without him in the world the Lower Kingdom can't be reached on foot.
 - **FerdinandBrian, the King's transformation:** play the 19.5 s track in `Music/Boss - First Remnant/Phase Transition` on `cutscene:started` when the id is `remnant_intro`, and stop it on `cutscene:ended`. No boss roar right after that cutscene, because it ends on a quiet line.
 - **FerdinandBrian, fight music:** `boss:started` is sent when the King's or Geron's intro cutscene ends, so the music doesn't play over their lines.
 - **FerdinandBrian and GavMS, sounds already done (2026-12-25):** rolling, backstep, healing, player hurt, posture break, attack warnings of normal enemies, lighting a Memory Echo and fast travel. Fog gate, dying, resting, Reminiscence Echo and boss sounds are still open.
 - **FerdinandBrian, enemy volumes:** until 2026-12-25 every enemy sound played from the middle of the map and was almost silent. They are placed correctly now and much louder, so check any enemy volume you set by ear before that.
 - **FerdinandBrian, heavy swings:** `swingHeavy` has a new file, which bosses with heavy weapons use too.
-- **GavMS, doors, gates, levers and the lift:** their sounds are ready in `SOUND_BANK` (`doorOpen`, `gateSlam`, `leverPull`, `liftLoop` and so on). Only call `playSfx(name, { at: object })`.
 - **Hans-Maulana, footsteps:** `WorldScene.js` has a small ground check for them, `createSoilCheck()`. Keep the collider name `COL_TERRAIN_F05`.
 - **Merging:** the final arena's fog gate opens only from the inside until Hans-Maulana's `feat/sprint4-fountain-and-guards` is merged. `feat/sprint4-menu-sounds` has one small conflict with this work, in the imports of `MainLoop.js`: keep both lines.
+
+---
+
+## 13. Levers, Gates & the Lift
+- **Where things are:** `scenes/WorldMechanisms.js` holds the tables that place every lever and gate. The pieces are `entities/Lever.js`, `ShortcutGate.js`, `OneWayDoor.js` and `Lift.js`. Models are in `public/models/props/`, with their source in `mechanisms.blend`.
+- **What stays open** is in `scripts/core/Mechanisms.js`. `getOpened()` and `setOpened()` are ready for saving.
+- **Lift order in `MainLoop`:** `updateLift()` runs right after the player's controls, and `carryEnemies()` right after the enemies' update. Both characters are placed on the platform's surface each tick, because the character controller doesn't follow moving ground.
+- **Characters stick to flat box colliders:** Rapier can't move a capsule that rests a hair closer to the floor than the controller's 0.02 offset. `Lift._keepFootGap()` keeps 0.0205, but a leaning body (locked on) still tilts into that range, and flat parts of the map do it too. `moveAcrossGround()` in `groundChecks.js` tries a lost step again with a 2 mm lift. The player and the enemies both move through it, so use it for any new character.
+- **A collider exists only after its scene is entered.** Keep the wanted state and apply it in `update()`, as the lift's railings do.
+- **Open door panels aren't solid:** Orin walks through the opened wings of S2 and the L08 door.

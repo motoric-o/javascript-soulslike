@@ -8,6 +8,8 @@ import * as THREE from "three";
 import AudioObject from "../../Engine/GameObjects/Audio/AudioObject.js";
 import { game } from "../scripts/Game.js";
 import { isSceneMuted } from "../audio/SoundFX.js"; // AIGEN
+import { sendToAreaReverb } from "../audio/AreaReverb.js"; // AIGEN
+import { makeSeamlessLoop } from "../audio/seamlessLoop.js"; // AIGEN: the files fade out at the end
 
 export const WORLD_AMBIENT_SOUNDS = Object.freeze({
     torch: "/sounds/World/Torch/torch_loop_01.ogg",
@@ -19,13 +21,13 @@ const TORCH_REF_DIST = 3.5;
 const TORCH_FADE_START = 12.0;
 const TORCH_MAX_DIST = 20.0;
 const TORCH_MAX_HEIGHT = 8.0;
-const TORCH_BASE_VOLUME = 1.0;
+const TORCH_BASE_VOLUME = 0.11; // AIMOD: was 1.0, which buried the combat sounds; now close to the area ambience
 
 const FOUNTAIN_REF_DIST = 4.5;
 const FOUNTAIN_FADE_START = 18.0;
 const FOUNTAIN_MAX_DIST = 28.0;
 const FOUNTAIN_MAX_HEIGHT = 12.0;
-const FOUNTAIN_BASE_VOLUME = 0.9;
+const FOUNTAIN_BASE_VOLUME = 0.03; // AIMOD: was 0.9, for the same reason; still too loud at 0.08
 
 function outerFade(dist, fadeStart, maxDist) {
     if (dist <= fadeStart) return 1;
@@ -62,15 +64,17 @@ export function createWorldAmbientAudio(scene, { torchPositions = [], fountainPo
                 rolloffFactor: 1.0,
             });
             scene.root.add(obj.root);
+            sendToAreaReverb(obj.root); // AIGEN: the torches in the Lower Kingdom echo too
             audioManager.addAudio(obj);
             torchSlots.push({ obj, ready: false });
         }
 
         audioManager.loadBuffer(WORLD_AMBIENT_SOUNDS.torch)
             .then((buffer) => {
+                const seamless = makeSeamlessLoop(audioManager.listener.context, buffer); // AIGEN
                 for (const slot of torchSlots) {
                     if (slot.obj.destroyed) continue;
-                    slot.obj.setBuffer(buffer);
+                    slot.obj.setBuffer(seamless); // AIMOD
                     slot.ready = true;
                 }
             })
@@ -98,7 +102,7 @@ export function createWorldAmbientAudio(scene, { torchPositions = [], fountainPo
         audioManager.loadBuffer(WORLD_AMBIENT_SOUNDS.fountain)
             .then((buffer) => {
                 if (fountainSlot.obj.destroyed) return;
-                fountainSlot.obj.setBuffer(buffer);
+                fountainSlot.obj.setBuffer(makeSeamlessLoop(audioManager.listener.context, buffer)); // AIMOD
                 fountainSlot.ready = true;
             })
             .catch((err) => {

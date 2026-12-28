@@ -8,7 +8,7 @@ export default () => new ConsumableItem({
     qty: 3,
     maxCharges: 5,
     refillAtBonfire: true,
-    healAmount: 45, // AIMOD: 65 to 45, now that the drink heals over time
+    healPercent: 0.45, // AIMOD: a share of max HP instead of a fixed 45, so the flask keeps up with Vigor (the same 45 HP at the starting 100)
     staminaRestore: 0,
     // AIGEN: HP flows in between these clip times (s), while the bottle is at the mouth (Heal is 1.8 s)
     healStart: 0.65,

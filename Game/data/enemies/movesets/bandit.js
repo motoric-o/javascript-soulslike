@@ -17,6 +17,7 @@ import { SWORD_KNIGHT_MOVESET } from "./sword_knight.js";
  */
 const DAGGER_WEAPON = {
     bone: "RightHand",
+    weight: 1.5, // AIGEN: pitch of the sound when it hits the ground
     modelUrl: "/models/Items/Dagger/Dagger.glb",
     attachConfig: {
         bone: "RightHand",

@@ -122,7 +122,9 @@ export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor 
         const size = child.geometry.boundingBox.getSize(new THREE.Vector3());
         const noiseScale = 6.0 / Math.max(size.x, size.y, size.z, 0.0001);
         const list = Array.isArray(child.material) ? child.material : [child.material];
-        const next = list.map((orig) => copyLook(orig, ShaderLibrary.create(game?.Render, {
+        const ready = child.userData.combatReady; // AIGEN: made and compiled by prepareCombatMaterial()
+        delete child.userData.combatReady;
+        const next = list.map((orig, i) => copyLook(orig, ready?.[i] ?? ShaderLibrary.create(game?.Render, { // AIMOD
             baseMaterial: THREE.MeshStandardMaterial,
             uniforms: { ...shared, uNoiseScale: { value: noiseScale } },
             vertexShader: COMBAT_VERTEX,
@@ -134,6 +136,26 @@ export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor 
 
     holder._vfxUniforms = shared;
     return shared;
+}
+
+/** AIGEN
+ * prompt: killing an enemy froze the game, because its weapon got the dissolve shader only as it died; have it compiled while loading
+ * - Puts the combat material on every mesh that doesn't have it yet, so the caller can compile it. The returned function puts the old look back
+ * - The materials stay with their meshes, and ensureCombatMaterial() takes them at the death
+ */
+export function prepareCombatMaterial(target) {
+    const before = [];
+    rootOf(target)?.traverse((child) => {
+        const first = Array.isArray(child.material) ? child.material[0] : child.material;
+        if (child.isMesh && first && !first.userData?.combatVfx) before.push([child, child.material]);
+    });
+    ensureCombatMaterial(target);
+    return () => {
+        for (const [child, material] of before) {
+            child.userData.combatReady = Array.isArray(child.material) ? child.material : [child.material];
+            child.material = material;
+        }
+    };
 }
 
 /** AIGEN

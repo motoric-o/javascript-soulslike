@@ -5,6 +5,7 @@
  */
 import { disposeObject } from "../../../Engine/Util/ThreeHelpers.js";
 import { removeEmitter } from "../../vfx/ParticlePresets.js"; // #AI GEN - Prompt: clean up world VFX emitters on scene exit
+import { updateAreaReverb } from "../../audio/AreaReverb.js"; // AIGEN
 import { game } from "../Game.js";
 
 async function collectCachedResources() {
@@ -27,6 +28,13 @@ export async function disposeExitedScene(scene) {
     // #AI GEN - Prompt: dispose world fog gates and ambient particle emitters before tearing down the scene
     scene.areaAmbience?.stop(); // AIGEN: stop the area ambience loops
     scene.areaAmbience = null;
+    updateAreaReverb(null); // AIGEN: no reverb in a scene without the Lower Kingdom
+    scene.areaBanner?.destroy(); // AIGEN: remove the area name banner
+    scene.areaBanner = null;
+    scene.tutorialMessages?.destroy(); // AIGEN: remove the tutorial messages
+    scene.tutorialMessages = null;
+    scene.mechanisms?.destroy(); // AIGEN: remove the levers and shortcut gates
+    scene.mechanisms = null;
     if (scene.fogGates) {
         for (const gate of Object.values(scene.fogGates)) gate?.destroy?.();
         scene.fogGates = {};
@@ -41,6 +49,8 @@ export async function disposeExitedScene(scene) {
     }
 
     const skip = await collectCachedResources();
+    // AIGEN: dissolve materials that were prepared for deaths that never came (prepareCombatMaterial)
+    scene.root.traverse((child) => child.userData.combatReady?.forEach((material) => material.dispose()));
     disposeObject(scene.root, { skip });
     // Environment.clear() already detached the lights, so the traversal above can't reach them
     for (const light of scene.environment?.lights ?? []) light.dispose?.();
