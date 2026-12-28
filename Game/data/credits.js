@@ -13,6 +13,8 @@ export const CREDITS_SUBTITLE = "Distant Memories";
 export const TEAM = [
     { heading: "Development Team", entries: ["Ferdinand Brian Gondosupadmo - 2472021", "Rico Dharmawan - 2472041", "Gavin Malik Setiawan - 2472042", "Hans Maulana Budiputra - 2472052"] },
     { heading: "Made For", entries: ["UAS Grafika Komputer", "Teknik Informatika, Universitas Kristen Maranatha"] },
+    // AIGEN: prompt: say that the game is heavily inspired by the Dark Souls trilogy
+    { heading: "Heavily Inspired By", entries: [{ by: "Dark Souls Trilogy", title: "FromSoftware" }] },
 ];
 
 export const CREDITS = [
