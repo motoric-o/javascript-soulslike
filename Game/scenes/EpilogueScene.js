@@ -4,7 +4,7 @@
  * - Replaces placeholder low-poly far-forest cones with GPU-instanced main-map trees from public/models/map/epilogue_trees.glb
  * - Applies Option 1 Stylized Painterly textures (warm hand-painted limestone + upward-facing moss, painterly meadow grass + warm
  *   sandy-earth pool shoreline, calm rippling teal water with soft edge fade, and 1-draw-call swaying foreground grass tufts)
- * - Golden hour morning lighting, sky gradient dome with in-frame sun glow, light valley mist, and 1-draw-call golden dust motes
+ * - Golden hour morning lighting, a cloudy morning sky with in-frame sun glow, light valley mist, and 1-draw-call golden dust motes
  * - Exposes scene.epilogueAnchors and scene.attachOrin() for Lead's resting Orin pose and GavMS's Verdant ending handoff
  */
 import * as THREE from "three";
@@ -14,6 +14,7 @@ import GameCamera from "../../Engine/GameObjects/3D/GameCamera.js";
 import { Vector3 } from "../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { game } from "../scripts/Game.js";
+import SkyDome, { SKIES } from "../vfx/SkyDome.js"; // AIGEN
 
 export const EPILOGUE_ASSETS = Object.freeze({
     visualUrl: "/models/map/epilogue_e01.glb",
@@ -30,7 +31,7 @@ export const EPILOGUE_ASSETS = Object.freeze({
     }),
 });
 
-// Match-cut layout aligned with ending_verdant SHOT_05 final seated frame (frame 922, hfov 54.432 -> vfov 32.3°):
+// Match-cut layout aligned with ending_verdant SHOT_05 final seated frame (frame 1088, hfov 54.432 -> vfov 32.3°):
 // Orin seated in shallow pool FG left-center, kite shield & planted sword FG right-center in water, 2 broken columns behind pool, boulder-choked arch far right
 export const EPILOGUE_MARKERS = Object.freeze({
     heroSlabOrigin: Object.freeze([-0.6, 0.0, -3.2]),
@@ -40,11 +41,11 @@ export const EPILOGUE_MARKERS = Object.freeze({
     camTarget: Object.freeze([8.76, 1.12, 0.65]),
 });
 
-// Exact ending_verdant SHOT_05 final-frame seated pose & gear transforms (from shots.json frame 922 + stage.js ENDING.gear)
+// Exact ending_verdant SHOT_05 final-frame seated pose & gear transforms (from shots.json frame 1088 + stage.js ENDING.gear)
 const CUTSCENE_FINAL_POSE = Object.freeze({
     rigYaw: 0.9599, // aligns cutscene camera forward onto +X
     orinHeight: 1.8,
-    clipTime: 30.73,
+    clipTime: 36.27, // AIMOD: was 30.73; the voice lines made the cutscene 166 frames longer
     clipScale: 0.32556,
     orinQuat: Object.freeze([0, -1, 0, 0]),
     swordHandPos: Object.freeze([-0.8118, 0.9023, 0.3386]),
@@ -800,60 +801,6 @@ function buildInstancedMainMapForest(treesRoot, terrainMeshes) {
     };
 }
 
-/** Crisp golden-hour morning sky dome with visible warm sun glow in the upper-right of the camera frame */
-function createMorningSkyDome(skySunDir) {
-    const skyMat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        fog: false,
-        uniforms: {
-            uTopColor: { value: new THREE.Color(0x6ba2d6) },
-            uMidColor: { value: new THREE.Color(0xb8d4e8) },
-            uHorizonColor: { value: new THREE.Color(0xf7dfaa) },
-            uGroundColor: { value: new THREE.Color(0xc5d2b5) },
-            uSunColor: { value: new THREE.Color(0xfff1c4) },
-            uSunDir: { value: skySunDir.clone().normalize() },
-        },
-        vertexShader: /* glsl */`
-            varying vec3 vWorldDir;
-            void main() {
-                vec4 worldPos = modelMatrix * vec4(position, 1.0);
-                vWorldDir = normalize(worldPos.xyz);
-                gl_Position = projectionMatrix * viewMatrix * worldPos;
-            }
-        `,
-        fragmentShader: /* glsl */`
-            uniform vec3 uTopColor;
-            uniform vec3 uMidColor;
-            uniform vec3 uHorizonColor;
-            uniform vec3 uGroundColor;
-            uniform vec3 uSunColor;
-            uniform vec3 uSunDir;
-            varying vec3 vWorldDir;
-            void main() {
-                vec3 dir = normalize(vWorldDir);
-                float h = dir.y;
-                vec3 col;
-                if (h >= 0.0) {
-                    vec3 lower = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.24, h));
-                    col = mix(lower, uTopColor, smoothstep(0.20, 0.72, h));
-                } else {
-                    col = mix(uHorizonColor, uGroundColor, clamp(-h * 3.2, 0.0, 1.0));
-                }
-                float sunAmt = max(dot(dir, uSunDir), 0.0);
-                col += uSunColor * (pow(sunAmt, 7.0) * 0.34 + pow(sunAmt, 42.0) * 0.42 + pow(sunAmt, 240.0) * 1.15);
-                gl_FragColor = vec4(col, 1.0);
-                #include <tonemapping_fragment>
-                #include <colorspace_fragment>
-            }
-        `,
-    });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 16), skyMat);
-    dome.name = "EpilogueMorningSky";
-    dome.frustumCulled = false;
-    return dome;
-}
-
 /** Lightweight 1-draw-call golden morning dust motes drifting across the ruined terrace */
 function createMorningMotes(count = 48) {
     const anchors = new Float32Array(count * 3);
@@ -1496,8 +1443,11 @@ export async function createEpilogueScene() {
 
     // Visual sun disc placed in the upper-right quadrant of the camera view (like Reference #1)
     const skySunDir = new THREE.Vector3(1.0, 0.19, 0.36);
-    const skyDome = createMorningSkyDome(skySunDir);
-    scene.root.add(skyDome);
+    // AIMOD: prompt: a skybox for the ending scene too: a blue morning with white clouds instead of a plain gradient
+    const sky = await SkyDome.load(SKIES.morning, {
+        toward: skySunDir, fog: env.fog.color, tint: new THREE.Color(0.93, 0.93, 0.84), contrast: 1.2, skip: 0.06, horizon: [-0.02, 0.13], glow: 0xfff1c4, glowStrength: 0.6,
+    });
+    if (sky) scene.root.add(sky.root);
 
     const [textures, visualRoot, treesRoot, orinRoot, poseClips, swordRoot, shieldRoot] = await Promise.all([
         loadPainterlyTextures(),
@@ -1576,6 +1526,7 @@ export async function createEpilogueScene() {
 
     scene.onExit.push(() => {
         restoreLook?.(); // AIGEN
+        sky?.dispose(); // AIGEN
         textures.dispose();
         caveIn.dispose();
         forest.dispose();

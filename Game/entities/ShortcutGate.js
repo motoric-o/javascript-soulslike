@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { playSfx } from "../audio/SoundFX.js";
+import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import { game } from "../scripts/Game.js";
 import { isOpened, markOpened } from "../scripts/core/Mechanisms.js";
 import { removeStaticObject } from "../scripts/core/removeStaticObject.js";
@@ -77,6 +78,7 @@ export default class ShortcutGate {
         if (this._progress < 1) return;
         this.opening = false;
         if (this.settings.endSound) playSfx(this.settings.endSound, { at: this.soundPos });
+        shakeCamera(0.3, { at: this.soundPos, range: 16 }); // AIGEN: prompt: shake the camera where it fits: the gate comes to a stop
     }
 
     _pose() {

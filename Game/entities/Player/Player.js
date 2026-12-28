@@ -24,7 +24,8 @@ import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AI
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 import { grabSlam } from "../../combat/grabSlam.js"; // AIGEN
-import { playGetUp, playPlayerDeath, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
+import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
+import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
 
 // AIGEN: scratch objects for updateFlaskPose()
 const _fist = new THREE.Vector3(0.01, 0.18, 0); // centre of the left fist in the hand bone's space
@@ -911,7 +912,7 @@ export default class Player extends Character {
             const away = new THREE.Vector3(p.x - a.x, 0, p.z - a.z);
             if (away.lengthSq() > 1e-6) wind.copy(away.normalize());
         }
-        this._deathDissolve = new DeathDissolve(this, { scene: game.Scene?.currentScene, wind, start: 1.3, duration: 1.4, linger: 1.2 });
+        this._deathDissolve = new DeathDissolve(this, { scene: game.Scene?.currentScene, wind, start: 1.3, duration: 2.8, linger: 1.2 });
     }
 
     // AIGEN: advance the death dissolve while dead
@@ -964,6 +965,7 @@ export default class Player extends Character {
     takeGrabHit(amount, attacker, hitInfo = {}) {
         if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return 0;
         this._loseHealth(amount, attacker, { moveId: "grab" }); // AIMOD: reports the damage
+        shakeCamera(0.4); // AIGEN
         this.hurtAnimator?.triggerHit({
             region: hitInfo.region ?? "upperTorso",
             hitDirection: hitInfo.hitDirection ?? null,
@@ -1102,6 +1104,7 @@ export default class Player extends Character {
         if (isFrontal && moveParryable && this.controls?.combat?.isParryActive?.()) {
             attacker?.onParried?.(this);
             playSfx("parry"); // AIGEN
+            shakeCamera(0.25, { duration: 0.25 }); // AIGEN
             this.hurtAnimator?.triggerHit({
                 region: "leftArm",
                 hitDirection: hitInfo.hitDirection ?? null,
@@ -1152,6 +1155,7 @@ export default class Player extends Character {
                 const guardBroken = this.stamina <= stamCost;
                 this.consumeStamina(stamCost, guardBroken ? 1.2 : 0.85);
                 playSfx(guardBroken ? "guardBreak" : "block"); // AIGEN: shield or weapon guard takes the hit
+                shakeCamera(guardBroken ? 0.6 : hitsWithHeavyBlade(attacker) ? 0.35 : 0.15, { duration: guardBroken ? 0.5 : 0.3 }); // AIGEN
 
                 // Clean block uses full guard negation (0 HP chip for 100% shields); guard break bleeds partial damage
                 const effectiveReduction = guardBroken ? reduction * 0.5 : reduction;
@@ -1192,6 +1196,7 @@ export default class Player extends Character {
         // 3. Direct Unblocked Hit
         this._loseHealth(amount, attacker); // AIMOD: reports the damage
         playWeaponHit("hit", attacker); // AIMOD: lower for a greatsword
+        shakeCamera(hitsWithHeavyBlade(attacker) ? 0.55 : 0.28, { duration: 0.35 }); // AIGEN: prompt: shake the camera where it fits: hits taken
 
         // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
         {

@@ -14,7 +14,8 @@ import { PLAYER_STATES } from "./Player.js";
 import CloseRangeHitbox from "../../combat/closeRange.js"; // AIGEN: point-blank hits
 import { UNARMED_ATTACKS } from "../../data/unarmed.js"; // AIGEN: punch steps
 import BladeGround from "../../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
-import { playPlayerSwing } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
+import { hitsWithHeavyBlade, playPlayerSwing } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
+import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
 
 const DEFAULT_BLADE_HITBOX = {
     bone: "RightHand",
@@ -290,6 +291,7 @@ export default class PlayerCombat {
             ? Math.atan2(snapX - ePos.x, snapZ - ePos.z)
             : eYaw;
         enemy.beginCriticalVictim?.(type, this.criticalDuration, enemyAlignYaw);
+        this.controls.cameraController?.startSideView(eModel, faceEnemyYaw, () => this.isCritical && this.criticalTarget === enemy); // AIGEN: prompt: criticals are seen from the side, without the lock-on
 
         const token = ++this._criticalToken;
         if (pModel.hasAnimation?.(clipName)) {
@@ -527,6 +529,7 @@ export default class PlayerCombat {
                     hitDirection: hitDir,
                 });
                 game.hitstopTimer = 0.07;
+                shakeCamera(0.45); // AIGEN: prompt: shakes for ripostes: the stab, then a stronger one as the blade comes out
             }
 
             if (!this.criticalBeat2Done && this.criticalTimer >= beat2Time) {
@@ -542,6 +545,7 @@ export default class PlayerCombat {
                     knockback: 14.0,
                 });
                 game.hitstopTimer = 0.09;
+                shakeCamera(0.7, { duration: 0.5 }); // AIGEN
             }
 
             if (this.criticalTimer >= this.criticalDuration + 0.08) {
@@ -683,6 +687,11 @@ export default class PlayerCombat {
 
         if (isActive) {
             this._checkBladeHitbox(step);
+            // AIGEN: prompt: the greatsword's heavy attack also shakes the camera when it hits nothing; a hit's own shake is stronger and wins
+            if (this.isHeavy && this._swingShakeToken !== this._attackToken && this.stateTimer >= (activeStart + activeEnd) / 2 && hitsWithHeavyBlade(this.player)) {
+                this._swingShakeToken = this._attackToken;
+                shakeCamera(0.35);
+            }
         } else {
             this._hasPrevBlade = false;
             this._setDebugBoxVisible(false);
@@ -834,6 +843,9 @@ export default class PlayerCombat {
                     hitDirection: this._swingDir.clone(),
                     severity: this.isHeavy ? 1.45 : 1.0,
                 });
+                // AIGEN: prompt: heavy weapons shake the camera when they hit; strong attacks and bashes of the others only a little
+                if (hitsWithHeavyBlade(this.player)) shakeCamera(this.isHeavy ? 0.6 : 0.42);
+                else if (this.isHeavy) shakeCamera(0.2, { duration: 0.25 });
             }
         }
     }

@@ -3,16 +3,18 @@
  * - Opaque black from the moment it is created, so nothing shows between the cutscene and the credits
  * - begin() starts the roll. It takes ROLL_TIME on every screen size, to end together with the music
  * - Hold Confirm to speed up, hold Back to skip. The keys show for a moment after any input
+ * - Over the scenery, birds and wind are heard alone before the music: onOpen and onMusic tell when (scripts/core/Endings.js)
  * - The text comes from Game/data/credits.js, shared with the main menu's credits
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
-import { CREDITS, CREDITS_CLOSING, CREDITS_TITLE, TEAM } from "../../data/credits.js";
+import { CREDITS, CREDITS_CLOSING, CREDITS_SUBTITLE, CREDITS_TITLE, TEAM } from "../../data/credits.js";
 import { game } from "../../scripts/Game.js";
 import { actionPrompt } from "../inputLabels.js";
 import "../styles/ui.css";
 
 const WARM_UP = 0.6; // seconds of black in which the scenery draws its first, slow frames
-const SCENERY_TIME = 4; // the scenery alone, before the text
+const BIRDS_TIME = 6.5; // AIGEN: the scenery with only birds and wind, before the music
+const SCENERY_TIME = 9; // AIMOD: was 4; the scenery alone, before the text
 const ROLL_TIME = 90;
 const CLOSING_TIME = 6; // the closing line stands still
 const FADE_TIME = 2.5;
@@ -51,6 +53,7 @@ export default class EndCredits {
             <div class="mk-endcredits-black"></div>
             <div class="mk-endcredits-window"><div class="mk-endcredits-track">
                 <h1>${esc(CREDITS_TITLE)}</h1>
+                <p class="mk-endcredits-subtitle">${esc(CREDITS_SUBTITLE)}</p>
                 ${[...TEAM, ...CREDITS].map(sectionHTML).join("")}
                 <div class="mk-endcredits-closing">${esc(CREDITS_CLOSING)}</div>
             </div></div>
@@ -99,7 +102,16 @@ export default class EndCredits {
         this.hintEl.style.opacity = this.hintTime > 0 || fast || skipping ? "1" : "0";
         this.hintEl.textContent = `Hold ${actionPrompt("uiConfirm")} Speed up   Hold ${actionPrompt("uiBack")} Skip`;
 
-        if (this.scenery && this.time >= WARM_UP) this.rootEl.addClass("mk-endcredits-open");
+        // AIMOD: + the two moments for the sound
+        if (this.scenery && !this.opened && this.time >= WARM_UP) {
+            this.opened = true;
+            this.rootEl.addClass("mk-endcredits-open");
+            this.onOpen?.();
+        }
+        if (!this.musicStarted && this.time >= (this.scenery ? WARM_UP + BIRDS_TIME : 0)) {
+            this.musicStarted = true;
+            this.onMusic?.();
+        }
         if (this.time >= (this.scenery ? WARM_UP + SCENERY_TIME : 0)) {
             this.rootEl.addClass("mk-endcredits-text");
             this.progress = Math.min(1, this.progress + (dt * (fast ? FAST : 1)) / ROLL_TIME);

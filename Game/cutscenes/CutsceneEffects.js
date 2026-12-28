@@ -1,11 +1,18 @@
 /** AIGEN
- * prompt: the effects of a cutscene, timed by the same Blender frames as its shots: black fog around a character, the arena's Memories streaming into him, splashes, ripples and camera shake
+ * prompt 1: the effects of a cutscene, timed by the same Blender frames as its shots: black fog around a character, the arena's Memories streaming into him, splashes, ripples and camera shake
  * prompt 2: a character's weapon can light up gradually
  * prompt 3: the endings and Geron's intro: the glowing echo and the dust it turns into, falling stones, the ash-covered world, red light and glowing eyes, and dust under a slammed halberd
  * prompt 4: the eyes are two shining particles instead of a glowing mesh inside the helmet
+ * prompt 5: footsteps and other sounds, like the slam of a weapon, are heard on their exact frames
+ * prompt 6: an ambient sound can loop until the cutscene ends
+ * prompt 7: from sounds.onlyVoiceFrom on, only the voice lines are heard
+ * prompt 8: a loop can fade out at a frame, like the orb's hum as it turns to dust
+ * prompt 9: a gray world without fires or town sounds (sounds.quietWorldFrom), and steps heard on another floor than the one he stands on (`on`)
  * What happens when is in data/cutscenes; how it looks is in vfx/ (BlackFog, ArenaPool, ArenaMemories, EchoOrb, MemoryDust, Rockfall, AshenWorld, DustPuffs, ShiningEyes, StageLight).
  */
 import * as THREE from "three";
+import { fadeOutBossMusic } from "../audio/BossMusic.js";
+import { fadeOutSfx, playCutsceneStep, playSfx, setOnlyVoiceLines, setWorldQuiet } from "../audio/SoundFX.js";
 import AshenWorld from "../vfx/AshenWorld.js";
 import BlackFog from "../vfx/BlackFog.js";
 import DustPuffs from "../vfx/DustPuffs.js";
@@ -17,13 +24,15 @@ import StageLight from "../vfx/StageLight.js";
 import { placeAt, valueAt } from "./tracks.js";
 
 const SHAKE_FADE = 11; // how fast a shake dies down, per second
+const HUSH_FADE = 0.15; // seconds until only the voice is left; short, but without a click
+const SOUND_FADE = 0.8; // seconds; a cue that still plays when the cutscene ends
 
 const _place = new THREE.Vector3();
 
 export default class CutsceneEffects {
     constructor(scene, def = {}, { actors, arenaMemories, arenaPool }) {
         const { fog = null, memories = null, hits = [], glow = null } = def;
-        const { orbs = [], dust = null, stones = null, puffs = null, lights = [], fill = null, ashenFrom = null, eyes = null } = def;
+        const { orbs = [], dust = null, stones = null, puffs = null, lights = [], fill = null, ashenFrom = null, eyes = null, sounds = null } = def;
         this.actors = actors;
         this.arenaMemories = arenaMemories;
         this.arenaPool = arenaPool;
@@ -32,6 +41,11 @@ export default class CutsceneEffects {
         this.memories = memories?.withDust ? { ...memories, flight: dust } : memories;
         this.glow = glow;
         this.hits = hits.map((hit) => ({ ...hit, done: false }));
+        this.sounds = soundsInOrder(sounds);
+        this.onlyVoiceFrom = sounds?.onlyVoiceFrom ?? Infinity;
+        this.quietWorldFrom = sounds?.quietWorldFrom ?? Infinity; // AIGEN
+        this.loops = []; // started, or waiting for their file to load
+        this.heard = []; // the cues so far, so a long one doesn't go on after a skip
         this.shake = { strength: 0, time: 0 };
         this.offset = new THREE.Vector3();
 
@@ -92,7 +106,35 @@ export default class CutsceneEffects {
             hit.done = true;
             this._hit(hit);
         }
+        if (frame >= this.quietWorldFrom) setWorldQuiet(true); // AIGEN
+        if (frame >= this.onlyVoiceFrom) this._keepOnlyVoice();
+        while (this.sounds.length && frame >= this.sounds[0].frame) this._sound(this.sounds.shift());
+        this._updateLoops(frame);
         return this._shakeOffset(dt);
+    }
+
+    _keepOnlyVoice() {
+        this.onlyVoiceFrom = Infinity;
+        setOnlyVoiceLines(true, HUSH_FADE);
+        fadeOutBossMusic(HUSH_FADE);
+    }
+
+    _updateLoops(frame) {
+        for (const loop of this.loops) {
+            if (frame < loop.until) {
+                loop.playing ??= playSfx(loop.sound, { volume: loop.volume, loop: true });
+                continue;
+            }
+            fadeOutSfx(loop.playing, loop.fade);
+            this.heard.push(loop.playing); // a skip still cuts a long fade short
+        }
+        this.loops = this.loops.filter((loop) => frame < loop.until);
+    }
+
+    _sound({ of, on, boss, volume, sound, loop, until = Infinity, fade = SOUND_FADE }) {
+        if (loop) this.loops.push({ sound, volume, until, fade, playing: null });
+        else if (sound) this.heard.push(playSfx(sound, { volume }));
+        else playCutsceneStep(on ? new THREE.Vector3(...on) : this.actors[of].model.getPosition(), { boss, volume });
     }
 
     _updateScenery(dt, frame, rehearsing, view) {
@@ -131,6 +173,9 @@ export default class CutsceneEffects {
     }
 
     destroy() {
+        setOnlyVoiceLines(false);
+        setWorldQuiet(false); // AIGEN
+        for (const sound of [...this.heard, ...this.loops.map((loop) => loop.playing)]) if (sound?.isPlaying) fadeOutSfx(sound, SOUND_FADE);
         for (const part of [this.fog, this.dust, this.stones, this.puffs, this.ashen]) part?.destroy();
         this.cut(); // gives the lamps back
         for (const { orb } of this.orbs) orb.destroy();
@@ -138,4 +183,14 @@ export default class CutsceneEffects {
         if (this.glow) this._glowing.setOwnGlow(); // also after a skip
         if (this.memories && this.arenaMemories) this.arenaMemories.stream = null;
     }
+}
+
+/** AIGEN
+ * prompt: footsteps and other sounds, like the slam of a weapon, are heard on their exact frames
+ * @param {{ steps?: object[], cues?: object[] } | null} sounds steps: { of, on, boss, at: [[frame, volume], ...] }, `on` a place whose floor is heard instead of the one he stands on, cues: { frame, sound, volume, loop, until, fade } with a name from SOUND_BANK; a loop goes on until the cutscene ends, or fades out for `fade` seconds from the frame `until`; onlyVoiceFrom: the frame from which only voice lines are heard; quietWorldFrom: the frame from which the loops of the world (ambience, fires, water) are silent
+ */
+function soundsInOrder(sounds) {
+    const { steps = [], cues = [] } = sounds ?? {};
+    const all = steps.flatMap(({ of, on, boss = false, at }) => at.map(([frame, volume]) => ({ frame, volume, of, on, boss })));
+    return [...all, ...cues].sort((a, b) => a.frame - b.frame);
 }

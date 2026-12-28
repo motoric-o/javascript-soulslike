@@ -88,6 +88,7 @@ export default class CutsceneActor {
     boneAt(name, out) {
         if (!this._bones.has(name)) this._bones.set(name, this.model.getBone(name) ?? null);
         const bone = this._bones.get(name);
+        bone?.updateWorldMatrix(true, false); // AIGEN: this frame's pose, so what he carries doesn't trail behind
         return bone ? out.setFromMatrixPosition(bone.matrixWorld) : out.copy(this.model.root.position);
     }
 

@@ -6,7 +6,9 @@
  * - From FerdinandBrian's PR 31; also read by the end credits (Game/ui/menu/EndCredits.js)
  */
 
-export const CREDITS_TITLE = "Orin: Distant Memories";
+// AIMOD: prompt: the title in two lines, like on the main menu
+export const CREDITS_TITLE = "Orin";
+export const CREDITS_SUBTITLE = "Distant Memories";
 
 export const TEAM = [
     { heading: "Development Team", entries: ["Ferdinand Brian Gondosupadmo - 2472021", "Rico Dharmawan - 2472041", "Gavin Malik Setiawan - 2472042", "Hans Maulana Budiputra - 2472052"] },
@@ -22,7 +24,7 @@ export const CREDITS = [
             { by: "Artninja", title: "Sword_whoosh_sound", note: "freesound.org #700220 · CC-BY 4.0" },
             { by: "GregorQuendel", title: "Rocks - Crumbling / Falling", note: "freesound.org #555048 · CC-BY 4.0" },
             { by: "Michel Baradari", title: "2 High Quality Explosions", note: "opengameart.org · CC-BY 3.0" },
-            { by: "Blender Foundation", title: "Big Explosion (Yo Frankie!)", note: "opengameart.org · CC-BY 3.0" },
+            { by: "Blender Foundation", title: "Big Explosion (Yo Frankie!), Water Step Splashes (Yo Frankie!)", note: "opengameart.org · CC-BY 3.0" },
             { by: "Philippe Groarke", title: "React Roguelike Combat SFX", note: "github.com/TimAstier/react-roguelike · CC-BY 3.0" },
             { by: "Minetest Game Contributors", title: "Default Footsteps", note: "github.com/luanti-org/minetest_game · CC-BY 3.0" },
             { by: "HerbertBoland", title: "Tool & Glass Break Foley", note: "github.com/luanti-org/minetest_game · CC-BY 3.0" },
@@ -34,10 +36,10 @@ export const CREDITS = [
             { by: "Matthew Pablo", title: "The Dark Amulet", note: "opengameart.org · CC-BY 3.0" },
             { by: "lasercheese", title: "Space Orchestral", note: "opengameart.org · CC-BY 3.0" },
             { by: "Alexandr Zhelanov", title: "Don't Close Your Eyes (North Wind)", note: "opengameart.org · CC-BY 3.0" },
-            // AIGEN: the final boss's fight and the true ending; TODO: add their licenses
-            { by: "alkakrab", title: "The Unseen Monarch" },
-            { by: "atlasaudio", title: "Melancholic", note: "pixabay.com" },
-            { by: "leberch", title: "Sad Emotional", note: "pixabay.com" },
+            // AIMOD: prompt: credit the three newest tracks: the King's fight, the First Remnant's fight and the true ending
+            { by: "AlkaKrab", title: "The Unseen Monarch", note: "youtube.com · Royalty-Free" },
+            { by: "AtlasAudio", title: "Melancholic", note: "pixabay.com · Pixabay Content License" },
+            { by: "leberch", title: "Sad Emotional", note: "pixabay.com · Pixabay Content License" },
         ],
     },
     {
@@ -52,6 +54,9 @@ export const CREDITS = [
             { by: "Quaternius", title: "Fantasy Props MegaKit, Medieval Village MegaKit", note: "quaternius.com · CC0" },
             { by: "Avramania", title: "Dungeon & Ruins", note: "avramania.com · CC0" },
             { by: "Gabriel Radić", title: "Cheese Box 01", note: "polyhaven.com · CC0" },
+            // AIGEN: prompt: the skyboxes of the world and the true ending
+            { by: "Greg Zaal, Jarod Guest", title: "Kloppenheim 07 (Pure Sky)", note: "polyhaven.com · CC0" },
+            { by: "Greg Zaal, Jarod Guest", title: "Kloofendal 48d Partly Cloudy (Pure Sky)", note: "polyhaven.com · CC0" },
         ],
     },
     {

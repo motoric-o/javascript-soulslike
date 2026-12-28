@@ -1,13 +1,15 @@
 /** AIGEN
  * prompt 1: a sound when a blade hits the ground, with its pitch set by the blade's weight
  * prompt 2: Geron's halberd made no impact sound, because its axe lands and not its tip
+ * prompt 3: greatsword slams on grass often had no shake or sound, because the ground drops a little in front of the attacker
  * Watches the tip of a weapon (or its groundPoint) during an attack and plays the sound once when it comes down onto the floor.
  * - It follows the real tip, so a new clip needs no timing: a swing that stays in the air is silent
  * - The floor is found under the tip, so stairs and slopes count too
  * - Only a fast landing counts. A blade that is dragged or laid down slowly is silent
  */
 import * as THREE from "three";
-import { playBladeGround } from "../audio/SoundFX.js";
+import { HEAVY_BLADE, playBladeGround } from "../audio/SoundFX.js";
+import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import { game } from "../scripts/Game.js";
 
 const TOUCHING = 0.06; // metres above the floor
@@ -17,6 +19,7 @@ const FALL_MEMORY = 0.12; // seconds; blades slow down just before they land, so
 const BEFORE_HIT = 0.25; // seconds of clip time around the damage window, but at most this share of the wind-up:
 const WINDUP_SHARE = 0.4; // a quick attack still blends out of the last pose at its start, which can dip the blade
 const AFTER_HIT = 0.35;
+const DIP = 0.8; // metres the ground may drop in front of the attacker and still count as his own floor: his clip stops the blade level with his feet
 const DOWN = new THREE.Vector3(0, -1, 0);
 const _tip = new THREE.Vector3();
 const _origin = new THREE.Vector3();
@@ -28,7 +31,8 @@ function floorUnder(model, tip, standingY) {
     if (!hit) return standingY - REACH; // over a drop
     // a wall or the player's body: use the floor the attacker stands on
     if (hit.normal.y < 0.5 || hit.object?.actions) return standingY;
-    return hit.point.y;
+    // AIMOD: over lower ground the blade stops at the height of his feet and never gets closer
+    return standingY - hit.point.y < DIP ? Math.max(hit.point.y, standingY) : hit.point.y;
 }
 
 export default class BladeGround {
@@ -78,5 +82,6 @@ export default class BladeGround {
         if (!landed || this.fall.speed < MIN_SPEED) return;
         this.done = true;
         playBladeGround(_tip.clone(), weapon.weight, at);
+        if (weapon.weight >= HEAVY_BLADE) shakeCamera(at ? 0.6 : 0.5, { at: at ? _tip : null }); // AIGEN: prompt: heavy weapons shake the camera when they slam the ground
     }
 }

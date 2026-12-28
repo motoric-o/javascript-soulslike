@@ -98,10 +98,148 @@ export const SOUND_BANK = {
     /** AIGEN
      * prompt 1: a thud under the greatsword's impact, so it doesn't sound too raw
      * prompt 2: a low thud like a boom instead, without the long tail that sounded like a reverb
-     * For the ground and for bodies. The second one adds the lowest part
+     * prompt 3: mix in the thud and impact of Geron's slam in his intro (haftSlam), without its metal, for greatswords and his halberd
+     * For the ground and for bodies: the slam's deep thud, a quick punch at the start, and its breaking stone, cut short so fast hits don't pile up
      */
-    heavyThud: { files: ["Combat/Hits/Thud/eminyildirim_enemy_hurt_01.ogg"], volume: 0.9, pitch: [0.55, 0.62], layer: "heavyThudLow" },
-    heavyThudLow: { files: ["Player/Landing/land_02.ogg", "Player/Landing/land_03.ogg"], volume: 0.9, pitch: [0.6, 0.68] },
+    heavyThud: { files: ["Combat/Hits/Thud/eminyildirim_enemy_hurt_01.ogg"], volume: 0.75, pitch: [0.48, 0.53], offset: 0.01, layer: "heavyThudLow" },
+    heavyThudLow: { files: ["Player/Landing/land_02.ogg", "Player/Landing/land_03.ogg"], volume: 0.4, pitch: [0.6, 0.68], layer: "heavyThudStone" },
+    heavyThudStone: { files: ["Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg"], volume: 0.5, pitch: [0.6, 0.66], duration: 0.45, fadeOut: 0.6 },
+    /** AIGEN
+     * prompt: the slam of Geron's halberd in his intro needs weight, a feeling of authority and dominance
+     * Iron on stone that echoes off the castle, a deep thud, a boom that rolls on for 3 s, and breaking stone. Hardly any bright steel, which sounded thin.
+     * Together they peak just below full volume, so raise one only if another gets quieter.
+     */
+    haftSlam: { files: ["World/Gate/Slam/gate_slam_02.ogg"], volume: 0.5, pitch: [0.7, 0.7], reverb: { seconds: 3, wet: 0.6, preDelay: 0.05 }, layer: "haftSlamThud" },
+    haftSlamThud: { files: ["Combat/Hits/Thud/eminyildirim_enemy_hurt_01.ogg"], volume: 0.72, pitch: [0.5, 0.5], offset: 0.01, layer: "haftSlamBoom" },
+    haftSlamBoom: { files: ["World/Castle Collapse/baradari_you_died_boom_02.ogg"], volume: 0.27, pitch: [0.8, 0.8], layer: "haftSlamStone" },
+    haftSlamStone: { files: ["Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg"], volume: 0.32, pitch: [0.62, 0.62] },
+    /** AIGEN
+     * prompt: sound effects for the King's intro cutscene
+     * Dry, because the Lower Kingdom's own echo is added to every sound there.
+     * prompt 2: real water recordings instead of the slowed fountain
+     * prompt 3: he wears no armor, so only cloth as he looks back instead of metal rustling; only one splash, softer and quieter; the low ambient sound loops
+     */
+    kingDread: { files: ["Ambience/Boss Arena - First Remnant/shadow_intro_void_drone_01.ogg"], volume: 0.15, pitch: [0.6, 0.6], seamless: true, fadeIn: 2.5 },
+    kingOmen: { files: ["Bosses/First Remnant/Phase Transition/blender_void_omen_01.ogg"], volume: 0.25, pitch: [0.7, 0.7], fadeIn: 0.4 },
+    kingCloth: { files: ["Player/Backstep/backstep_cloth_01.ogg", "Player/Backstep/backstep_cloth_03.ogg"], volume: 0.5, pitch: [0.6, 0.68] },
+    kingFlip: { files: ["Combat/Swings/General/rest_whoosh_air_01.ogg"], volume: 0.8, pitch: [0.45, 0.45] },
+    kingFlipDown: { files: ["Combat/Swings/General/fast_whoosh_03.ogg"], volume: 0.9, pitch: [0.5, 0.5] },
+    kingSwordFree: { files: ["Combat/Swings/Greatsword/squirrel404_greatsword_ring.ogg"], volume: 0.8, pitch: [0.75, 0.75], layer: "kingSwordFreeSteel" },
+    kingSwordFreeSteel: { files: ["Combat/Hits/Metal/alert_steel_draw_02.ogg"], volume: 0.25, pitch: [0.55, 0.55] },
+    kingWade: { files: ["Player/Footsteps/Water/blender_water_step_l.ogg"], volume: 0.2, pitch: [0.55, 0.55], fadeIn: 0.2 },
+    kingSwordDrag: { files: ["Player/Equip/kenney_drawKnife3.ogg"], volume: 2, pitch: [0.33, 0.35] },
+    // AIGEN: prompt: a faded greatsword swing as he raises the sword, instead of the whoosh
+    kingSwordRaise: { files: ["Combat/Swings/Greatsword/squirrel404_greatsword_ring.ogg"], volume: 0.7, pitch: [0.8, 0.8], fadeIn: 0.2, fadeOut: 0.8 },
+    /** AIGEN
+     * prompt: the King's recorded voice lines in his intro cutscene
+     * The recordings are quiet and not equally loud, so each has its own volume. The whisper of the first line stays the quietest.
+     */
+    kingIntroLine1: { files: ["CutsceneLines/KingIntro/king_intro_1.mp3"], volume: 2.6, pitch: [1, 1] },
+    kingIntroLine2: { files: ["CutsceneLines/KingIntro/king_intro_2.mp3"], volume: 2.3, pitch: [1, 1] },
+    kingIntroLine3: { files: ["CutsceneLines/KingIntro/king_intro_3.mp3"], volume: 2.1, pitch: [1, 1] },
+    kingIntroLine4: { files: ["CutsceneLines/KingIntro/king_intro_4.mp3"], volume: 1.6, pitch: [1, 1] },
+    kingIntroLine5: { files: ["CutsceneLines/KingIntro/king_intro_5.mp3"], volume: 2.6, pitch: [1, 1] },
+    /** AIGEN
+     * prompt: the recorded voice lines of the Remnant's intro cutscene
+     * The King speaks the first three. The fourth is Orin's voice with the King's quietly underneath, and the last is only Orin's.
+     */
+    remnantIntroLine1: { files: ["CutsceneLines/RemnantIntro/remnant_intro_1.mp3"], volume: 3, pitch: [1, 1] },
+    remnantIntroLine2: { files: ["CutsceneLines/RemnantIntro/remnant_intro_2.mp3"], volume: 2.2, pitch: [1, 1] },
+    remnantIntroLine3: { files: ["CutsceneLines/RemnantIntro/remnant_intro_3.mp3"], volume: 1.4, pitch: [1, 1] },
+    remnantIntroLine4: { files: ["CutsceneLines/RemnantIntro/remnant_intro_4_orin.mp3"], volume: 1.15, pitch: [1, 1] },
+    remnantIntroLine4King: { files: ["CutsceneLines/RemnantIntro/remnant_intro_4.mp3"], volume: 0.9, pitch: [1, 1] },
+    remnantIntroLine5: { files: ["CutsceneLines/RemnantIntro/remnant_intro_5_orin.mp3"], volume: 1, pitch: [1, 1] },
+    /** AIGEN
+     * prompt 1: sound effects for the Remnant's intro cutscene
+     * prompt 2: a metal impact as the blade catches his fall, and one like Geron's halberd slam when he slams the sword down
+     * prompt 3: the steel was a small clang without impact; copy Geron's slam (haftSlam) for both, with a lower pitch
+     * prompt 4: that copy could not be heard, because it was nearly all below 100 Hz; add a deep metal clank and a slam that small speakers can play
+     * Dry like the King's, except the iron of the slam, which rings like Geron's
+     * prompt 5: the clang is louder than the rest, and higher (but still low) when he slams the sword down
+     * Every part is a cue of its own, some a few frames later: all at once, they distort
+     */
+    remnantStep: { files: ["Player/Footsteps/Water/blender_water_step_l.ogg", "Player/Footsteps/Water/blender_water_step_r.ogg"], volume: 0.5, pitch: [0.68, 0.76], fadeIn: 0.03 },
+    remnantSwing: { files: ["Combat/Swings/Greatsword/squirrel404_greatsword_ring.ogg"], volume: 0.5, pitch: [0.7, 0.7], fadeIn: 0.08 },
+    remnantSlam: { files: ["World/Gate/Slam/gate_slam_02.ogg"], volume: 0.165, pitch: [0.65, 0.65], reverb: { seconds: 3, wet: 0.6, preDelay: 0.05 } },
+    remnantFallClang: { files: ["Combat/Shield/Guard Break/shield_clank_04.ogg"], volume: 1, pitch: [0.5, 0.5], reverb: { seconds: 2, wet: 0.3, preDelay: 0.03 } },
+    remnantSlamClang: { files: ["Combat/Shield/Guard Break/shield_clank_04.ogg"], volume: 1, pitch: [0.65, 0.65], reverb: { seconds: 2, wet: 0.3, preDelay: 0.03 } },
+    remnantSlamDeep: { files: ["Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_03.ogg"], volume: 0.165, pitch: [0.6, 0.6], offset: 0.01 },
+    remnantSlamStone: { files: ["Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg"], volume: 0.35, pitch: [0.62, 0.62], offset: 0.012 },
+    remnantFogRise: { files: ["Bosses/First Remnant/Phase Transition/baradari_dark_swell_01.ogg"], volume: 0.35, pitch: [0.6, 0.6], fadeIn: 0.3, fadeOut: 1.5 },
+    remnantFogClear: { files: ["Ambience/Boss Arena - First Remnant/shadow_intro_void_wind_01.ogg"], volume: 0.3, pitch: [0.75, 0.75], fadeIn: 1, fadeOut: 2 },
+    /** AIGEN
+     * prompt 1: the recorded voice lines and sound effects of the verdant ending: the orb's hum, the dust flying out, the kingdom falling apart
+     * The Remnant's recording is much quieter than Orin's. A stone has its crack and rumble in one sound, and its splash in another.
+     */
+    verdantLine1: { files: ["CutsceneLines/Endings/Verdant/remnant_1.mp3"], volume: 3, pitch: [1, 1] },
+    verdantLine2: { files: ["CutsceneLines/Endings/Verdant/orin_2.mp3"], volume: 1.2, pitch: [1, 1] },
+    verdantLine3: { files: ["CutsceneLines/Endings/Verdant/orin_3.mp3"], volume: 1.5, pitch: [1, 1] },
+    // AIGEN: the voice lines of geron_intro, leveled to each other
+    geronLine1: { files: ["CutsceneLines/GeronIntro/geron_1.mp3"], volume: 1.7, pitch: [1, 1] },
+    geronLine2: { files: ["CutsceneLines/GeronIntro/geron_2.mp3"], volume: 1.15, pitch: [1, 1] },
+    geronLine3: { files: ["CutsceneLines/GeronIntro/orin_3.mp3"], volume: 1.55, pitch: [1, 1] },
+    geronLine4: { files: ["CutsceneLines/GeronIntro/geron_4.mp3"], volume: 2.3, pitch: [1, 1] },
+    geronLine5: { files: ["CutsceneLines/GeronIntro/geron_5.mp3"], volume: 1.28, pitch: [1, 1] },
+    geronLine6: { files: ["CutsceneLines/GeronIntro/orin_6.mp3"], volume: 2, pitch: [1, 1] },
+    geronLine7: { files: ["CutsceneLines/GeronIntro/orin_7.mp3"], volume: 1.45, pitch: [1, 1] },
+    geronLine8: { files: ["CutsceneLines/GeronIntro/geron_8.mp3"], volume: 0.85, pitch: [1, 1] },
+    // AIGEN: prompt 1: the recorded voice lines and sound effects of the ashen ending
+    ashenLine1: { files: ["CutsceneLines/Endings/Ashen/remnant_1.mp3"], volume: 1.9, pitch: [1, 1] },
+    ashenLine2: { files: ["CutsceneLines/Endings/Ashen/remnant_2.mp3"], volume: 2.35, pitch: [1, 1] },
+    ashenLine3: { files: ["CutsceneLines/Endings/Ashen/orin_3.mp3"], volume: 1.9, pitch: [1, 1] },
+    ashenLine4: { files: ["CutsceneLines/Endings/Ashen/orin_4.mp3"], volume: 1.45, pitch: [1, 1] },
+    // prompt 2: real wind outside, without drips and with a clean loop: made from the wind of the castle town, without its whistles and clicks
+    ashenWind: { files: ["Ambience/Ashen Ending/ashen_wind_01.ogg"], volume: 0.48, pitch: [0.9, 0.9], seamless: true, fadeIn: 3 },
+    ashenFlake: { files: ["World/Memory Echo/Activate/pray_chime_copper_bells_01.ogg"], volume: 0.08, pitch: [1.3, 1.3], fadeIn: 0.05, reverb: { seconds: 4, wet: 0.8 } },
+    // AIGEN: prompt: the recorded voice lines and sound effects of the enduring kingdom ending. The last recording has its line twice, so it stops after the first
+    enduringLine1: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_1.mp3"], volume: 2, pitch: [1, 1] },
+    enduringLine2: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_2.mp3"], volume: 1.65, pitch: [1, 1] },
+    enduringLine3: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_3.mp3"], volume: 1.95, pitch: [1, 1] },
+    enduringLine4: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_4.mp3"], volume: 1.2, pitch: [1, 1] },
+    enduringLine5: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_5.mp3"], volume: 0.97, pitch: [1, 1] },
+    enduringLine6: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_6.mp3"], volume: 1.9, pitch: [1, 1] },
+    enduringLine7: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_7.mp3"], volume: 0.95, pitch: [1, 1], duration: 4.6 },
+    enduringDread: { files: ["Ambience/Boss Arena - First Remnant/echo_hum_shrine_02.ogg"], volume: 0.16, pitch: [0.8, 0.8], seamless: true, fadeIn: 2.5 }, // long enough to loop without a seam, unlike kingDread
+    enduringDust: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 0.35, pitch: [0.5, 0.5], fadeIn: 1.5 }, // a low wind around him
+    echoOrbHum: { files: ["World/Memory Echo/Rest Loop/echo_rest_loop_01.ogg"], volume: 0.25, pitch: [1, 1], fadeIn: 2.5 },
+    verdantDust: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 0.4, pitch: [0.45, 0.45], fadeIn: 1.5 },
+    verdantDustHiss: { files: ["World/Reminiscence Echo/Dust/dust_hiss_01.ogg"], volume: 0.13, pitch: [1, 1], reverb: { seconds: 5, wet: 1 } }, // a soft breath of dust, without grains that crackle; the reverb lets it last longer
+    verdantTremor: { files: ["World/Castle Collapse/eminyildirim_boss_shatter_01.ogg"], volume: 0.4, pitch: [0.8, 0.8], fadeIn: 0.3 },
+    verdantRumble: { files: ["World/Castle Collapse/eminyildirim_boss_shatter_01.ogg"], volume: 0.3, pitch: [0.5, 0.5], seamless: true, fadeIn: 2.5 },
+    verdantCrush: { files: ["World/Castle Collapse/eminyildirim_boss_shatter_03.ogg"], volume: 0.8, pitch: [1, 1] },
+    // prompt 2: the stones sounded like they fell on metal, because those recordings ring; dull thuds and breaking rock instead
+    // prompt 3: mixed only from the Castle Collapse folder: a heavy thud and crumbling rock
+    // prompt 4: no glass in the stones; it breaks on its own, see verdantGlass
+    // prompt 5: the breaking rock only now and then, after a landing (stoneBreak); the baradari and eminyildirim sounds fill the background (verdantFarCollapse, verdantBoom)
+    stoneFall: {
+        files: [
+            { file: "World/Castle Collapse/shield_crumble_02.ogg" },
+            { file: "World/Castle Collapse/shield_crumble_01.ogg", volume: 0.8 },
+        ],
+        volume: 0.5,
+        pitch: [0.7, 0.9],
+        duration: 0.45,
+        fadeOut: 0.5,
+        refDistance: 7,
+        layer: "stoneFallCrumble",
+    },
+    stoneFallCrumble: { files: ["World/Castle Collapse/herbertboland_vessel_crumble_01.ogg"], volume: 0.45, pitch: [0.55, 0.85], refDistance: 7 },
+    stoneBreak: { files: ["World/Castle Collapse/gregorquendel_rock_break.ogg"], volume: 0.8, pitch: [0.7, 0.9], refDistance: 7 },
+    // the rest of the castle coming down, far away
+    verdantFarCollapse: {
+        files: ["World/Castle Collapse/eminyildirim_you_died_shatter_01.ogg", "World/Castle Collapse/eminyildirim_boss_shatter_01.ogg"],
+        volume: 0.3,
+        pitch: [0.75, 0.95],
+        fadeIn: 0.15,
+    },
+    verdantBoom: { files: ["World/Castle Collapse/baradari_you_died_boom_02.ogg"], volume: 0.3, pitch: [0.9, 1.1], fadeIn: 0.1 },
+    verdantGlass: { // glass breaking somewhere in the hall, apart from the stones
+        files: ["World/Castle Collapse/herbertboland_soul_glass_burst_01.ogg", "World/Castle Collapse/herbertboland_vessel_crumble_02.ogg"],
+        volume: 0.12,
+        pitch: [0.75, 0.95],
+        reverb: { seconds: 2.5, wet: 0.6 },
+    },
+    stoneFallSplash: { files: ["World/Water/rubberduck_splash_02.ogg", "World/Water/rubberduck_splash_14.ogg"], volume: 0.12, pitch: [0.55, 0.65], refDistance: 7 },
     swingPunch: {
         files: [
             "Combat/Swings/Punch/punch_whoosh.ogg",
@@ -214,6 +352,22 @@ export const SOUND_BANK = {
         volume: 0.45, // AIMOD: half, the steps were too loud
         pitch: [0.88, 1.12],
     },
+    /** AIGEN
+     * prompt: real water sounds for footsteps in the final arena's shallow pool, and splashes for rolling and landing in it
+     * Steps by the Blender Foundation (Yo Frankie!, CC-BY 3.0), splashes by rubberduck (CC0), both from opengameart.org
+     */
+    stepWater: {
+        files: ["Player/Footsteps/Water/blender_water_step_l.ogg", "Player/Footsteps/Water/blender_water_step_r.ogg"],
+        volume: 0.45,
+        pitch: [0.92, 1.1],
+        fadeIn: 0.04,
+    },
+    splash: {
+        files: ["World/Water/rubberduck_splash_02.ogg", "World/Water/rubberduck_splash_03.ogg", "World/Water/rubberduck_splash_14.ogg"],
+        volume: 0.2,
+        pitch: [0.8, 0.92],
+        fadeIn: 0.08, // so it doesn't start suddenly
+    },
     uiTick: { files: ["UI/Tick/ui_tick_ceramic_01.ogg"], volume: 0.25, pitch: [0.97, 1.03] },
     uiConfirm: { files: ["UI/Confirm/ui_equip_click_01.ogg"], volume: 0.8, pitch: [1, 1] },
     uiBack: { files: ["UI/Back/eminyildirim_cancel_back_01.ogg"], volume: 0.15, pitch: [1, 1] },
@@ -238,11 +392,6 @@ export const SOUND_BANK = {
     levelUp: { files: ["Player/You Died Text/you_died_dramatic_01.ogg"], volume: 0.45, pitch: [0.85, 0.85], reverb: { seconds: 6, wet: 2 } },
     // AIMOD: prompt: picking up and receiving items sounds like closing the item popup (uiPopupClose). Also for recovering lost memories
     itemAcquired: { files: ["Bosses/Rumination Vanquished Text/boss_death_distant_collapse_01.ogg"], volume: 0.45, pitch: [1.45, 1.45] },
-    land: {
-        files: ["Player/Landing/land_01.ogg", "Player/Landing/land_02.ogg", "Player/Landing/land_03.ogg"],
-        volume: 0.9,
-        pitch: [0.9, 1.05],
-    },
     /** AIGEN
      * prompt 1: a roll is a whoosh, then a thud when the body meets the ground
      * prompt 2: always layer three sounds: the whoosh, the body drop, then the armor rustling
@@ -378,7 +527,13 @@ export const SOUND_BANK = {
     echoRestStart: { files: ["Ambience/Boss Arena - First Remnant/shadow_intro_void_drone_01.ogg"], volume: 0.2, pitch: [0.8, 0.8], layer: "echoRestMist", reverb: { seconds: 8, wet: 1.2 } },
     echoRestMist: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 0.6, pitch: [0.8, 0.8], reverb: { seconds: 8, wet: 1.5 } },
     echoRestLoop: { files: ["Ambience/Boss Arena - First Remnant/echo_hum_shrine_02.ogg"], volume: 0.1, pitch: [0.45, 0.45], seamless: true, fadeIn: 2 },
-    echoRelease: { files: ["World/Reminiscence Echo/Release/echo_release_01.ogg"], volume: 0.9, pitch: [1, 1] },
+    /** AIGEN
+     * prompt 1: a more interesting and peculiar sound for releasing a memory, in the game and in the verdant ending
+     * prompt 2: the whispers
+     * prompt 3: a lot quieter (was 0.7)
+     * Made for this game: a crowd of whispers rises, then ends in one long sigh, 1.35 s in (its low bell sounded like a piano note, so it is gone)
+     */
+    echoRelease: { files: ["World/Reminiscence Echo/Release/memory_release_03.ogg"], volume: 0.3, pitch: [1, 1] },
     /** AIGEN
      * prompt: dying sounds: the player's death cry, the "YOU DIED" toll, enemy death voices, the body hitting the ground and the dissolve
      * The death cry is the last, longest grunt of Grunt 2.ogg (4.98 s to 6.42 s), which the sound list says to cut in code.
@@ -493,8 +648,37 @@ export function setSceneMuted(muted) {
     setAreaReverbMuted(muted); // AIGEN
 }
 
+/** AIGEN
+ * prompt: the gray world of the ashen ending has no fires and no town to hear; only the loops of the world stop, a cutscene's own sounds go on
+ */
+let worldQuiet = false;
+
+export function setWorldQuiet(quiet) {
+    worldQuiet = quiet;
+}
+
+/** For the loops of the world: ambience, torches, fountain and hums. */
 export function isSceneMuted() {
-    return sceneMuted;
+    return sceneMuted || onlyVoiceLines || worldQuiet; // AIMOD: loops of the world are silent under a line spoken over black, too
+}
+
+/** AIGEN
+ * prompt: when the cutscene blacks out, everything is muted except his voice
+ * Fades out what plays and lets no other sound start, until it is turned off again. Voice lines keep the hall's echo.
+ */
+let onlyVoiceLines = false;
+
+const isVoiceLine = (entry) => (entry.files[0].file ?? entry.files[0]).startsWith("CutsceneLines/");
+
+export function isOnlyVoiceLines() {
+    return onlyVoiceLines;
+}
+
+export function setOnlyVoiceLines(on, fade = 0.15) {
+    if (on && !onlyVoiceLines) {
+        for (const sound of [...voices]) if (!sound.userData.isVoiceLine) fadeOutSfx(sound, fade);
+    }
+    onlyVoiceLines = on;
 }
 
 /** AIMOD
@@ -578,6 +762,7 @@ function placePanner(sound) {
  * - `cooldown` in an entry is the least time in seconds between two plays
  * - `delay` is in seconds, for a sound that belongs to a later moment of an animation
  * - `fadeIn` in an entry is the seconds it takes to reach its full volume
+ * - `fadeOut` in an entry is the seconds until it has died away, for a file with a long tail; set `duration` too, so it doesn't play on in silence
  * - `rate` multiplies the pitch, of its layers too
  * - `layered: false` leaves out the entry's `layer`
  */
@@ -588,6 +773,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     if (!preloadStarted) preloadSounds();
     if (audio.listener.context.state !== "running" || audio.muted) return null;
     if (sceneMuted && !name.startsWith("ui")) return null; // AIGEN: the title screen is up
+    if (onlyVoiceLines && !isVoiceLine(entry) && !name.startsWith("ui")) return null; // AIGEN
     if (voices.size >= MAX_VOICES) return null;
     // AIGEN: at 0% play nothing at all, because setVolume() fades down from full and lets a short click through
     const level = (entry.volume ?? 1) * volume * audio.getChannelVolume("sfx");
@@ -620,6 +806,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     sound.userData.sfxLevel = finalLevel / audio.getChannelVolume("sfx"); // AIGEN: so a long sound follows the SFX slider
     sound.offset = item.offset ?? entry.offset ?? 0;
     sound.duration = item.duration ?? entry.duration; // AIGEN: play only part of a file
+    sound.userData.isVoiceLine = isVoiceLine(entry); // AIGEN: for setOnlyVoiceLines()
     if (loop) sound.setLoop(true);
 
     if (sound.panner) { // AIMOD: was isPositionalAudio, which Three.js doesn't have, so every enemy sound stayed in the middle of the map
@@ -647,6 +834,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
         gain.setValueAtTime(0, now + delay);
         gain.linearRampToValueAtTime(finalLevel, now + delay + entry.fadeIn);
     }
+    if (entry.fadeOut) sound.gain.gain.setTargetAtTime(0, now + delay + Math.max(0.08, entry.fadeIn ?? 0), entry.fadeOut / 4); // AIGEN: the first hit stays at full volume
 
     if (entry.layer && layered) playSfx(entry.layer, { at, volume, delay, rate });
     return sound;
@@ -773,10 +961,10 @@ export function stopSfx(sound) {
     sound.onEnded?.();
 }
 
-const HEAVY_BLADE = 8; // AIGEN: weight from which a blade counts as heavy: greatswords, Geron's halberd, the First Remnant's sword
+export const HEAVY_BLADE = 8; // AIGEN: weight from which a blade counts as heavy: greatswords, Geron's halberd, the First Remnant's sword
 const HEAVY_HIT_RATE = 0.68; // AIGEN: slower is lower, and lasts about half as long again
 
-function hitsWithHeavyBlade(attacker) {
+export function hitsWithHeavyBlade(attacker) { // AIMOD: exported for the camera shakes
     const combat = attacker?.controls?.combat; // the player
     if (combat) {
         const step = combat.currentStep;
@@ -834,6 +1022,7 @@ export function playEnemyDodge(enemy, move) {
     playSfx("rollWhoosh", { at: enemy, delay: landing, volume: DODGE_LEVEL });
     if (roll) playSfx("rollDrop", { at: enemy, delay: landing, volume: DODGE_LEVEL, pitch: [0.82, 0.9] });
     playSfx("rollArmor", { at: enemy, delay: landing + 0.08, volume: DODGE_LEVEL });
+    if (isInPool(enemy.model.getPosition())) playSfx("splash", { at: enemy, delay: landing + 0.05, volume: DODGE_LEVEL }); // AIGEN
 }
 
 /** AIGEN
@@ -882,17 +1071,33 @@ export function playEnemySwing(enemy, move) {
  * prompt 3: the whoosh comes with the landing, not at the button press
  * The head touches the ground at about 0.32 s in Roll and 0.43 s in Roll_Heavy. The whoosh and the drop start a little earlier, because they need a moment to reach their loudest point.
  */
-export function playRoll(heavy = false) {
+export function playRoll(heavy = false, pos = null) { // AIMOD: + pos, for a splash in the pool
     const landing = heavy ? 0.36 : 0.25;
     playSfx("rollWhoosh", { delay: landing });
     playSfx("rollDrop", { delay: landing, volume: heavy ? 1.25 : 1, pitch: heavy ? [0.82, 0.9] : null });
     playSfx("rollArmor", { delay: landing + 0.08 });
+    if (pos && isInPool(pos)) playSfx("splash", { delay: landing + 0.05 }); // AIGEN
 }
 
 /** AIGEN
  * prompt: a backstep sounds like the roll's whoosh and rustling with a footstep, at similar volumes
  * The feet are back on the ground about 0.28 s after the button press.
  */
+/** AIGEN
+ * prompt: Orin's walk is only heard in the first shot of Geron's intro, so a cutscene plays its footsteps itself, on the frames where a foot lands
+ * @param {THREE.Vector3} pos where the character stands
+ * @param {{ boss?: boolean, volume?: number }} options A boss is heavier, and heard from where he stands
+ */
+export function playCutsceneStep(pos, { boss = false, volume = 1 } = {}) {
+    if (!boss) {
+        playGroundStep(pos, { volume });
+        playSfx("armorRattle", { volume: volume * PLAYER_STEPS });
+        return;
+    }
+    playSfx("stepThud", { at: pos, volume: volume * 1.3, pitch: [0.4, 0.46] });
+    playSfx("armorRattle", { at: pos, volume: volume * ENEMY_RUSTLE });
+}
+
 function playBackstep(player) {
     const landing = 0.28;
     playSfx("rollWhoosh", { delay: landing - 0.05 }); // it needs a moment to reach its loudest point
@@ -926,7 +1131,18 @@ function isOnGrass(pos) {
     return Boolean(game.Scene?.currentScene?.isOnSoil?.(pos));
 }
 
+/** AIGEN: prompt: footsteps in the final arena's shallow pool sound like water */
+const PLAYER_WATER = 0.2; // the hall's echo makes long sounds louder
+
+function isInPool(pos) {
+    return Boolean(game.Scene?.currentScene?.isInPool?.(pos));
+}
+
 function playGroundStep(pos, { volume = 1, pitch = null, delay = 0 } = {}) {
+    if (isInPool(pos)) { // AIGEN: the floor under the water is stone, so a little of the thud stays
+        playSfx("stepWater", { volume: volume * PLAYER_WATER * PLAYER_STEPS, pitch, delay });
+        return playSfx("stepThud", { volume: volume * PLAYER_THUD * PLAYER_STEPS * 0.5, delay, layered: false });
+    }
     if (isOnGrass(pos)) return playSfx("stepGrass", { volume: volume * PLAYER_GRASS * PLAYER_STEPS, pitch, delay });
     playSfx("stepStone", { volume: volume * PLAYER_STEPS, pitch, delay });
     return playSfx("stepThud", { volume: volume * PLAYER_THUD * PLAYER_STEPS, delay, layered: false });
@@ -950,8 +1166,9 @@ export function updateFootsteps(player, dt) {
     }
 
     if (grounded && stepState.wasAirborne && player.state !== STATES.DEAD) {
-        playSfx("land");
+        // AIMOD: prompt: no thud when he lands after a fall, only his step
         playGroundStep(model.getPosition(), { volume: 1.2, pitch: [0.8, 0.9] });
+        if (isInPool(model.getPosition())) playSfx("splash"); // AIGEN
     }
     if (player.state !== stepState.lastState) {
         if (player.state === STATES.BACKSTEP) playBackstep(player); // AIMOD
@@ -1038,6 +1255,7 @@ function playEnemyStep(enemy, pos) {
     // AIMOD: the thud only on concrete, grass steps on grass
     if (isOnGrass(pos)) playSfx("stepGrass", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
     else playSfx("stepThud", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.4, 0.46] : null });
+    if (isInPool(pos)) playSfx("stepWater", { at: enemy, volume: boss ? 0.35 : 0.28, pitch: boss ? [0.72, 0.82] : null }); // AIGEN
     if (wearsArmor(enemy.config)) playSfx("armorRattle", { at: enemy, volume: ENEMY_RUSTLE });
 }
 

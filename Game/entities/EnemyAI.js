@@ -1287,6 +1287,7 @@ export default class EnemyAI {
                 this._applyPhysics(dt, vel);
                 return;
             }
+            if (this._finishAttack(dt, vel, player)) return; // AIGEN
             if (this.aiState !== AI_STATES.RETURN_HOME) {
                 this._cancelAttack();
                 this.coordinator?.releaseToken(this.enemy, 0);
@@ -1789,6 +1790,36 @@ export default class EnemyAI {
             this.stateTimer = move.recovery != null ? Math.max(baseRecover, move.recovery - tail) : baseRecover;
             this.enemy.setState(STATES.IDLE);
         }
+    }
+
+    /** AIGEN
+     * prompt: when the player dies, enemies finish their attack animation first, and only then go on to their next state
+     * No follow-up is started, and the short recovery after the attack still plays. The dead player can't be hit again.
+     * Moves end before their clip does (stateDuration), which keeps a fight going; here the clip plays to its real end.
+     * @returns {boolean} false once there is nothing left to finish
+     */
+    _finishAttack(dt, vel, player) {
+        if (this.aiState === AI_STATES.ATTACK && this.currentMove) {
+            const pos = this.enemy.model.getPosition();
+            const body = player?.model?.getPosition() ?? pos;
+            this._playerVel.x = 0; // nothing left to aim ahead of
+            this._playerVel.z = 0;
+            this._comboChecked = true;
+            this._lastSwing = this.enemy.model.currentAction;
+            this._updateAttack(dt, vel, Math.hypot(body.x - pos.x, body.z - pos.z), Math.atan2(body.x - pos.x, body.z - pos.z));
+        } else if (this.aiState === AI_STATES.RECOVER && this.stateTimer > 0) {
+            const swing = this._lastSwing;
+            const playing = swing && swing === this.enemy.model.currentAction && swing.time < swing.getClip().duration - 0.05;
+            if (!playing) {
+                this.stateTimer -= dt;
+                this._playIdle(0.2);
+            }
+        } else {
+            this._lastSwing = null;
+            return false;
+        }
+        this._applyPhysics(dt, vel);
+        return true;
     }
 
     /** AIGEN
