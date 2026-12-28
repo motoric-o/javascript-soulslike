@@ -22,6 +22,11 @@ import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
 import BossHPBar from "../../ui/hud/BossHPBar.js"; // AIGEN
+import EndingChoiceUI from "../../ui/menu/EndingChoiceUI.js"; // AIGEN
+import FinalEcho from "../../entities/FinalEcho.js"; // AIGEN: the First Remnant's echo
+import { applyProgress, collectProgress, playerSnapshot, writeProgress } from "./SaveGame.js"; // AIGEN
+import { preloadEndings, startEnding } from "./Endings.js"; // AIGEN
+import SpokenLines from "../../ui/hud/SpokenLines.js"; // AIGEN: last words of the bosses
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
@@ -63,6 +68,9 @@ export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
 export let bossHPBar = null; // AIGEN
+let spokenLines = null; // AIGEN
+let endingChoiceUI = null; // AIGEN
+let finalEcho = null; // AIGEN
 export let screenBanner = null;
 export let systemMenu = null;
 export let reinforceUI = null;
@@ -73,6 +81,7 @@ export let enemyCoordinator = null;
 
 let _activeRenderCallback = null;
 let _canvasClickBound = false;
+let _canSave = false; // AIGEN: only while a scene is fully loaded
 let _loopGeneration = 0;
 
 export const MEMORY_ECHO_DESTINATIONS = [
@@ -121,7 +130,28 @@ MemoryEcho.onSceneTravel = (targetSceneName, targetEchoId) => {
 
 if (import.meta.env.DEV) installDebugCommands(() => player, startMainLoop); // AIGEN: dev server only
 
+/** AIGEN
+ * prompt: save by itself every few seconds, and when the page closes or the player returns to the title
+ */
+const SAVE_INTERVAL = 3; // seconds
+
+export function saveGame() {
+    if (!_canSave || isTitleOpen()) return false;
+    const activated = MEMORY_ECHO_DESTINATIONS.filter((echo) => echo.activated).map((echo) => echo.id);
+    return writeProgress(collectProgress(player, activeScene, activated));
+}
+
+window.addEventListener("pagehide", saveGame);
+
+/** AIGEN
+ * prompt: Continue on the title screen goes on from the saved progress
+ */
+export function continueGame(progress) {
+    return startMainLoop(progress.scene, { progress, targetEchoId: progress.echoId, loadingScreen: false }); // AIMOD: the title already shows it
+}
+
 function cleanupActiveLoop() {
+    _canSave = false; // AIGEN
     _loopGeneration += 1;
     if (_activeRenderCallback) {
         const idx = game.renderCallbacks.indexOf(_activeRenderCallback);
@@ -139,6 +169,12 @@ function cleanupActiveLoop() {
     playerHUD?.destroy?.();
     enemyHPBar?.destroy?.();
     bossHPBar?.destroy(); // AIGEN
+    spokenLines?.destroy(); // AIGEN
+    spokenLines = null;
+    endingChoiceUI?.destroy();
+    endingChoiceUI = null;
+    finalEcho?.destroy();
+    finalEcho = null;
     screenBanner?.destroy?.();
     systemMenu?.destroy?.();
     reinforceUI?.destroy?.();
@@ -159,17 +195,16 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     for (const encounter of [...(activeScene?.bossEncounters ?? [])]) encounter.destroy();
 
     // AIMOD: options.fresh starts a new game, so nothing travels with the player
-    const prevSnapshot = player && !options.fresh ? {
-        inventory: player.inventory?.toJSON?.() ?? null,
-        levels: { ...player.stats.levels }, // AIGEN: keep levels across fast travel
-        releasedEchoes: [...(player.releasedEchoes ?? [])], // AIMOD: Reminiscence Echoes replace released souls
-        consumedEchoes: [...(player.consumedEchoes ?? [])],
-        memories: player.memories ?? 250,
-        isTwoHanding: Boolean(player.isTwoHanding),
-    } : null;
+    // AIMOD: options.progress is a saved game, which brings its own player
+    const prevSnapshot = options.progress?.player ?? (player && !options.fresh ? playerSnapshot(player) : null);
 
     cleanupActiveLoop();
-    if (options.fresh) resetProgress(); // AIGEN
+    if (options.fresh || options.progress) resetProgress(); // AIMOD: + progress
+    // AIGEN
+    if (options.progress) {
+        applyProgress(options.progress);
+        for (const echo of MEMORY_ECHO_DESTINATIONS) if (options.progress.activatedEchoes.includes(echo.id)) echo.activated = true;
+    }
     if (options.loadingScreen !== false) showLoadingScreen("Loading..."); // AIMOD: the end credits cover the loading with their own black
     preloadSounds(); // AIGEN
     stopAllSfx(); // AIGEN: no sounds carried over from the last scene
@@ -409,12 +444,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         /** AIGEN
          * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
          * prompt 2: geronCourt() does the same for Geron
-         * Does nothing once the world has its own.
+         * prompt 3: place Geron and the King in the world for good, each with his fog gate; their intro cutscenes start the fights
          */
-        if (arena && !BossEncounter.find(scene, arena.def.id)) {
-            await BossEncounter.spawn(scene, { ...arena.def, fogGate: arena.gate, autoStart: false }, {
-                position: markerPos(arena.marker, null),
-                yaw: arena.yaw, // toward the entrance
+        for (const { def, marker, gate: fogGate, yaw } of Object.values(BOSS_ARENAS)) {
+            await BossEncounter.spawn(scene, { ...def, fogGate, autoStart: false }, {
+                position: markerPos(marker, null),
+                yaw, // toward the entrance
                 coordinator: enemyCoordinator,
                 screenBanner,
             });
@@ -485,6 +520,20 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
     scene.cutscenes = cutscenes;
 
+    /** AIGEN
+     * prompt: the First Remnant's echo waits in the pool, and what the player does with it starts one of the endings
+     */
+    if (sceneName === "world") {
+        endingChoiceUI = new EndingChoiceUI();
+        finalEcho = new FinalEcho(scene, {
+            position: markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49)),
+            onReach: (echo) => {
+                preloadEndings(scene);
+                endingChoiceUI.open((choice) => startEnding(choice, player, echo));
+            },
+        });
+    }
+
     // AIGEN: bring back unrecovered memories and track where the player last stood safely
     placeLostMemories(scene, screenBanner);
     const safeSpots = new SafeSpotTracker();
@@ -492,6 +541,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
     bossHPBar = new BossHPBar(player); // AIGEN
+    spokenLines = new SpokenLines(); // AIGEN
 
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
@@ -521,6 +571,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     let deathTime = 0; // AIMOD: counts up now
     let deathTextShown = false;
 
+    let saveTimer = SAVE_INTERVAL; // AIGEN
     let warming = true; // AIGEN: nothing happens in the scene until its shaders are ready
 
     scene.bindToUpdate((dt) => {
@@ -550,6 +601,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         systemMenu?.update(dt);
         reinforceUI?.update(dt);
         levelUpUI?.update(dt); // AIGEN
+        endingChoiceUI?.update(); // AIGEN
         /** AIGEN
          * prompt: freeze the game while a cutscene plays: enemies, the boss fight and the player wait, only the surroundings go on
          */
@@ -612,6 +664,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const wave of [...(scene.shockwaves ?? [])]) wave.update(dt, player); // AIGEN: rings from ground slams
         // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
         for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
+        spokenLines?.update(dt, player); // AIGEN
         arenaMemories.update(dt, player.model.getPosition()); // AIGEN: after the fights, whose state it follows
         arenaPool?.update(dt, player.model.getPosition()); // AIGEN
         const bossActive = Boolean(scene.bossEncounters?.some((encounter) => encounter.active));
@@ -624,8 +677,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: levers join the same choice
         const mechanisms = scene.mechanisms;
         for (const item of mechanisms?.interactables ?? []) item.refreshNearest(playerPos);
+        finalEcho?.refreshNearest(playerPos); // AIGEN
         const target = nearestOrb
-            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
+            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, finalEcho, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
         // AIMOD: prompt: tutorial messages open with the interact key; they come last, so they never take the press from anything else
         const canRead = !target && !bossActive && player.canAct() && !screenBanner.isLootPopupOpen && game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY);
         scene.tutorialMessages?.update(player.state === STATES.DEAD || systemMenu?.isOpen ? null : playerPos, dt, screenBanner, canRead);
@@ -643,6 +697,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 orb.update(dt, player, screenBanner, orb === nearestOrb);
             }
         }
+        finalEcho?.update(dt, player, screenBanner, finalEcho === target); // AIGEN
         blacksmithNpc?.update(dt, player, blacksmithNpc === target);
         spiritNpc?.update(dt, player, spiritNpc === target); // AIGEN
 
@@ -657,6 +712,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
                 reinforceUI?.close(); // AIGEN: no menu stays open over a dead player
                 levelUpUI?.close();
+                endingChoiceUI?.close(); // AIGEN
                 loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
             } else {
                 deathTime += dt;
@@ -692,6 +748,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                     screenBanner.setFadeBlack(false);
                 }
             }
+        }
+        // AIGEN: last, so a save never holds half a tick
+        saveTimer -= dt;
+        if (saveTimer <= 0) {
+            saveTimer = SAVE_INTERVAL;
+            saveGame();
         }
     });
 
@@ -751,6 +813,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     await warmUpShaders(scene, player); // AIGEN: before the loading screen goes, or the game stutters at everything that comes into view
     warming = false;
     if (gen !== _loopGeneration) return; // AIGEN: another scene was loaded meanwhile
+    _canSave = true; // AIGEN
     if (arrivalEcho) arrivalEcho.arrive(player); // AIGEN: fast travel ends resting at the echo
     else hideLoadingScreen();
 

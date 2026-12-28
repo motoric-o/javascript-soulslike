@@ -1092,7 +1092,8 @@
     transition: opacity 0s linear;
 }
 
-.ds-cutscene-subtitle {
+.ds-cutscene-subtitle,
+.ds-spoken-lines {
     left: 12%;
     right: 12%;
     bottom: 9%;
@@ -1102,8 +1103,55 @@
     text-shadow: 0 0 4px #000000, 0 1px 8px rgba(0, 0, 0, 0.9);
 }
 
-.ds-in-cutscene :is(.ds-hud, .ds-enemy-hp-layer, .ds-boss-hp, .ds-interact-prompt, .ds-lock-reticle) {
+/** AIGEN
+ * prompt 1: a black gradient behind the dialogue, transparent at the top and dark at the bottom
+ * prompt 2: a beaten boss's last words (Game/ui/hud/SpokenLines.js) look the same as the subtitles of the cutscenes
+ * It waits a moment before fading out, so it doesn't flicker between two lines.
+ */
+.ds-cutscene-subtitle::before,
+.ds-spoken-lines::before {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: -1;
+    height: 32vh;
+    background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0.9));
+    opacity: 0;
+    transition: opacity 0.5s ease 0.5s;
+}
+
+.ds-cutscene-subtitle:not(:empty)::before,
+.ds-spoken-lines:not(:empty)::before {
+    opacity: 1;
+    transition: opacity 0.35s ease;
+}
+
+.ds-spoken-lines {
+    position: fixed;
+    z-index: 19; /* behind the HUD, so the gradient doesn't darken it */
+    pointer-events: none;
+}
+
+.ds-in-cutscene :is(.ds-spoken-lines, .ds-hud, .ds-enemy-hp-layer, .ds-boss-hp, .ds-interact-prompt, .ds-lock-reticle) {
     visibility: hidden;
+}
+
+/* AIGEN: the final choice (Game/ui/menu/EndingChoiceUI.js) */
+.ds-ending-choice {
+    width: min(420px, 90vw);
+    min-height: 230px;
+}
+
+.ds-ending-choice .ds-rest-option {
+    text-align: center;
+}
+
+.ds-ending-question {
+    text-align: center;
+    font-style: italic;
+    color: #d4d4d8;
 }
 
 /* AIGEN
@@ -1117,6 +1165,11 @@
 .mk-endcredits-open .mk-endcredits-black { opacity: 0; }
 .mk-endcredits-shade { opacity: 0; transition: opacity 4s ease-in-out; background: linear-gradient(to right, rgba(8, 10, 8, 0.78) 0%, rgba(8, 10, 8, 0.66) 28%, transparent 52%); }
 .mk-endcredits-left.mk-endcredits-text .mk-endcredits-shade { opacity: 1; }
+/* AIGEN: prompt: the ending's name in large letters before the credits, over the scenery or on black */
+.mk-endcredits-ending { display: flex; align-items: center; justify-content: center; font-size: clamp(40px, min(9vh, 6vw), 92px); letter-spacing: 0.14em; padding-left: 0.14em;
+    text-transform: uppercase; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 1.6s ease-in-out; }
+.mk-endcredits-named .mk-endcredits-ending { opacity: 1; }
+.mk-endcredits-left .mk-endcredits-ending { align-items: flex-end; padding-bottom: 10vh; } /* in the middle it would cover Orin's face */
 .mk-endcredits-window { left: 50%; width: min(680px, 86vw); transform: translateX(-50%); transition: opacity 2s ease-in-out;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
     mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent); }

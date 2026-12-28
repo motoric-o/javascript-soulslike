@@ -1,6 +1,7 @@
 /** AIGEN
- * prompt: after an ending cutscene, play the end credits with their music, for the true ending over its scenery, then return to the title screen
+ * prompt 1: after an ending cutscene, play the end credits with their music, for the true ending over its scenery, then return to the title screen
  * prompt 2: the true ending's scenery appears with birds and wind; after a few seconds the music fades in and they go down
+ * prompt 3: the final choice picks and starts the ending; its name shows before the credits
  * playCutscene() calls rollCredits() by itself after each ending.
  */
 import {
@@ -8,20 +9,16 @@ import {
 } from "../../audio/EpilogueAmbience.js"; // AIGEN
 import { MUSIC_FADE, fadeOutScreenMusic, playScreenMusic, preloadScreenMusic } from "../../audio/ScreenMusic.js";
 import { setSceneMuted } from "../../audio/SoundFX.js";
+import { playCutscene } from "../../cutscenes/playCutscene.js"; // AIGEN
+import { ENDINGS, endingOfCutscene, pickEnding } from "../../data/endings.js"; // AIGEN
 import EndCredits from "../../ui/menu/EndCredits.js";
 import { game, INPUT_CONTEXTS, returnToTitle, setInputContext } from "../Game.js";
-import { startMainLoop } from "./MainLoop.js";
-
-const ENDINGS = {
-    ending_verdant: { music: "trueEnding", scene: "epilogue" },
-    ending_ashen: { music: "otherEndings" },
-    ending_enduring_kingdom: { music: "otherEndings" },
-};
+import { saveGame, startMainLoop } from "./MainLoop.js"; // AIMOD: + saveGame
 
 let credits = null;
 
 export function hasCredits(cutsceneId) {
-    return cutsceneId in ENDINGS;
+    return endingOfCutscene(cutsceneId) !== null; // AIMOD: from data/endings.js
 }
 
 /** True from the end of the cutscene until the title screen is back; MainLoop freezes the game meanwhile. */
@@ -29,9 +26,25 @@ export function areCreditsOpen() {
     return credits !== null;
 }
 
+/** AIGEN: load all three while the player decides, so the start isn't delayed */
+export function preloadEndings(scene) {
+    for (const { cutscene } of Object.values(ENDINGS)) scene.cutscenes?.preload(cutscene);
+}
+
+/** AIGEN
+ * prompt: play the ending that follows from the final choice; the credits come by themselves
+ * @param {"consume" | "release"} choice
+ * @param {import("../../entities/FinalEcho.js").default} finalEcho hidden meanwhile, because the cutscene has its own
+ */
+export function startEnding(choice, player, finalEcho) {
+    saveGame(); // Continue returns to before the choice
+    finalEcho.setShown(false);
+    if (!playCutscene(pickEnding(choice, player.releasedEchoes).cutscene)) finalEcho.setShown(true);
+}
+
 export async function rollCredits(cutsceneId) {
     if (credits) return;
-    const { music, scene } = ENDINGS[cutsceneId];
+    const { title, music, scene } = endingOfCutscene(cutsceneId); // AIMOD: + title
     credits = new EndCredits({ onDone: leaveCredits });
     // AIMOD
     credits.onOpen = startEpilogueAmbience;
@@ -58,7 +71,7 @@ export async function rollCredits(cutsceneId) {
         }
     }
     game.UIManager.setCursorVisible(false);
-    credits.begin({ scenery });
+    credits.begin({ scenery, name: title }); // AIMOD: + name
 }
 
 async function leaveCredits() {

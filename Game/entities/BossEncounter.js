@@ -25,11 +25,12 @@ import { placeOnMark } from "../cutscenes/placeOnMark.js";
 
 const TRIGGER_HEIGHT = 4; // the map is stacked, so distance alone could start a fight on another floor
 const ARENA_HEIGHT = 8;
+const ARENA_RADIUS = 28; // AIGEN: metres from the post, unless def.arenaRadius says otherwise
 const LEAVE_TIME = 3; // seconds outside the arena before the fight resets
 const INTERMISSION = 3; // seconds between two forms, unless def.intermission.duration says otherwise
 const FORM_CLEARANCE = 1.8; // metres a new form keeps from a player standing where the last one fell
 const CUTSCENE_GRACE = 1.5; // AIGEN: seconds before a boss may attack after a cutscene; the screen is still fading in
-const VICTORY_SHOWN = 5; // AIGEN: seconds the victory text stays
+export const VICTORY_SHOWN = 5; // AIGEN: seconds the victory text stays
 const REWARD_DELAY = VICTORY_SHOWN + 0.2; // after the victory text; the item popup pauses input and would cover the victory banner
 
 export default class BossEncounter {
@@ -231,7 +232,9 @@ export default class BossEncounter {
             const staged = Boolean(intro?.cutscene && this.scene.cutscenes?.hasShots(intro.cutscene));
             const radius = (staged && intro.triggerRadius) || (this.def.triggerRadius ?? 12);
             const busy = this.scene.bossEncounters.some((other) => other !== this && other.active); // one boss fight at a time
-            if (!busy && (staged || this.def.autoStart !== false) && playerAlive && this._isWithin(player, radius, TRIGGER_HEIGHT)) this.start();
+            const pastGate = intro?.startAtGate && playerAlive ? this._isPastGate(player) : null; // AIGEN: null: no gate, so the distance decides
+            // AIMOD: a boss that starts at his gate doesn't wait for the player to come closer
+            if (!busy && (staged || this.def.autoStart !== false) && playerAlive && (pastGate ?? this._isWithin(player, radius, TRIGGER_HEIGHT))) this.start();
             return;
         }
 
@@ -255,12 +258,25 @@ export default class BossEncounter {
 
         this._lockedOn = player?.controls?.cameraController?.lockTarget === this.currentForm.model;
         if (this.state !== "fighting" || !playerAlive) return;
-        if (this._isWithin(player, this.def.arenaRadius ?? 28, ARENA_HEIGHT)) {
+        if (this._isWithin(player, this.def.arenaRadius ?? ARENA_RADIUS, ARENA_HEIGHT)) {
             this._outsideTime = 0;
             return;
         }
         this._outsideTime += dt;
         if (this._outsideTime >= LEAVE_TIME) this.reset();
+    }
+
+    /** AIGEN
+     * prompt: the King's fight starts as soon as the player is through the fog gate, not only when he walks up to him
+     * Goes by position, because pushing through can also end by dying. The gate is one way, so whoever is inside came through it.
+     * @returns null without a fog gate
+     */
+    _isPastGate(player) {
+        const gate = this._fogGate();
+        if (!gate) return null;
+        return player.state !== PLAYER_STATES.FOG_TRAVERSE
+            && !gate.canEnterFrom(player.model.getPosition())
+            && this._isWithin(player, this.def.arenaRadius ?? ARENA_RADIUS, TRIGGER_HEIGHT);
     }
 
     _isWithin(player, radius, height) {
@@ -378,6 +394,7 @@ export default class BossEncounter {
     /** AIGEN
      * prompt 1: a boss does his death animation first, then a delay, and only then the victory text appears
      * prompt 2: the text appears as he starts to fade away, and stays longer
+     * prompt 3: a boss with last words gets the text first (victoryAt in his data), speaks after it, and only then fades away
      * A player who dies meanwhile gets "YOU DIED" instead, and the reward after respawning.
      */
     _waitForVictory(playerAlive) {
@@ -386,7 +403,7 @@ export default class BossEncounter {
             return;
         }
         const death = this.currentForm._death;
-        if (death && death.time < death.fadeStart) return;
+        if (death && death.time < (this.def.victoryAt ?? death.fadeStart)) return; // AIMOD: + victoryAt
         this._victoryWaits = false;
         this.screenBanner?.showBanner(this.def.victoryText ?? "RUMINATION VANQUISHED", "bonfire", VICTORY_SHOWN);
         playSfx("bossVictory");
@@ -402,6 +419,13 @@ export default class BossEncounter {
         for (const echo of this.scene.memoryEchoes ?? []) {
             if (echo.appearsAfter === this.id) echo.appear();
         }
+    }
+
+    /** AIGEN
+     * prompt: a save made right after the win must already contain the boss's reward
+     */
+    get unpaidDrops() {
+        return this._pendingDrops ?? [];
     }
 
     _grantDrops() {

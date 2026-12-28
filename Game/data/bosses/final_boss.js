@@ -5,8 +5,9 @@
  * prompt 4: his sword only starts to glow when he becomes the First Remnant, who is darker than the player; thin dark clouds drift around him in both forms
  * prompt 5: in both forms his eyes are two shining red particles, like Orin's at the end of the enduring kingdom ending
  * - The default export is the fight, for BossEncounter.spawn()
- * - No memories and no echo: this fight decides the ending instead
+ * - No memories and no drops: his echo decides the ending (entities/FinalEcho.js)
  * prompt 6: both forms died too fast and hit too softly: more health (damage is in their movesets)
+ * prompt 7: after the victory text he speaks his last words (narration.md), and only then his body fades and his echo appears in the pool
  * - Health and damage are tuned with testLoadout("final"); the other numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
@@ -16,7 +17,7 @@ import FIRST_REMNANT_MOVESET, { FIRST_REMNANT_PHASES } from "../enemies/movesets
 
 const CLOUDS = { clouds: 90, trail: 120, sparks: true }; // vfx/CloudAura.js
 const RISE = { clip: "FirstRemnantRise" };
-const KING_INTRO = { clip: "FirstRemnantIdle", duration: 2.5, cutscene: "king_intro", triggerRadius: 15 };
+const KING_INTRO = { clip: "FirstRemnantIdle", duration: 2.5, cutscene: "king_intro", triggerRadius: 15, startAtGate: true }; // AIGEN: startAtGate: right after the fog gate; the radius is for scenes without one
 const KING_CHANGE = { clip: "GuardBreak", duration: 3, cutscene: "remnant_intro" };
 
 export const KING_FORM = createBossConfig({
@@ -93,7 +94,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
 
     phases: FIRST_REMNANT_PHASES, // AIGEN: it changes below 40% health
     intro: RISE,
-    deathLinger: 2, // AIMOD: was 6; seconds he lies there before he fades
+    deathLinger: 24.5, // AIMOD: was 2; seconds he lies there before he fades. His last words end about 26 s after his defeat
     memoriesReward: 0,
 }, FIRST_REMNANT_MOVESET);
 
@@ -104,5 +105,15 @@ export default {
     intro: KING_INTRO,
     intermission: KING_CHANGE,
     autoStart: true,
+    // AIGEN
+    victoryAt: 3.5, // seconds after the killing blow; the words follow the text
+    lastWords: [
+        "So... this is how it ends.",
+        "After everything I have carried...",
+        "All the hatred. All the sorrow. All the wounds that were never allowed to heal.",
+        "Tell me, Orin...",
+        "What is it that you truly seek?",
+        "For this kingdom... and for me?",
+    ],
     victoryText: "RUMINATION VANQUISHED",
 };

@@ -4,6 +4,7 @@
  * - begin() starts the roll. It takes ROLL_TIME on every screen size, to end together with the music
  * - Hold Confirm to speed up, hold Back to skip. The keys show for a moment after any input
  * - Over the scenery, birds and wind are heard alone before the music: onOpen and onMusic tell when (scripts/core/Endings.js)
+ * prompt 2: the ending's name shows in large letters before the text: over the scenery while the birds sing, or on black
  * - The text comes from Game/data/credits.js, shared with the main menu's credits
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
@@ -15,6 +16,10 @@ import "../styles/ui.css";
 const WARM_UP = 0.6; // seconds of black in which the scenery draws its first, slow frames
 const BIRDS_TIME = 6.5; // AIGEN: the scenery with only birds and wind, before the music
 const SCENERY_TIME = 9; // AIMOD: was 4; the scenery alone, before the text
+// AIGEN: the ending's name, in seconds after the scenery opens or the black begins
+const NAME_FROM = 1;
+const NAME_TO = 6;
+const NAME_ALONE = 7.5; // on black the text waits until the name is gone; over the scenery SCENERY_TIME already leaves room
 const ROLL_TIME = 90;
 const CLOSING_TIME = 6; // the closing line stands still
 const FADE_TIME = 2.5;
@@ -51,6 +56,7 @@ export default class EndCredits {
         this.rootEl.setHTML(`
             <div class="mk-endcredits-shade"></div>
             <div class="mk-endcredits-black"></div>
+            <div class="mk-endcredits-ending"></div>
             <div class="mk-endcredits-window"><div class="mk-endcredits-track">
                 <h1>${esc(CREDITS_TITLE)}</h1>
                 <p class="mk-endcredits-subtitle">${esc(CREDITS_SUBTITLE)}</p>
@@ -75,9 +81,11 @@ export default class EndCredits {
         this._place();
     }
 
-    /** @param {{ scenery: boolean }} options scenery: show the scene behind, with the text on the left */
-    begin({ scenery = false } = {}) {
+    /** @param {{ scenery: boolean, name: string }} options scenery: show the scene behind, with the text on the left; name: the ending's name, shown first */
+    begin({ scenery = false, name = "" } = {}) {
         this.scenery = scenery;
+        this.named = Boolean(name); // AIGEN
+        this.rootEl.getElement().querySelector(".mk-endcredits-ending").textContent = name; // AIGEN
         if (scenery) this.rootEl.addClass("mk-endcredits-left");
         this.stage = "rolling";
         this.time = 0;
@@ -112,7 +120,11 @@ export default class EndCredits {
             this.musicStarted = true;
             this.onMusic?.();
         }
-        if (this.time >= (this.scenery ? WARM_UP + SCENERY_TIME : 0)) {
+        // AIGEN
+        const nameTime = this.time - (this.scenery ? WARM_UP : 0);
+        if (this.named && nameTime >= NAME_FROM && nameTime < NAME_TO) this.rootEl.addClass("mk-endcredits-named");
+        else this.rootEl.removeClass("mk-endcredits-named");
+        if (this.time >= (this.scenery ? WARM_UP + SCENERY_TIME : this.named ? NAME_ALONE : 0)) { // AIMOD: + the name
             this.rootEl.addClass("mk-endcredits-text");
             this.progress = Math.min(1, this.progress + (dt * (fast ? FAST : 1)) / ROLL_TIME);
         }
@@ -131,7 +143,7 @@ export default class EndCredits {
     _fade() {
         this.stage = "fading";
         this.time = 0;
-        this.rootEl.removeClass("mk-endcredits-open").addClass("mk-endcredits-closed");
+        this.rootEl.removeClass("mk-endcredits-open").removeClass("mk-endcredits-named").addClass("mk-endcredits-closed"); // AIMOD: + the name
         this.onFade?.(FADE_TIME);
     }
 

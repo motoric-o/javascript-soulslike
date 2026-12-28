@@ -237,7 +237,7 @@ export default class MemoryEcho {
 
         this.scene.addObject(npc);
         npc.play("Idle");
-        root.visible = this.activated;
+        root.visible = this.present && this.activated; // AIMOD: hidden until the echo is there
         this.echoNpc = npc;
     }
 
@@ -246,7 +246,7 @@ export default class MemoryEcho {
         await echo._spawnEchoNpc();
         // AIGEN: no fog on the echo (see RestFog.js). Its materials are its own, and update() changes them, so no copies
         for (const root of echo._clearParts()) root.traverse((part) => { if (part.material) part.material.fog = false; });
-        if (echo.activated && echo.motes) {
+        if (echo.present && echo.activated && echo.motes) { // AIMOD: + present
             echo.motes.emitting = true;
         }
         return echo;
