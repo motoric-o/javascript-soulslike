@@ -586,6 +586,7 @@ The resting points are:
 1. **Forest Camp:** Initial checkpoint.
 2. **Castle Courtyard:** Appears after defeating Geron.
 3. **Guard Hall:** Safe resting point in the Lower Kingdom.
+4. **Main Chamber:** Appears after the First Remnant is defeated, with no person beside it.
 
 Memory Echoes provide the resting interaction at these locations.
 

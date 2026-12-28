@@ -13,7 +13,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 - **Map Marker:** `NPC_SPIRIT_LEVELUP` (Area A1 — Forest).
 - **Scope:**
   - Spawn a Spirit NPC (similar to `BlacksmithNPC.js` / Echo NPC) at `NPC_SPIRIT_LEVELUP`.
-  - Build `LevelUpUI.js` allowing the player to spend `memories` to increment `stats.levels` (`vigor`, `vitality`, `strength`, etc.), with escalating memory cost per level.
+  - Build `LevelUpUI.js` allowing the player to spend `memories` to increment `stats.levels` (`vigor`, `endurance`, `vitality`, `strength`, `dexterity`), with escalating memory cost per level.
   - Recalculate `maxHealth`, `maxStamina`, and weapon scaling via `Character.getCalculatedStats()` and `Inventory.getCombatStats()`, and refresh `PlayerHUD` / `StatusPanel`.
 
 ---
@@ -36,7 +36,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 - **Done:** the boss framework (`BOSS_FRAMEWORK_PLAN.md`): encounters, boss HP bar, health phases, shockwaves, grabs, several forms and fog gate hooks. Geron is a full fight in the greybox. See [architecture_and_gotchas.md](./architecture_and_gotchas.md) Section 11.
 - **Open for Geron:** tune his damage, place him at `BOSS_GERON` with his fog gate (his intro cutscene then works by itself; see Section 12 there), and gate the C05 Memory Echo behind his defeat.
 - **Done:** the final boss (`FINAL_BOSS_PLAN.md`), one fight with two forms, playable in the greybox.
-- **Open for the final boss:** place him at `BOSS_KING` with his fog gate and check that the arena is big enough (leaps cover up to 9 m). Both cutscenes and the effects of the change are done. For music and other effects, listen to `boss:intermission` and `boss:formChanged`. `KingIntro`, `KingTransform` and `BossDefeat` replace stand-ins by changing one name each. His body stays about 7.5 s (`deathLinger`), which the last dialogue may need longer.
+- **Open for the final boss:** place him at `BOSS_KING` with his fog gate and check that the arena is big enough (leaps cover up to 9 m). Both cutscenes and the effects of the change are done. For music and other effects, listen to `boss:intermission` and `boss:formChanged`. `KingIntro` and `KingTransform` replace stand-ins by changing one name each. His death is done (`FirstRemnantDeath`, 2026-12-29): he is gone after about 5 s and his last words follow.
 - **Map Markers:**
   - **Mid-Boss (A2):** `BOSS_GERON`, `FOG_GATE_C05`, `SENSOR_C05_GERON`.
   - **Final Boss (A3):** `BOSS_KING`, `FOG_GATE_G4`, `SENSOR_L10_01`, `INTERACT_T03_FINAL_CHOICE`.

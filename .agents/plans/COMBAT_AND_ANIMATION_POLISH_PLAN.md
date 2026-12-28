@@ -7,9 +7,9 @@
 | Phase | Content | Who | Edits `Engine/`? | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Feet match the ground | Coder | No | DONE |
-| 2 | Fight report and boss tuning | Coder, then the user plays | No | IN REVIEW (one confirming fight per boss left) |
+| 2 | Fight report and boss tuning | Coder, then the user plays | No | DONE |
 | 3 | Starting kit, economy and regular enemies | Coder, then the user plays | No | TODO |
-| 4 | Hit timing and blending review | User fills the table, coder fixes | No | TODO |
+| 4 | Hit timing and blending review (done before Phase 3) | Coder measures and fixes, user plays and adds rows | No | IN REVIEW |
 | 5 | New and corrected clips | User in Blender, coder wires them | No | TODO |
 | 6 | Combat sounds | Coder adds the tools, user listens, coder adjusts | No | TODO |
 
@@ -84,10 +84,12 @@ Two more results: a Bandit with 20 poise instead of 18 took 10 HP on average, an
 
 Level 1 is all attributes at 10, with 100 HP. These two loadouts are the targets for every tuning step. They assume the player skips some enemies.
 
-| Loadout | Sword | Attributes (Vig / Vit / Str / Dex) | Level | HP | Memories spent |
+| Loadout | Sword | Attributes (Vig / End / Vit / Str / Dex) | Level | HP | Memories spent |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `geron` | +3 (61 attack) | 13 / 12 / 11 / 10 | 7 | 145 | 2,050 |
-| `final` | +5 (74 attack) | 16 / 13 / 10 / 10 | 10 | 190 | 5,130 |
+| `geron` | +3 (61 attack) | 13 / 11 / 12 / 10 / 10 | 7 | 145 | 2,050 |
+| `final` | +5 (74 attack) | 16 / 11 / 12 / 10 / 10 | 10 | 190 | 5,130 |
+
+Changed on December 29, 2026, when Vitality became equip load and damage absorption, and stamina became Endurance. Before, they had 120 and 130 stamina, `geron` had 11 Strength (+1 damage), and nothing was absorbed. Now both have 110 stamina and 3% absorption. The damage numbers in this plan were measured before that.
 
 ### Gotchas
 
@@ -144,7 +146,7 @@ None.
 
 # Phase 2: Fight report and boss tuning
 
-**Status:** IN REVIEW. 2.1 to 2.5 are done. 2.6 and 2.7 wait for one confirming fight per boss
+**Status:** DONE (closed by the user on December 29, 2026). The boss fights go on in `BOSS_COMBOS_PLAN.md`, Phase 5
 **Also read:** `Game/data/progression.js`, `Game/data/enemies/movesets/king.js` (`DAMAGE`, line 13), `FIRST_REMNANT_PHASES` in `first_remnant.js`.
 
 ### Targets
@@ -170,13 +172,13 @@ None.
 - [x] **2.3 Test loadouts (`DebugCommands.js`).** `testLoadout("geron")` and `testLoadout("final")` set the attributes with `player.applyLevels()`, the sword level and the flasks, then refill health and stamina. Use the table under **Player strength to balance for**.
 - [x] **2.4 First Remnant damage.** Add `damage: 1.25` to both entries of `FIRST_REMNANT_PHASES`. `Enemy.setPhase()` already passes it to the AI, and it also covers his waves and grab. His hits become 35 to 65, and the grab 94.
 - [x] **2.5 King damage.** Raise `DAMAGE` in `king.js` from 0.9 to 1.1, so he doesn't feel weaker than Geron. His grab doesn't use it: leave it at 70.
-- [ ] **2.6 Boss health (user plays, coder edits).**
+- [x] **2.6 Boss health (user plays, coder edits).**
   1. Run `testLoadout(...)`, then win each boss three times without `god()`. Greybox platforms are fine.
   2. New health = current health × target seconds ÷ average seconds. Use the middle of the target range and round to 50.
   3. The King's real health is 35% of `maxHealth`, because he changes at `changeAt: 0.65`. Change `maxHealth`, not `changeAt`.
   4. Play each once more to confirm.
   - Assumption: with one hit every 3.5 to 4 s, all three would be too short today. Geron needs about 22 light hits, the King 9 and the First Remnant 17.
-- [ ] **2.7 Record the results** in a table at the end of this phase: the health before and after, and the average time, flasks and biggest streak.
+- [x] **2.7 Record the results** in a table at the end of this phase: the health before and after, and the average time, flasks and biggest streak.
 
 | Boss | Health before | Average win (s) | Flasks | Biggest streak | Health after |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -236,10 +238,12 @@ Geron can't go higher without one combo killing from full health.
 
 # Phase 4: Hit timing and blending review
 
-**Status:** TODO
+**Status:** IN REVIEW. The coder measured every attack and fixed the clear cases. The user still plays the checks and adds rows
 **Also read:** "Timing sheet" in `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`.
 
-The user plays, writes down what looks wrong, and the coder fixes only those rows. Nothing here is a confirmed bug yet.
+The coder measured first, so the table starts with real findings. The user plays, adds what still looks wrong, and the coder fixes only those rows.
+
+**How it was measured (December 29, 2026):** in the greybox, stepped at 60 fps, against a target standing still. For each attack, at two to four distances: when the damage lands, and when the drawn weapon really touches the target. Orin's sword and greatsword attacks and every move of the regular enemies ran in the real game code. His punches and shield bash, and the bosses' attacks, were compared pose by pose; eight boss moves also ran for real. Grabs were left out.
 
 ### What to look at (user)
 
@@ -254,14 +258,28 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 
 | # | Who | Move or change | What looks wrong | Priority | Fixed |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | | | | | |
+| 1 | Orin, greatsword 1H, light 1 | Damage at 0.35 s, the blade arrives at 0.45. Missed at 3 m | High | Yes: window 0.42 to 0.58 (was 0.26 to 0.42) |
+| 2 | Orin, greatsword 1H, light 2 | Damage at 0.27 to 0.37 s, in the wind-up. The blade arrives at 0.65 | High | Yes: window 0.58 to 0.78 (was 0.26 to 0.46). The step forward starts at 0.42 (was 0.12), with the clip's own step |
+| 3 | Orin, greatsword heavy, 1H and 2H | Damage 0.1 s before the thrust, from the lowered blade | Medium | Yes: window 0.52 to 0.72 (was 0.44 to 0.67) |
+| 4 | Guards, `combo3_seq1` (rear spin) | Missed a player on his left beyond 1.5 m, and one close on his right | High | Yes: ends at 0.683 (was 0.633), `hitboxDelay` 0.05 |
+| 5 | Remnant, `combo2_seq1` (pounce) | The claws passed a player closer than 4.5 m before the damage began, so it missed | High | Yes: starts at 0.667 (was 0.8) |
+| 6 | Remnant, `combo3_seq2` (backhand) | Damage up to 0.1 s after the claw had passed | Medium | Yes: 0.4 to 0.5 (was 0.467 to 0.567) |
+| 7 | Remnant, `combo4_seq1` (rear thrash) | Used up to 2.0 m away, but his arms reach 1.4 m | Medium | Yes: `maxRange` 1.4 |
+| 8 | Greatsword elite, `combo2_seq1` (charge) | The blade was through the player 0.1 s before the damage | Medium | Yes: starts at 0.733 (was 0.8) |
+| 9 | Orin, stagger to idle or jog | The hands snapped back into a two-handed or greatsword stance at 4 to 7.5 m/s | High | Yes: blends out over 0.3 s like a roll, 2 to 3.4 m/s now |
+| 10 | Geron, `GuardBreak` | The halberd's tip goes 0.5 m through the floor at 0.73 s | Medium | No: the clip is wrong, moved to Phase 5 |
+| 11 | Bandit, `combo2_seq2` (knife rip) | Damage at 0.22 s, but the knife has left the player by 0.12 | Low | No: an earlier hit leaves too little time after the stab. User decides |
+| 12 | Guards, `combo2_seq2` (rising slash) | Follows up to 4.8 m away, but reaches about 3.5 m | Low | No: the range was raised on purpose. User decides |
+| 13 | Remnant, `combo1_seq1` to `combo1_seq2` | 0.28 s apart. This plan says 0.33 to 0.37 | Low | No: fast on purpose. User decides |
+
+**Measured and fine:** the shortsword, the shield bash, both two-handed greatsword lights, the hollow knight and shield elite, and every attack of Geron, the King and the First Remnant. `Roll_Heavy`: the feet are planted when the move ends, and the blend has no jump. Attack, block and get-up blends are about as smooth as jogging. The normal roll ends mid-tumble, so its feet still move fast in the blend, but slower than in the roll itself. The second hand stays within 8 cm of the handle, except for 0.07 s at the start of the greatsword's light 1 (17 cm). `Stagger` on all three bosses, and `GuardBreak` on the King and the First Remnant, keep the weapon clear of the body and floor.
 
 ### Fixing (coder)
 
-- [ ] **4.1 Damage too early or late:** change `activeStart` and `activeEnd` in the moveset or weapon file. Keep `comboWindowStart` after `activeEnd`.
-- [ ] **4.2 Follow-up gaps:** after any timing change, (`comboWindowStart` − `activeStart`) + the next move's `activeStart` must stay at **0.65 s or more**. The Bandit's combos and the Remnant's first follow-up are the exceptions, because they chain on hit by design (0.33 to 0.37 s).
-- [ ] **4.3 Pops:** try the move's `fadeIn` or the player's `recoveryFade` first. If the poses are too far apart, move the row to Phase 5.
-- [ ] **4.4 `Roll_Heavy`:** if the end is cut, raise `rollHeavy.recoveryFade` in `config.json` before touching `stateDuration`, which would make the roll slower.
+- [x] **4.1 Damage too early or late:** change `activeStart` and `activeEnd` in the moveset or weapon file. Keep `comboWindowStart` after `activeEnd`.
+- [x] **4.2 Follow-up gaps:** after any timing change, (`comboWindowStart` − `activeStart`) + the next move's `activeStart` must stay at **0.65 s or more**. The Bandit's combos and the Remnant's first follow-up are the exceptions, because they chain on hit by design (0.33 to 0.37 s).
+- [x] **4.3 Pops:** try the move's `fadeIn` or the player's `recoveryFade` first. If the poses are too far apart, move the row to Phase 5.
+- [x] **4.4 `Roll_Heavy`:** if the end is cut, raise `rollHeavy.recoveryFade` in `config.json` before touching `stateDuration`, which would make the roll slower.
 
 ### Checks
 
@@ -286,6 +304,7 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 | **MUST** | `FirstRemnantAdvance` (new) | First Remnant, King | The same idea with the sword on the shoulder. About 1 s, covering **2.7 m**. |
 | SHOULD | `Walk` (longer steps) | Everyone | 1.1 s loop covering **1.8 m** at Orin's height. Today 0.9 m. |
 | SHOULD | `RemnantRun` (longer steps) | Remnant | 0.7 s loop covering **3.9 m**. Today 1.7 m. Make it bound rather than step. |
+| SHOULD | `GuardBreak` for Geron | Geron | Keep the halberd above the floor: its tip is 0.5 m under it at 0.73 s (Phase 4, row 10). |
 | SHOULD | `KingIntro` | King | About 3 s, ends in `FirstRemnantIdle`. Only shows on retries. |
 | SHOULD | `KingTransform` | King | About 3 s, collapses in the fog. Only shows on retries. |
 | OPTIONAL | `Backstab` | Orin | Hits at 14% and 73% of the clip. |
@@ -356,17 +375,20 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 | 11 | `parry` (6) | Parry the Guard Knight | | |
 | 12 | `postureBreak` (1) | Empty an enemy's posture | | |
 | 13 | `attackWarning` (2) | The Veteran Guard's or Greatsword elite's glowing attack | Very deep, may be hard to hear on laptop speakers | |
-| 14 | `playerHurt` (1) | Get hit | One file, so it repeats. At most once every 2 s | |
+| 14 | `playerHurt1` to `playerHurt3` | Get hit; louder from 30% of max HP, a knockdown, a broken guard or the last hit of a grab | New recordings (2026-12-29). Never the same one twice in a row | |
 | 15 | `playerAttackVoice` (2) | Heavy attacks, half of the time | Loudest about 0.3 s after the swing starts | |
 | 16 | `enemyAttackVoice` (5), `enemyHurt` (3) | Fight a Guard Knight or Bandit | | |
 | 17 | `enemyAggro` (3) | Walk up to a Guard Knight or Bandit | | |
 | 18 | `enemyDeathVoice` (4), `bodyDrop` (2), `deathDissolve` (1) | `kill()` on a Bandit | The first body drop file is much brighter than the second. Does the drop match the fall? | |
 | 19 | `remnantGrowl` (6) | Fight the Remnant and the First Remnant | Also the First Remnant's attack voice, until he gets his own | |
-| 20 | `playerDeathCry` | Die | | |
-| 21 | `geronAttack` (4), `geronHurt` (3), `geronGrab` | Fight Geron | `attack_voice_03` is loudest 1.06 s in, long after the swing | |
+| 20 | `playerDeathCry` | Die | New recording (2026-12-29): the cry, then a last breath | |
+| 21 | `geronAttack` (3), `geronAttackHeavy` (2), `geronHurtStab`, `geronHurtRipOut` | Fight Geron; the hurt cries only on a backstab or riposte | New recordings (2026-12-29) | |
 | 22 | `kingAttack` (4), `kingHurt` (3), `kingGrab` | Fight the King | `attack_voice_04` starts with 0.5 s of near silence. The grab is 4 dB louder than Geron's | |
-| 23 | `geronPhase`, `geronDefeat` | `damage("60%")`, then `kill()` on Geron | | |
-| 24 | `bossRoar` (2), `firstRemnantGrab` | Fight the First Remnant again after his transformation cutscene has been watched | The roar is the second loudest sound (-3 dB). `roar_02` starts with 0.4 s of near silence | |
+| 23 | `geronPhase` with `geronRoar`, `geronDeathCry` | `damage("60%")`, then `kill()` on Geron | New recordings (2026-12-29). The death cry was recorded very quietly, so it is raised 4.5 times: listen for hiss | |
+| 24 | `bossRoar`, `remnantCharge`, `remnantHurtStab` (2), `remnantHurtRipOut` (2), `remnantDeathCry`, `firstRemnantGrab` | Fight the First Remnant below 40% health; the hurt cries only on a backstab or riposte | New recordings (2026-12-29), except the grab. The charge cry comes with the burst and the grab | |
+| 25 | `guardHurt` (5), `guardDeath` | Fight a Guard Knight, Veteran Guard or Hollow Knight | Orin's old grunts, lower | |
+| 26 | `eliteAttack` (4), `eliteAttackHeavy` (2), `eliteHurt` (3), `eliteDeath`, `eliteBodyDrop` (3) | Fight the Greatsword Knight and the Shield Knight | Geron's old voice; the Shield Knight is 10% higher | |
+| 27 | `remnantAggro` (2) | Let a Remnant notice you | The First Remnant's old roars, higher | |
 
 **Unused files that may fit:** `Combat/Swings/Greatsword/eminyildirim_swing_heavy_3` (taken out before, it sounded like the straight sword), `Combat/Hits/Flesh/groarke_aggro_ready_01` (starts slowly for a hit) and `Enemies/Death Voice/telegraph_throw_grunt_01`.
 
@@ -431,9 +453,12 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 - **2.1:** the three places call one new method, `Player._loseHealth()`. `amount` is the health really lost, so a killing blow only counts what was left. A grab clears `currentMove`, so its `moveId` is always `"grab"`. A shockwave's attacker is a stand-in, so `Shockwave` got a `moveId` option and reports for example `"slam (wave)"`.
 - **2.2:** the report is its own file, `Game/scripts/core/FightReport.js`, started from `startMainLoop()` because `game` doesn't exist yet when `DebugCommands.js` is installed. It shows one row per form (time, hits, damage, streak, flasks, boss health left). It reads the current form every tick, so it doesn't need `boss:formChanged`. Time in intros, form changes and cutscenes isn't counted.
 - **2.3:** `testLoadout()` sets the level of the equipped weapon, so other weapons can be tested too.
+- **Phase 4:** the coder measured and filled the table first, instead of waiting for the user's rows. Rows 2 and 7 also changed a step and a range, which 4.1 doesn't mention, because the window alone would not have fixed them.
+- **4.4:** no change was needed.
 
 ## Clarifications
 
+- **December 29, 2026:** the user considers Phase 2 done, and wants Phase 4 before Phase 3.
 - **December 25, 2026 (2.6):** the user, an experienced player, won all three fights almost unhurt by playing aggressively. The bosses hit too softly and died too fast to teach patience, and the sword upgrades alone were enough without Strength, Dexterity or Vitality. Health and damage were raised for the first part.
 - **December 25, 2026 (2.6):** the health from the formula (3500, 4650 and 3100) was replaced by the middle between old and new, at the user's request. New, longer combos will make the fights harder instead. They get their own plan, after a discussion, so the 2 to 3 minute target waits for them.
 - **December 25, 2026 (extra):** the flask heals 45% of max health instead of 45 HP (`healPercent`), because nothing in the game raises a fixed amount.

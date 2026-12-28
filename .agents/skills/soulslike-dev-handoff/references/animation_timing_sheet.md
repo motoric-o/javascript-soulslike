@@ -131,7 +131,7 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 - `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3` and `FirstRemnantRollSlash` were changed on December 25, 2026. `FirstRemnantCombo1Seq3Quick` is `FirstRemnantCombo1Seq3` without the pause in the air and with the motion there smoothed, made from it: bake it again whenever that one changes.
 - `FirstRemnantStanceLeap` 40 is `FirstRemnantRollSlash` 8, `FirstRemnantDoubleSpin` 0 is `FirstRemnantRollSlash` 30 and its 34 is `FirstRemnantCombo1Seq2` 22, and `FirstRemnantChargedPair` 54 is `FirstRemnantTurnSweep` 10.
 
-- Other clips: `FirstRemnantIdle` 90 (loop), `FirstRemnantWalk` 48 (loop), `FirstRemnantRise` 90, `FirstRemnantDesperate` 78 (tip floor slam at 21, anchored-blade roar 27–53), `FirstRemnantGrabHit` 156 (thrust at 0, dark blast at 66, throw at 106, slam at 108).
+- Other clips: `FirstRemnantIdle` 90 (loop), `FirstRemnantWalk` 48 (loop), `FirstRemnantRise` 90, `FirstRemnantDesperate` 78 (tip floor slam at 21, anchored-blade roar 27–53), `FirstRemnantGrabHit` 156 (thrust at 0, dark blast at 66, throw at 106, slam at 108), `FirstRemnantDeath` 180 (step 8, seat 18, back 21, sword 22, bounce 26–31, arm up 44–80, sinks shaking 90–180; the body fades at 106–149).
 - `FirstRemnantGrabVictim` (156) is Orin's half of the grab. He stands **2.5 m** in front of the boss. He stays within 0.5 m of his start until 32, hangs about 0.9 m from it (1.1 m after the blast, 1.2 m at 86) because the sword is nearly upright, then rides the blade over the boss's shoulder, up to 3.7 m away at 102, and is back by 107. His collider and the camera stay at the start.
 - **The grab was reworked on December 26, 2026.** The new clips are exported and built into Orin. Catch 2.733–2.867 s, leap 0.35 to 2.7 (starts falling at 2.5), glide until 2.667, attack over at 4.133 (the end of his last step), and no `hold`, because the 1.5 s in the air is in the clip. In the hit, the blast is at 2.2 s and the throw at 3.533 s. `leap.aimFrom` (2.2) keeps him upright in the stance and tilts him down at the player only as he leans, never steeper than for a player 2.5 m away, or the blade goes through the floor. `turnLimit` is 290 because he turns with the player for about twice as long as before.
 - **`Actions.fbx` has another rest pose than `Orin-Rig.fbx`.** Never copy its raw keys onto Orin's rig: take whole bone poses, as both `grab_victim.py` scripts do (First Remnant since December 26, 2026, Geron since December 27). The refitted `GeronGrab_Victim.fbx` ends exactly on `GetUp_Back`, and has been in the game since December 27, 2026. Always export it together with `Geron.fbx`, because the two halves only fit each other.
@@ -184,7 +184,7 @@ Geron's and the First Remnant's clips were generated from key poses by scripts n
 
 1. Export the FBX to the file above.
 2. Add a line to `clips` in the `character.json` of **every** model that plays it, in the same form as the lines there. A line that points to a missing action stops the build. The First Remnant's clips belong to `Orin`; the King's model needs its own line for each clip he uses.
-3. Run `npm run build:character -- Geron`, with the right model name. This overwrites that model's `.glb` **and** `.blend` in `public/models/`, so keep working files elsewhere. A bone that the model's own rig doesn't have, like Geron's `Weapon`, goes under `extraBones` in `character.json`.
+3. Run `npm run build:character -- Geron`, with the right model name. This overwrites that model's `.glb` **and** `.blend` in `public/models/`, so keep working files elsewhere. A bone that the model's own rig doesn't have, like Geron's `Weapon`, goes under `extraBones` in `character.json`. `moveWeights` there lets such a bone carry a part of the mesh, like Geron's stiff cape.
 4. The build prints `BUILD_OK` and lists the new clip.
 
 ### How to read or write a pose sheet
@@ -261,6 +261,6 @@ Three clips: `<Boss>Grab` (the reach, which also covers a miss), `<Boss>GrabHit`
 
 ## Never made
 
-- **`BossDefeat`, longer walks and runs, and the King's own clips** are in Phase 5 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md`.
+- **Longer walks and runs, and the King's own clips** are in Phase 5 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md`. Its `BossDefeat` became `GeronDeath` and `FirstRemnantDeath`, both in the game.
 - **Spear and tower shield elite** (optional, never approved): 2.5 m tall, makes the player come to him. Two spear thrusts over the raised shield; a run behind the shield from 4 to 6 m into a wide sweep; a shield slam that pushes close players away and leaves him open for about 1.5 s. It needs 5 attacks, a guarding idle and walk, a spear model, and code to stay guarded while attacking.
 - **Optional loops** (ask the teammate who owns the script first): `Hammering` for the Blacksmith, `Talk` for the Blacksmith and the Ghosts.
