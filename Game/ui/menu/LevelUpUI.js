@@ -3,12 +3,16 @@
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
-import { ATTRIBUTES, MAX_ATTRIBUTE, getLevelCost, getPlayerLevel, getTotalCost } from "../../data/progression.js";
+import { getMaxEquipLoad } from "../../data/equipLoad.js"; // AIGEN
+import { ATTRIBUTES, MAX_ATTRIBUTE, formatAbsorption, getLevelCost, getPlayerLevel, getTotalCost } from "../../data/progression.js";
 import { actionPrompt } from "../inputLabels.js"; // AIGEN
+import { fadeIn } from "./fadeIn.js"; // AIGEN
 import MenuNavigator from "./MenuNavigator.js";
 import { playSfx } from "../../audio/SoundFX.js";
 import { showConfirm } from "./ConfirmPrompt.js";
 import "../styles/ui.css";
+
+const MENU_FADE = 0.45; // AIGEN: seconds
 
 export default class LevelUpUI {
     constructor() {
@@ -60,6 +64,7 @@ export default class LevelUpUI {
         this.pending = { ...player.stats.levels };
         this._prevCursorLocked = game.Input.cursorLocked;
         this.rootEl.show();
+        fadeIn(this.rootEl.getElement(), MENU_FADE); // AIGEN
         pushInputContext(INPUT_CONTEXTS.MENU);
         const kbm = game.Input.getInputMode() === "kbm";
         if (kbm) game.Input.setCursorLocked(false);
@@ -200,6 +205,8 @@ export default class LevelUpUI {
             </div>
             ${row("Max HP", before.maxHealth, after.maxHealth)}
             ${row("Max Stamina", before.maxStamina, after.maxStamina)}
+            ${row("Equip Load", getMaxEquipLoad(now), getMaxEquipLoad(pending))}
+            ${row("Absorption", formatAbsorption(before.damageAbsorption), formatAbsorption(after.damageAbsorption))}
             ${row("R-Hand Attack", attack, nextAttack)}
         `;
     }

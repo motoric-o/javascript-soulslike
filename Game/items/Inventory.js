@@ -221,7 +221,7 @@ export default class Inventory {
         const rh = this.equipment.rightHand;
         const lh = this.equipment.leftHand;
         const equipWeight = Number(((rh?.weight ?? 0) + (lh?.weight ?? 0)).toFixed(1));
-        const load = getEquipLoad(equipWeight);
+        const load = getEquipLoad(equipWeight, levels); // AIMOD: Vitality raises the maximum
         return {
             attackPower: (rh?.getAttack?.() ?? 8) + this.getAttackBonus(levels), // AIMOD: weapon-based scaling
             guardDefense: lh?.getDefense?.() ?? 0,

@@ -1,4 +1,5 @@
 import default_config from "../config/character/default_config.json";
+import { getDamageAbsorption } from "../data/progression.js"; // AIGEN
 
 export const STATES = Object.freeze({
     IDLE: "idle",
@@ -74,7 +75,8 @@ export default class Character {
     getCalculatedStats(levels) {
         return {
             "maxHealth": 100 + (levels.vigor - 10) * 15,
-            "maxStamina": 100 + (levels.vitality - 10) * 10,
+            "maxStamina": 100 + (levels.endurance - 10) * 10, // AIMOD: was vitality
+            "damageAbsorption": getDamageAbsorption(levels), // AIGEN: from Vitality; only the player has levels
         };
     }
 

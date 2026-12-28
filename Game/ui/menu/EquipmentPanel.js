@@ -46,7 +46,7 @@ export default class EquipmentPanel {
                     <div class="ds-stat-row"><span class="ds-stat-label">R-Hand Attack</span><span class="ds-stat-val">${combat.attackPower}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">L-Hand Guard</span><span class="ds-stat-val">${combat.guardDefense}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">Stability</span><span class="ds-stat-val">${combat.stability}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val ${combat.heavyLoad ? "ds-stat-down" : ""}">${formatEquipLoad(combat.equipWeight)}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val ${combat.heavyLoad ? "ds-stat-down" : ""}">${formatEquipLoad(combat.equipWeight, this.player.stats.levels)}</span></div>
                 </div>
             </div>
         `;
@@ -109,10 +109,11 @@ export default class EquipmentPanel {
             if (this.activeSlot === "rightHand" || this.activeSlot === "leftHand") {
                 const otherKey = this.activeSlot === "rightHand" ? "leftHand" : "rightHand";
                 const otherWt = this.player.inventory.getEquipped(otherKey)?.weight ?? 0;
-                const curLoad = getEquipLoad(Number((otherWt + curWt).toFixed(1)));
-                const nextLoad = getEquipLoad(Number((otherWt + nextWt).toFixed(1)));
-                const nextText = `<span class="${nextLoad.heavy ? "ds-stat-down" : ""}">${formatEquipLoad(nextLoad.weight)}</span>`;
-                loadRow = `<div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val">${curLoad.weight === nextLoad.weight ? nextText : `${formatEquipLoad(curLoad.weight)} &rarr; ${nextText}`}</span></div>`;
+                const { levels } = this.player.stats; // AIGEN: Vitality raises the maximum
+                const curLoad = getEquipLoad(Number((otherWt + curWt).toFixed(1)), levels);
+                const nextLoad = getEquipLoad(Number((otherWt + nextWt).toFixed(1)), levels);
+                const nextText = `<span class="${nextLoad.heavy ? "ds-stat-down" : ""}">${formatEquipLoad(nextLoad.weight, levels)}</span>`;
+                loadRow = `<div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val">${curLoad.weight === nextLoad.weight ? nextText : `${formatEquipLoad(curLoad.weight, levels)} &rarr; ${nextText}`}</span></div>`;
             }
 
             previewEl.innerHTML = `
