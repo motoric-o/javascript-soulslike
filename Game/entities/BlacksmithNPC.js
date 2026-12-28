@@ -3,13 +3,18 @@
  * - Collision-blacklisted for camera, player, and enemies
  * - 240Hz-safe Head bone look-at when player is within interaction range
  * - Shows "[E] / [A] Reinforce Weapon" prompt and opens WeaponReinforceUI
+ * prompt: he speaks first, and the menu opens after his last line (options.dialogue from data/npcDialogues.js, options.dialogueUI)
+ * prompt 2: he says goodbye when the player leaves the menu
  */
 import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
+import { BLACKSMITH_DIALOGUE } from "../data/npcDialogues.js"; // AIGEN
+import { hasSeen, markSeen } from "../scripts/core/SeenCutscenes.js"; // AIGEN
 import { STATES } from "./Character.js";
 
+const TALK_LEEWAY = 1.5; // AIGEN: metres he may step out of reach during the dialogue and still get the menu
 const DEFAULT_BLACKSMITH_URL = "./models/Blacksmith/Blacksmith.glb";
 
 export default class BlacksmithNPC {
@@ -24,6 +29,12 @@ export default class BlacksmithNPC {
         this.baseYaw = options.yaw ?? 0;
         this.modelUrl = options.modelUrl ?? DEFAULT_BLACKSMITH_URL;
         this.modelHeight = options.height ?? 1.85;
+
+        // AIGEN
+        this.dialogue = options.dialogue ?? BLACKSMITH_DIALOGUE;
+        this.dialogueUI = options.dialogueUI ?? null;
+        this._greeting = 0; // the next one of dialogue.greetings
+        this._inMenu = false; // AIGEN: this NPC's menu is open
 
         this.model = null;
         this._inRange = false;
@@ -96,6 +107,15 @@ export default class BlacksmithNPC {
         const inRange = Boolean(pPos) && (dx * dx + dz * dz <= this.interactRadius * this.interactRadius);
         this._inRange = inRange;
 
+        // AIGEN: the menu was closed; nothing is said over a death
+        if (this._inMenu && !this.menuUI?.isOpen) {
+            this._inMenu = false;
+            if (player && player.state !== STATES.DEAD && this.dialogueUI) {
+                this.dialogueUI.farewell(this.dialogue.farewell, () => this._inRange); // AIGEN: + isNear
+                return; // AIGEN: no prompt yet, the press that closed the menu could reach it
+            }
+        }
+
         if (!pPos || player.state === STATES.DEAD || this.menuUI?.isOpen || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
             if (this._showingPrompt) {
                 this._showingPrompt = false;
@@ -111,12 +131,43 @@ export default class BlacksmithNPC {
             if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) {
                 this._showingPrompt = false;
                 this.screenBanner?.hideInteractionPrompt();
-                this.menuUI?.open(player);
+                this._talk(player); // AIMOD
             }
         } else if (this._showingPrompt) {
             this._showingPrompt = false;
             this.screenBanner?.hideInteractionPrompt();
         }
+    }
+
+    /** AIGEN
+     * prompt: dialogue before the level-up and upgrade menus: the whole introduction the first time, afterwards one short line
+     * An introduction cut short by dying is told again.
+     * prompt 2: he can walk and fight meanwhile; the menu only opens if he is still close by
+     */
+    _talk(player) {
+        const openMenu = () => {
+            this.menuUI?.open(player);
+            this._inMenu = Boolean(this.menuUI?.isOpen); // AIGEN
+        };
+        if (!this.dialogueUI) {
+            openMenu();
+            return;
+        }
+        const { id, introduction, greetings } = this.dialogue;
+        const met = hasSeen(id);
+        const lines = met ? [greetings[this._greeting++ % greetings.length]] : introduction;
+        this.dialogueUI.open({
+            lines,
+            isNear: () => this._distanceTo(player) <= this.interactRadius + TALK_LEEWAY, // AIGEN
+            onHeard: () => markSeen(id), // AIGEN
+            onEnd: openMenu, // AIMOD
+        });
+    }
+
+    // AIGEN
+    _distanceTo(player) {
+        const pos = player.model.getPosition();
+        return Math.hypot(pos.x - this.position.x, pos.z - this.position.z);
     }
 
     updateHeadLookAt(dt, player) {

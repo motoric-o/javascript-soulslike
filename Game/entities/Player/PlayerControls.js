@@ -377,7 +377,9 @@ export default class PlayerControls {
         this.inputBuffer.update(dt); // AIGEN: queued presses expire
 
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
-        if (!justEnteredGameplay && game.Input.isActionPressed("lockOn", ctx)) {
+        // AIGEN: prompt: closing the system menu with B must not also roll; the press belongs to the menu (set by MainLoop.js)
+        const skipPresses = justEnteredGameplay || Boolean(this.menuTookPress);
+        if (!skipPresses && game.Input.isActionPressed("lockOn", ctx)) { // AIMOD
             this.toggleLockOn();
         }
         this.updateLockOn(dt);
@@ -393,6 +395,7 @@ export default class PlayerControls {
             this.staggerTimer -= dt;
             if (this.staggerTimer <= 0) {
                 this.staggerTimer = 0;
+                this._recoveryBlendTimer = 0.25; // AIGEN: prompt: the arms snapped back to a two-handed or greatsword stance after a stagger, so it blends out like a roll
                 this.player.setState(STATES.IDLE);
             }
         }
@@ -427,7 +430,7 @@ export default class PlayerControls {
         this._updateDrink(dt); // AIGEN
         this._updateConsume(dt); // AIGEN
         const moveDir = this.getMoveDirection();
-        this.updateStates(dt, moveDir, justEnteredGameplay);
+        this.updateStates(dt, moveDir, skipPresses); // AIMOD
 
         const combatVel = this.combat.update(dt, moveDir);
         if (this.player.state === STATES.ATTACK && !this.combat.isAttacking) {

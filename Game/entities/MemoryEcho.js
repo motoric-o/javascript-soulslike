@@ -5,6 +5,7 @@
  * prompt 2: an echo that only appears once a boss is defeated (options.appearsAfter is the boss's id)
  * - Until then nothing of it can be seen, touched or used. Its light stays in the scene at zero, because adding a light later makes three.js rebuild every material
  * prompt 3: Geron stands at the camp's echo until his Reminiscence Echo is released (options.leavesAfter is the item's id); then he fades away for good
+ * prompt 4: an echo without a person beside it (options.modelUrl: null)
  * - Resting restores HP/Stamina/Posture, refills Eucalyptus Flasks, resets all enemies, and saves respawnPoint
  */
 import * as THREE from "three";
@@ -44,7 +45,7 @@ export default class MemoryEcho {
         this.screenBanner = screenBanner;
         this.interactRadius = options.interactRadius ?? 2.5;
         this.activated = Boolean(options.activated);
-        this.echoModelUrl = options.modelUrl ?? DEFAULT_ECHO_GHOST_URL;
+        this.echoModelUrl = options.modelUrl === undefined ? DEFAULT_ECHO_GHOST_URL : options.modelUrl; // AIMOD: null: nobody stands there
         this.echoModelHeight = options.modelHeight ?? 1.8;
         // AIGEN: 0 hidden, 1 there; `present` turns true as it starts to appear
         this.appearsAfter = options.appearsAfter ?? null;
@@ -243,7 +244,7 @@ export default class MemoryEcho {
 
     static async spawn(scene, position = new THREE.Vector3(0, 0, 5.5), screenBanner = null, options = {}) {
         const echo = new MemoryEcho(scene, position, screenBanner, options);
-        await echo._spawnEchoNpc();
+        if (echo.echoModelUrl) await echo._spawnEchoNpc(); // AIMOD
         // AIGEN: no fog on the echo (see RestFog.js). Its materials are its own, and update() changes them, so no copies
         for (const root of echo._clearParts()) root.traverse((part) => { if (part.material) part.material.fog = false; });
         if (echo.present && echo.activated && echo.motes) { // AIMOD: + present

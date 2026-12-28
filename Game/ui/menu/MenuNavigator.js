@@ -2,6 +2,7 @@
  * prompt 1: create MenuNavigator for cursorless controller (D-Pad/A/B) and mouse/keyboard UI navigation
  * prompt 2: play the move, confirm, back and refused sounds here, so every menu sounds the same
  * prompt 3: a pointer that rests where a list or question opens must not take the focus, e.g. from Cancel to Yes
+ * prompt 4: a menu can also listen while the player keeps his controls (options.context), like the tabs of the system menu
  *
  * A handler (onConfirm, onLeft, onRight, onBack) may return what to play after it ran:
  * nothing = the action's normal sound, false = refused (uiError), a SOUND_BANK name = that sound,
@@ -31,7 +32,8 @@ function readLockedPointer() {
 }
 
 export default class MenuNavigator {
-    constructor({ cols = 1, wrap = true, onBack = null } = {}) {
+    constructor({ cols = 1, wrap = true, onBack = null, context = INPUT_CONTEXTS.MENU } = {}) { // AIMOD: + context
+        this.context = context;
         this.cols = cols;
         this.wrap = wrap;
         this.onBack = onBack;
@@ -137,7 +139,7 @@ export default class MenuNavigator {
     update() {
         if (!game?.Input) return;
         const input = game.Input;
-        const ctx = INPUT_CONTEXTS.MENU;
+        const ctx = this.context; // AIMOD
 
         // AIGEN
         readLockedPointer();

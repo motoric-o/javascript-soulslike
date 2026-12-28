@@ -26,6 +26,7 @@ import EndingChoiceUI from "../../ui/menu/EndingChoiceUI.js"; // AIGEN
 import FinalEcho from "../../entities/FinalEcho.js"; // AIGEN: the First Remnant's echo
 import { applyProgress, collectProgress, playerSnapshot, writeProgress } from "./SaveGame.js"; // AIGEN
 import { preloadEndings, startEnding } from "./Endings.js"; // AIGEN
+import NpcDialogue from "../../ui/hud/NpcDialogue.js"; // AIGEN: what the camp's NPCs say before their menu
 import SpokenLines from "../../ui/hud/SpokenLines.js"; // AIGEN: last words of the bosses
 import ScreenBanner from "../../ui/hud/ScreenBanner.js";
 import SystemMenu from "../../ui/menu/SystemMenu.js";
@@ -69,6 +70,7 @@ export let playerHUD = null;
 export let enemyHPBar = null;
 export let bossHPBar = null; // AIGEN
 let spokenLines = null; // AIGEN
+let npcDialogue = null; // AIGEN
 let endingChoiceUI = null; // AIGEN
 let finalEcho = null; // AIGEN
 export let screenBanner = null;
@@ -93,6 +95,7 @@ export const MEMORY_ECHO_DESTINATIONS = [
     { id: "rest_s2", name: "Castle Postern Rest (S2)", sceneName: "world", activated: false }, // AIGEN: outside the shortcut door from the forest to the town
     { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
     { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
+    { id: "rest_t02", name: "Main Chamber Rest (T02)", sceneName: "world", activated: false }, // AIGEN: in the final arena
 ];
 
 /** AIGEN
@@ -100,6 +103,16 @@ export const MEMORY_ECHO_DESTINATIONS = [
  * The map has no marker for it. This is the flat ground west of the door, clear of its wings when they swing open.
  */
 const POSTERN_ECHO_POSITION = Vector3(148, -14, 60);
+
+/** AIGEN
+ * prompt 1: the level-up Spirit stands close to the camp's echo
+ * prompt 2: to the right of the echo and a bit farther, so they don't overlap
+ * Geron stands on that side too, at (4.3, -9.1), until his echo is released, so she is a little in front of him.
+ */
+const CAMP_SPIRIT_POSITION = Vector3(5.9, 0.07, -7.9);
+
+// AIGEN: in view from the door, past its pillars and outside the pool where the First Remnant's echo waits. The map has no marker for it
+const ARENA_ECHO_POSITION = Vector3(215.5, -52, -121);
 
 // AIGEN: the echoes a new game starts with
 const FIRST_ECHOES = new Set(MEMORY_ECHO_DESTINATIONS.filter((e) => e.activated).map((e) => e.id));
@@ -171,6 +184,8 @@ function cleanupActiveLoop() {
     bossHPBar?.destroy(); // AIGEN
     spokenLines?.destroy(); // AIGEN
     spokenLines = null;
+    npcDialogue?.destroy(); // AIGEN
+    npcDialogue = null;
     endingChoiceUI?.destroy();
     endingChoiceUI = null;
     finalEcho?.destroy();
@@ -207,7 +222,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     }
     if (options.loadingScreen !== false) showLoadingScreen("Loading..."); // AIMOD: the end credits cover the loading with their own black
     preloadSounds(); // AIGEN
-    stopAllSfx(); // AIGEN: no sounds carried over from the last scene
+    stopAllSfx({ keepUi: Boolean(options.progress) }); // AIMOD: no sounds carried over from the last scene, except the start sound of Continue
     stopBossMusic(); // AIGEN
     installBossMusic(); // AIGEN: once; listens to the boss events from here on
     resetFootsteps(); // AIGEN
@@ -265,6 +280,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     screenBanner = new ScreenBanner();
     reinforceUI = new WeaponReinforceUI();
     levelUpUI = new LevelUpUI(); // AIGEN
+    spokenLines = new SpokenLines(); // AIGEN
+    npcDialogue = new NpcDialogue(spokenLines); // AIGEN
     let spiritNpc = null;
     let blacksmithNpc = null;
 
@@ -287,7 +304,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
             screenBanner,
-            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Ghost3/Ghost3.glb", appearsAfter: "geron" } // AIMOD: only there once Geron is beaten
+            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: null, appearsAfter: "geron" } // AIMOD: only there once Geron is beaten; the person who stood here is the camp's Spirit now
         );
         await MemoryEcho.spawn(
             scene,
@@ -295,20 +312,27 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             screenBanner,
             { id: "rest_l05", name: "Guard Hall Rest (L05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
         );
+        // AIGEN: prompt: a Memory Echo without a person in the final arena, once the First Remnant is dead
+        await MemoryEcho.spawn(
+            scene,
+            ARENA_ECHO_POSITION,
+            screenBanner,
+            { id: "rest_t02", name: "Main Chamber Rest (T02)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_t02")?.activated), modelUrl: null, appearsAfter: "final_boss" }
+        );
         blacksmithNpc = await BlacksmithNPC.spawn(
             scene,
             markerPos("INTERACT_UPGRADE_BOOTH", Vector3(8.375, 0, -16.5)),
             screenBanner,
             reinforceUI,
-            { interactRadius: 2.6, yaw: -Math.PI * 0.25 }
+            { interactRadius: 2.6, yaw: -Math.PI * 0.25, dialogueUI: npcDialogue } // AIMOD: + dialogueUI
         );
         // AIGEN: the level-up Spirit in the forest camp
         spiritNpc = await SpiritNPC.spawn(
             scene,
-            markerPos("NPC_SPIRIT_LEVELUP", Vector3(6.875, 0.09, -8.75)),
+            CAMP_SPIRIT_POSITION, // AIMOD: was the marker NPC_SPIRIT_LEVELUP
             screenBanner,
             levelUpUI,
-            { yaw: 0 }
+            { yaw: -0.4, dialogueUI: npcDialogue } // AIMOD: + dialogueUI; turned a little towards the echo
         );
     } else {
         await MemoryEcho.spawn(
@@ -324,7 +348,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             await MemoryEcho.spawn(scene, Vector3(x, 0, z + 14), screenBanner, { id: echoId, name: entry.name, activated: Boolean(entry.activated) });
         }
         // AIGEN: a Spirit for testing in the greybox
-        spiritNpc = await SpiritNPC.spawn(scene, Vector3(-5, 0, 5.5), screenBanner, levelUpUI, { yaw: Math.PI * 0.75 });
+        spiritNpc = await SpiritNPC.spawn(scene, Vector3(-5, 0, 5.5), screenBanner, levelUpUI, { yaw: Math.PI * 0.75, dialogueUI: npcDialogue }); // AIMOD: + dialogueUI
     }
 
     const arrivalEcho = options.targetEchoId
@@ -541,7 +565,6 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     playerHUD = new PlayerHUD(player);
     enemyHPBar = new EnemyHPBar(player);
     bossHPBar = new BossHPBar(player); // AIGEN
-    spokenLines = new SpokenLines(); // AIGEN
 
     cameraController = new CameraController(scene.camera, player.model);
     player.setCameraController(cameraController);
@@ -597,11 +620,22 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             game.UIManager.setCursorVisible(!game.UIManager.cursorVisible);
         }
 
-        screenBanner?.update(dt);
+        /** AIGEN
+         * prompt: normal controls during dialogue, the item popup and the system menu's tabs
+         * They leave the player his controls, so their keys are shared out here, one press for one thing: menu, popup, dialogue, then the world.
+         * As it was at the start of the tick, so the press that closes one doesn't reach the next.
+         */
+        const menuWasOpen = Boolean(systemMenu?.isOpen);
+        const popupWasOpen = Boolean(screenBanner?.isLootPopupOpen);
+        const interactWasTaken = menuWasOpen || popupWasOpen || Boolean(npcDialogue?.isOpen);
+        player.controls.menuTookPress = menuWasOpen && ["uiBack", "uiConfirm"].some((action) => game.Input.isActionPressed(action, INPUT_CONTEXTS.GAMEPLAY));
+
+        screenBanner?.update(dt, { canClosePopup: !menuWasOpen }); // AIMOD
         systemMenu?.update(dt);
         reinforceUI?.update(dt);
         levelUpUI?.update(dt); // AIGEN
         endingChoiceUI?.update(); // AIGEN
+        npcDialogue?.update(dt, player, { waits: menuWasOpen || popupWasOpen }); // AIMOD: after the menus, so the press that ends it doesn't also reach the menu it opens
         /** AIGEN
          * prompt: freeze the game while a cutscene plays: enemies, the boss fight and the player wait, only the surroundings go on
          */
@@ -670,7 +704,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const bossActive = Boolean(scene.bossEncounters?.some((encounter) => encounter.active));
         // AIMOD: one interact press must reach only one thing; an orb in reach wins, else the nearest Echo or NPC
         const playerPos = player.model.getPosition();
-        const nearestOrb = scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
+        // AIGEN: nothing in the world can be used while the interact key belongs to a menu, popup or dialogue
+        const interactTaken = interactWasTaken || Boolean(systemMenu?.isOpen || screenBanner?.isLootPopupOpen || npcDialogue?.isOpen);
+        const nearestOrb = !interactTaken && scene.lootOrbs?.length ? LootOrb.findNearest(scene.lootOrbs, playerPos) : null;
         // AIGEN: fog gates join the one-target-per-tick choice at the point of the gate closest to the player
         const fogGates = Object.values(scene.fogGates ?? {});
         for (const gate of fogGates) gate.refreshNearest(playerPos);
@@ -679,9 +715,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const item of mechanisms?.interactables ?? []) item.refreshNearest(playerPos);
         finalEcho?.refreshNearest(playerPos); // AIGEN
         const target = nearestOrb
-            ?? (bossActive ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, finalEcho, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
+            ?? (bossActive || interactTaken ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, finalEcho, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
         // AIMOD: prompt: tutorial messages open with the interact key; they come last, so they never take the press from anything else
-        const canRead = !target && !bossActive && player.canAct() && !screenBanner.isLootPopupOpen && game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY);
+        const canRead = !target && !bossActive && !interactTaken && player.canAct() && game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY);
         scene.tutorialMessages?.update(player.state === STATES.DEAD || systemMenu?.isOpen ? null : playerPos, dt, screenBanner, canRead);
         for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
         mechanisms?.update(dt, player, screenBanner, target); // AIGEN: levers and shortcut gates
@@ -709,10 +745,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                 deathTextShown = false;
                 cameraController.setLockTarget(null);
                 screenBanner.hideInteractionPrompt();
-                screenBanner.closeLootPopup(); // AIGEN: never leave input paused by the loot popup
+                screenBanner.closeLootPopup(); // AIGEN
+                systemMenu?.close(); // AIGEN: he can fight, and so die, with it open
                 reinforceUI?.close(); // AIGEN: no menu stays open over a dead player
                 levelUpUI?.close();
                 endingChoiceUI?.close(); // AIGEN
+                npcDialogue?.close(); // AIGEN
                 loseMemories(scene, player, safeSpots); // AIGEN: drop carried memories
             } else {
                 deathTime += dt;
@@ -821,7 +859,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     if (!_canvasClickBound) {
         _canvasClickBound = true;
         game.renderer.domElement.addEventListener("click", () => {
-            if (game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY) && !game.Input.cursorLocked) {
+            if (game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY) && !game.Input.cursorLocked && !systemMenu?.isOpen) { // AIMOD: the menu needs its cursor
                 game.Input.setCursorLocked(true);
                 game.UIManager.setCursorVisible(false);
             }

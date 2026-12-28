@@ -1,7 +1,8 @@
 /** AIGEN
- * prompt: remember which boss cutscenes have been seen, so a retry after dying goes straight to the short versions
+ * prompt 1: remember which boss cutscenes have been seen, so a retry after dying goes straight to the short versions
+ * prompt 2: also remembers which NPCs have introduced themselves (ids in data/npcDialogues.js)
  * Same as BossProgress.js: module state survives scene travel, and a page reload clears it until saving exists.
- * Only the boss fights ask; playCutscene() always plays.
+ * Only the boss fights and the NPCs ask; playCutscene() always plays.
  */
 let seen = new Set();
 

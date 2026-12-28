@@ -1,11 +1,15 @@
 /** AIGEN
- * prompt: add a floating violet Spirit NPC that opens the level-up menu
+ * prompt 1: add a floating violet Spirit NPC that opens the level-up menu
+ * prompt 2: the Spirit is the person who stood at the Memory Echo in Geron's court (Ghost3)
+ * prompt 3: the Spirit speaks before the menu opens
+ * prompt 4: white like the people at the Memory Echoes, instead of violet
+ * prompt 5: she stands on the ground instead of floating
  */
 import * as THREE from "three";
+import { SPIRIT_DIALOGUE } from "../data/npcDialogues.js";
 import BlacksmithNPC from "./BlacksmithNPC.js";
 
-const HOVER_HEIGHT = 0.22;
-const SPIRIT_MODEL_URL = "./models/Ghost1/Ghost1.glb";
+const SPIRIT_MODEL_URL = "./models/Ghost3/Ghost3.glb";
 
 export default class SpiritNPC extends BlacksmithNPC {
     constructor(scene, position, screenBanner, levelUpUI, options = {}) {
@@ -14,22 +18,23 @@ export default class SpiritNPC extends BlacksmithNPC {
             promptText: "Strengthen",
             modelUrl: SPIRIT_MODEL_URL,
             height: 1.8,
+            dialogue: SPIRIT_DIALOGUE,
             ...options,
         });
-        this._time = 0;
     }
 
     _applyMaterials(root) {
         root.traverse((child) => {
             if (!child.isMesh) return;
             child.material = new THREE.MeshStandardMaterial({
-                color: 0xf3e8ff,
-                emissive: 0xa78bfa,
-                emissiveIntensity: 0.9,
-                roughness: 0.3,
-                metalness: 0.1,
+                // the same as in MemoryEcho._spawnEchoNpc()
+                color: 0xeef6ff,
+                emissive: 0xdbeafe,
+                emissiveIntensity: 1.3,
+                roughness: 0.25,
+                metalness: 0.15,
                 transparent: true,
-                opacity: 0.6,
+                opacity: 0.42,
                 depthWrite: false,
             });
             child.castShadow = false;
@@ -41,12 +46,5 @@ export default class SpiritNPC extends BlacksmithNPC {
         const npc = new SpiritNPC(scene, position, screenBanner, levelUpUI, options);
         await npc._spawnModel();
         return npc;
-    }
-
-    update(dt, player, isTarget = true) {
-        super.update(dt, player, isTarget);
-        this._time += dt;
-        const y = this.position.y + HOVER_HEIGHT + Math.sin(this._time * 1.4) * 0.07;
-        this.model?.setPosition(this.position.x, y, this.position.z);
     }
 }

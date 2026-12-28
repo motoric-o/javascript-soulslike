@@ -1128,6 +1128,11 @@
     transition: opacity 0.35s ease;
 }
 
+/* AIGEN: prompt: the gradient fades out at once when the final line is skipped or over, without the wait between two lines */
+.ds-spoken-lines.ds-speech-over::before {
+    transition: opacity 0.35s ease;
+}
+
 .ds-spoken-lines {
     position: fixed;
     z-index: 19; /* behind the HUD, so the gradient doesn't darken it */
@@ -1165,11 +1170,13 @@
 .mk-endcredits-open .mk-endcredits-black { opacity: 0; }
 .mk-endcredits-shade { opacity: 0; transition: opacity 4s ease-in-out; background: linear-gradient(to right, rgba(8, 10, 8, 0.78) 0%, rgba(8, 10, 8, 0.66) 28%, transparent 52%); }
 .mk-endcredits-left.mk-endcredits-text .mk-endcredits-shade { opacity: 1; }
-/* AIGEN: prompt: the ending's name in large letters before the credits, over the scenery or on black */
+/* AIGEN
+ * prompt 1: the ending's name in large letters before the credits, over the scenery or on black
+ * prompt 2: always in the center of the screen, also over the scenery
+ */
 .mk-endcredits-ending { display: flex; align-items: center; justify-content: center; font-size: clamp(40px, min(9vh, 6vw), 92px); letter-spacing: 0.14em; padding-left: 0.14em;
     text-transform: uppercase; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 1.6s ease-in-out; }
 .mk-endcredits-named .mk-endcredits-ending { opacity: 1; }
-.mk-endcredits-left .mk-endcredits-ending { align-items: flex-end; padding-bottom: 10vh; } /* in the middle it would cover Orin's face */
 .mk-endcredits-window { left: 50%; width: min(680px, 86vw); transform: translateX(-50%); transition: opacity 2s ease-in-out;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
     mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent); }
