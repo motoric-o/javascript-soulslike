@@ -1,21 +1,18 @@
 /** AIGEN
- * prompt: a souls-like credits roll opened from the title screen
+ * prompt 1: a souls-like credits roll opened from the title screen
+ * prompt 2: the title in two lines, like on the main menu and in the end credits; no music of its own, because the main menu music (ScreenMusic.js) keeps playing
  * - Black screen, centered serif text that rolls slowly upward, faded at the top and bottom edges
  * - Section headings in small spaced capitals between thin lines; names in white, works and licenses in gray
- * - Plays the end credits music, faded in and out on the BGM channel
  * - Hold Confirm (E / Enter / A) or scroll the mouse wheel to speed up; Back (Q / Esc / B) returns to the title
  * - Stops on the closing line and waits there
  */
-import * as THREE from "three";
 import { game, INPUT_CONTEXTS } from "../../scripts/Game.js";
 import MenuNavigator from "./MenuNavigator.js";
-import { CREDITS, CREDITS_CLOSING, CREDITS_TITLE, TEAM } from "../../data/credits.js";
+import { CREDITS, CREDITS_CLOSING, CREDITS_SUBTITLE, CREDITS_TITLE, TEAM } from "../../data/credits.js";
 
 const STYLE_ID = "mk-credits-style";
-const MUSIC_URL = "/sounds/Music/End Credits/True/lasercheese_sorrowful_memory_01.ogg";
 const SPEED = 38; // px per second
 const FAST = 7; // speed multiplier while Confirm is held
-const MUSIC_VOLUME = 0.6;
 const START_DELAY = 1.2; // seconds before the roll starts moving
 
 const STYLE = `
@@ -24,9 +21,10 @@ const STYLE = `
     mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%); }
 .mk-credits-track { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center;
     text-align: center; font-family: "Times New Roman", Georgia, serif; color: #e7e5e4; will-change: transform; }
-.mk-credits-title { margin: 0 0 18px; font-weight: normal; font-size: 46px; letter-spacing: 0.3em; color: #f4f4f5;
-    text-shadow: 0 0 24px rgba(255,255,255,0.16); }
-.mk-credits-sub { font-size: 13px; letter-spacing: 0.4em; text-transform: uppercase; color: #78716c; margin-bottom: 30vh; }
+.mk-credits-title { margin: 0; font-weight: normal; font-size: clamp(48px, min(13vh, 6.4vw), 124px); line-height: 1; letter-spacing: 0.22em;
+    padding-left: 0.22em; text-transform: uppercase; color: #f4f4f5; text-shadow: 0 0 24px rgba(255,255,255,0.16); }
+.mk-credits-sub { margin: 1.2vh 0 30vh; font-size: clamp(12px, min(2.4vh, 1.5vw), 24px); letter-spacing: 0.34em; padding-left: 0.34em;
+    text-transform: uppercase; white-space: nowrap; color: #d4d4d8; }
 .mk-credits-section { width: min(640px, 86vw); margin-bottom: 120px; }
 .mk-credits-heading { display: flex; align-items: center; gap: 18px; margin-bottom: 34px; font-size: 13px;
     letter-spacing: 0.42em; text-transform: uppercase; color: #a8a29e; }
@@ -87,7 +85,7 @@ export default class CreditsScreen {
         this.root.innerHTML = `<div class="mk-credits-track">
             <div style="height: 70vh"></div>
             <h1 class="mk-credits-title">${esc(CREDITS_TITLE)}</h1>
-            <div class="mk-credits-sub">Credits</div>
+            <div class="mk-credits-sub">${esc(CREDITS_SUBTITLE)}</div>
             ${[...TEAM, ...CREDITS].map(sectionHTML).join("")}
             <div class="mk-credits-closing" data-ref="closing">${esc(CREDITS_CLOSING)}</div>
             <div class="mk-credits-end"></div>
@@ -108,33 +106,6 @@ export default class CreditsScreen {
 
         this.nav = new MenuNavigator({ onBack: () => this.onBack?.() });
         this.nav.setItems([], 0);
-        this._startMusic();
-    }
-
-    _startMusic() {
-        const audio = game?.Audio;
-        if (!audio?.listener) return;
-        this.music = new THREE.Audio(audio.listener);
-        this.music.setLoop(true);
-        this.music.setVolume(0);
-        this.musicLevel = 0;
-        this.musicTarget = 1;
-        audio.loadBuffer(MUSIC_URL)
-            .then((buffer) => {
-                if (!this.music) return;
-                this.music.setBuffer(buffer);
-                if (audio.listener.context.state === "running") this.music.play();
-            })
-            .catch((err) => console.warn("[Credits] Could not load music", err));
-    }
-
-    _updateMusic(dt) {
-        const audio = game?.Audio;
-        if (!this.music || !audio) return;
-        if (!this.music.isPlaying && this.music.buffer && this.musicTarget > 0 && audio.listener.context.state === "running") this.music.play();
-        this.musicLevel += THREE.MathUtils.clamp(this.musicTarget - this.musicLevel, -dt * 0.8, dt * 0.5);
-        const channel = audio.getChannelVolume?.("bgm") ?? 1;
-        this.music.setVolume(Math.max(0, this.musicLevel) * MUSIC_VOLUME * channel);
     }
 
     /** Offset at which the closing line sits in the middle of the screen. */
@@ -147,7 +118,6 @@ export default class CreditsScreen {
         this.nav.update();
         if (!this.root.isConnected) return;
         const step = Math.min(dt ?? 0.016, 0.1);
-        this._updateMusic(step);
 
         const input = game.Input;
         const fast = input?.isActionDown?.("uiConfirm", INPUT_CONTEXTS.MENU);
@@ -174,11 +144,5 @@ export default class CreditsScreen {
         this.nav.destroy?.();
         this.root.removeEventListener("wheel", this._onWheel);
         this.root.remove();
-        if (this.music) {
-            const music = this.music;
-            this.music = null;
-            try { if (music.isPlaying) music.stop(); } catch { }
-            try { music.disconnect(); } catch { }
-        }
     }
 }
