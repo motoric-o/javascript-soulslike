@@ -50,7 +50,7 @@ export default class MusicPlayer {
                     sound.setBuffer(buffer);
                     sound.setLoop(loops);
                     sound.setPlaybackRate(rate);
-                    sound.setVolume(0);
+                    sound.gain.gain.value = 0; // AIGEN: prompt: a short leak when the credits begin; setVolume(0) takes about 30 ms to get there, so the start was heard at full volume
                     track.sounds.push(sound);
                     return sound;
                 };

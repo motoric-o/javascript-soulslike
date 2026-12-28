@@ -7,6 +7,7 @@
  * - Tracks come from Game/data/bossMusic.js; the volume follows the Master and BGM settings every frame
  * prompt 2: the King's track has an intro that blends into a loop
  * - The playing itself is in MusicPlayer.js
+ * prompt 3: the transformation track loops, because the voice lines made the cutscene longer than the track
  * - Only the first track of each boss is loaded early; the rest of a fight loads when it starts, because decoded music takes a lot of memory
  */
 import { game } from "../scripts/Game.js";
@@ -28,6 +29,11 @@ function playForm(encounter, fadeIn) {
 /** Stop every boss track now, for example when the scene changes. */
 export function stopBossMusic() {
     music.stop();
+}
+
+/** AIGEN: prompt: when the cutscene blacks out, everything is muted except his voice */
+export function fadeOutBossMusic(seconds) {
+    music.fadeOut(seconds);
 }
 
 /** Start listening to the boss and cutscene events. Safe to call more than once. */
@@ -59,7 +65,7 @@ export function installBossMusic() {
     events.on("boss:defeated", () => music.fadeOut(2.5));
     events.on("boss:reset", () => music.fadeOut(1.0));
     events.on("cutscene:started", ({ id }) => {
-        if (id === TRANSFORMATION_MUSIC.cutscene) music.play(TRANSFORMATION_MUSIC.track, { loop: false, fadeIn: 0.4 });
+        if (id === TRANSFORMATION_MUSIC.cutscene) music.play(TRANSFORMATION_MUSIC.track, { fadeIn: 0.4 });
     });
     events.on("cutscene:ended", ({ id }) => {
         // only the transformation track: the First Remnant's music may already have started on boss:formChanged

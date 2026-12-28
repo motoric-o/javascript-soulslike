@@ -468,6 +468,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     // AIGEN
     // prompt: put the water back into the final arena's pool, and let any part of the game play a cutscene in this scene
     const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49))) : null;
+    scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos)); // AIGEN: for the footstep sounds
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
     scene.cutscenes = cutscenes;
 
@@ -500,7 +501,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     /** AIGEN
      * prompt 1: the player does the death animation first, and only then "YOU DIED" appears
      * prompt 2: the text appears as soon as his body has dissolved, before the fade to black
-     * Seconds after the death. The body is gone at 2.7 (DeathDissolve in Player._enterDeath) and the curtain takes 0.9 to close.
+     * prompt 3: the body fades for longer, so the text appears in the middle of it
+     * Seconds after the death. The body dissolves from 1.3 to 4.1 (DeathDissolve in Player._enterDeath) and the curtain takes 0.9 to close.
      */
     const DEATH_FLOW = { text: 2.7, textShown: 3.2, fade: 4.9, end: 6.4 };
     let deathTime = 0; // AIMOD: counts up now
@@ -548,6 +550,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene.updateShadowTarget?.(focus); // also picks the lamps that are lit
             arenaMemories.update(dt, focus);
             arenaPool?.update(dt, focus);
+            updateHums({}, focus, dt); // AIGEN: prompt: the hum of the fog wall leaked between an ending and its credits; hums fade out in every cutscene
             return;
         }
         /** AIGEN
@@ -558,6 +561,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             stepRuntimeEmitters(dt);
             scene.updateLevelCulling?.(focus.y);
             scene.updateShadowTarget?.(focus);
+            updateHums({}, focus, dt); // AIGEN: the scene is muted, so they stop
             return;
         }
         if (game.hitstopTimer > 0) {

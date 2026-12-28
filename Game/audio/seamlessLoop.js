@@ -40,3 +40,30 @@ export function makeSeamlessLoop(context, buffer, blend = 1.5) {
     }
     return loop;
 }
+
+/** AIGEN
+ * prompt: the forest recording has crackles, a booming gust and a gap in its wind; loop only its clean parts
+ * Joins the parts in order, each one blending into the next and the last into the first. The original buffer stays as it is.
+ * @param {[number, number][]} parts [from, to] in seconds, each longer than two blends
+ */
+export function makeLoopFromParts(context, buffer, parts, blend = 1.5) {
+    const { sampleRate, numberOfChannels } = buffer;
+    const overlap = Math.floor(blend * sampleRate);
+    const cuts = parts.map(([from, to]) => [Math.floor(from * sampleRate), Math.min(Math.floor(to * sampleRate), buffer.length)]);
+    const length = cuts.reduce((sum, [from, to]) => sum + to - from - overlap, 0);
+    const loop = context.createBuffer(numberOfChannels, length, sampleRate);
+    for (let c = 0; c < numberOfChannels; c++) {
+        const source = buffer.getChannelData(c);
+        const target = loop.getChannelData(c);
+        let start = 0;
+        for (const [from, to] of cuts) {
+            const size = to - from;
+            for (let i = 0; i < size; i++) {
+                const edge = Math.min(1, i / overlap, (size - i) / overlap); // 0 at both ends of the part
+                target[(start + i) % length] += source[from + i] * Math.sin(edge * Math.PI / 2);
+            }
+            start += size - overlap;
+        }
+    }
+    return loop;
+}

@@ -62,7 +62,7 @@ function startLoop(kind, target) {
     sound.setLoop(true);
     sound.setPlaybackRate(HUMS[kind].rate);
     sound.setRefDistance(REF_DISTANCE);
-    sound.setVolume(0);
+    sound.gain.gain.value = 0; // AIGEN: prompt: a short leak when the credits begin; setVolume(0) takes about 30 ms to get there, so the start was heard at full volume
     scene.add(sound);
     sendToAreaReverb(sound);
     sound.play();
