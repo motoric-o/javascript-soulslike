@@ -57,8 +57,8 @@ export default () => new EquipableItem({
             lungeStart: 0.20,
             lungeDuration: 0.30,
             lungeSpeed: 8.0,
-            activeStart: 0.26, // AIMOD: damage only while the blade visibly swings
-            activeEnd: 0.42,
+            activeStart: 0.42, // AIMOD: was 0.26 to 0.42, which closed before the blade came down (it passes the target at 0.45)
+            activeEnd: 0.58,
             windup: { clipTime: 0.20, duration: 0.26 }, // AIMOD: quicker wind-up
             bufferWindowStart: 0.50,
             comboWindowStart: 0.85,
@@ -73,11 +73,11 @@ export default () => new EquipableItem({
         {
             clip: "GreatswordSeq2",
             stateDuration: 1.55,
-            lungeStart: 0.12,
+            lungeStart: 0.42, // AIMOD: was 0.12; the step now goes with the clip's own step forward
             lungeDuration: 0.28,
             lungeSpeed: 7.8,
-            activeStart: 0.26, // AIMOD: damage only while the blade visibly swings
-            activeEnd: 0.46,
+            activeStart: 0.58, // AIMOD: was 0.26 to 0.46, during the wind-up (the blade passes the target at 0.65)
+            activeEnd: 0.78,
             windup: { clipTime: 0.20, duration: 0.26 }, // AIMOD: quicker wind-up
             bufferWindowStart: 0.78, // AIMOD: late buffer so the second swing can't be chained back into the first by mashing
             comboWindowStart: 1.35, // AIMOD: longer pause after the second swing before the combo restarts
@@ -97,8 +97,8 @@ export default () => new EquipableItem({
         lungeStart: 0.38,
         lungeDuration: 0.32,
         lungeSpeed: 9.2,
-        activeStart: 0.44, // AIMOD: damage only while the blade visibly swings
-        activeEnd: 0.67,
+        activeStart: 0.52, // AIMOD: was 0.44 to 0.67; the lowered blade hit legs before the thrust reached them
+        activeEnd: 0.72,
         bufferWindowStart: 0.80,
         comboWindowStart: 1.00,
         comboWindowEnd: 1.70,
@@ -160,8 +160,8 @@ export default () => new EquipableItem({
         lungeStart: 0.38,
         lungeDuration: 0.32,
         lungeSpeed: 9.4,
-        activeStart: 0.44,
-        activeEnd: 0.67,
+        activeStart: 0.52, // AIMOD: was 0.44 to 0.67, like the one-handed thrust
+        activeEnd: 0.72,
         bufferWindowStart: 0.80,
         comboWindowStart: 1.00,
         comboWindowEnd: 1.70,

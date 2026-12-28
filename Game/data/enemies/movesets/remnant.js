@@ -130,7 +130,7 @@ export const REMNANT_MOVESET = {
             lungeStart: 0.533, // the leap
             lungeDuration: 0.333,
             lungeSpeed: 19.0, // about 5.2 m (was 12, 3.3 m); a first guess: check it against the 3.5 to 5.5 m range
-            activeStart: 0.8,
+            activeStart: 0.667, // AIMOD: was 0.8, after the claws had already passed a player closer than 4.5 m
             activeEnd: 0.867,
             comboWindowStart: 1.2, // later, so the faster clip still leaves 0.65 s between the pounce and the claw
             recovery: 1.3,
@@ -214,8 +214,8 @@ export const REMNANT_MOVESET = {
             lungeDuration: 0.3, // AIMOD: now lasts through the hit, so the step keeps closing on a player walking backwards
             lungeHome: HOMING, // AIGEN: prompt: he keeps closing on a player who walks backwards
             lungeSpeed: 3.0,
-            activeStart: 0.467,
-            activeEnd: 0.567,
+            activeStart: 0.4, // AIMOD: was 0.467 to 0.567; the claw passes the player at 0.39 to 0.47
+            activeEnd: 0.5,
             recovery: 0.7,
             fadeIn: 0.08,
             severity: 0.9,
@@ -227,7 +227,7 @@ export const REMNANT_MOVESET = {
             rearAngle: 60,
             rearChance: 0.5,
             minRange: 0,
-            maxRange: 2.0,
+            maxRange: 1.4, // AIMOD: was 2.0, but the arms only reach about 1.4 m
             weight: 1.0,
             nextMoves: [],
             comboChance: 0,

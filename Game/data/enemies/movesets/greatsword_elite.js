@@ -114,7 +114,7 @@ export const GREATSWORD_ELITE_MOVESET = {
             lungeStart: 0.133,
             lungeDuration: 0.6,
             lungeSpeed: 6.5, // the strides cover about 3.2 m, and the thrust reaches about 3.5 m from his centre
-            activeStart: 0.8,
+            activeStart: 0.733, // AIMOD: was 0.8; the charging blade was already through the player
             activeEnd: 0.9,
             comboWindowStart: 1.133,
             fadeIn: 0.14,
