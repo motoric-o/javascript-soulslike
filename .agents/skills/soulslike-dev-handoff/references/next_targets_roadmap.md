@@ -22,7 +22,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 - **Done:** greatsword and shield elites, pack alerts, guard facing, patrols, area scaling (`data/enemies/index.js`).
 - **Open, owned by teammates:** everything below. Use the spawn options in SKILL.md Section 1.
 - **Forest:** `ENEMY_ELITE_F05_1` is still spawned as a Hollow Knight.
-- **Placement limits:** keep enemies taller than 2.2 m out of the L07 to L08 passage (near x 260, z -39).
+- **Placement limits:** keep enemies with a collider taller than 2.2 m out of the L07 to L08 passage (near x 260, z -39); its doorways are 2.33 m high. A taller enemy can pass with `colliderHeight: 2.2` in its config, as the 2.5 m Remnant does.
 - **Area A2 (City / Market) & Area A3 (Lower Castle) Spawning:**
   - A2: `ENEMY_STD_C02_01..10`, `ENEMY_ELITE_C02_01..02`.
   - A3: `ENEMY_STD_L06_01..02`, `ENEMY_STD_L06_L08_01..02`, `ENEMY_STD_L08_01..02`, `ENEMY_STD_L09_01..02`, `ENEMY_ELITE_L09_01`.

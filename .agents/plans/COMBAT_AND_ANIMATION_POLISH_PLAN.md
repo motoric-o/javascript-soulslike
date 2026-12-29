@@ -491,6 +491,9 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 - **Phase 4:** the coder measured and filled the table first, instead of waiting for the user's rows. Rows 2 and 7 also changed a step and a range, which 4.1 doesn't mention, because the window alone would not have fixed them.
 - **4.4:** no change was needed.
 
+- **Extra, December 29, 2026 (user's requests, outside the phases):** the Remnant could not be outrun. Chase 4.8 m/s (was 7.0), charge 6.0 for 2 s (was 8.5 for 4 s), homing step at most 5.5 m/s (was 7.5), slower turns in attacks, gives up at 16 m (was 22). Enemies also forget a player who pushes through a boss's fog gate (`BossEncounter.holds()`, `enemy.ignoresPlayer`).
+- **Extra, December 29, 2026 (Remnant's sliding feet):** the homing step now only runs during the clip's own step, at most 3.5 m/s (was the whole wind-up, 5.5 m/s). He is 2.5 m tall (was 2.2) with a claw radius of 0.3 m, and his swings start from further away, so the claws still reach. His collider stays 2.2 m high (`colliderHeight`, new, in `Enemy.spawn`): with a 2.5 m one he got stuck in the L07 doorways, which are 2.33 m high.
+
 ## Clarifications
 
 - **December 29, 2026:** the user closed Phases 4 and 5 here and the whole of `BOSS_COMBOS_PLAN.md`. Phase 6 stays open because some sounds aren't in time with their moves (6.7), and it now includes combat effects (6.8 to 6.13). The team checklist lists blocks, parries and weapon trails under GavMS.

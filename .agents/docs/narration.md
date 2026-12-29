@@ -392,7 +392,7 @@ They answer the same question:
 
 ## Ending I — Verdant (True Ending)
 
-**Condition:** Orin had released at least 2 **Reminiscence Echoes** when he defeated Geron and at least 4 when he fought the final boss, and releases the First Remnant's echo, and with it the remaining Memories.
+**Condition:** Orin had released at least 2 **Reminiscence Echoes** when he defeated Geron and all 5 when he defeated the final boss, and releases the First Remnant's echo, and with it the remaining Memories.
 
 **First Remnant:**
 "Was I truly wrong... to wish that someone would remember?"
@@ -432,7 +432,7 @@ For the first time, there is nothing left to preserve.
 
 ## Ending II — Ashen
 
-**Condition:** Orin releases the First Remnant's echo, and with it the remaining Memories, without having released enough **Reminiscence Echoes** at the two bosses (2 when Geron is defeated, 4 when the final boss fight begins).
+**Condition:** Orin releases the First Remnant's echo, and with it the remaining Memories, without having released enough **Reminiscence Echoes** at the two bosses (2 when Geron is defeated, all 5 when the final boss is defeated).
 
 **First Remnant:**
 "And what of me?"
@@ -560,13 +560,13 @@ Four are slightly hidden off the main paths across the kingdom's regions, and on
   - Each of the **4 scattered Reminiscence Echoes** permanently reduces Orin's **Max HP by 5%**.
   - **Geron's Reminiscence Echo** permanently reduces Orin's **Max HP by 10%**, reflecting the deeper weight of letting go of someone Orin once admired and followed.
   - Releasing **all 5 Reminiscence Echoes** totals a **−30% Max HP** sacrifice (70% left).
-  - **Ending I — Verdant (True Ending)** needs at least **2 released when Geron is defeated** and at least **4 when the final boss fight begins**. The attempt in which the boss is beaten counts.
+  - **Ending I — Verdant (True Ending)** needs at least **2 released when Geron is defeated** and **all 5 when the final boss is defeated**. Echoes released during a fight still count.
 
 **The First Remnant's echo:** after its last words, the First Remnant leaves an echo in the pool of the Main Chamber. It is not one of the five, costs no HP and grants no Memories. What Orin does with it decides the ending:
 
 - **Consume:** Enduring Kingdom.
 - **Release**, with too few echoes released at the two bosses: Ashen.
-- **Release**, with at least 2 released when Geron is defeated and 4 when the final boss fight begins: Verdant.
+- **Release**, with at least 2 released when Geron is defeated and all 5 when the final boss is defeated: Verdant.
 
 This mechanic reinforces the central conflict of the game: letting go is never painless. Clinging to the past—or turning it into fuel—makes surviving easier, while truly releasing what shaped you demands real vulnerability and sacrifice.
 

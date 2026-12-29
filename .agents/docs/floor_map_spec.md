@@ -150,7 +150,7 @@ Floor height is Blender `Z`, which is `Y` in the game. Ranges are rounded and in
 
 ### T03 — Final Choice (Interaction Point inside `T02`)
 - Triggered after defeating the First Remnant; player chooses to **release** or **preserve** the remaining Memories:
-  1. **Ending 1 — Verdant (True Ending):** At least **2** Reminiscence Echoes released when Geron is beaten and **4** when the final boss fight began + release the remaining Memories. The kingdom crumbles; Orin disappears with it; the world becomes quiet and verdant. **Triggers `E01` Credits-Roll Diorama.**
+  1. **Ending 1 — Verdant (True Ending):** At least **2** Reminiscence Echoes released when Geron is beaten and all **5** when the final boss is beaten + release the remaining Memories. The kingdom crumbles; Orin disappears with it; the world becomes quiet and verdant. **Triggers `E01` Credits-Roll Diorama.**
   2. **Ending 2 — Ashen:** Release the remaining Memories **without** having released enough Reminiscence Echoes at the two bosses. The world remains muted and gray; the castle is **not** destroyed.
   3. **Ending 3 — Enduring Kingdom:** Preserve the remaining Memories. Orin absorbs them and becomes another Remnant; the kingdom remains standing and the cycle continues.
 

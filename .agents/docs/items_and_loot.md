@@ -42,7 +42,7 @@ There are five, plus the First Remnant's echo, which isn't an item.
 | :--- | :--- | :--- |
 | Consume | Always | Enduring Kingdom |
 | Release | Otherwise | Ashen |
-| Release | At least 2 echoes released when Geron is beaten, and at least 4 when the final boss fight began | Verdant |
+| Release | At least 2 echoes released when Geron is beaten, and all 5 when the final boss is beaten | Verdant |
 
 **Item ids:** `reminiscence_departed`, `reminiscence_abandoned`, `reminiscence_unforgiven`, `reminiscence_fourth`, `reminiscence_geron`.
 
