@@ -37,7 +37,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     wearsArmor: null, // AIGEN: true or false: does its armor rustle with every step? null: only if hitSound is "hitMetal"
     deathFade: null, // AIGEN: seconds the body takes to dissolve; null: the usual 1.4
     deathLinger: 0, // AIGEN: extra seconds the body lies there before it dissolves
-    deathSounds: null, // AIGEN: [{ at, sound, volume, inPool }] with `at` in seconds into its own death clip; inPool: only in the final arena's water; null: one body drop
+    deathSounds: null, // AIGEN: [{ at, sound, volume, inPool, voice }] with `at` in seconds into its own death clip; voice: also played when a critical hit kills it; inPool: only in the final arena's water; null: one body drop
 
     /** AIMOD
      * prompt: make enemies more aggressive with charge, hold-back, stamina and back-off tuning values
@@ -226,7 +226,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         /** AIGEN
          * prompt: let one move hit several times (Geron's flurry): [{ start, end, damage }] in clip time, in order, where damage is a multiplier; null keeps the single activeStart..activeEnd window
          */
-        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1, knockdown: w.knockdown ?? null })) : null, // AIMOD: + knockdown, for one window only
+        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1, knockdown: w.knockdown ?? null, severity: w.severity ?? null, whoosh: w.whoosh ?? false, reAim: w.reAim ?? false, step: w.step ? { standoff: w.step.standoff ?? 2.5, max: w.step.max ?? 6, from: w.step.from ?? null, until: w.step.until ?? null, speed: w.step.speed ?? 0 } : null, dodgeGrace: w.dodgeGrace ?? 0 })) : null, // AIMOD: + knockdown, for one window only; + reAim: the enemy aims at the player again between the window before and this one, and step { standoff, max, from, until, speed }: it also closes in on them, like lungeHome (from: clip time it starts, null: right after the window before; until: clip time it ends, null: at the hit; speed: at least this many m/s); + severity: this hit's own push instead of the move's; + whoosh: it plays the swing sound again; + dodgeGrace: seconds after the i-frames of a roll or backstep in which it still counts as dodged
         windup: move.windup ? { ...move.windup } : null, // AIGEN: slowed start of the clip
         telegraph: move.telegraph ?? false, // AIGEN: the weapon glows red until the active frames
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
@@ -252,16 +252,28 @@ export function createEnemyConfig(data = {}, moveset = null) {
         maxPerCombo: move.maxPerCombo ?? null,
         lungeAngle: move.lungeAngle ?? 0, // degrees, positive to its right
         lungeHome: move.lungeHome ? { standoff: move.lungeHome.standoff ?? 0.8, max: move.lungeHome.max ?? 9, from: move.lungeHome.from ?? null } : null, // AIGEN: a step that speeds up to be at standoff metres when the hitbox starts; from: clip time it starts closing (null: lungeStart)
+        anyDirection: move.anyDirection ?? false, // AIGEN: prompt: the signature can start in any direction: the player doesn't have to be in front of him
+        strikeShake: move.strikeShake ? { time: move.strikeShake.time, strength: move.strikeShake.strength ?? 0.6, duration: move.strikeShake.duration ?? 0.5 } : null, // AIGEN: prompt: the grab's strike shakes the camera, hit or miss, like a huge wind: at this clip time
+        lungeCreep: move.lungeCreep ? { from: move.lungeCreep.from, speed: move.lungeCreep.speed ?? 4 } : null, // AIGEN: prompt: he moves forward slowly just before he strikes, and gets faster: from this clip time until lungeStart, up to speed in m/s
         lungeAngleEnd: move.lungeAngleEnd ?? null, // AIGEN: degrees the step has curved to by its end (null: it keeps lungeAngle)
         // AIGEN: prompt: a move can play its swing faster than its wind-up (swing {at, speed}) and its wind-up a little faster (windupSpeed)
         swing: move.swing ? { at: move.swing.at, speed: move.swing.speed } : null,
         windupSpeed: move.windupSpeed ?? 1,
         /** AIGEN
+         * prompt 1: a massive delay that gradually gets faster before he strikes, like the grab; the user calls it "creep"
+         * prompt 2: it can happen in the air: `ease` seconds to slow down into it first, for a creep that starts while he is already moving fast
+         * The clip from `from` to `to` takes `seconds`: it starts at a crawl, never stops, keeps getting faster and is back at full speed at `to`. `seconds` has to be longer than that part of the clip
+         */
+        creep: move.creep ? { from: move.creep.from, to: move.creep.to, seconds: move.creep.seconds, ease: move.creep.ease ?? 0 } : null,
+        /** AIGEN
          * prompt: lift the whole body off the ground during a leap, so the locked-on camera looks up: rises from `from` to `peak`, stays up until `fall`, is back down at `land` (clip time); height in metres; aim: true tilts the body down at the player while it is up there
          * prompt 2: he holds an upright stance in the air first, so the tilt can start later (aimFrom, clip time; default: from) and is complete at `fall`
+         * prompt 3: he faces the player up and down during the hold as well: aimUntil (clip time; default: fall) is when the tilt is complete; from then on it follows the player
          */
         leap: move.leap ? { ...move.leap } : null,
         farChance: move.farChance ?? 0, // AIGEN: chance per second to open with this move while chasing a player who is within its range
+        healChance: move.healChance ?? 0, // AIGEN: prompt: punish a player who heals: the chance, rolled once per drink, to open with this move at once if the player is within its healRange
+        healRange: move.healRange ?? [move.minRange ?? 0, move.maxRange ?? 0],
         closeOnly: move.closeOnly ?? false, // AIGEN: prompt: only picked, by chance, when the player stands within maxRange
         closeChance: move.closeChance ?? null,
         freeTurn: move.freeTurn ?? false, // AIGEN: prompt: a move that always steers fully, ignoring the combo turn budget
@@ -297,7 +309,9 @@ export function createEnemyConfig(data = {}, moveset = null) {
             shape: move.shockwave.shape ?? "ring", // or "line": radius metres straight ahead
             width: move.shockwave.width ?? 2.4, // of a line
             endWidth: move.shockwave.endWidth ?? null, // AIGEN: a line that widens to this at its end, like a cone
-            rollableTo: move.shockwave.rollableTo ?? Infinity, // AIGEN: a player farther than this from its start when it leaves can't roll through it
+            // AIGEN: prompt: the hitbox gets bigger the farther the wave is, instead of ignoring i-frames
+            growFrom: move.shockwave.growFrom ?? 0, // metres from its start
+            endSphere: move.shockwave.endSphere ?? null, // radius of its spheres at its end; null: they don't grow
             // AIGEN: prompt: the First Remnant's burst sends out black rings, two of them when it is nearly beaten
             color: move.shockwave.color ?? null, // AIMOD: smoke color; null for warm dust
             glow: move.shockwave.glow ?? null, // AIGEN: color of the light and sparks in the smoke
@@ -335,6 +349,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
             hitClip: move.grab.hitClip ?? null,
             victimClip: move.grab.victimClip ?? null,
             keepShield: move.grab.keepShield ?? false,
+            bladeDown: move.grab.bladeDown ? { ...move.grab.bladeDown } : null, // AIGEN: prompt: when the sword slams the ground in the hit clip, so it is heard
             distance: move.grab.distance ?? 1.35, // metres between the two while they play
             hits: (move.grab.hits ?? []).map((hit) => ({ time: hit.time, damage: hit.damage, fx: hit.fx ?? null, slam: hit.slam ?? false, throw: hit.throw ? { ...hit.throw } : null })), // AIMOD: fx: an effect at the player's chest, a name from GRAB_FX in EnemyAI.js; throw { distance, time, lift }: flings the player away, metres, seconds and upward m/s; slam: the player hits the ground now, which breaks it up (a throw does that by itself as it lands)
         } : null,

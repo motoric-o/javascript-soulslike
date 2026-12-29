@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { HurtboxRegistry } from "../combat/HurtboxRig.js";
 import { game } from "../scripts/Game.js";
 import { ACT_STATES, STATES } from "./Character.js";
+import { endsOnPose } from "./clipEnds.js"; // AIGEN
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
 import { getLedgePush, limitToGround, moveAcrossGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
 import { applyLocomotionRate, getCurrentRate } from "./locomotionRate.js"; // AIGEN: feet match the ground
@@ -16,6 +17,7 @@ import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hi
 import BladeGround from "../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
 import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
+import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import { grabSlam } from "../combat/grabSlam.js"; // AIGEN
 import { isDodge, playEnemyDodge, playEnemyGrab, playEnemySwing, playGetUp, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
 
@@ -184,6 +186,7 @@ export default class EnemyAI {
             this.aiState = AI_STATES.RECOVER;
             this.stateTimer = 0.25;
             enemy.setState(STATES.IDLE);
+            this._playIdle(0.2); // AIGEN: cut off in the middle of an attack, so this one does blend
         }
         enemy.encounter?.notePhase(enemy.phaseIndex);
         return true;
@@ -234,6 +237,24 @@ export default class EnemyAI {
         this._playAnim(this.anims.idle ?? "Idle", fadeIn);
     }
 
+    /** AIGEN
+     * prompt: no blend when the next state is the idle: the recoveries already end on it, and the blend made some of them twitch
+     * The last clip plays to its real end (attacks stop counting a little earlier, at stateDuration), then the idle takes over at once.
+     * A clip that ends in another pose still blends, like the shared stagger on a boss with his own idle.
+     * @returns {boolean} true while the last clip is still playing
+     */
+    _settleIdle(fadeIn = 0.2) {
+        const model = this.enemy.model;
+        const last = model?.currentAction;
+        const idle = model?.actions.get(this.anims.idle ?? "Idle");
+        if (this.guardUp || !last || !idle || last === idle || !last.clampWhenFinished || !endsOnPose(last.getClip(), idle.getClip())) {
+            this._playIdle(fadeIn);
+            return false;
+        }
+        if (last.time < last.getClip().duration - 0.001) return true;
+        this._playIdle(0.001); // a fade of exactly 0 has no weight on its first frame
+        return false;
+    }
     _playWalk(fadeIn = 0.16) {
         const model = this.enemy.model;
         const walkClip = this.anims.walk ?? "Walk";
@@ -527,6 +548,7 @@ export default class EnemyAI {
         this._moveCooldowns = new Map(); // AIGEN: move id -> seconds until it may open an attack again
         this._startOnCooldown(); // AIGEN
         this.sawHeal = false;
+        this._sawDrink = false; // AIGEN
         this.strafeDir = Math.random() < 0.5 ? 1 : -1;
         this.strafeSwitchTimer = this._nextStrafeInterval();
         this.strafeIdealDist = 3.1;
@@ -774,6 +796,7 @@ export default class EnemyAI {
         this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
         this._swingSoundPlayed = false; // AIGEN: one swing sound per move
+        this._strikeShaken = false; // AIGEN
         this._bladeGround.reset(); // AIGEN
         if (move.telegraph && !this.enemy.config?.isBoss) playSfx("attackWarning", { at: this.enemy }); // AIGEN: as the weapon starts to glow; bosses get their own sounds
         if (isDodge(move)) playEnemyDodge(this.enemy, move); // AIGEN
@@ -790,10 +813,15 @@ export default class EnemyAI {
         this._faceYaw = this._pickFaceYaw(move); // AIGEN
         this._moveHurt = false; // AIGEN: this move's blade already damaged the player
         if (move.cooldown > 0) this._moveCooldowns.set(move.id, move.cooldown); // AIGEN
-        if (this._speedAction) this._speedAction.timeScale = 1; // AIGEN: the last move's clip fades out at normal speed
+        /** AIGEN
+         * prompt 1: the last move's clip fades out at normal speed
+         * prompt 2: a slowed turn has to flow into the leap: a clip that was slowed down keeps that speed while a follow-up fades in, or it jumps ahead for a moment
+         */
+        if (this._speedAction && !(followup && this._clipSpeed < 1)) this._speedAction.timeScale = 1;
         this._speedAction = null;
         this._endWindup(); // AIGEN: attacks share clips, so never inherit a slowed one
         this._endHold(); // AIGEN
+        this._creepTime = 0; // AIGEN
         this._moveLanded = false; // AIGEN
         // AIGEN: count uses per move for maxPerCombo; an opener starts a new combo
         if (!followup) this._comboUses.clear();
@@ -808,8 +836,8 @@ export default class EnemyAI {
             if (action) {
                 action.timeScale = move.windup ? move.windup.clipTime / move.windup.duration : 1;
                 if (move.clipStart) action.time = move.clipStart; // AIGEN
-                this._windupAction = action;
-                this._speedAction = !move.windup && (move.swing || (move.windupSpeed ?? 1) !== 1) ? action : null; // AIGEN: windup moves keep their own slowdown
+                this._windupAction = move.windup ? action : null; // AIMOD: only for a move with a windup, because ending it sets the clip back to full speed
+                this._speedAction = !move.windup && (move.swing || move.creep || (move.windupSpeed ?? 1) !== 1) ? action : null; // AIGEN: windup moves keep their own slowdown
                 // AIGEN: a held attack picks one delay at random, never the one its last held attack used
                 if (move.hold) {
                     const lengths = move.hold.lengths;
@@ -1371,14 +1399,14 @@ export default class EnemyAI {
         if (this.aiState === AI_STATES.RECOVER) {
             this.stateTimer -= dt;
             this._rotateToward(targetYaw, dt);
-            if (this.stateTimer <= 0) {
+            const settling = this._settleIdle() && this.stateTimer > -1.5; // AIGEN: he finishes his recovery steps before he walks, or the walk would blend over them; the limit is only a safety net
+            if (this.stateTimer <= 0 && !settling) { // AIMOD: + settling
                 this._decideStance(player);
                 this.moveVel.x = 0;
                 this.moveVel.z = 0;
                 if (this._hasAttackToken() && !this.winded) this._enterStrafe();
                 else this.aiState = AI_STATES.CIRCLE_WAIT;
             }
-            this._playIdle(0.2);
             this._applyPhysics(dt, vel);
             return;
         }
@@ -1422,6 +1450,11 @@ export default class EnemyAI {
             this._rotateToward(targetYaw, dt, 1000, 0, 0, this._pivotRate * dt);
             this._playWalk(0.18);
             if (this.stateTimer <= 0) this.aiState = this._hasAttackToken() && !this.winded ? AI_STATES.CHASE : AI_STATES.CIRCLE_WAIT;
+            this._applyPhysics(dt, vel);
+            return;
+        }
+
+        if (this._tryHealPunish(player, dist, targetYaw)) { // AIGEN
             this._applyPhysics(dt, vel);
             return;
         }
@@ -1481,6 +1514,25 @@ export default class EnemyAI {
     }
 
     /** AIGEN
+     * prompt: the far leap slam punishes a player who heals
+     * Rolled once per drink, for moves with a healChance. It doesn't wait for the pause between attacks, only for the move's own cooldown.
+     */
+    _tryHealPunish(player, dist, targetYaw) {
+        const drinking = player.actState === ACT_STATES.HEALING;
+        const started = drinking && !this._sawDrink;
+        this._sawDrink = drinking;
+        if (!started || !this.hasSight || this.winded || !this._hasAttackToken() || !(this.coordinator?.canSwing(this.enemy) ?? true)) return false;
+        const off = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
+        if (off > THREE.MathUtils.degToRad(this.aiCfg.attackFacing ?? 60)) return false;
+        const move = this.attacks.find((m) => m.healChance > 0 && !this._onCooldown(m) && dist >= m.healRange[0] && dist <= m.healRange[1] && this.enemy.stamina >= m.staminaCost);
+        if (!move || Math.random() >= move.healChance || !this._startAttack(move)) return false;
+        this.nextOpener = null;
+        this.chargeTimer = 0;
+        this.coordinator?.noteSwing(this.enemy);
+        return true;
+    }
+
+    /** AIGEN
      * prompt: circle toward the ring slot assigned by the group coordinator
      */
     _steerToSlot(dt, toPlayerX, toPlayerZ) {
@@ -1536,7 +1588,7 @@ export default class EnemyAI {
         const inRange = opener && dist <= (opener.maxRange ?? this.aiCfg.attackRange);
         // AIGEN: only swing when the player is in front of it
         const offFacing = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
-        const facingPlayer = offFacing <= THREE.MathUtils.degToRad(this.aiCfg.attackFacing ?? 60);
+        const facingPlayer = opener?.anyDirection || offFacing <= THREE.MathUtils.degToRad(this.aiCfg.attackFacing ?? 60); // AIMOD: + anyDirection
         if (canSwing && inRange && facingPlayer && this._startAttack(opener)) {
             this.nextOpener = null;
             this.chargeTimer = 0;
@@ -1580,9 +1632,34 @@ export default class EnemyAI {
     _realTimeUntil(move, clipTime) {
         const from = this.attackTimer;
         if (clipTime <= from) return 0;
+        // AIGEN: prompt: the slow build-up before a strike (creep) counts as the real seconds that are left of it
+        const creep = move.creep;
+        if (creep && from < creep.to && clipTime >= creep.to) return Math.max(0, creep.from - from) + Math.max(0, creep.seconds - this._creepTime) + clipTime - creep.to;
         const swingAt = Math.max(from, Math.min(clipTime, move.swing?.at ?? clipTime));
         const hang = move.leap && clipTime > move.hold?.at ? this._holdLeft : 0; // AIGEN: a leap glides in over its whole hang, instead of arriving early and hovering
         return hang + (swingAt - from) / (move.windupSpeed ?? 1) + (clipTime - swingAt) / (move.swing?.speed ?? 1); // AIMOD
+    }
+
+    /** AIGEN
+     * prompt 1: a massive delay before the leap slam that gradually gets faster, like the grab, for any move ("creep")
+     * prompt 2: creep in the air: slow down into it softly, or he freezes in the middle of his flip
+     * Its speed goes from full to a crawl over `ease` seconds, then up again as u^k (u: the share of the seconds that passed). k is what makes it
+     * arrive at `to` in time, at exactly full speed, so nothing jerks when the creep ends.
+     * Returns how much clip time passes in this frame.
+     */
+    _tickCreep({ from, to, seconds, ease }, dt) {
+        const mean = (to - from) / seconds;
+        const crawl = 0.3 * mean; // slow, but never still
+        const e = ease / seconds;
+        const k = Math.max(1, (1 - crawl) / Math.max(0.01, mean - crawl - (1 - crawl) * e / 3) - 1);
+        const passed = (time) => { // clip time after this many seconds
+            const u = Math.min(1, time / seconds);
+            const slowing = e > 0 ? (e / 3) * (1 - Math.max(0, 1 - u / e) ** 3) : 0;
+            return seconds * (crawl * u + (1 - crawl) * (slowing + u ** (k + 1) / (k + 1)));
+        };
+        const before = passed(this._creepTime);
+        this._creepTime += dt;
+        return passed(this._creepTime) - before;
     }
 
     _updateAttack(dt, vel, distToPlayer, targetYaw) {
@@ -1597,6 +1674,7 @@ export default class EnemyAI {
         if (!holding && this._speedAction) { // AIMOD: was skipped until the hold had ended
             const swung = move.swing && this.attackTimer >= move.swing.at;
             this._clipSpeed = swung ? move.swing.speed : (move.windupSpeed ?? 1);
+            if (move.creep && this._creepTime < move.creep.seconds && this.attackTimer >= move.creep.from) this._clipSpeed = this._tickCreep(move.creep, dt) / dt; // AIGEN
             this._speedAction.timeScale = this._clipSpeed;
             step *= this._clipSpeed;
         }
@@ -1615,7 +1693,8 @@ export default class EnemyAI {
          */
         const isFollowup = this._isFollowup;
         // AIMOD: every sequence, opener or follow-up, keeps steering until just before its swing commits
-        const trackUntil = move.trackUntil ?? Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04)); // AIMOD: a move can set its own
+        const reAim = this._reAimWindow(move); // AIGEN
+        const trackUntil = reAim?.until ?? move.trackUntil ?? Math.max(lungeStart, (move.activeStart ?? 0.34) - (this.aiCfg.chainTrackLead ?? 0.04)); // AIMOD: a move can set its own; + reAim
         if (this._faceYaw !== null) {
             // AIGEN: turn into the roll, then back to the player once the step is over
             const rolling = this.attackTimer <= lungeStart + (move.lungeDuration ?? 0.28);
@@ -1634,7 +1713,7 @@ export default class EnemyAI {
             if (Math.hypot(px, pz) > 0.5) {
                 const predict = move.predict ?? (isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0)); // AIMOD: a move can set its own
                 const aS = move.activeStart ?? 0.34;
-                const hitStart = aS + ((move.activeEnd ?? 0.60) - aS) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
+                const hitStart = reAim?.hit ?? aS + ((move.activeEnd ?? 0.60) - aS) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3); // AIMOD: + reAim
                 const speedNow = this._clipSpeed || 1;
                 // how far ahead the player is predicted: the real time until the hit lands, capped
                 const lead = Math.max(0, Math.min(this.aiCfg.predictLeadMax ?? 0.6, (hitStart - this.attackTimer) / speedNow)) * predict
@@ -1666,8 +1745,8 @@ export default class EnemyAI {
                 aimYaw = plainYaw + delta * (t * t * (3 - 2 * t));
             }
             const maxStep = THREE.MathUtils.degToRad(rate) * dt;
-            const applied = this._rotateToward(aimYaw, dt, this.aiCfg.attackTurnSmoothing ?? 30, 0, 0, Math.max(0, move.freeTurn ? maxStep : Math.min(isFollowup ? this._chainTurnLeft : this._openerTurnLeft, maxStep))); // AIMOD: freeTurn ignores the turn budget; past it the enemy stops tracking and swings where it faces
-            if (isFollowup) this._chainTurnLeft -= Math.abs(applied); // follow-ups spend the combo's turn budget
+            const applied = this._rotateToward(aimYaw, dt, this.aiCfg.attackTurnSmoothing ?? 30, 0, 0, Math.max(0, move.freeTurn || reAim ? maxStep : Math.min(isFollowup ? this._chainTurnLeft : this._openerTurnLeft, maxStep))); // AIMOD: freeTurn ignores the turn budget; past it the enemy stops tracking and swings where it faces. A reAim turn ignores it too, or a player who circled through the whole combo would leave none for it
+            if (reAim) { /* AIMOD: costs nothing */ } else if (isFollowup) this._chainTurnLeft -= Math.abs(applied); // follow-ups spend the combo's turn budget
             else this._openerTurnLeft -= Math.abs(applied); // AIGEN: an opener has its own budget of the same size
         }
 
@@ -1681,8 +1760,21 @@ export default class EnemyAI {
             this._swingSoundPlayed = true;
             playEnemySwing(this.enemy, move);
         }
+        /** AIGEN
+         * prompt: shake the camera when the grab strikes, as if the strike were so fast that it makes a huge wind
+         */
+        if (move.strikeShake && !this._strikeShaken && this.attackTimer >= move.strikeShake.time) {
+            this._strikeShaken = true;
+            shakeCamera(move.strikeShake.strength, { at: this.enemy, range: 26, duration: move.strikeShake.duration });
+        }
         const stepping = this.attackTimer >= lungeStart && this.attackTimer <= lungeEnd;
-        const homing = move.lungeHome && this.attackTimer >= (move.lungeHome.from ?? lungeStart) && this.attackTimer <= lungeEnd;
+        const home = reAim?.step ?? move.lungeHome; // AIGEN
+        /** AIGEN
+         * prompt 1: he stands still in the pause and steps in with the second swing
+         * prompt 2: the step can end before the hit (until), so he doesn't slide while he spins on one foot
+         */
+        const reAimStep = reAim?.step && this.attackTimer >= (reAim.step.from ?? 0) && this.attackTimer <= (reAim.step.until ?? Infinity);
+        const homing = reAimStep || !reAim?.step && move.lungeHome && this.attackTimer >= (move.lungeHome.from ?? lungeStart) && this.attackTimer <= lungeEnd;
         if (stepping || homing) {
             let forward = 0;
             let side = 0; // positive to its right
@@ -1704,13 +1796,21 @@ export default class EnemyAI {
              * prompt 2: the claws still missed a retreating player: keep closing during the wind-up (lungeHome.from), be at the standoff distance when the hitbox starts instead of when the step ends, and match the speed the player backs away at
              */
             if (homing) {
-                const timeLeft = Math.max(0.1, this._realTimeUntil(move, hitStart));
+                const timeLeft = Math.max(0.1, this._realTimeUntil(move, reAim?.step ? reAim.step.until ?? reAim.hit : hitStart)); // AIMOD: + reAim
                 const retreat = this._playerVel.x * fwdX + this._playerVel.z * fwdZ;
-                const needed = (distToPlayer - move.lungeHome.standoff) / timeLeft + retreat;
-                forward = Math.max(forward, Math.min(move.lungeHome.max, needed));
+                const needed = (distToPlayer - home.standoff) / timeLeft + retreat;
+                forward = Math.max(forward, reAimStep ? home.speed : 0, Math.min(home.max, needed)); // AIMOD: + speed, so the step is there even with the player close
             }
             this.attackTrail.x = fwdX * forward - fwdZ * side;
             this.attackTrail.z = fwdZ * forward + fwdX * side;
+        } else if (move.lungeCreep && this.attackTimer >= move.lungeCreep.from && this.attackTimer < lungeStart) {
+            /** AIGEN
+             * prompt: just before the grab strikes he moves forward slowly, which shows that it is coming, and gets faster until he goes full speed
+             */
+            const share = (this.attackTimer - move.lungeCreep.from) / (lungeStart - move.lungeCreep.from);
+            const speed = distToPlayer > (move.lungeHome?.standoff ?? 0) ? move.lungeCreep.speed * share ** 1.5 : 0; // never past the distance he strikes from
+            this.attackTrail.x = Math.sin(this.facingYaw) * speed;
+            this.attackTrail.z = Math.cos(this.facingYaw) * speed;
         } else {
             const decay = Math.exp(-12 * dt);
             this.attackTrail.x *= decay;
@@ -1719,7 +1819,7 @@ export default class EnemyAI {
         /** AIGEN
          * prompt: a leaping boss never lands on the head of a player who ran under it: it drifts off to its own side of them
          */
-        if (this._lift > 0 && distToPlayer < 1.3) {
+        if (this._lift > 0 && distToPlayer < 1.3 && this.attackTimer >= lungeStart) { // AIMOD: only once he moves; a boss that rises on the spot stays there
             const pos = this.enemy.model.getPosition();
             const away = Math.atan2(pos.x - this._playerPos.x, pos.z - this._playerPos.z);
             this.attackTrail.x = Math.sin(away) * 5;
@@ -1739,7 +1839,10 @@ export default class EnemyAI {
             : this.attackTimer >= hitStart && this.attackTimer <= activeEnd;
 
         // AIGEN: the weapon itself is watched, also in a move that hits with something else on top; punches and rolls don't swing it
-        if (this.config.weapon && !move.harmless && !move.punch) {
+        // AIGEN: prompt: blend the hits of a combo into each other: the sword can dip into the floor while a follow-up fades in, and that isn't a landing, so it is watched from the swing on
+        const swingFrom = move.creep?.to ?? move.swing?.at; // AIGEN: + creep
+        const blendingIn = this._isFollowup && move.clipStart && swingFrom && this.attackTimer < swingFrom; // AIMOD
+        if (this.config.weapon && !move.harmless && !move.punch && !blendingIn) { // AIMOD: + blendingIn
             this._bladeGround.update(this.enemy.model, this.config.weapon, { activeStart, activeEnd }, this.attackTimer, dt, this.enemy);
         }
 
@@ -1812,7 +1915,7 @@ export default class EnemyAI {
             const playing = swing && swing === this.enemy.model.currentAction && swing.time < swing.getClip().duration - 0.05;
             if (!playing) {
                 this.stateTimer -= dt;
-                this._playIdle(0.2);
+                this._settleIdle(); // AIMOD: was a blend
             }
         } else {
             this._lastSwing = null;
@@ -1843,12 +1946,29 @@ export default class EnemyAI {
             shape: wave.shape,
             width: wave.width,
             endWidth: wave.endWidth,
-            rollableTo: wave.rollableTo,
+            growFrom: wave.growFrom, // AIGEN
+            endSphere: wave.endSphere, // AIGEN
             yaw: this.facingYaw,
             color: wave.color, // AIGEN
             glow: wave.glow, // AIGEN
             knockdown: wave.knockdown, // AIGEN
         });
+    }
+
+    /** AIGEN
+     * prompt: Geron's twin cleave has to aim for its second hit too, instead of only once at the beginning
+     * prompt 2: the second hit has to punish a badly timed roll, so he also steps after the player (step)
+     * @returns {{until: number, hit: number, step: object|null}|null} when to stop aiming, when that hit lands and how he closes in, between two hits of which the second has reAim
+     */
+    _reAimWindow(move) {
+        const next = move.hitWindows?.findIndex((w) => this.attackTimer < w.start) ?? -1;
+        if (next < 1 || !move.hitWindows[next].reAim || this.attackTimer <= move.hitWindows[next - 1].end) return null;
+        const { start, end } = move.hitWindows[next];
+        return {
+            until: start - (this.aiCfg.chainTrackLead ?? 0.04),
+            hit: (start + end) / 2, // the blade crosses his front in the middle of the window
+            step: move.hitWindows[next].step,
+        };
     }
 
     /** AIGEN
@@ -1862,6 +1982,7 @@ export default class EnemyAI {
         if (open && open !== this._hitWindow) {
             this.hitTargets.clear();
             this._hasPrevBlade = false;
+            if (open.whoosh) playEnemySwing(this.enemy, move); // AIGEN: a later swing of the same move that is heard on its own
         }
         this._hitWindow = open;
         return open;
@@ -1967,8 +2088,9 @@ export default class EnemyAI {
                     poiseDamage: move.poiseDamage ?? 20,
                     hitPoint: hit.hitPoint,
                     hitDirection: this._swingDir.clone(),
-                    severity: move.severity ?? 1.0,
+                    severity: this._hitWindow?.severity ?? move.severity ?? 1.0, // AIMOD: a hit window can push less than the rest of the move
                     knockdown: this._hitWindow?.knockdown ?? move.knockdown ?? null, // AIGEN: a hit window can knock down on its own, like the flurry's third thrust
+                    dodgeGrace: this._hitWindow?.dodgeGrace ?? 0, // AIGEN: this much longer than its i-frames, a roll still avoids the hit
                 });
                 if (dealt > 0) this._moveHurt = true; // AIGEN: read by _sendShockwave()
                 // AIGEN: only a hit that staggered the player counts (not a dodge, parry, block or a powered-through hit)
@@ -2023,7 +2145,8 @@ export default class EnemyAI {
         }
         const lastHit = hits.length ? hits[hits.length - 1].time : 0;
         const duration = (hasClip ? model.actions.get(hitClip)?.getClip?.()?.duration : null) ?? lastHit + 0.8;
-        this._grab = { target, hits, next: 0, time: 0, duration };
+        this._grab = { target, hits, next: 0, time: 0, duration, bladeDown: move.grab.bladeDown ?? null }; // AIMOD: + bladeDown
+        this._bladeGround.reset(); // AIGEN: the thrust itself may have touched the floor already
         return true;
     }
 
@@ -2031,6 +2154,14 @@ export default class EnemyAI {
         const grab = this._grab;
         if (grab) {
             grab.time += dt;
+            /** AIGEN
+             * prompt: the First Remnant's sword made no sound when he slams it to the ground at the end of his grab
+             * The blade is only watched during attacks, so a grab says when its blade comes down: bladeDown { from, until, force }, in seconds of the hit clip; force is how much louder than a normal landing
+             */
+            if (grab.bladeDown && this.config.weapon) {
+                const { from, until, force = 1 } = grab.bladeDown;
+                this._bladeGround.update(this.enemy.model, this.config.weapon, { activeStart: from, activeEnd: until }, grab.time, dt, this.enemy, force);
+            }
             while (grab.next < grab.hits.length && grab.time >= grab.hits[grab.next].time) {
                 const hit = grab.hits[grab.next++];
                 const last = grab.next === grab.hits.length;
@@ -2058,14 +2189,17 @@ export default class EnemyAI {
     }
 
     /** AIGEN
-     * prompt: a grab hit can show an effect at the held player's chest, like the First Remnant's dark blast
+     * prompt 1: a grab hit can show an effect at the held player's chest, like the First Remnant's dark blast
+     * prompt 2: the blast has a sound, by the same name as the effect
      */
     _playGrabFx(name, target) {
         const fx = GRAB_FX[name];
         const scene = game.Scene?.currentScene;
         const chest = target.hurtboxRig?.parts?.find((part) => part.region === "upperTorso")?.boneObj;
         if (!fx || !scene || !chest) return;
-        fx(scene, chest.getWorldPosition(new THREE.Vector3()));
+        const at = chest.getWorldPosition(new THREE.Vector3());
+        fx(scene, at);
+        playSfx(name, { at });
     }
 
     /** Lets go of the player at once, for an enemy that died or was reset in the middle of a grab. */
@@ -2202,11 +2336,12 @@ export default class EnemyAI {
     /** AIGEN
      * prompt 1: during the grab's leap he looks straight down at the player, up and down as well as left and right, so it's clear he is about to thrust at them
      * prompt 2: he holds his stance upright in the air first and only leans down at the player just before the thrust (leap.aimFrom)
+     * prompt 3: he faces the player up and down during the whole hold too, so the tilt can be complete earlier (leap.aimUntil) and then follows the player
      * The angle follows his height, so he is upright again when he lands.
      */
     _aimLeap(leap, distToPlayer) {
         const from = leap.aimFrom ?? leap.from;
-        const u = Math.max(0, Math.min(1, (this.attackTimer - from) / (leap.fall - from)));
+        const u = Math.max(0, Math.min(1, (this.attackTimer - from) / ((leap.aimUntil ?? leap.fall) - from)));
         const lean = u * u * (3 - 2 * u); // starts and ends softly
         this.leanPitch = Math.atan2(this._leapHeight(), Math.max(2.5, distToPlayer)) * lean; // no steeper for a player right under him, or the long blade goes through the floor
         this.enemy.model.setRotation(this.leanPitch, this.facingYaw, this.leanRoll);

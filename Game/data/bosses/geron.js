@@ -62,7 +62,7 @@ export const GERON_FORM = createBossConfig({
      * prompt: his death needs a sound for every part of it that hits the ground, at the moment it does in GeronDeath (frame / 30)
      */
     deathSounds: [
-        { at: 0.05, sound: "geronDeathCry" }, // AIGEN: prompt: his new death recording
+        { at: 0.3, sound: "geronDeathCry", voice: true }, // AIGEN: prompt 1: his new death recording; prompt 2: it wasn't heard: after the killing blow's impact, not under it
         { at: 0.47, sound: "haftSlam", volume: 0.4 }, // the butt of his halberd catches him
         { at: 0.87, sound: "heavyThud", volume: 0.4 }, // left knee
         { at: 0.9, sound: "armorRattle", volume: 1 },

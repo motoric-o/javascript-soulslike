@@ -1,6 +1,6 @@
 /** AIGEN
  * prompt: a grab that slams the player to the ground breaks it up like Geron's slams, with shield_crumble_01 over his debris sound
- * - Used by a grab hit with `slam` (Geron, the King), and by Player when a throw lands (the First Remnant)
+ * - Used by a grab hit with `slam` (Geron, the King)
  * - Only for show: the grab's own hits do the damage
  */
 import * as THREE from "three";

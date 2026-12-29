@@ -3,11 +3,12 @@
  * prompt 2: a ring can be black with a glow of its own (color, glow)
  * prompt 3: replace the flat ring with a wall of cloud, and let sphere hitboxes that spread outward decide the hit
  * prompt 4: a slam breaks up the ground instead of raising a cloud (look), and can send its wave straight ahead instead of all around (shape)
- * prompt 5: a straight wave can widen on its way like a cone (endWidth), and far from the slam not even a roll avoids it (rollableTo), so the player has to stay close
+ * prompt 5: a straight wave can widen on its way like a cone (endWidth)
  * prompt 6: a wave can knock the player down (knockdown)
+ * prompt 7: replace the far rule of prompt 5: i-frames always work, and the hitbox gets bigger the farther the wave is from the slam instead (growFrom, endSphere)
  * - Lives in scene.shockwaves; MainLoop updates the list after the enemies
  * - The spheres overlap even at full radius, so there is no gap to stand in. Press ] to see them
- * - The first sphere that touches a body part is the only check
+ * - The first sphere that touches a body part is the only check. Only a wave that has grown keeps checking: there a dodge has to last until it has passed, or its size would make no difference
  * - Can be blocked (costs stamina) but not parried
  */
 import * as THREE from "three";
@@ -29,15 +30,15 @@ export default class Shockwave {
      * @param {object} scene
      * @param {THREE.Vector3} center Where the slam landed, at floor height
      * @param {object} enemy The enemy that slammed
-     * @param {object} options { radius, speed, damage, poiseDamage, spent, moveId, look, shape, yaw, width, endWidth, rollableTo, color, glow, sound, knockdown }
+     * @param {object} options { radius, speed, damage, poiseDamage, spent, moveId, look, shape, yaw, width, endWidth, growFrom, endSphere, color, glow, sound, knockdown }
      * - spent: only show the wave, it hurts nobody
      * - look: "debris" or "cloud"; color and glow are the cloud's, null for warm dust
      * - shape: "ring" spreads in all directions up to radius; "line" runs radius metres along yaw, width metres wide at the slam and endWidth at its end (null: the same)
-     * - rollableTo: a player farther than this from its start when it leaves gets no help from the i-frames of a roll, backstep or swing; a shield still works
+     * - growFrom, endSphere: from growFrom metres on the spheres grow, up to a radius of endSphere metres where the wave ends (null: they stay the same)
      * - sound: a SOUND_BANK name to play instead of the look's own
      * - knockdown: how it knocks the player down, a name from knockdowns.js
      */
-    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, rollableTo = Infinity, color = null, glow = null, sound = null, knockdown = null } = {}) { // AIMOD: + sound, knockdown
+    constructor(scene, center, enemy, { radius = 6, speed = 12, damage = 25, poiseDamage = 30, spent = false, moveId = null, look = "debris", shape = "ring", yaw = 0, width = 2.4, endWidth = null, growFrom = 0, endSphere = null, color = null, glow = null, sound = null, knockdown = null } = {}) { // AIMOD: + sound, knockdown, growFrom, endSphere
         this.scene = scene;
         this.center = center.clone();
         playSfx(sound ?? (look === "debris" ? "groundShockwave" : "bossShockwave"), { at: this.center }); // AIGEN: every ring, also one that only shows; broken ground (Geron) has its own, louder sound
@@ -56,8 +57,8 @@ export default class Shockwave {
         this.ahead = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
         this.width = width;
         this.endWidth = endWidth ?? width;
-        this.rollableTo = rollableTo;
-        this.pierces = null; // whether i-frames are ignored, decided on the first check
+        this.growFrom = growFrom; // AIGEN
+        this.endSphere = endSphere ?? SPHERE_RADIUS; // AIGEN
         const row = Math.max(0, Math.max(width, this.endWidth) - SPHERE_RADIUS * 2); // from the first centre to the last, where the wave is widest
         this.sphereCount = this.line
             ? Math.ceil(row / (SPHERE_RADIUS * SPACING)) + 1
@@ -79,7 +80,7 @@ export default class Shockwave {
                 color: color ?? DUST.color,
                 glow: glow ?? DUST.glow,
             })
-            : new GroundDebris(scene.root, this.center, { radius, speed, shape, yaw, width, endWidth: this.endWidth });
+            : new GroundDebris(scene.root, this.center, { radius, speed, shape, yaw, width, endWidth: this.endWidth, growth: (far) => this._growth(far) }); // AIMOD: + growth, so the stones are as big as the hitbox
         this._from = new THREE.Vector3();
         this._to = new THREE.Vector3();
 
@@ -104,7 +105,7 @@ export default class Shockwave {
         const lastRadius = this.radius;
         this.time += dt;
         this.radius = Math.min(this.maxRadius, this.time * this.speed);
-        this.sphereRadius = SPHERE_RADIUS * (START_SCALE + (1 - START_SCALE) * Math.min(1, this.radius / GROW_DISTANCE));
+        this.sphereRadius = SPHERE_RADIUS * (START_SCALE + (1 - START_SCALE) * Math.min(1, this.radius / GROW_DISTANCE)) * this._growth(this.radius); // AIMOD: + _growth
         this.effect.update(this.time);
 
         if (travelling && !this.spent) this._checkPlayer(player, lastRadius);
@@ -113,12 +114,22 @@ export default class Shockwave {
     }
 
     /** AIGEN
+     * prompt: make the hitbox bigger when the wave gets farther instead of ignoring i-frames
+     * @returns {number} how many times its normal size a sphere is when the wave has come this far
+     */
+    _growth(radius) {
+        const way = Math.max(0, radius - this.growFrom) / Math.max(0.01, this.maxRadius - this.growFrom);
+        return 1 + (this.endSphere / SPHERE_RADIUS - 1) * Math.min(1, way);
+    }
+
+    /** AIGEN
      * prompt: the space between two spheres: metres in a line, growing as a cone widens; radians in a ring
      */
     _sphereGap(radius) {
         if (!this.line) return (Math.PI * 2) / this.sphereCount;
         const wide = this.width + (this.endWidth - this.width) * (radius / this.maxRadius);
-        return Math.max(0, wide - SPHERE_RADIUS * 2) / Math.max(1, this.sphereCount - 1);
+        return Math.max(0, wide - SPHERE_RADIUS * this._growth(radius) * 2) / // AIMOD: bigger spheres move inward, so the wave stays as wide as its stones
+            Math.max(1, this.sphereCount - 1);
     }
 
     /** AIMOD
@@ -156,9 +167,8 @@ export default class Shockwave {
         const dx = pos.x - this.center.x;
         const dz = pos.z - this.center.z;
         const dist = Math.hypot(dx, dz);
-        this.pierces ??= dist > this.rollableTo; // AIGEN
         const { nearest, along } = this._nearestSphere(dx, dz); // AIMOD
-        if (Math.abs(along - this.radius) > SPHERE_RADIUS + 1.5) return; // far from every sphere
+        if (Math.abs(along - this.radius) > SPHERE_RADIUS * this._growth(this.radius) + 1.5) return; // far from every sphere
 
         // only the spheres nearest to the player can touch them; each is swept from its last position
         for (const i of [nearest, nearest - 1, nearest + 1]) {
@@ -167,12 +177,12 @@ export default class Shockwave {
             this._spherePoint(i, this.radius, this._to);
             const hit = player.hurtboxRig.intersectSegment(this._from, this._to, this.sphereRadius);
             if (!hit) continue;
+            if (player.invulnerable && this._growth(this.radius) > 1) return; // AIGEN: a grown wave hits as soon as the i-frames end, if it is still there
             this.spent = true; // one check, whatever comes of it
             player.takeDamage(this.damage, this.attacker, {
                 poiseDamage: this.poiseDamage,
                 hitDirection: this.line ? this.ahead.clone() : dist > 0.001 ? new THREE.Vector3(dx / dist, 0, dz / dist) : null,
                 severity: 1.2,
-                ignoreIFrames: this.pierces, // AIGEN
                 knockdown: this.knockdown, // AIGEN
             });
             return;
