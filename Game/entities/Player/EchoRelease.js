@@ -3,16 +3,22 @@
  * prompt 2: consuming an echo plays a clip too, and only slows him down like healing: he crushes it and takes it in
  * prompt 3: the dust of a consumed echo is pulled into Orin too, because he takes it in
  * prompt 4: not at once: it spreads first, spins around Orin and then enters him
+ * prompt 5: a released echo loses its colour and leaves gray dust, as in the ashen ending, once the Verdant ending can't be reached any more
  * The glowing echo in his hands while Player.releaseEcho() or consumeEcho() runs its clip. It bursts in the crush and fades into rising motes in the prayer.
  * Times are the clips' Blender frames / 30. Offsets are in the hand bone's space, in metres (Blender units * 0.32556).
  */
 import * as THREE from "three";
+import { isVerdantLost } from "../../data/endings.js"; // AIGEN
+import { getEchoesAtFight, isBossDefeated } from "../../scripts/core/BossProgress.js"; // AIGEN
 import EchoOrb from "../../vfx/EchoOrb.js";
 import { memoryEchoEmbers, removeEmitter } from "../../vfx/ParticlePresets.js";
 
 const PRAYER_RANGE = 5; // metres from a Reminiscence
 const PRAYER_HEIGHT = 2; // one on another floor doesn't count
 const LIGHT = 2.2; // candela, as in the verdant ending
+// AIGEN
+const GRAY_DUST = { startColor: 0x87878b, endColor: 0x2a2a2c, blending: THREE.NormalBlending }; // like the dust of data/cutscenes/ending_ashen.js (its colour times its glow): solid ash, no glowing sparks
+const GRAYS_IN = 1; // seconds before it is spent in which the echo loses its colour
 
 /** `at` is when the echo is spent, `gone` when nothing is left of it */
 export const RELEASES = {
@@ -52,6 +58,7 @@ export default class EchoRelease {
         this.scene = scene;
         this.model = model;
         this.release = release;
+        this.isGray = !release.into && isVerdantLost(isBossDefeated, getEchoesAtFight); // AIGEN: a consumed one stays blue
         this.orb = new EchoOrb(scene);
         this.orb.group.visible = false;
         this.motes = null;
@@ -69,8 +76,8 @@ export default class EchoRelease {
         const burst = this.release !== RELEASES.pray;
         this.motes = memoryEchoEmbers(this.scene, this._place().clone(), this.release.into
             ? { rate: 0, maxParticles: SWIRL.count, spawnRadius: 0.04, lifetimeMin: SWIRL.life[0], lifetimeMax: SWIRL.life[1], size: 0.06, endColor: 0x7fb2f5 } // still bright when it reaches him
-            : burst ? { rate: 0, spawnRadius: 0.04, speedMin: 0.4, speedMax: 1.3, spread: 1, lifetimeMin: 0.7, lifetimeMax: 1.6, size: 0.06 }
-            : { rate: 34, spawnRadius: 0.07, speedMin: 0.2, speedMax: 0.5, spread: 0.35, size: 0.06 });
+            : burst ? { rate: 0, spawnRadius: 0.04, speedMin: 0.4, speedMax: 1.3, spread: 1, lifetimeMin: 0.7, lifetimeMax: 1.6, size: 0.06, ...(this.isGray && GRAY_DUST) }
+            : { rate: 34, spawnRadius: 0.07, speedMin: 0.2, speedMax: 0.5, spread: 0.35, size: 0.06, ...(this.isGray && GRAY_DUST) });
         if (burst) this.motes.burst(this.release.into ? SWIRL.count : 36);
         if (this.release.into) this._swirl(this.motes);
     }
@@ -123,7 +130,8 @@ export default class EchoRelease {
     update(dt, time, view) {
         const { appears, at, gone } = this.release;
         const size = THREE.MathUtils.smoothstep(time, ...appears) * (1 - THREE.MathUtils.clamp((time - at) / (gone - at), 0, 1));
-        this.orb.update(dt, this._place(), { size, light: LIGHT * size }, view);
+        const gray = this.isGray ? THREE.MathUtils.smoothstep(time, at - GRAYS_IN, at) : 0; // AIGEN
+        this.orb.update(dt, this._place(), { size, gray, light: LIGHT * size }, view);
         if (this.motes && time >= gone) this._letMotesFade();
     }
 

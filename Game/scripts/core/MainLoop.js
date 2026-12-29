@@ -49,7 +49,7 @@ import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, clearLostMemories, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
-import { setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { setAllEchoesAtFights, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { setOpened } from "./Mechanisms.js"; // AIGEN: opened shortcut gates and doors
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN: goTo()
@@ -107,7 +107,6 @@ const POSTERN_ECHO_POSITION = Vector3(148, -14, 60);
 /** AIGEN
  * prompt 1: the level-up Spirit stands close to the camp's echo
  * prompt 2: to the right of the echo and a bit farther, so they don't overlap
- * Geron stands on that side too, at (4.3, -9.1), until his echo is released, so she is a little in front of him.
  */
 const CAMP_SPIRIT_POSITION = Vector3(5.9, 0.07, -7.9);
 
@@ -123,6 +122,7 @@ const FIRST_ECHOES = new Set(MEMORY_ECHO_DESTINATIONS.filter((e) => e.activated)
  */
 function resetProgress() {
     setDefeatedBosses([]);
+    setAllEchoesAtFights({}); // AIGEN
     setSeenCutscenes([]);
     setOpened([]); // AIGEN: a new game closes every shortcut
     setCollectedPickups([]);
@@ -291,7 +291,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_F05", Vector3(3.125, 0.0759, -8.75)),
             screenBanner,
-            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: "./models/Geron/Geron.glb", modelHeight: 3, leavesAfter: "reminiscence_geron" } // AIMOD: smaller so it doesn't overlap the Spirit's prompt; Geron, as tall as in his fight, until his echo is released
+            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: null } // AIMOD: smaller so it doesn't overlap the Spirit's prompt; nobody else stands here, because the level-up Spirit is this echo's person
         );
         // AIGEN: outside the shortcut door
         await MemoryEcho.spawn(
@@ -304,7 +304,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
             screenBanner,
-            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: null, appearsAfter: "geron" } // AIMOD: only there once Geron is beaten; the person who stood here is the camp's Spirit now
+            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Geron/Geron.glb", modelHeight: 3, appearsAfter: "geron", leavesAfter: "reminiscence_geron" } // AIMOD: only there once Geron is beaten; Geron stands here, as tall as in his fight, until his echo is released
         );
         await MemoryEcho.spawn(
             scene,

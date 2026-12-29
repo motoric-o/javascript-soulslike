@@ -4,7 +4,7 @@
  *   emissive glow, rising motes, and a translucent glowing blue Orin-rig Echo NPC beside it
  * prompt 2: an echo that only appears once a boss is defeated (options.appearsAfter is the boss's id)
  * - Until then nothing of it can be seen, touched or used. Its light stays in the scene at zero, because adding a light later makes three.js rebuild every material
- * prompt 3: Geron stands at the camp's echo until his Reminiscence Echo is released (options.leavesAfter is the item's id); then he fades away for good
+ * prompt 3: Geron stands at his court's echo until his Reminiscence Echo is released (options.leavesAfter is the item's id); then he fades away for good
  * prompt 4: an echo without a person beside it (options.modelUrl: null)
  * - Resting restores HP/Stamina/Posture, refills Eucalyptus Flasks, resets all enemies, and saves respawnPoint
  */
@@ -625,7 +625,7 @@ export default class MemoryEcho {
     }
 
     /** AIGEN
-     * prompt: Geron disappears from the camp's echo after his Reminiscence Echo is released
+     * prompt: Geron disappears from his echo after his Reminiscence Echo is released
      * Already gone when the scene loads after the release.
      */
     _updateNpcPresence(dt, player) {

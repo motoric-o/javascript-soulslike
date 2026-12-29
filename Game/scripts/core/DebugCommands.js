@@ -32,7 +32,7 @@ import { getSeenCutscenes, setSeenCutscenes } from "./SeenCutscenes.js";
 import { printFightReports } from "./FightReport.js";
 import { formatAbsorption, getPlayerLevel } from "../../data/progression.js"; // AIMOD
 import { CLIP_GROUND_SPEEDS } from "../../entities/locomotionRate.js";
-import { getDefeatedBosses, markBossDefeated, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { getDefeatedBosses, markBossDefeated, setAllEchoesAtFights, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN
 import { STATES } from "../../entities/Character.js"; // AIGEN
@@ -119,17 +119,20 @@ export function installDebugCommands(getPlayer, travel) {
         return null;
     };
     /** AIGEN
-     * prompt: jump to the final choice with a chosen number of released Reminiscence Echoes; the travel keeps the list and lowers max HP to match
+     * prompt 1: jump to the final choice with a chosen number of released Reminiscence Echoes; the travel keeps the list and lowers max HP to match
+     * prompt 2: they count as released before the final boss; the second number is how many of them were released when Geron was beaten
      */
-    window.finalChoice = (released = 5) => {
+    window.finalChoice = (released = 5, atGeron = Math.min(released, 2)) => {
         const ids = Object.keys(ECHO_RELEASE_COSTS);
         if (!Number.isInteger(released) || released < 0 || released > ids.length) return `finalChoice: give a whole number from 0 to ${ids.length}`;
+        if (!Number.isInteger(atGeron) || atGeron < 0 || atGeron > released) return "finalChoice: the second number is how many of them were released before Geron";
         const refused = notNow("finalChoice");
         if (refused) return refused;
         getPlayer().releasedEchoes = ids.slice(0, released);
         markBossDefeated("final_boss");
+        setAllEchoesAtFights({ geron: atGeron, final_boss: released });
         travel("world", { bossArena: "final_boss" });
-        return `finalChoice: loading with ${released} released. The echo is in the middle of the pool`;
+        return `finalChoice: loading with ${released} released, ${atGeron} of them before Geron. The echo is in the middle of the pool`;
     };
     window.goTo = (name) => {
         const spot = Object.hasOwn(DEBUG_SPOTS, name) ? DEBUG_SPOTS[name] : null;

@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: the last choice of the game: consume or release the First Remnant's echo, each with a confirmation, or step away
+ * prompt 1: the last choice of the game: consume or release the First Remnant's echo, each with a confirmation, or step away
+ * prompt 2: no consume or release sound when he decides, only the normal confirm sound of the menus
  * It doesn't tell which ending follows, nor how many echoes are still missing.
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
@@ -11,8 +12,8 @@ import MenuNavigator from "./MenuNavigator.js";
 import "../styles/ui.css";
 
 const CHOICES = [
-    { id: "consume", label: "Consume", question: "Consume the echo? This ends your journey.", sound: "echoConsume" },
-    { id: "release", label: "Release", question: "Release the echo? This ends your journey.", sound: "echoRelease" },
+    { id: "consume", label: "Consume", question: "Consume the echo? This ends your journey." },
+    { id: "release", label: "Release", question: "Release the echo? This ends your journey." },
 ];
 
 export default class EndingChoiceUI {
@@ -78,7 +79,6 @@ export default class EndingChoiceUI {
             const onChoose = this._onChoose;
             this.close({ silent: true }); // first, because the cutscene adds its own input context
             onChoose(choice.id);
-            return choice.sound; // played by the navigator
         }, () => this._render(index));
     }
 

@@ -1,6 +1,6 @@
 /** AIGEN
  * prompt: Reminiscence Echoes: a key item the player either consumes for 2,000 memories or releases for a permanent max HP cost
- * - releaseCost is a share of the base max HP (0.05 for a scattered echo, 0.20 for Geron's).
+ * - releaseCost is a share of the base max HP (0.05 for a scattered echo, 0.10 for Geron's).
  * - directDrop items skip the loot orb and go straight into the killer's inventory (see Enemy.die()).
  * - getUseActions() gives the inventory its two choices, each with a confirm message.
  * prompt 2: the release confirm only asks "Release the echo?"; players aren't told it costs max HP
