@@ -18,12 +18,11 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 
 ---
 
-## Milestone 3 — World Population, Enemy Archetypes & Horde Zones (enemy types and AI COMPLETE, placement open)
-- **Done:** greatsword and shield elites, pack alerts, guard facing, patrols, area scaling (`data/enemies/index.js`).
-- **Open, owned by teammates:** everything below. Use the spawn options in SKILL.md Section 1.
-- **Forest:** `ENEMY_ELITE_F05_1` is still spawned as a Hollow Knight.
+## Milestone 3 — World Population, Enemy Archetypes & Horde Zones (COMPLETE except the horde zones)
+- **Done:** greatsword and shield elites, pack alerts, guard facing, patrols, area scaling (`data/enemies/index.js`), placement in all three areas (`scenes/WorldEnemies.js`) and the balance of health and posture (December 30, 2026).
+- **Open, owned by teammates:** the horde zones below.
 - **Placement limits:** keep enemies with a collider taller than 2.2 m out of the L07 to L08 passage (near x 260, z -39); its doorways are 2.33 m high. A taller enemy can pass with `colliderHeight: 2.2` in its config, as the 2.5 m Remnant does.
-- **Area A2 (City / Market) & Area A3 (Lower Castle) Spawning:**
+- **Markers used in A2 (City / Market) and A3 (Lower Castle):**
   - A2: `ENEMY_STD_C02_01..10`, `ENEMY_ELITE_C02_01..02`.
   - A3: `ENEMY_STD_L06_01..02`, `ENEMY_STD_L06_L08_01..02`, `ENEMY_STD_L08_01..02`, `ENEMY_STD_L09_01..02`, `ENEMY_ELITE_L09_01`.
   - Distance-based sleeping and cheaper hit checks are on hold. Don't start them unless the user finds that FPS needs them.
@@ -34,7 +33,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 
 ## Milestone 4 — Boss Encounters & Boss UI (framework and both fights COMPLETE, placement open)
 - **Done:** the boss framework (`BOSS_FRAMEWORK_PLAN.md`): encounters, boss HP bar, health phases, shockwaves, grabs, several forms and fog gate hooks. Geron is a full fight in the greybox. See [architecture_and_gotchas.md](./architecture_and_gotchas.md) Section 11.
-- **Done:** the movesets, balance and clips of all three boss forms, closed by the user on December 29, 2026 (`BOSS_COMBOS_PLAN.md`). What they do now is in `.agents/docs/boss_movesets.md`. Combat effects and sound timing are Phase 6 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md`.
+- **Done:** the movesets, balance and clips of all three boss forms, closed by the user on December 29, 2026 (`BOSS_COMBOS_PLAN.md`). What they do now is in `.agents/docs/boss_movesets.md`. Combat effects and sound timing are done too (`COMBAT_AND_ANIMATION_POLISH_PLAN.md`, closed December 30, 2026).
 - **Open for Geron:** place him at `BOSS_GERON` with his fog gate (his intro cutscene then works by itself; see Section 12 there), and gate the C05 Memory Echo behind his defeat.
 - **Done:** the final boss (`FINAL_BOSS_PLAN.md`), one fight with two forms, playable in the greybox.
 - **Open for the final boss:** place him at `BOSS_KING` with his fog gate and check that the arena is big enough (leaps cover up to 9 m). Both cutscenes and the effects of the change are done. For music and other effects, listen to `boss:intermission` and `boss:formChanged`. `KingIntro` and `KingTransform` replace stand-ins by changing one name each. His death is done (`FirstRemnantDeath`, 2026-12-29): he is gone after about 5 s and his last words follow.

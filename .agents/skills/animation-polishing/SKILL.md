@@ -43,7 +43,7 @@ Motion originates in the core and cascades outward along the kinematic chain:
   * `UpperArm` trails `UpperTorso` by **1–2 frames**.
   * `LowerArm` & `Hand` trail `UpperArm` by **1–5 frames**, scaled by weapon weight:
     * **Light (dagger / empty hand):** `1` frame wrist lag; crisp stop; minimal overshoot.
-    * **Medium (shortsword / longsword / 1H mace):** `2–3` frames arm/wrist lag; clear blade drag on wind-up and heavy momentum transfer on release; controlled follow-through settle.
+    * **Medium (straightsword / longsword / 1H mace):** `2–3` frames arm/wrist lag; clear blade drag on wind-up and heavy momentum transfer on release; controlled follow-through settle.
     * **Heavy (greatsword / halberd / greataxe):** `3–5` frames arm/wrist lag; hips and torso visibly twist/pull *before* the blade overcomes inertia; heavy momentum carry and delayed settle.
 
 ### 1.2 Weight Shift & Center of Mass (Hips Drive Everything)

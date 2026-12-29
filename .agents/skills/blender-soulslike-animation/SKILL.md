@@ -21,7 +21,7 @@ Apply these principles to all combat, guard, and movement animations on `__Orin_
 - **Foot Pitch Sign (World `+X`):**
   - **`+rx` (positive)** = **toe DOWN / heel UP** (correct for rear driving foot or mid-step foot).
   - **`-rx` (negative)** = **toe UP** — **never** use on a planted or rear driving foot.
-- **Sword Blade Axis:** Confirmed by `Game/data/items/weapons/iron_shortsword.js` (`bladeBase: [0, 0.08, -0.05]`, `bladeTip: [0, 0.08, -0.95]`):
+- **Sword Blade Axis:** Confirmed by `Game/data/items/weapons/iron_straightsword.js` (`bladeBase: [0, 0.08, -0.05]`, `bladeTip: [0, 0.08, -0.95]`):
   - **`RightHand` local `-Z`** points along the blade.
   - **`RightHand` local `+Y`** (wrist-to-fingers) points downward in a natural upright sword grip.
 - **Shoulder / Pauldron Normals:**
