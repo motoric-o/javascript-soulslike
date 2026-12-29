@@ -11,7 +11,16 @@ export const CREDITS_TITLE = "Orin";
 export const CREDITS_SUBTITLE = "Distant Memories";
 
 export const TEAM = [
-    { heading: "Development Team", entries: ["Ferdinand Brian Gondosupadmo - 2472021", "Rico Dharmawan - 2472041", "Gavin Malik Setiawan - 2472042", "Hans Maulana Budiputra - 2472052"] },
+    // AIMOD: prompt: the team's GitHub names, with the real name and NIM below them, like the works of the other credits
+    {
+        heading: "Development Team",
+        entries: [
+            { by: "FerdinandBrian", title: "Ferdinand Brian Gondosupadmo - 2472021" },
+            { by: "motoric-o", title: "Rico Dharmawan - 2472041" },
+            { by: "GavMS", title: "Gavin Malik Setiawan - 2472042" },
+            { by: "Hans-Maulana", title: "Hans Maulana Budiputra - 2472052" },
+        ],
+    },
     { heading: "Made For", entries: ["UAS Grafika Komputer", "Teknik Informatika, Universitas Kristen Maranatha"] },
     // AIGEN: prompt: say that the game is heavily inspired by the Dark Souls trilogy
     { heading: "Heavily Inspired By", entries: [{ by: "Dark Souls Trilogy", title: "FromSoftware" }] },
