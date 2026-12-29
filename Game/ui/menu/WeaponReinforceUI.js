@@ -1,9 +1,11 @@
 /** AIGEN
  * Reusable Weapon Reinforcement UI (powered by MenuNavigator) for the Blacksmith / Home Echo NPC.
  * Restricts reinforcement to weapons, displaying Attack/Poise deltas, Smith Shard & Memories costs.
+ * prompt: no Leave button, because Q / B already leaves
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
+import { actionPrompt } from "../inputLabels.js"; // AIGEN
 import { fadeIn } from "./fadeIn.js"; // AIGEN
 import MenuNavigator from "./MenuNavigator.js";
 import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN
@@ -35,6 +37,7 @@ export default class WeaponReinforceUI {
                     <div class="ds-reinforce-detail" data-ref="detail"></div>
                 </div>
                 <div class="ds-rest-menu-status" data-ref="status"></div>
+                <div class="ds-level-back" data-ref="back"></div>
             </div>
         `);
 
@@ -44,6 +47,7 @@ export default class WeaponReinforceUI {
             list: el.querySelector('[data-ref="list"]'),
             detail: el.querySelector('[data-ref="detail"]'),
             status: el.querySelector('[data-ref="status"]'),
+            back: el.querySelector('[data-ref="back"]'), // AIGEN
         };
 
         this.navigator = new MenuNavigator({
@@ -77,6 +81,7 @@ export default class WeaponReinforceUI {
             game.UIManager.setCursorVisible(false);
         }
 
+        this.refs.back.textContent = `${actionPrompt("uiBack")} Leave`; // AIGEN
         this.render("Select a weapon to reinforce.");
     }
 
@@ -187,22 +192,6 @@ export default class WeaponReinforceUI {
                     );
                 },
             };
-        });
-
-        const leaveBtn = document.createElement("button");
-        leaveBtn.type = "button";
-        leaveBtn.className = "ds-rest-option";
-        leaveBtn.textContent = "Leave";
-        this.refs.list.appendChild(leaveBtn);
-        navItems.push({
-            el: leaveBtn,
-            onFocus: () => {
-                this._selectedIndex = navItems.length - 1;
-            },
-            onConfirm: () => {
-                this.close();
-                return null; // AIGEN: close() plays uiClose
-            },
         });
 
         const focusIdx = Math.max(0, Math.min(this._selectedIndex, navItems.length - 1));

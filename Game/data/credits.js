@@ -107,6 +107,11 @@ export const CREDITS = [
         heading: "Built With",
         entries: ["three.js", "Rapier", "three-pathfinding", "GSAP", "postprocessing", "Vite"],
     },
+    // AIGEN: prompt: an AI disclosure: some assets are AI generated, and so is the code
+    {
+        heading: "AI Disclosure",
+        entries: ["Some assets and code in this game were generated with AI"],
+    },
 ];
 
 export const CREDITS_CLOSING = "Thank you for playing";
