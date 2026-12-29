@@ -4,7 +4,7 @@
  * - Supports range-gated, weighted opener selection and branching combo chains
  */
 /** AIGEN
- * prompt: share the straight sword model, fit and hitbox (same as iron_shortsword.js) between the Hollow Knight and the shield elite
+ * prompt: share the straight sword model, fit and hitbox (same as iron_straightsword.js) between the Hollow Knight and the shield elite
  */
 export const STRAIGHT_SWORD_WEAPON = {
     bone: "RightHand",

@@ -18,6 +18,8 @@ const SIDE_VIEW = {
     returnTime: 1.8, // seconds to ease back to the normal camera
 };
 
+const NEUTRAL_PITCH = 0.35; // AIGEN: the normal camera looks down this much; through his eyes that is straight ahead
+
 export default class CameraController {
     // USER
     constructor(camera, target = null, config = cameraConfig) {
@@ -37,6 +39,9 @@ export default class CameraController {
         this.sideReturn = null; // AIGEN: { time, eased, offset, distance } while the normal camera comes back
         this.distance = this.zoom; // AIGEN: eases between the side view's distance and the normal one
         this.prevTargetPos = null;
+        this.aim = null; // AIGEN: { y } while the player aims through his own eyes
+        this.blend = null; // AIGEN: { time, offset, quaternion, fov } while the view moves into or out of aiming
+        this._normalFov = null; // AIGEN: to go back to
         // Debug: when true the camera ignores world collision and may go below the floor
         this.floorClip = false;
     }
@@ -150,9 +155,114 @@ export default class CameraController {
     }
 
     /** AIGEN
+     * prompt 1: holding LT zooms in, with a crosshair in the middle
+     * prompt 2: the view is from inside his head, and he is invisible meanwhile (SeeThrough.js)
+     * Yaw and pitch then turn the view itself, without any smoothing, so the crosshair never lags behind the hand.
+     * @param {boolean} on
+     * @param {THREE.Vector3 | null} point what the crosshair starts on, such as a locked-on enemy's chest
+     */
+    setAim(on, point = null) {
+        if (!on && !this.aim) return;
+        const { root } = this.camera;
+        const feet = this.target.getPosition();
+        this._normalFov ??= root.fov;
+        this.blend = { time: 0, offset: root.position.clone().sub(feet), quaternion: root.quaternion.clone(), fov: root.fov };
+        if (!on) {
+            this._leaveAim();
+            return;
+        }
+        if (!this.aim) this.pitch -= NEUTRAL_PITCH;
+        this.aim = { y: feet.y };
+        this.sideView = null;
+        this.sideReturn = null;
+        this.resetTargetYaw = null;
+        const { maxPitch } = this.config.aim;
+        if (point) {
+            const to = point.clone().sub(this.getAimPosition());
+            this.yaw = Math.atan2(-to.x, -to.z);
+            this.pitch = Math.atan2(-to.y, Math.hypot(to.x, to.z));
+        }
+        this.pitch = clamp(this.pitch, -maxPitch, maxPitch);
+    }
+
+    /** AIGEN: ends aiming without the way back, for a cutscene: it remembers the field of view it finds */
+    dropAim() {
+        if (this.aim) this._leaveAim();
+        this.blend = null;
+        if (this._normalFov !== null) this.camera.setFov(this._normalFov);
+        this._normalFov = null;
+    }
+
+    _leaveAim() {
+        this.aim = null;
+        this.pitch = clamp(this.pitch + NEUTRAL_PITCH, this.config.gameplay.minPitch, this.config.gameplay.maxPitch);
+        this.distance = this.zoom;
+        this.smoothedPivot = null;
+        this.smoothedLookTarget = null;
+        this.prevTargetPos = null;
+    }
+
+    /** AIGEN: the direction of the crosshair */
+    getAimDirection() {
+        const flat = Math.cos(this.pitch);
+        return Vector3(-Math.sin(this.yaw) * flat, -Math.sin(this.pitch), -Math.cos(this.yaw) * flat);
+    }
+
+    /** AIGEN: his eyes while aiming. They stay in the middle of his collision capsule, so no wall can come in between */
+    getAimPosition() {
+        const feet = this.target.getPosition();
+        return Vector3(feet.x, this.aim.y + this.config.aim.height, feet.z);
+    }
+
+    /** AIGEN */
+    _updateAim(dt) {
+        const { gameplay, aim } = this.config;
+        const input = game.Input;
+        if (input.getInputMode() === "controller") {
+            const stick = input.getRightStick();
+            const speed = gameplay.controllerSensitivity * (gameplay.sensitivity / this.baseSensitivity) * aim.sensitivity;
+            this.yaw -= stick.x * speed * dt;
+            this.pitch += stick.y * speed * dt;
+        } else if (input.cursorLocked) {
+            const delta = input.getMouseDelta();
+            this.yaw -= delta.x * gameplay.sensitivity * aim.sensitivity;
+            this.pitch += delta.y * gameplay.sensitivity * aim.sensitivity;
+        }
+        this.pitch = clamp(this.pitch, -aim.maxPitch, aim.maxPitch);
+
+        const feet = this.target.getPosition();
+        this.aim.y += (feet.y - this.aim.y) * (1 - Math.exp(-18 * dt)); // steps don't jolt the view
+        const position = this.getAimPosition();
+        const { root } = this.camera;
+        root.position.copy(position);
+        this.camera.lookAt(position.clone().add(this.getAimDirection()));
+    }
+
+    /** AIGEN: eases from where the view was to where it has just been put */
+    _updateBlend(dt) {
+        const { blend } = this;
+        const { root } = this.camera;
+        const fov = this.aim ? this.config.aim.fov : this._normalFov;
+        let k = 1;
+        if (blend) {
+            blend.time += dt;
+            const t = Math.min(1, blend.time / this.config.aim.blend);
+            k = t * t * (3 - 2 * t);
+            root.position.lerp(this.target.getPosition().clone().add(blend.offset), 1 - k);
+            root.quaternion.slerp(blend.quaternion, 1 - k);
+            if (t >= 1) this.blend = null;
+        }
+        if (fov === null) return;
+        const next = blend ? blend.fov + (fov - blend.fov) * k : fov;
+        if (Math.abs(root.fov - next) > 0.001) this.camera.setFov(next);
+        if (!this.aim && !this.blend) this._normalFov = null;
+    }
+
+    /** AIGEN
      * prompt: put the camera behind the player at once, for when a cutscene has moved them behind a black screen
      */
     snapBehindTarget() {
+        this.dropAim(); // AIGEN
         this.sideView = null; // AIGEN
         this.sideReturn = null; // AIGEN
         this.distance = this.zoom; // AIGEN
@@ -170,6 +280,14 @@ export default class CameraController {
      */
     update(dt) {
         if (game.Cutscene.isPlaying || !this.target) {
+            return;
+        }
+
+        // AIGEN
+        if (this.aim) {
+            this._updateAim(dt);
+            this._updateBlend(dt);
+            applyCameraShake(this.camera.root, dt);
             return;
         }
 
@@ -280,6 +398,7 @@ export default class CameraController {
 
         this.camera.root.position.copy(pos);
         this.camera.lookAt(this.smoothedLookTarget);
+        this._updateBlend(dt); // AIGEN
         applyCameraShake(this.camera.root, dt); // AIGEN
     }
 }

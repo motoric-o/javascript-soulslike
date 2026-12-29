@@ -42,6 +42,26 @@ export default class EquipableItem extends Item {
         // AIGEN: which arms hold the weapon's idle pose while moving, per state: "bothArms", "rightArm" or absent
         this.carry = data.carry ?? null;
         this.twoHandCarry = data.twoHandCarry ?? null;
+        /** AIGEN
+         * prompt: a crossbow that can be held in either hand and shoots
+         */
+        this.ranged = data.ranged ?? null; // see data/items/weapons/crossbow.js
+        this.loaded = true; // only for ranged weapons; not saved
+        this.leftAttachConfig = data.leftAttachConfig ?? null; // instead of attachConfig in the left hand
+        this.leftIdleClip = data.leftIdleClip ?? null;
+        this.leftCarry = data.leftCarry ?? null; // like carry, but for the left hand, also while standing ("idle")
+        this.hand = this.slot; // the hand it was last put in
+    }
+
+    // AIGEN
+    _grip() {
+        return (this.hand === "leftHand" ? this.leftAttachConfig : null) ?? super._grip();
+    }
+
+    // AIGEN: { clip, mask } for the layer that holds the left arm in `state` ("idle", "walk", "jog", "sprint"), or null
+    getLeftCarryOverlay(state) {
+        if (!this.leftIdleClip || this.leftCarry?.[state] !== "leftArm") return null;
+        return { clip: `${this.leftIdleClip}_LeftArm`, mask: "leftArm" };
     }
 
     /** AIGEN
@@ -170,13 +190,17 @@ export default class EquipableItem extends Item {
     /** AIGEN
      * prompt: wire the new item models into the game
      */
-    async onEquip(owner) {
-        // A weapon with no model yet still gets a plain blade built from its hitbox
-        const fallback = !this.modelUrl && this.hitbox?.bladeBase && this.hitbox?.bladeTip
+    async onEquip(owner, hand = this.slot) { // AIMOD: + hand, for items that fit either
+        this.hand = hand;
+        const bone = hand === "leftHand" ? BONE_ALIASES.leftHand : BONE_ALIASES.rightHand;
+        await this._attachModel(owner, bone);
+    }
+
+    // AIMOD: a weapon with no model yet still gets a plain blade built from its hitbox
+    _createFallbackMesh() {
+        return !this.modelUrl && this.hitbox?.bladeBase && this.hitbox?.bladeTip
             ? this._createPlaceholderBladeMesh(this.hitbox)
             : null;
-        const bone = this.slot === "leftHand" ? BONE_ALIASES.leftHand : BONE_ALIASES.rightHand;
-        await this._attachModel(owner, bone, fallback);
     }
 
     _createPlaceholderBladeMesh(hitbox) {

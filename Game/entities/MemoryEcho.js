@@ -16,6 +16,7 @@ import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../scri
 import { revealFromLoading, showLoadingScreen } from "../scripts/core/Loading.js"; // AIGEN
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
 import { ACT_STATES, STATES } from "./Character.js";
+import Bolt from "../combat/Bolt.js"; // AIGEN
 import { PLAYER_STATES } from "./Player/Player.js";
 import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
 import { fadeOutSfx, fadeSfx, playRestStand, playSfx, stopSfx } from "../audio/SoundFX.js"; // AIGEN: activation, rest and fast travel sounds
@@ -337,6 +338,7 @@ export default class MemoryEcho {
         player.actState = ACT_STATES.IDLE;
         player.respawnPoint = this.restPoint.clone();
         player.inventory?.refillBonfireItems?.();
+        Bolt.clearAll(this.scene); // AIGEN
 
         // AIMOD: prompt: fog covers the map as he starts resting; the enemies come back while it is thickest
         const resetEnemies = () => {
@@ -458,6 +460,7 @@ export default class MemoryEcho {
         player.staminaRegenDelay = 0;
         player.poise = player.stats.maxPoise ?? 30;
         player.inventory?.refillBonfireItems?.();
+        Bolt.clearAll(this.scene); // AIGEN
 
         if (Array.isArray(this.scene.enemies)) {
             for (const enemy of this.scene.enemies) {

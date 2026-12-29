@@ -9,10 +9,28 @@ import { getLedgePush, moveAcrossGround } from "../groundChecks.js"; // AIGEN: s
 import { applyLocomotionRate, getCurrentRate, getStride, keepStride } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
+import { RELOAD_TIMES } from "../../combat/crossbowClips.js"; // AIGEN
 /** AIMOD
  * prompt: switch Game.js to named imports (game, settings, INPUT_CONTEXTS)
  */
 import { game, settings, INPUT_CONTEXTS } from "../../scripts/Game.js";
+
+/** AIGEN
+ * prompt: aiming with the crossbow through Orin's own eyes
+ */
+const _aimForward = new THREE.Vector3();
+const _aimSide = new THREE.Vector3();
+const _aimPivot = new THREE.Vector3();
+const _aimPos = new THREE.Vector3();
+const _aimTurn = new THREE.Quaternion();
+const _aimQuat = new THREE.Quaternion();
+const AIM = {
+    speed: 0.7, // of the walking speed
+    bodyTurn: 0.35, // radians the legs may turn away from the crosshair when he walks sideways
+    turnRate: 14, // how fast the body follows the crosshair, per second
+    torsoPitch: 0.26, // radians the torso bends up or down; the arms and the head do the rest
+    poseRate: 14, // how fast the arms and torso follow, per second
+};
 
 // USER
 
@@ -48,14 +66,22 @@ export default class PlayerControls {
         this._upAxis = new THREE.Vector3(0, 1, 0);
         this.sprintPivotTimer = 0;
         this._sprintPivotPlaying = false;
+        this._sinceSprint = Infinity; // AIGEN: seconds since he last sprinted, tells move() when a new sprint starts
+        this._turnsWhileSprinting = false; // AIGEN: a locked-on sprint started before his body faced that way
         this._moveSpeed = 0; // AIGEN: the speed move() chose this tick, for the leg speed
         this._walkingBackwards = false; // AIGEN: locked on and walking away from the target
         this.staggerTimer = 0;
         this.blockStunTimer = 0;
         this.pickUp = null; // AIGEN: { time, duration, onGrab } while an item is being picked up
         this.drink = null; // AIGEN: { item, time, healed } while a flask is being drunk
+        this.reload = null; // AIGEN: { item, hand, clip, twoHanded, time, ends, rate } while a crossbow is being charged
+        this.aiming = false; // AIGEN: LT is held and the camera is in his head. Not an act state, because he shoots and charges meanwhile
+        this.aimBlocked = false; // AIGEN: a menu or dialogue is open (set by MainLoop.js)
+        this._aimLock = null; // AIGEN: the enemy that was locked on before aiming
+        this._aimPose = { yaw: 0, pitch: 0, bones: new Map() }; // AIGEN: see updateAimPose()
         this.consume = null; // AIGEN: { time, at, ends, onSpend } while an echo is being consumed
         this.inputBuffer = new InputBuffer(this.config.combat?.inputBufferTime ?? 0.4); // AIGEN: early presses wait here
+        this.cycleTimer = 0; // AIGEN: time until a hand can switch slots again
         this.knockback = Vector3(0, 0, 0);
 
         this.sprintButtonDownTime = 0;
@@ -92,7 +118,7 @@ export default class PlayerControls {
 
     /** AIGEN: toggle lock-on to best in-sight target in range (falls back to camera reset) */
     toggleLockOn() {
-        if (!this.cameraController || this.combat?.isCritical) return; // AIMOD: no locking on during a riposte or backstab
+        if (!this.cameraController || this.combat?.isCritical || this.aiming) return; // AIMOD: no locking on during a riposte or backstab, or while aiming
         if (this.cameraController.lockTarget) {
             this.cameraController.setLockTarget(null);
             return;
@@ -164,6 +190,70 @@ export default class PlayerControls {
         }
 
         return true;
+    }
+
+    /** AIGEN
+     * prompt: holding LT aims the crossbow with a crosshair. Without a shield in the way, or with both hands on it, the block button does too
+     * The button is read every tick, so he aims again by himself after a roll or a hit while it is still held.
+     */
+    _wantsAim() {
+        const { player, combat } = this;
+        const input = game.Input;
+        const crossbow = combat.getActiveCrossbow();
+        if (!crossbow || this.aimBlocked || !this.cameraController || !input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) return false;
+        const shooting = player.state === STATES.ATTACK && Boolean(combat.currentStep?.ranged);
+        const free = player.canMove() && [ACT_STATES.IDLE, ACT_STATES.RELOADING].includes(player.actState) && this.blockStunTimer <= 0;
+        if (!shooting && !free) return false;
+        const blockAims = crossbow.hand === "rightHand" && (player.isTwoHanding || !combat.getLeftShield());
+        return input.isActionDown("parry", INPUT_CONTEXTS.GAMEPLAY) || (blockAims && input.isActionDown("block", INPUT_CONTEXTS.GAMEPLAY));
+    }
+
+    // AIGEN
+    _updateAim() {
+        const wants = this._wantsAim();
+        if (wants && !this.aiming) this.startAim();
+        else if (!wants && this.aiming) this.endAim();
+    }
+
+    /** AIGEN
+     * prompt: aiming starts on the chest of the locked-on enemy, and he is locked on again afterwards
+     */
+    startAim() {
+        const camera = this.cameraController;
+        const target = camera.lockTarget;
+        this.aiming = true;
+        this._aimLock = target && !target.destroyed && !target.isDead ? target : null;
+        let point = null;
+        if (this._aimLock) {
+            // the point the lock-on reticle marks
+            point = target.getBone?.("UpperTorso")?.getWorldPosition(new THREE.Vector3()) ?? null;
+            if (point) point.y += 0.25;
+            else point = target.getPosition().clone().setY(target.getPosition().y + (target.lockHeightOffset ?? 1.15));
+        }
+        camera.setLockTarget(null);
+        camera.setAim(true, point);
+    }
+
+    // AIGEN: updateLockOn() lets go of the enemy again if he is out of range by now
+    endAim() {
+        if (!this.aiming) return;
+        this.aiming = false;
+        this.cameraController.setAim(false);
+        if (this._aimLock && !this._aimLock.destroyed && !this._aimLock.isDead) this.cameraController.setLockTarget(this._aimLock);
+        this._aimLock = null;
+    }
+
+    // AIGEN: ends it without the way back, for a cutscene
+    dropAim() {
+        this.endAim();
+        this.cameraController?.dropAim();
+        this.undoAimPose();
+        this._aimPose.yaw = this._aimPose.pitch = 0;
+    }
+
+    // AIGEN: the way he faces to shoot at the crosshair
+    _getAimYaw() {
+        return this.cameraController.getYaw() + Math.PI;
     }
 
     updateLockOn(dt) {
@@ -382,11 +472,13 @@ export default class PlayerControls {
         if (!skipPresses && game.Input.isActionPressed("lockOn", ctx)) { // AIMOD
             this.toggleLockOn();
         }
+        this._updateAim(); // AIGEN
         this.updateLockOn(dt);
 
         if (this.blockStunTimer > 0) {
             this.blockStunTimer = Math.max(0, this.blockStunTimer - dt);
         }
+        if (this.cycleTimer > 0) this.cycleTimer = Math.max(0, this.cycleTimer - dt); // AIGEN
         if (this._recoveryBlendTimer > 0) {
             this._recoveryBlendTimer = Math.max(0, this._recoveryBlendTimer - dt);
         }
@@ -429,6 +521,7 @@ export default class PlayerControls {
         this._updatePickUp(dt); // AIGEN
         this._updateDrink(dt); // AIGEN
         this._updateConsume(dt); // AIGEN
+        this._updateReload(dt); // AIGEN
         const moveDir = this.getMoveDirection();
         this.updateStates(dt, moveDir, skipPresses); // AIMOD
 
@@ -436,6 +529,7 @@ export default class PlayerControls {
         if (this.player.state === STATES.ATTACK && !this.combat.isAttacking) {
             this.player.setState(moveDir.lengthSq() > 0 ? STATES.JOG : STATES.IDLE);
         }
+        if (this.combat.takeReloadWish()) this.startReload(); // AIGEN: prompt: he charges the crossbow by himself after a shot
         if (this.player.state === STATES.PARRY && !this.combat.isParrying) {
             this.player.setState(STATES.IDLE);
         }
@@ -482,6 +576,13 @@ export default class PlayerControls {
             }
         }
 
+        // AIGEN: prompt: the shield may cut the end of a shot short
+        const shot = this.player.state === STATES.ATTACK ? this.combat.currentStep : null;
+        if (shot?.ranged && this.combat.canRollCancel() && this.combat.getLeftShield() && !this.player.isTwoHanding && input.isActionDown("block", ctx)) {
+            this.combat.cancelAttack();
+            this.player.setState(STATES.IDLE);
+        }
+
         // 1. Concurrent upper-body actions (Block)
         if (input.isActionDown("block", ctx) && this.player.canBlock()) {
             if (this.player.actState !== ACT_STATES.BLOCK) playSfx("guardRaise"); // AIGEN
@@ -510,11 +611,12 @@ export default class PlayerControls {
         // 3. Souls-like shared Sprint (hold >= 0.5s) / Roll (tap/release < 0.5s, queued in _capturePresses)
         let isSprinting = false;
         const pickingUp = this.player.actState === ACT_STATES.PICKING_UP; // AIGEN
+        const reloading = this.player.actState === ACT_STATES.RELOADING; // AIGEN
 
         if (this.rollPressedInGameplay && input.isActionDown("sprint", ctx)) {
             this.sprintButtonDownTime = Math.min(this.sprintButtonDownTime + dt, holdThreshold + 0.05);
-            // AIMOD: no sprinting while picking up an item
-            if (!pickingUp && this.sprintButtonDownTime >= holdThreshold && isMoving && this.player.canMove() && this.player.stamina > 0 && !this.player.staminaExhausted) {
+            // AIMOD: no sprinting while picking up an item or charging a crossbow
+            if (!pickingUp && !reloading && !this.aiming && this.sprintButtonDownTime >= holdThreshold && isMoving && this.player.canMove() && this.player.stamina > 0 && !this.player.staminaExhausted) {
                 this.player.setState(STATES.SPRINT);
                 this.player.consumeStamina(this.config.stamina.sprintDrainPerSec * dt, this.config.stamina.sprintRegenDelay ?? 0.3); // AIMOD: 0.3 s like the other actions (was 0.5), set in config.json
                 this.wasSprinting = true;
@@ -528,7 +630,7 @@ export default class PlayerControls {
                 this.player.setState(STATES.IDLE);
             } else {
                 // AIMOD: picking up an item forces a walk
-                const wantsWalk = pickingUp || ((game.Input.getInputMode() === "kbm")
+                const wantsWalk = pickingUp || this.aiming || ((game.Input.getInputMode() === "kbm")
                     ? input.isActionDown("walk", "any")
                     : mag < (this.config.movement.walkStickThreshold ?? 0.5));
                 this.player.setState(wantsWalk ? STATES.WALK : STATES.JOG);
@@ -547,11 +649,14 @@ export default class PlayerControls {
         const buffer = this.inputBuffer;
         if (input.isActionPressed("lightAttack", ctx)) buffer.push("light");
         if (input.isActionPressed("heavyAttack", ctx)) buffer.push("heavy");
-        if (input.isActionPressed("block", ctx) && !this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand")) {
+        const left = this.player.inventory?.getEquipped?.("leftHand");
+        if (input.isActionPressed("block", ctx) && !this.player.isTwoHanding && (!left || left.ranged)) { // AIMOD: + a crossbow, which shoots instead
             buffer.push("left");
         }
         if (input.isActionPressed("parry", ctx)) buffer.push("skill");
         if (input.isActionPressed("heal", ctx)) buffer.push("heal");
+        if (input.isActionPressed("cycleRightHand", ctx)) buffer.push("cycleRight"); // AIGEN
+        if (input.isActionPressed("cycleLeftHand", ctx)) buffer.push("cycleLeft"); // AIGEN
 
         if (input.isActionPressed("roll", ctx) || input.isActionPressed("sprint", ctx)) {
             this.rollPressedInGameplay = true;
@@ -577,11 +682,13 @@ export default class PlayerControls {
         if (!action) return false;
         const state = this.player.state;
         const free = this.player.canAct();
+        const reload = this.player.actState === ACT_STATES.RELOADING && this.player.canMove() ? this.reload : null; // AIGEN
         let allowed = false;
         let result = false;
 
         if (action === "light" || action === "heavy" || action === "left") {
-            allowed = free || state === STATES.ATTACK || state === STATES.PARRY;
+            allowed = free || state === STATES.ATTACK || state === STATES.PARRY
+                || (reload?.hand === "leftHand" && action !== "left" && !this.aiming); // AIMOD: the right hand's attack breaks off a charge in the left, unless it is aimed
             if (allowed) {
                 result = action === "light" ? this.tryLightAttack()
                     : action === "heavy" ? this.tryHeavyAttack()
@@ -601,10 +708,14 @@ export default class PlayerControls {
         } else if (action === "heal") {
             allowed = this.player.canHeal() && this.blockStunTimer <= 0;
             if (allowed) result = this.tryHeal();
+        } else if (action === "cycleRight" || action === "cycleLeft") {
+            // AIGEN: prompt: switch a hand to its other slot with the D-pad, as soon as he is free
+            allowed = (free || Boolean(reload)) && this.cycleTimer <= 0; // AIMOD: + charging, so he can go to his sword in an emergency
+            if (allowed) result = this.player.cycleHand(action === "cycleRight" ? "rightHand" : "leftHand");
         }
 
         if (result || allowed) buffer.consume();
-        return Boolean(result) && action !== "heal"; // drinking keeps the rest of updateStates running, as before
+        return Boolean(result) && !["heal", "cycleRight", "cycleLeft"].includes(action); // drinking keeps the rest of updateStates running, as before. AIMOD: so does switching a hand
     }
 
     /** AIMOD
@@ -721,7 +832,10 @@ export default class PlayerControls {
      * prompt: give every punch the ATTACK state, a reset act state and no overlays
      */
     tryPunch(hand) {
-        const result = this.combat.requestPunch(hand);
+        // AIGEN: prompt: the left button shoots a crossbow in the left hand; with one in the right hand it aims
+        const crossbow = this.combat.getActiveCrossbow();
+        if (crossbow?.hand === "rightHand") return false;
+        const result = crossbow ? this.combat.requestShot(crossbow) : this.combat.requestPunch(hand); // AIMOD
         if (result !== "started") return result;
         this.player.setState(STATES.ATTACK);
         this.player.setActState(ACT_STATES.IDLE);
@@ -742,6 +856,7 @@ export default class PlayerControls {
      * prompt: the parry button does whatever the held shield does, parry or bash
      */
     tryShieldSkill() {
+        if (this.combat.getActiveCrossbow()) return false; // AIGEN: the button aims the crossbow instead
         return this.player.inventory?.getEquipped?.("leftHand")?.bash ? this.tryBash() : this.tryParry();
     }
 
@@ -1016,6 +1131,57 @@ export default class PlayerControls {
     }
 
     /** AIGEN
+     * prompt: charge the crossbow after a shot: slow walking, broken off by a roll, a hit or switching it away, and quicker with both hands
+     * The arms play the charge over the legs' own clip. Broken off before the bolt is in, it stays unloaded and starts over at the next press.
+     * @returns {boolean} false when there is nothing to charge or he is busy
+     */
+    startReload() {
+        const { player } = this;
+        const crossbow = this.combat.getActiveCrossbow();
+        if (!crossbow || crossbow.item.loaded || !player.canAct() || this.blockStunTimer > 0) return false;
+        const { ammoId, reloadTime, twoHandReloadTime } = crossbow.item.ranged;
+        if (player.inventory.getQuantity(ammoId) <= 0) return false;
+        const clip = crossbow.hand === "leftHand" ? "CrossbowReload_L_Arms" : "CrossbowReload_Arms";
+        const twoHanded = Boolean(player.isTwoHanding);
+        this.reload = { ...crossbow, clip, twoHanded, time: 0, ends: reloadTime, rate: twoHanded ? reloadTime / twoHandReloadTime : 1 };
+        player.setActState(ACT_STATES.RELOADING);
+        player.model.playOverlay("upper", clip, { fadeTime: 0.15, loop: false });
+        player.model.overlays.get("upper").action.timeScale = this.reload.rate; // the action keeps it from the last time
+        return true;
+    }
+
+    // AIGEN: reload.time is the clip's time
+    _updateReload(dt) {
+        const { reload, player } = this;
+        if (!reload) return;
+        const now = this.combat.getActiveCrossbow();
+        const same = now?.item === reload.item && now.hand === reload.hand && Boolean(player.isTwoHanding) === reload.twoHanded;
+        if (!same || player.actState !== ACT_STATES.RELOADING || !player.canMove()) {
+            this.endReload();
+            return;
+        }
+        const before = reload.time;
+        reload.time += dt * reload.rate;
+        const passed = (at) => before < at && reload.time >= at;
+        if (passed(RELOAD_TIMES.catch)) playSfx("gripSwitch");
+        if (passed(RELOAD_TIMES.lock)) playSfx("crossbowReload");
+        if (passed(RELOAD_TIMES.loaded)) {
+            reload.item.loaded = true;
+            game.Event.fire("inventory:changed", { itemId: reload.item.id }); // the HUD shows it
+        }
+        if (reload.time >= reload.ends) this.endReload();
+    }
+
+    // AIGEN: finished or broken off; safe to call at any time
+    endReload() {
+        const { reload, player } = this;
+        if (!reload) return;
+        this.reload = null;
+        if (player.actState === ACT_STATES.RELOADING) player.setActState(ACT_STATES.IDLE);
+        if (player.model.overlays.get("upper")?.name === reload.clip) player.model.stopOverlay("upper", 0.25);
+    }
+
+    /** AIGEN
      * prompt: picking up an item plays PickUp and forces a walk until it ends
      * Standing still uses the full crouch; syncAnimation() switches to the upper-body version once the player moves.
      * @param onGrab called when the hand closes on the item; never called if a hit or fall interrupts first
@@ -1095,6 +1261,9 @@ export default class PlayerControls {
         const velocity = Vector3(0, 0, 0);
         this._moveSpeed = 0; // AIGEN
         this._walkingBackwards = false; // AIGEN: updateFacing() sets it again while it is true
+        // AIGEN: prompt: turning back while locked on must pivot, so the moment without a direction while the stick flips doesn't end the sprint
+        const sprintStarts = this.player.state === STATES.SPRINT && this._sinceSprint > (this.config.movement.sprintPivotGrace ?? 0.3);
+        this._sinceSprint = this.player.state === STATES.SPRINT ? 0 : this._sinceSprint + dt; // AIGEN
         if (this.sprintPivotTimer > 0) {
             if (!this.player.canMove()) {
                 this.sprintPivotTimer = 0;
@@ -1199,7 +1368,15 @@ export default class PlayerControls {
 
             const dir = moveDir.clone().normalize();
             const dot = Math.sin(this.facingYaw) * dir.x + Math.cos(this.facingYaw) * dir.z;
-            if (this.player.state === STATES.SPRINT && dot < -0.5 && this.sprintPivotTimer <= 0) {
+            /** AIGEN
+             * prompt 1: walking backwards while locked on and then sprinting runs right away, without the pivot
+             * prompt 2: turning back while locked on didn't pivot, so it needs a smaller angle there (sprintPivotAngleLocked)
+             * His body still faces the enemy then, so the pivot waits until he has turned to where he runs. Turning back in the middle of a sprint still pivots.
+             */
+            if (sprintStarts) this._turnsWhileSprinting = Boolean(this.cameraController?.lockTarget);
+            else if (this.player.state !== STATES.SPRINT || dot > 0.5) this._turnsWhileSprinting = false;
+            const pivotAngle = this.cameraController?.lockTarget ? (this.config.movement.sprintPivotAngleLocked ?? 95) : (this.config.movement.sprintPivotAngle ?? 120); // AIGEN
+            if (this.player.state === STATES.SPRINT && dot < Math.cos(THREE.MathUtils.degToRad(pivotAngle)) && !this._turnsWhileSprinting && this.sprintPivotTimer <= 0) { // AIMOD: + pivotAngle, _turnsWhileSprinting
                 const pivotDur = this.config.movement.sprintPivotDuration ?? 0.4;
                 this.sprintPivotTimer = pivotDur;
                 if (this.player.model.hasAnimation("SprintPivot")) {
@@ -1220,6 +1397,8 @@ export default class PlayerControls {
             this._moveSpeed = speed; // AIGEN: after the block and heal multipliers
             velocity.copy(dir).multiplyScalar(speed);
             this.updateFacing(dt, dir);
+        } else if (this.aiming) {
+            this.rotateToward(this._getAimYaw(), dt, AIM.turnRate); // AIGEN: standing, also in the middle of a shot
         } else if (this.player.canMove()) {
             const lockTarget = this.cameraController?.lockTarget;
             if (lockTarget && !lockTarget.destroyed && !lockTarget.isDead && this.player.model) {
@@ -1228,7 +1407,7 @@ export default class PlayerControls {
                 const lockYaw = Math.atan2(t.x - p.x, t.z - p.z);
                 const rel = Math.atan2(Math.sin(lockYaw - this.facingYaw), Math.cos(lockYaw - this.facingYaw));
                 const maxHeadTurn = Math.PI * 0.40; // ~72 deg
-                if (Math.abs(rel) > maxHeadTurn) {
+                if (Math.abs(rel) > maxHeadTurn && this._sinceSprint > (this.config.movement.sprintPivotGrace ?? 0.3)) { // AIMOD: not while the stick flips in a sprint
                     this._idleBodyAligning = true;
                 }
                 if (this._idleBodyAligning) {
@@ -1251,6 +1430,7 @@ export default class PlayerControls {
     }
 
     /** AIMOD
+     * prompt 2: while aiming, he keeps facing the crosshair
      * prompt: face movement direction completely when sprinting; when locked on & walking/jogging, angle and lean body toward walk direction
      */
     updateFacing(dt, moveDir) {
@@ -1261,7 +1441,15 @@ export default class PlayerControls {
         let targetRoll = 0;
 
         const lockTarget = this.cameraController?.lockTarget;
-        if (lockTarget && !lockTarget.destroyed && this.player.state !== STATES.SPRINT) {
+        if (this.aiming) {
+            // AIGEN: like a locked-on enemy, but the body stays upright and turns away less; updateAimPose() turns the chest back
+            const aimYaw = this._getAimYaw();
+            const relAngle = Math.atan2(Math.sin(moveYaw - aimYaw), Math.cos(moveYaw - aimYaw));
+            this._walkingBackwards = Math.abs(relAngle) > Math.PI * 0.6;
+            // walking backwards, the legs turn so that they step straight away from where he goes
+            const side = this._walkingBackwards ? relAngle - Math.sign(relAngle) * Math.PI : relAngle;
+            targetYaw = aimYaw + THREE.MathUtils.clamp(side, -AIM.bodyTurn, AIM.bodyTurn);
+        } else if (lockTarget && !lockTarget.destroyed && this.player.state !== STATES.SPRINT) {
             const p = model.getPosition();
             const t = lockTarget.getPosition();
             const lockYaw = Math.atan2(t.x - p.x, t.z - p.z);
@@ -1390,7 +1578,14 @@ export default class PlayerControls {
         const shieldBlocking = blocking && !this.player.isTwoHanding;
         const healing = this.player.actState === ACT_STATES.HEALING;
         const consuming = this.player.actState === ACT_STATES.CONSUMING; // AIGEN
-        const handsBusy = healing || pickingUp || consuming; // the action has its own upper-body overlay // AIMOD: + consuming
+        const reloading = this.player.actState === ACT_STATES.RELOADING; // AIGEN
+        // AIGEN: prompt: he holds the crossbow up while aiming; with both hands on it the chest is turned too
+        // only with free hands: aiming ends a tick after he starts to drink, and the pose would cut off the drink's own clip
+        const aimClip = !this.aiming || this.player.actState !== ACT_STATES.IDLE ? null
+            : this.player.isTwoHanding ? "CrossbowAim_2H_Upper"
+                : this.combat.getActiveCrossbow()?.hand === "leftHand" ? "CrossbowAim_L_Arms" : "CrossbowAim_Arms";
+        const armsOnly = consuming || reloading || (Boolean(aimClip) && !this.player.isTwoHanding); // AIGEN: these leave the body and head to the legs' clip // AIMOD: + aiming
+        const handsBusy = healing || pickingUp || consuming || reloading || Boolean(aimClip); // the action has its own upper-body overlay // AIMOD: + consuming, reloading, aiming
         /** AIMOD
          * prompt 1: the weapon decides which arms hold its pose on walk, jog and sprint (straight sword swings when jogging, greatsword holds)
          * prompt 2: a right-arm carry must replace the run's right arm, not average with it; also hold it while guarding with a shield
@@ -1401,14 +1596,18 @@ export default class PlayerControls {
          */
         const moveKey = { [STATES.WALK]: "walk", [STATES.JOG]: "jog", [STATES.SPRINT]: "sprint" }[this.player.state];
         const carryKey = healing ? "heal" : (shieldBlocking ? "block" : (blocking ? null : moveKey));
-        const carry = !pickingUp && !consuming && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
+        const carry = !pickingUp && !armsOnly && carryKey ? weapon?.getCarryOverlay?.(this.player.isTwoHanding, carryKey) : null; // AIMOD: healing may keep a right-arm carry
         const carryClip = carry && m.hasAnimation(carry.clip) ? carry.clip : null;
         const weaponCarryOverlay = carryClip && carry.mask === "bothArms" && !blocking ? carryClip : null;
         const rightArmCarry = carryClip && carry.mask === "rightArm" ? carryClip : null;
         const useCut = (blocking && this.player.isTwoHanding) || handsBusy || Boolean(weaponCarryOverlay);
-        const cut = handsBusy && !consuming ? "_Lower" : "_NoArms"; // AIMOD: what the base clip leaves to the overlay; consuming only takes the arms
+        const cut = handsBusy && !armsOnly ? "_Lower" : "_NoArms"; // AIMOD: what the base clip leaves to the overlay; consuming only takes the arms
+        // AIGEN: prompt: a crossbow in the left hand holds the left arm, standing and moving, on a layer of its own
+        const crossbow = this.combat?.getActiveCrossbow?.();
+        const leftCarry = crossbow?.hand === "leftHand" && !handsBusy ? crossbow.item.getLeftCarryOverlay(moveKey ?? "idle") : null;
+        const leftArmCarry = leftCarry && m.hasAnimation(leftCarry.clip) ? leftCarry.clip : null;
         // USER
-        const useNoLeftArm = shieldBlocking && !handsBusy && m.hasAnimation("Idle_NoLeftArm");
+        const useNoLeftArm = Boolean(leftArmCarry) || (shieldBlocking && !handsBusy && m.hasAnimation("Idle_NoLeftArm")); // AIMOD: + leftArmCarry
         // AIGEN: swap a base clip for its armless version while the right-arm carry is on
         const withoutRightArm = (clip) => {
             if (!rightArmCarry) return clip;
@@ -1418,6 +1617,7 @@ export default class PlayerControls {
         };
         // AIMOD: the greatsword clips share the straight sword's recovery fade
         const fromAttack = /^(Sword|Greatsword)(Seq[12]|Heavy)(_2H)?$/.test(m.currentAnimation ?? "")
+            || /^CrossbowShoot/.test(m.currentAnimation ?? "") // AIGEN
             || m.currentAnimation === "HeavyAttack"
             || m.currentAnimation === "ShieldBash";
         const fromRecovery = this._recoveryBlendTimer > 0 || m.currentAnimation === "Roll" || m.currentAnimation === "Roll_Heavy" || m.currentAnimation === "Backstep" || m.currentAnimation === "SprintPivot" || fromAttack;
@@ -1436,6 +1636,7 @@ export default class PlayerControls {
         const guardClip = this.player.isTwoHanding ? (m.hasAnimation(weaponGuard) ? weaponGuard : "WeaponBlock") : "ShieldBlock";
         const fullBlockClip = blocking && this.player.state === STATES.IDLE && m.hasAnimation(guardClip) ? guardClip : null;
         const baseIdleClip = weaponIdleClip && m.hasAnimation(weaponIdleClip) ? weaponIdleClip : "Idle";
+        const oneArmIdle = leftArmCarry && m.hasAnimation(`${baseIdleClip}_NoLeftArm`) ? `${baseIdleClip}_NoLeftArm` : "Idle_NoLeftArm"; // AIGEN: keeps the sword's stance
 
         if (this.player.state === STATES.SPRINT) {
             const clip = useNoLeftArm && m.hasAnimation("Sprint_NoLeftArm") ? "Sprint_NoLeftArm" : "Sprint"; // AIGEN: prompt: raise the shield fully while sprinting
@@ -1455,7 +1656,7 @@ export default class PlayerControls {
                     : (m.hasAnimation("Walk") ? "Walk" : "Jog"));
             m.play(useCut ? clip : withoutRightArm(clip), moveFade); // AIMOD: right-arm carry
         } else {
-            const clip = fullBlockClip ?? (useCut ? `Idle${cut}` : (useNoLeftArm ? "Idle_NoLeftArm" : baseIdleClip));
+            const clip = fullBlockClip ?? (useCut ? `Idle${cut}` : (useNoLeftArm ? oneArmIdle : baseIdleClip));
             m.play(useCut ? clip : withoutRightArm(clip), idleFade); // AIMOD: a standing shield guard keeps the sword pose
         }
 
@@ -1474,6 +1675,8 @@ export default class PlayerControls {
                 m.playOverlay("upper", "PickUp_Upper", { fadeTime: 0.12, loop: false });
                 m.overlays.get("upper").action.time = this.pickUp.time; // carry on from where the crouch was
             }
+        } else if (aimClip) { // AIGEN
+            if (m.overlays.get("upper")?.name !== aimClip) m.playOverlay("upper", aimClip, { fadeTime: fromAttack ? 0.2 : 0.15, loop: true });
         } else if (!handsBusy) {
             if (desiredOverlay) {
                 if (m.overlays.get("upper")?.name !== desiredOverlay) {
@@ -1492,6 +1695,12 @@ export default class PlayerControls {
         } else if (m.hasOverlay("rightArm")) {
             m.stopOverlay("rightArm", fade);
         }
+        // AIGEN: the same for a crossbow in the left hand
+        if (leftArmCarry) {
+            if (m.overlays.get("leftArm")?.name !== leftArmCarry) m.playOverlay("leftArm", leftArmCarry, { fadeTime: fade, loop: true });
+        } else if (m.hasOverlay("leftArm")) {
+            m.stopOverlay("leftArm", fade);
+        }
 
         /** AIGEN
          * prompt: play Orin's walk, jog and sprint at the speed he really moves, and backwards when he backs away from a locked-on enemy
@@ -1502,6 +1711,77 @@ export default class PlayerControls {
             backwards: this._walkingBackwards,
             dt,
         });
+    }
+
+    /** AIGEN
+     * prompt: the crossbow follows the crosshair up, down and to the side, and both hands stay on it
+     * Turns the bones after the animation has run. The waist takes back the turn of the legs; the torso bends a little up or
+     * down, and the arms that hold the crossbow and the head do the rest. Both arms turn around the middle between the
+     * shoulders, so their hands keep their distance. While he charges, the arms go on with the charge undisturbed.
+     */
+    updateAimPose(dt) {
+        const { model } = this.player;
+        const pose = this._aimPose;
+        if (!model?.root || !this.cameraController) return;
+        this.undoAimPose();
+
+        let yaw = 0;
+        if (this.aiming) {
+            _aimForward.set(0, 0, 1).applyQuaternion(model.root.quaternion);
+            const turn = this._getAimYaw() - Math.atan2(_aimForward.x, _aimForward.z);
+            yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -0.8, 0.8);
+        }
+        const pitch = this.aiming && !this.reload ? this.cameraController.pitch : 0;
+        const k = 1 - Math.exp(-AIM.poseRate * dt);
+        pose.yaw += (yaw - pose.yaw) * k;
+        pose.pitch += (pitch - pose.pitch) * k;
+        if (Math.abs(pose.yaw) < 0.001 && Math.abs(pose.pitch) < 0.001) return;
+
+        const torso = model.getBone("UpperTorso");
+        const left = model.getBone("LeftUpperArm");
+        const right = model.getBone("RightUpperArm");
+        const head = model.getBone("Head");
+        if (!torso || !left || !right || !head) return;
+        model.root.updateMatrixWorld(true);
+
+        const aimYaw = this._getAimYaw();
+        _aimSide.set(Math.cos(aimYaw), 0, -Math.sin(aimYaw)); // a positive turn around it looks down, as a positive pitch does
+        const bend = THREE.MathUtils.clamp(pose.pitch, -AIM.torsoPitch, AIM.torsoPitch);
+        _aimTurn.setFromAxisAngle(_aimSide, bend).multiply(_aimQuat.setFromAxisAngle(this._upAxis, pose.yaw));
+        this._turnBone(torso, _aimTurn);
+        torso.updateMatrixWorld(true);
+
+        const both = Boolean(this.player.isTwoHanding);
+        const arms = both ? [left, right] : [this.combat.getActiveCrossbow()?.hand === "leftHand" ? left : right];
+        _aimPivot.copy(left.getWorldPosition(_aimForward)).add(right.getWorldPosition(_aimPos)).multiplyScalar(0.5);
+        _aimTurn.setFromAxisAngle(_aimSide, pose.pitch - bend);
+        for (const arm of arms) this._turnBone(arm, _aimTurn, both ? _aimPivot : null);
+        this._turnBone(head, _aimTurn);
+    }
+
+    // AIGEN: turns a bone in world space, around itself or around a point, and remembers how it was
+    _turnBone(bone, turn, pivot = null) {
+        const base = { quaternion: bone.quaternion.clone(), position: bone.position.clone() };
+        bone.parent.getWorldQuaternion(_aimQuat);
+        const inverse = _aimQuat.clone().invert();
+        if (pivot) {
+            const at = bone.getWorldPosition(_aimPos).sub(pivot).applyQuaternion(turn).add(pivot);
+            bone.position.copy(bone.parent.worldToLocal(at));
+        }
+        bone.quaternion.premultiply(_aimQuat).premultiply(turn).premultiply(inverse);
+        base.turned = bone.quaternion.clone();
+        base.moved = bone.position.clone();
+        this._aimPose.bones.set(bone, base);
+    }
+
+    // AIGEN: several pictures can be drawn per animation tick, so a bone that the animation hasn't set again since gets its own turn back first
+    undoAimPose() {
+        const { bones } = this._aimPose;
+        for (const [bone, { quaternion, position, turned, moved }] of bones) {
+            if (bone.quaternion.equals(turned)) bone.quaternion.copy(quaternion);
+            if (bone.position.equals(moved)) bone.position.copy(position);
+        }
+        bones.clear();
     }
 
     /** AIGEN: smoothly turn Orin's Head bone toward the locked-on enemy (called post-mixer in renderCallbacks) */
@@ -1567,8 +1847,10 @@ export default class PlayerControls {
 
         if (this.player.actState === ACT_STATES.BLOCK) {
             speed *= this.config.movement.blockSpeedMultiplier;
-        } else if ([ACT_STATES.HEALING, ACT_STATES.CONSUMING].includes(this.player.actState)) { // AIMOD: + CONSUMING
+        } else if ([ACT_STATES.HEALING, ACT_STATES.CONSUMING, ACT_STATES.RELOADING].includes(this.player.actState)) { // AIMOD: + CONSUMING, RELOADING
             speed *= this.config.movement.healSpeedMultiplier ?? 0.45;
+        } else if (this.aiming) {
+            speed *= AIM.speed; // AIGEN
         }
         return speed;
     }

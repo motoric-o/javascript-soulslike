@@ -27,6 +27,7 @@ export const ACT_STATES = Object.freeze({
     BLOCK: "block",
     PICKING_UP: "picking_up", // AIGEN: taking an item off the ground, walking at most
     CONSUMING: "consuming", // AIGEN: consuming an echo, as slow as healing
+    RELOADING: "reloading", // AIGEN: charging a crossbow, as slow as healing
 });
 
 export const NON_SR_STATES = [

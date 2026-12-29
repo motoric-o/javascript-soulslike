@@ -394,9 +394,11 @@ function marksOf({ def, loaded }) {
 function settlePlayer(player) {
     const { controls } = player;
     controls.combat.cancelAttack();
+    controls.dropAim(); // AIGEN: the cutscene remembers the camera's field of view, so the zoom must be gone already
     controls.endFogTraverse();
     controls.endMechanism(); // AIGEN: a lever pull ends too
     controls.endConsume(); // AIGEN
+    controls.endReload(); // AIGEN
     player.setActState(ACT_STATES.IDLE);
     player.setState(STATES.IDLE);
     player.invulnerable = false; // a roll keeps it through cancelAttack()

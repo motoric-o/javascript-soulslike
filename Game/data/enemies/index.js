@@ -21,7 +21,11 @@ export const ENEMY_CONFIGS = Object.freeze({
     bandit: bandit, // AIGEN: Bandit model with a knife and its own moveset
 });
 
-// health / damage / memories multipliers. Nothing uses town or lower until teammates place enemies there.
+/** AIMOD
+ * prompt: weak enemies die in 3 to 4 light hits of the +0 straight sword, guards in 4 to 5, elites in 7 to 8
+ * health / damage / memories multipliers, used by scenes/WorldEnemies.js. The hit counts are for an unscaled enemy. The health multiplier keeps pace with
+ * the player's sword (about +2 in town, +5 in the lower kingdom), so someone who upgrades still needs about as many hits.
+ */
 export const AREA_SCALING = Object.freeze({
     forest: Object.freeze({ health: 1, damage: 1, memories: 1 }),
     town: Object.freeze({ health: 1.2, damage: 1.15, memories: 1.3 }),

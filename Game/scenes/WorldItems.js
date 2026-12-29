@@ -20,10 +20,10 @@ const WORLD_ITEM_SPAWNS = [
     { id: "ITEM_C02_01", marker: "ITEM_C02_01", drops: [{ itemId: "memory_shard", qty: 2 }], color: LOOT_COLOR },
     { id: "ITEM_C02_02", marker: "ITEM_C02_02", drops: [{ itemId: "knight_greatsword", qty: 1 }], color: EQUIPMENT_COLOR },
     { id: "ITEM_C02_03", marker: "ITEM_C02_03", drops: [{ itemId: "tower_shield", qty: 1 }], color: EQUIPMENT_COLOR },
-    { id: "ITEM_C02_04", marker: "ITEM_C02_04", drops: [{ itemId: "memory_shard", qty: 2 }], color: LOOT_COLOR },
+    { id: "ITEM_C02_04", marker: "ITEM_C02_04", drops: [{ itemId: "memory_shard", qty: 2 }, { itemId: "bolt", qty: 6 }], color: LOOT_COLOR }, // AIMOD: + bolts, which are limited
 
     // A3 — Lower Kingdom (L07–L09)
-    { id: "ITEM_L07_01", marker: "ITEM_L07_01", drops: [{ itemId: "memory_shard", qty: 3 }], color: LOOT_COLOR },
+    { id: "ITEM_L07_01", marker: "ITEM_L07_01", drops: [{ itemId: "memory_shard", qty: 3 }, { itemId: "bolt", qty: 8 }], color: LOOT_COLOR }, // AIMOD: + bolts
     { id: "ITEM_L08_01", marker: "ITEM_L08_01", offset: [-1.8, 0, 1.4], drops: [{ itemId: "memory_shard", qty: 3 }], color: LOOT_COLOR },
     { id: "ITEM_L09_01", marker: "ITEM_L09_01", drops: [{ itemId: "memory_shard", qty: 3 }], color: LOOT_COLOR },
 ];

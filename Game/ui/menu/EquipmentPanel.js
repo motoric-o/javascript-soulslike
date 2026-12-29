@@ -1,12 +1,17 @@
 /** AIGEN
- * prompt: create EquipmentPanel with slot view, inline item picker, and stat delta preview
+ * prompt 1: create EquipmentPanel with slot view, inline item picker, and stat delta preview
+ * prompt 2: two slots per hand; the one in use is marked, and picking the item of the other slot swaps the two
+ * prompt 3: an item for either hand shows which hand it is in, and moves from there
  */
 import MenuNavigator from "./MenuNavigator.js";
 import { getEquipLoad, formatEquipLoad } from "../../data/equipLoad.js"; // AIGEN: equip load rows
 
+// AIMOD: index is the slot of the hand; the quick item has only one
 const SLOTS = [
-    { key: "rightHand", label: "Right Hand" },
-    { key: "leftHand", label: "Left Hand" },
+    { key: "rightHand", index: 0, label: "Right Hand 1" },
+    { key: "rightHand", index: 1, label: "Right Hand 2" },
+    { key: "leftHand", index: 0, label: "Left Hand 1" },
+    { key: "leftHand", index: 1, label: "Left Hand 2" },
     { key: "consumable", label: "Quick Item" },
 ];
 
@@ -15,7 +20,8 @@ export default class EquipmentPanel {
         this.player = player;
         this.onBack = onBack;
         this.root = document.createElement("div");
-        this.activeSlot = null;
+        this.activeSlot = null; // AIMOD: one of SLOTS while its picker is open
+        this.lastRow = 0; // AIGEN: the row to return to
         this.navigator = new MenuNavigator({ onBack: () => this.handleBack() });
     }
 
@@ -36,6 +42,13 @@ export default class EquipmentPanel {
         }
     }
 
+    // AIGEN: { item, inUse } of one of SLOTS; a hand's other slot is on standby
+    _read({ key, index }) {
+        if (index === undefined) return { item: this.player.inventory.getEquipped(key), inUse: true };
+        const { slots, active } = this.player.inventory.getHandSlots(key);
+        return { item: slots[index], inUse: index === active };
+    }
+
     renderSlots() {
         const combat = this.player.getCombatStats();
         this.root.innerHTML = `
@@ -52,34 +65,36 @@ export default class EquipmentPanel {
         `;
 
         const container = this.root.querySelector('[data-ref="slots"]');
-        const items = SLOTS.map((slot) => {
-            const eq = this.player.inventory.getEquipped(slot.key);
+        const items = SLOTS.map((slot, rowIndex) => {
+            const { item: eq, inUse } = this._read(slot); // AIMOD
             const row = document.createElement("div");
             row.className = "ds-equip-slot ui";
             row.innerHTML = `
-                <span class="ds-stat-label">${slot.label}</span>
+                <span class="ds-stat-label ${inUse && slot.index !== undefined ? "ds-in-use" : ""}">${slot.label}${inUse && slot.index !== undefined ? " &bull;" : ""}</span>
                 <span class="ds-stat-val">${eq ? eq.getDisplayName() : "Empty"}</span>
             `;
             container.appendChild(row);
             return {
                 el: row,
                 onConfirm: () => {
-                    this.activeSlot = slot.key;
+                    this.activeSlot = slot;
+                    this.lastRow = rowIndex;
                     this.render();
                 },
             };
         });
 
-        this.navigator.setItems(items);
+        this.navigator.setItems(items, this.lastRow);
     }
 
     renderPicker() {
-        const slotMeta = SLOTS.find((s) => s.key === this.activeSlot);
-        const current = this.player.inventory.getEquipped(this.activeSlot);
-        const candidates = this.player.inventory.getForSlot(this.activeSlot);
+        // AIMOD: a slot of a hand instead of the whole hand
+        const { key, index, label } = this.activeSlot;
+        const { item: current } = this._read(this.activeSlot);
+        const candidates = this.player.inventory.getForSlot(key);
 
         this.root.innerHTML = `
-            <h2 class="ds-panel-title">Equipment — ${slotMeta?.label ?? ""}</h2>
+            <h2 class="ds-panel-title">Equipment — ${label}</h2>
             <div class="ds-equip-layout">
                 <div class="ds-picker-list" data-ref="list"></div>
                 <div class="ds-inv-detail" data-ref="preview"></div>
@@ -104,14 +119,16 @@ export default class EquipmentPanel {
                 return `${cur} &rarr; <span class="${cls}">${nxt}</span>`;
             };
 
-            // AIGEN: equip load before and after the swap, from the other hand's item plus the previewed one; nothing is equipped
+            // AIGEN: equip load before and after the swap, with the previewed item in this slot; nothing is equipped
             let loadRow = "";
-            if (this.activeSlot === "rightHand" || this.activeSlot === "leftHand") {
-                const otherKey = this.activeSlot === "rightHand" ? "leftHand" : "rightHand";
-                const otherWt = this.player.inventory.getEquipped(otherKey)?.weight ?? 0;
+            if (key === "rightHand" || key === "leftHand") {
                 const { levels } = this.player.stats; // AIGEN: Vitality raises the maximum
-                const curLoad = getEquipLoad(Number((otherWt + curWt).toFixed(1)), levels);
-                const nextLoad = getEquipLoad(Number((otherWt + nextWt).toFixed(1)), levels);
+                // AIMOD: every slot counts, so an item from this hand's other slot only swaps places and changes nothing
+                const { equipWeight } = this.player.getCombatStats();
+                const held = item && this.player.inventory.findHandSlot(item.id);
+                const change = held?.slot === key ? 0 : (held ? 0 : nextWt) - curWt; // AIMOD: from the other hand it is already counted
+                const curLoad = getEquipLoad(equipWeight, levels);
+                const nextLoad = getEquipLoad(Number((equipWeight + change).toFixed(1)), levels);
                 const nextText = `<span class="${nextLoad.heavy ? "ds-stat-down" : ""}">${formatEquipLoad(nextLoad.weight, levels)}</span>`;
                 loadRow = `<div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val">${curLoad.weight === nextLoad.weight ? nextText : `${formatEquipLoad(curLoad.weight, levels)} &rarr; ${nextText}`}</span></div>`;
             }
@@ -128,11 +145,12 @@ export default class EquipmentPanel {
 
         const items = candidates.map((entry) => {
             const { item, qty } = entry;
-            const isEquipped = this.player.inventory.getEquipped(this.activeSlot)?.id === item.id;
+            const place = this.player.inventory.findHandSlot(item.id); // AIMOD
+            const mark = item === current ? " [E]" : place ? ` [${place.slot === key ? "Slot" : place.slot === "leftHand" ? "Left Hand" : "Right Hand"} ${place.index + 1}]` : ""; // AIMOD: + the other hand
             const row = document.createElement("div");
             row.className = "ds-inv-row ui";
             row.innerHTML = `
-                <span>${item.getDisplayName()}${isEquipped ? " [E]" : ""}</span>
+                <span>${item.getDisplayName()}${mark}</span>
                 <span class="ds-stat-label">x${qty}</span>
             `;
             listEl.appendChild(row);
@@ -140,7 +158,7 @@ export default class EquipmentPanel {
                 el: row,
                 onFocus: () => updatePreview(item),
                 onConfirm: () => {
-                    this.player.inventory.equip(this.activeSlot, item.id);
+                    this.player.inventory.equip(key, item.id, index);
                     this.activeSlot = null;
                     this.render();
                     return "uiEquip"; // AIGEN
@@ -156,7 +174,7 @@ export default class EquipmentPanel {
             el: unequipRow,
             onFocus: () => updatePreview(null),
             onConfirm: () => {
-                this.player.inventory.unequip(this.activeSlot);
+                this.player.inventory.unequip(key, index);
                 this.activeSlot = null;
                 this.render();
                 return "uiEquip"; // AIGEN

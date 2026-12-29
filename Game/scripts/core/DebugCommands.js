@@ -22,6 +22,10 @@
  * prompt 12: forgetDialogues() lets the Spirit and the Blacksmith introduce themselves again
  * - goTo() lists the spots, goTo("leverF") jumps there, from any scene
  * - openAll(), closeAll() reload the world with every shortcut open or closed; mechanisms() lists the open ones
+ * prompt 13: soundLog(), sound("hit", 2) and tuneSound("hit", { volume: 0.7, pitch: [0.8, 0.95] }) find and adjust single sounds by ear
+ * prompt 14: give("greatsword") puts any item in the inventory, because the greatsword can't be found in the world yet; give("shard", 10) gives several
+ * prompt 15: crossbow() gives the crossbow and 12 bolts
+ * - Part of the id is enough; give() lists all items
  */
 import * as THREE from "three";
 import { game } from "../Game.js";
@@ -34,9 +38,11 @@ import { formatAbsorption, getPlayerLevel } from "../../data/progression.js"; //
 import { CLIP_GROUND_SPEEDS } from "../../entities/locomotionRate.js";
 import { getDefeatedBosses, markBossDefeated, setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN
+import { ITEM_FACTORIES } from "../../data/items/index.js"; // AIGEN
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN
 import { STATES } from "../../entities/Character.js"; // AIGEN
 import { isTitleOpen } from "./MainMenu.js"; // AIGEN
+import { SOUND_BANK, playSfx, toggleSoundLog } from "../../audio/SoundFX.js"; // AIGEN
 import { MECHANISM_IDS, getOpened, setOpened } from "./Mechanisms.js"; // AIGEN
 
 /** AIGEN
@@ -100,7 +106,7 @@ export function installDebugCommands(getPlayer, travel) {
     window.geronCourt = () => {
         bringBack("geron"); // AIGEN
         travel("world", { bossArena: "geron" });
-        return 'geronCourt: loading. Walk forward to start the fight, or playCutscene("geron_intro")';
+        return 'geronCourt: loading. The fight starts at once';
     };
     window.epilogue = () => {
         travel("epilogue");
@@ -196,6 +202,48 @@ export function installDebugCommands(getPlayer, travel) {
     };
 
     window.fightReport = printFightReports;
+
+    /** AIGEN
+     * prompt: listen to one file of a sound at a time, log what plays in a fight, and try other values until the page reloads
+     */
+    window.soundLog = () => `soundLog: ${toggleSoundLog() ? "on" : "off"}`;
+    const nextFile = {};
+    window.sound = (name, number = null) => {
+        const entry = SOUND_BANK[name];
+        if (!entry) return `sound: no "${name}". Known: ${Object.keys(SOUND_BANK).join(", ")}`;
+        const file = number ?? (nextFile[name] ?? 0) % entry.files.length + 1;
+        nextFile[name] = file;
+        const item = entry.files[(file - 1) % entry.files.length];
+        const played = playSfx(name, { file, at: getPlayer()?.controls?.cameraController?.lockTarget ?? null });
+        return `sound: ${name} ${file} of ${entry.files.length}, ${item.file ?? item}${played ? "" : " (not loaded yet, muted or on cooldown)"}`;
+    };
+    window.tuneSound = (name, values = {}) => {
+        const entry = SOUND_BANK[name];
+        if (!entry) return `tuneSound: no "${name}"`;
+        Object.assign(entry, values);
+        return `tuneSound: ${name} volume ${entry.volume ?? 1}, pitch ${JSON.stringify(entry.pitch ?? [1, 1])}`;
+    };
+
+    // AIGEN
+    window.give = (name, qty = 1) => {
+        const ids = Object.keys(ITEM_FACTORIES);
+        const inventory = getPlayer()?.inventory;
+        if (!inventory) return "give: the game hasn't loaded yet";
+        const matches = ids.includes(name) ? [name] : ids.filter((id) => name && id.includes(String(name).toLowerCase()));
+        if (matches.length !== 1) return `give: use one of ${(matches.length ? matches : ids).join(", ")}`;
+        const count = Math.max(1, Math.floor(qty) || 1);
+        if (!inventory.addItem(matches[0], count)) return `give: couldn't add ${matches[0]}`;
+        return `give: ${matches[0]}, you have ${inventory.getEntry(matches[0]).qty} now`;
+    };
+
+    // AIGEN
+    window.crossbow = () => {
+        const inventory = getPlayer()?.inventory;
+        if (!inventory) return "crossbow: the game hasn't loaded yet";
+        inventory.addItem("crossbow");
+        inventory.addItem("bolt", 12);
+        return "crossbow: a crossbow and 12 bolts are in the inventory. Equip it in either hand";
+    };
 
     // AIGEN
     window.bossMove = (id, times = 1) => {

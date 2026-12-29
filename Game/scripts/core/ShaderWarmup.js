@@ -3,18 +3,29 @@
  * prompt 2: fix the lag spike when an enemy dies: also compile the dissolve shader of weapons, shields and the player
  * - three.js compiles a shader when something is first drawn, so everything that came into view after arriving froze the game for up to a second
  * - This compiles the shaders of the whole scene behind the loading screen, also of what is hidden or behind the player. The driver does them side by side
+ * prompt 3: no stutter at the first switch to the item in a hand's other slot
  * - Call it once the scene has been entered, because the shaders depend on the scene's lights
  */
 import * as THREE from "three";
 import { game } from "../Game.js";
 import { prepareCombatMaterial } from "../../vfx/ShaderPresets.js";
+import { prepareSeeThrough } from "../../vfx/SeeThrough.js"; // AIGEN
+import { prewarmTrails } from "../../vfx/WeaponTrail.js"; // AIGEN
+import Bolt from "../../combat/Bolt.js"; // AIGEN
 
 const GIVE_UP = 20000; // ms; the game starts anyway, and compiles the rest as it did before
 
 export async function warmUpShaders(scene, player) {
     const enemies = scene.enemies ?? [];
     await Promise.all(enemies.map((enemy) => enemy.gearLoaded)); // their weapons and shields
+    // AIGEN: what is on standby hangs on the player while compiling, so it gets his see-through and dissolve shaders too
+    const standby = Object.values(player?.inventory?.hands ?? {}).map(({ slots, active }) => slots[1 - active]).filter(Boolean);
+    const spare = (await Promise.all(standby.map((item) => item.preload()))).filter((model) => model && !model.parent);
+    if (player?.model) for (const model of spare) player.model.root.add(model);
     const { renderer, Render } = game;
+    prewarmTrails(scene.root); // AIGEN: prompt: no stutter at the first weapon trail
+    Bolt.prewarm(scene.root); // AIGEN: prompt: nor at the first shot
+    if (player?.model) prepareSeeThrough(player); // AIGEN: prompt: no stutter the first time he fades near a wall
     const before = renderer.getRenderTarget();
     // the shaders also depend on what they draw to: with post-processing the scene goes to a buffer first, not to the screen
     const buffer = Render.hasActiveEffects() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
@@ -32,6 +43,7 @@ export async function warmUpShaders(scene, player) {
         console.warn("[ShaderWarmup] failed:", err);
         return;
     } finally {
+        for (const model of spare) model.removeFromParent(); // AIGEN
         renderer.setRenderTarget(before);
         buffer?.dispose();
     }

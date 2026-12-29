@@ -31,7 +31,8 @@ export default createEnemyConfig({
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 110, // AIMOD: was 150
-    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.4 }], // AIMOD: a weapon needs 16 shards for +5, so not every enemy drops one,
+    // AIMOD: + bolts, which are limited and only come from loot
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.4 }, { itemId: "bolt", qty: 2, chance: 0.3 }], // AIMOD: a weapon needs 16 shards for +5, so not every enemy drops one,
     respawnDelay: 0,
 
     // AIGEN: prompt 1: he runs faster than the other knights, swings again quickly and only reaches about 2 m

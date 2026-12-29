@@ -21,13 +21,14 @@ import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
 import { game } from "../../scripts/Game.js";
 import { getTotalCost } from "../../data/progression.js"; // AIGEN: level-up costs
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, slideCharacter } from "../groundChecks.js"; // AIMOD: shared slope limits, and sliding out of a grab
-import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
+import { blockSparks, bloodSpurt, bloodDirection, parryRing } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 import { KNOCKDOWNS } from "../../combat/knockdowns.js"; // AIGEN
 import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playPlayerHurt, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
 import EchoRelease, { CONSUME, PRAY, findNearbyReminiscence } from "./EchoRelease.js"; // AIGEN
 import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
+import { getReloadDraw, registerCrossbowClips, RELOAD_TIMES, setBoltVisible, setStringDraw } from "../../combat/crossbowClips.js"; // AIGEN
 
 const STRONG_HIT = 0.3; // AIGEN: share of max health from which a hit gets a louder hurt sound
 
@@ -69,7 +70,7 @@ export default class Player extends Character {
         // AIMOD: Reminiscence Echoes replace the released-souls counter; ids of each echo consumed or released
         this.releasedEchoes = [];
         this.consumedEchoes = [];
-        this.memories = 250;
+        this.memories = 0; // AIMOD: was 250, see grantTestKit()
         this.isTwoHanding = false;
         this.grab = null; // AIGEN: { time, duration, attacker } while grabbed or getting up
         this.echoRelease = null; // AIGEN: the echo in his hands while he releases or consumes one
@@ -78,12 +79,11 @@ export default class Player extends Character {
          * prompt: take the greatsword, bash shield and tower shield off Orin, so their pickups in the map aren't pointless
          * They come from scenes/WorldItems.js now.
          */
-        this.inventory.addItem("iron_shortsword", 1);
+        this.inventory.addItem("iron_straightsword", 1);
         this.inventory.addItem("kite_shield_parry", 1);
         this.inventory.addItem("eucalyptus_flask", 5);
-        this.inventory.addItem("memory_shard", 3);
 
-        this.inventory.equip("rightHand", "iron_shortsword");
+        this.inventory.equip("rightHand", "iron_straightsword");
         this.inventory.equip("leftHand", "kite_shield_parry"); // AIMOD
         this.inventory.equip("consumable", "eucalyptus_flask");
         this.respawnPoint = Vector3(0, 0.2, 0);
@@ -91,6 +91,15 @@ export default class Player extends Character {
         if (this.model) {
             this._initModelSystems();
         }
+    }
+
+    /** AIGEN
+     * prompt: Orin starts with only his sword, shield and flasks; in the greybox he gets the other equipment, shards and memories to test with
+     */
+    grantTestKit() {
+        for (const id of ["knight_greatsword", "kite_shield_bash", "tower_shield"]) this.inventory.addItem(id, 1);
+        this.inventory.addItem("memory_shard", 3);
+        this.addMemories(250);
     }
 
     /** AIGEN
@@ -267,6 +276,18 @@ export default class Player extends Character {
     }
 
     /** AIGEN
+     * prompt: switch a hand to its other equipment slot with the D-pad
+     * @param {"rightHand" | "leftHand"} hand
+     * @returns {boolean} false when the other slot is empty or he switched just before
+     */
+    cycleHand(hand) {
+        if (this.controls.cycleTimer > 0 || !this.inventory.cycleHand(hand)) return false;
+        this.controls.cycleTimer = 0.3;
+        playSfx("gripSwitch");
+        return true;
+    }
+
+    /** AIGEN
      * prompt: hold the flask upright at the waist and tip it to the mouth while drinking
      * Call after the animation mixer has updated. The wrist turns too much for one fixed rotation.
      */
@@ -306,7 +327,9 @@ export default class Player extends Character {
         const handsFree = [PLAYER_STATES.BONFIRE_REST, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM].includes(this.state) // AIMOD: + MECHANISM
             || this.actState === ACT_STATES.CONSUMING; // AIMOD: and while he consumes an echo
         const shieldItem = this.inventory?.getEquipped?.("leftHand");
-        const shieldStowed = handsFree || this.isTwoHanding;
+        // AIGEN: prompt: a shield or sword cuts through the bow while he charges it, so the other hand's item is away meanwhile
+        const reload = this.actState === ACT_STATES.RELOADING ? this.controls?.reload : null;
+        const shieldStowed = handsFree || this.isTwoHanding || reload?.hand === "rightHand"; // AIMOD: + charging
         shieldItem?.setStowed?.(this, shieldStowed);
         const shield = shieldItem?._attachedObject;
         if (shield) {
@@ -314,13 +337,25 @@ export default class Player extends Character {
             shield.visible = shieldStowed || (!drinking && !pickingUp && this.state !== PLAYER_STATES.CRITICAL && (this.state !== PLAYER_STATES.GRABBED || this.grab?.keepShield)); // AIMOD: + GRABBED, both hands are on the enemy's wrist, unless the grab keeps the shield
         }
         const weaponItem = this.inventory?.getEquipped?.("rightHand");
-        weaponItem?.setStowed?.(this, handsFree);
+        weaponItem?.setStowed?.(this, handsFree || reload?.hand === "leftHand"); // AIMOD: + charging
         // AIGEN: prompt: a sound for drawing and sheathing the weapon, the same as switching between one and two hands
         if (weaponItem && handsFree !== (this._handsFree ?? handsFree) && this.state !== STATES.DEAD) playSfx("gripSwitch");
         this._handsFree = handsFree;
         if (weaponItem?._attachedObject) weaponItem._attachedObject.visible = true;
         const flask = this.inventory?.getEquipped?.("consumable")?._attachedObject;
         if (flask) flask.visible = drinking;
+        for (const item of [weaponItem, shieldItem]) if (item?.ranged) this._syncCrossbow(item, reload); // AIGEN
+    }
+
+    /** AIGEN
+     * prompt: the string is pulled back and a bolt lies on the crossbow while it is loaded; the shot lets both go, the charge brings them back
+     */
+    _syncCrossbow(item, reload) {
+        const model = item._attachedObject;
+        if (!model) return;
+        const charging = reload?.item === item;
+        setStringDraw(model, charging ? getReloadDraw(reload.time) : Number(item.loaded));
+        setBoltVisible(model, charging ? reload.time >= RELOAD_TIMES.bolt : item.loaded && this.inventory.getQuantity(item.ranged.ammoId) > 0);
     }
 
     /** AIGEN
@@ -350,10 +385,14 @@ export default class Player extends Character {
         }
 
         // Attach equipped weapon/shield meshes now that bones exist on the model
-        for (const item of Object.values(this.inventory?.equipment ?? {})) {
+        for (const [slot, item] of Object.entries(this.inventory?.equipment ?? {})) { // AIMOD: + slot, the hand it is in
             if (item && !item._attachedObject && typeof item.onEquip === "function") {
-                item.onEquip(this);
+                item.onEquip(this, slot);
             }
+        }
+        // AIGEN: prompt: two equipment slots per hand; the items on standby load now, not at the first switch
+        for (const { slots } of Object.values(this.inventory?.hands ?? {})) {
+            for (const item of slots) item?.preload();
         }
     }
 
@@ -477,6 +516,8 @@ export default class Player extends Character {
                 includeDescendants: true,
             });
         }
+
+        registerCrossbowClips(m); // AIGEN
 
         const fallbacks = [];
         if (!m.hasAnimation("Block_Upper")) {
@@ -929,7 +970,7 @@ export default class Player extends Character {
 
     // USER
     canRoll() {
-        return [STATES.IDLE, STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.state) && [ACT_STATES.IDLE, ACT_STATES.BLOCK].includes(this.actState);
+        return [STATES.IDLE, STATES.WALK, STATES.JOG, STATES.SPRINT].includes(this.state) && [ACT_STATES.IDLE, ACT_STATES.BLOCK, ACT_STATES.RELOADING].includes(this.actState); // AIMOD: + RELOADING, a roll breaks off the charge
     }
 
     /** AIGEN: require non-exhausted stamina and either a left-hand shield (1H) or right-hand weapon (2H) to block */
@@ -938,9 +979,11 @@ export default class Player extends Character {
             return false;
         }
         if (this.isTwoHanding) {
-            return Boolean(this.inventory?.getEquipped?.("rightHand"));
+            const weapon = this.inventory?.getEquipped?.("rightHand"); // AIMOD: a crossbow can't block, in either hand
+            return Boolean(weapon) && !weapon.ranged;
         }
-        return Boolean(this.inventory?.getEquipped?.("leftHand"));
+        const shield = this.inventory?.getEquipped?.("leftHand");
+        return Boolean(shield) && !shield.ranged;
     }
 
     /** AIGEN
@@ -1180,6 +1223,14 @@ export default class Player extends Character {
         else this.poise = maxPoise;
     }
 
+    /** AIGEN
+     * prompt: block and parry sparks come from the shield, or from the hands of a two-handed guard
+     */
+    _guardPoint() {
+        const hand = this.model?.root?.getObjectByName?.(this.isTwoHanding ? "RightHand" : "LeftHand");
+        return hand ? hand.getWorldPosition(new THREE.Vector3()) : this.model.getPosition().clone().add(new THREE.Vector3(0, 1.1, 0));
+    }
+
     /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise */
     takeDamage(amount, attacker = null, hitInfo = {}) {
         if (this.invulnerable || this.state === STATES.DEAD || this.controls?.dodgedWithin(hitInfo.dodgeGrace)) { // AIMOD: + dodgeGrace, a hit that is easier to roll through
@@ -1207,6 +1258,8 @@ export default class Player extends Character {
         if (isFrontal && moveParryable && this.controls?.combat?.isParryActive?.()) {
             attacker?.onParried?.(this);
             playSfx("parry"); // AIGEN
+            // AIGEN: prompt: a parry looks clearly different from a block
+            parryRing(game.Scene?.currentScene, this._guardPoint(), bloodDirection(null, this.model.getPosition(), attacker?.model?.getPosition?.()));
             shakeCamera(0.25, { duration: 0.25 }); // AIGEN
             this.hurtAnimator?.triggerHit({
                 region: "leftArm",
@@ -1258,6 +1311,8 @@ export default class Player extends Character {
                 const guardBroken = this.stamina <= stamCost;
                 this.consumeStamina(stamCost, guardBroken ? 1.2 : (this.controls?.config?.stamina?.blockRegenDelay ?? 0.5)); // AIMOD: stamina comes back 0.5 s after a block (was 0.85), set in config.json
                 playSfx(guardBroken ? "guardBreak" : "block"); // AIGEN: shield or weapon guard takes the hit
+                // AIGEN: prompt: sparks where a block takes the hit
+                blockSparks(game.Scene?.currentScene, this._guardPoint(), bloodDirection(null, this.model.getPosition(), attacker?.model?.getPosition?.()), guardBroken ? 2.5 : hitsWithHeavyBlade(attacker) ? 1.7 : 1);
                 shakeCamera(guardBroken ? 0.6 : hitsWithHeavyBlade(attacker) ? 0.35 : 0.15, { duration: guardBroken ? 0.5 : 0.3 }); // AIGEN
 
                 // Clean block uses full guard negation (0 HP chip for 100% shields); guard break bleeds partial damage
@@ -1459,6 +1514,9 @@ export default class Player extends Character {
         scene.addObject(model);
         model.play("Idle");
 
-        return new Player("Orin", default_config, model, cc);
+        // AIMOD: prompt: free the kept models of items that aren't in his hands when the scene is left; hanging in it, they go with it (SceneCleanup.js)
+        const player = new Player("Orin", default_config, model, cc);
+        scene.onExit?.push(() => player.inventory.leaveModelsIn(scene.root));
+        return player;
     }
 }
