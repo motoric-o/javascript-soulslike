@@ -6,7 +6,7 @@
  * - Format 1 had four attributes, and its vitality raised stamina. readProgress() turns it into endurance, so those levels aren't lost.
  */
 import { game } from "../Game.js";
-import { getAllEchoesAtFights, getDefeatedBosses, setAllEchoesAtFights, setDefeatedBosses } from "./BossProgress.js";
+import { getAllEchoesAtWins, getDefeatedBosses, setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js";
 import { getLostMemories, setLostMemories } from "./LostMemories.js";
 import { getOpened, setOpened } from "./Mechanisms.js";
 import { getSeenCutscenes, setSeenCutscenes } from "./SeenCutscenes.js";
@@ -43,7 +43,7 @@ export function collectProgress(player, scene, activatedEchoes) {
         lostMemories: getLostMemories(),
         activatedEchoes,
         defeatedBosses: getDefeatedBosses(),
-        echoesAtFights: getAllEchoesAtFights(), // AIGEN
+        echoesAtFights: getAllEchoesAtWins(), // AIGEN
         openedMechanisms: getOpened(),
         collectedPickups: getCollectedPickups(),
         seenCutscenes: getSeenCutscenes(),
@@ -54,7 +54,7 @@ export function collectProgress(player, scene, activatedEchoes) {
 export function applyProgress(progress) {
     setLostMemories(progress.lostMemories);
     setDefeatedBosses(progress.defeatedBosses);
-    setAllEchoesAtFights(progress.echoesAtFights); // AIGEN: missing in older saves
+    setAllEchoesAtWins(progress.echoesAtFights); // AIGEN: missing in older saves
     setOpened(progress.openedMechanisms);
     setCollectedPickups(progress.collectedPickups);
     setSeenCutscenes(progress.seenCutscenes);

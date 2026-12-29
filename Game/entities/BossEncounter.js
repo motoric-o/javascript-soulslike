@@ -20,10 +20,9 @@ import { STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js"; // AIGEN
 import { game } from "../scripts/Game.js";
 import { playSfx } from "../audio/SoundFX.js";
-import { isBossDefeated, markBossDefeated, noteEchoesAtFight } from "../scripts/core/BossProgress.js";
+import { isBossDefeated, markBossDefeated, noteEchoesAtWin } from "../scripts/core/BossProgress.js";
 import { hasSeen, markSeen } from "../scripts/core/SeenCutscenes.js";
 import { placeOnMark } from "../cutscenes/placeOnMark.js";
-import { VERDANT_ECHOES } from "../data/endings.js"; // AIGEN
 
 const TRIGGER_HEIGHT = 4; // the map is stacked, so distance alone could start a fight on another floor
 const ARENA_HEIGHT = 8;
@@ -54,6 +53,7 @@ export default class BossEncounter {
         this._victoryWaits = false; // AIGEN: true from the killing blow until the victory text
         this._intermission = null; // { time, spot, wasLocked } between two forms
         this._prepared = false; // AIGEN: files of the cutscenes requested, boss in its waiting pose
+        this._cameIn = false; // AIGEN: the player pushed through the fog gate, see holds()
         this._lockedOn = false; // the player was locked onto the boss last tick; a death clears the lock before the encounter sees it
     }
 
@@ -94,6 +94,19 @@ export default class BossEncounter {
         return this.state !== "dormant" && this.state !== "defeated";
     }
 
+    /** AIGEN
+     * prompt: enemies that chased the player back off and forget him when he enters a boss arena
+     * True from the push through this fight's fog gate until the boss is beaten or the player is out of the arena again. The fight itself starts a few steps later.
+     */
+    holds(player) {
+        if (this.active) return true;
+        const gate = this._fogGate();
+        if (this.state !== "dormant" || !gate || !player?.model || player.state === STATES.DEAD) this._cameIn = false;
+        else if (player.controls?.fogTraverse?.gate === gate) this._cameIn = true;
+        else if (this._cameIn) this._cameIn = !gate.canEnterFrom(player.model.getPosition()) && this._isWithin(player, this.def.arenaRadius ?? ARENA_RADIUS, ARENA_HEIGHT);
+        return this._cameIn;
+    }
+
     get currentForm() {
         return this.forms[this.formIndex] ?? null;
     }
@@ -131,7 +144,6 @@ export default class BossEncounter {
         if (this.state !== "dormant" || !form) return false;
 
         form.dormant = false;
-        this._countEchoes("begins"); // AIGEN
         this._outsideTime = 0;
         this._fogGate()?.setLocked(true);
 
@@ -387,18 +399,10 @@ export default class BossEncounter {
         });
     }
 
-    /** AIGEN
-     * prompt 1: the Verdant ending asks how many echoes were released when this fight began
-     * prompt 2: for Geron, when he is beaten
-     */
-    _countEchoes(moment) {
-        if (VERDANT_ECHOES[this.id]?.when === moment) noteEchoesAtFight(this.id, this._player);
-    }
-
     _finish(playerAlive) {
         const form = this.currentForm;
         this.state = "defeated";
-        this._countEchoes("beaten"); // AIGEN: before his own echo is paid out
+        noteEchoesAtWin(this.id, this._player); // AIGEN: prompt: the Verdant ending asks how many echoes were released when he was beaten; Geron's own comes later
         markBossDefeated(this.id);
         for (const each of this.forms) each.defeated = true;
         Shockwave.clearAll(this.scene);

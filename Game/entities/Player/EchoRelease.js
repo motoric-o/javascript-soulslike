@@ -4,16 +4,17 @@
  * prompt 3: the dust of a consumed echo is pulled into Orin too, because he takes it in
  * prompt 4: not at once: it spreads first, spins around Orin and then enters him
  * prompt 5: a released echo loses its colour and leaves gray dust, as in the ashen ending, once the Verdant ending can't be reached any more
- * The glowing echo in his hands while Player.releaseEcho() or consumeEcho() runs its clip. It bursts in the crush and fades into rising motes in the prayer.
+ * prompt 6: every release is the prayer; the crush is only for consuming
+ * The glowing echo in his hands while Player.releaseEcho() or consumeEcho() runs its clip. It fades into rising motes in the prayer and bursts in the crush.
  * Times are the clips' Blender frames / 30. Offsets are in the hand bone's space, in metres (Blender units * 0.32556).
  */
 import * as THREE from "three";
 import { isVerdantLost } from "../../data/endings.js"; // AIGEN
-import { getEchoesAtFight, isBossDefeated } from "../../scripts/core/BossProgress.js"; // AIGEN
+import { getEchoesAtWin, isBossDefeated } from "../../scripts/core/BossProgress.js"; // AIGEN
 import EchoOrb from "../../vfx/EchoOrb.js";
 import { memoryEchoEmbers, removeEmitter } from "../../vfx/ParticlePresets.js";
 
-const PRAYER_RANGE = 5; // metres from a Reminiscence
+const PRAYER_RANGE = 5; // metres from a Reminiscence in which he turns to it
 const PRAYER_HEIGHT = 2; // one on another floor doesn't count
 const LIGHT = 2.2; // candela, as in the verdant ending
 // AIGEN
@@ -21,13 +22,10 @@ const GRAY_DUST = { startColor: 0x87878b, endColor: 0x2a2a2c, blending: THREE.No
 const GRAYS_IN = 1; // seconds before it is spent in which the echo loses its colour
 
 /** `at` is when the echo is spent, `gone` when nothing is left of it */
-export const RELEASES = {
-    pray: { clip: "ReleaseEcho_Pray", appears: [0.4, 0.75], at: 84 / 30, gone: 104 / 30, hands: { RightHand: [0.114, 0.215, 0.036], LeftHand: [-0.114, 0.215, 0.036] } },
-    crush: { clip: "ReleaseEcho_Crush", appears: [0.4, 0.75], at: 54 / 30, gone: 55 / 30, hands: { RightHand: [0.137, 0.169, 0] } },
-};
+export const PRAY = { clip: "ReleaseEcho_Pray", appears: [0.4, 0.75], at: 84 / 30, gone: 104 / 30, hands: { RightHand: [0.114, 0.215, 0.036], LeftHand: [-0.114, 0.215, 0.036] } };
 
-/** Only the arms play; the body, head and legs follow the walk. The dust goes `into` the middle between two bones, his chest. `ends` cuts the slow opening of the hand at the end of the clip; the dust goes on after it */
-export const CONSUME = { ...RELEASES.crush, into: ["UpperTorso", "Head"], ends: 2.5 };
+/** The crush in one hand. Only the arms play; the body, head and legs follow the walk. The dust goes `into` the middle between two bones, his chest. `ends` cuts the slow opening of the hand at the end of the clip; the dust goes on after it */
+export const CONSUME = { clip: "ReleaseEcho_Crush", appears: [0.4, 0.75], at: 54 / 30, gone: 55 / 30, hands: { RightHand: [0.137, 0.169, 0] }, into: ["UpperTorso", "Head"], ends: 2.5 };
 
 /** The dust of a consumed echo. Radius and height are around his chest, in metres; the times are shares of a mote's life (lifetimeMin to lifetimeMax seconds) */
 const SWIRL = {
@@ -39,7 +37,7 @@ const _spot = new THREE.Vector3();
 const _chest = new THREE.Vector3();
 const _hand = new THREE.Vector3();
 
-/** The Reminiscence he would pray at, or null */
+/** The Reminiscence he turns to when he prays, or null */
 export function findNearbyReminiscence(scene, position) {
     let nearest = null;
     let best = PRAYER_RANGE;
@@ -58,7 +56,7 @@ export default class EchoRelease {
         this.scene = scene;
         this.model = model;
         this.release = release;
-        this.isGray = !release.into && isVerdantLost(isBossDefeated, getEchoesAtFight); // AIGEN: a consumed one stays blue
+        this.isGray = !release.into && isVerdantLost(isBossDefeated, getEchoesAtWin); // AIGEN: a consumed one stays blue
         this.orb = new EchoOrb(scene);
         this.orb.group.visible = false;
         this.motes = null;
@@ -73,13 +71,13 @@ export default class EchoRelease {
 
     /** The moment it is spent */
     scatter() {
-        const burst = this.release !== RELEASES.pray;
-        this.motes = memoryEchoEmbers(this.scene, this._place().clone(), this.release.into
+        const { into } = this.release;
+        this.motes = memoryEchoEmbers(this.scene, this._place().clone(), into
             ? { rate: 0, maxParticles: SWIRL.count, spawnRadius: 0.04, lifetimeMin: SWIRL.life[0], lifetimeMax: SWIRL.life[1], size: 0.06, endColor: 0x7fb2f5 } // still bright when it reaches him
-            : burst ? { rate: 0, spawnRadius: 0.04, speedMin: 0.4, speedMax: 1.3, spread: 1, lifetimeMin: 0.7, lifetimeMax: 1.6, size: 0.06, ...(this.isGray && GRAY_DUST) }
             : { rate: 34, spawnRadius: 0.07, speedMin: 0.2, speedMax: 0.5, spread: 0.35, size: 0.06, ...(this.isGray && GRAY_DUST) });
-        if (burst) this.motes.burst(this.release.into ? SWIRL.count : 36);
-        if (this.release.into) this._swirl(this.motes);
+        if (!into) return;
+        this.motes.burst(SWIRL.count);
+        this._swirl(this.motes);
     }
 
     _chestPlace() {

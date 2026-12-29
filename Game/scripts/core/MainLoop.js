@@ -49,7 +49,7 @@ import { disposeExitedScene } from "./SceneCleanup.js"; // AIGEN
 import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, clearLostMemories, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
-import { setAllEchoesAtFights, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { setOpened } from "./Mechanisms.js"; // AIGEN: opened shortcut gates and doors
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN: goTo()
@@ -122,7 +122,7 @@ const FIRST_ECHOES = new Set(MEMORY_ECHO_DESTINATIONS.filter((e) => e.activated)
  */
 function resetProgress() {
     setDefeatedBosses([]);
-    setAllEchoesAtFights({}); // AIGEN
+    setAllEchoesAtWins({}); // AIGEN
     setSeenCutscenes([]);
     setOpened([]); // AIGEN: a new game closes every shortcut
     setCollectedPickups([]);
@@ -687,7 +687,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         enemyCoordinator?.update(dt, player);
         EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
         updateEnemySounds(scene.enemies, player, dt);
+        /** AIGEN
+         * prompt: enemies that chased the player back off and forget him when he enters a boss arena, or they would still be after him when the fog gate fades
+         */
+        const inBossArena = Boolean(scene.bossEncounters?.some((encounter) => encounter.holds(player)));
         for (const enemy of scene.enemies ?? []) {
+            enemy.ignoresPlayer = inBossArena && !enemy.encounter;
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
                 // no attacker: no reward; returns at next rest or player death

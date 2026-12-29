@@ -26,7 +26,7 @@ import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' d
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 import { KNOCKDOWNS } from "../../combat/knockdowns.js"; // AIGEN
 import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playPlayerHurt, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
-import EchoRelease, { CONSUME, RELEASES, findNearbyReminiscence } from "./EchoRelease.js"; // AIGEN
+import EchoRelease, { CONSUME, PRAY, findNearbyReminiscence } from "./EchoRelease.js"; // AIGEN
 import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
 
 const STRONG_HIT = 0.3; // AIGEN: share of max health from which a hit gets a louder hurt sound
@@ -124,8 +124,9 @@ export default class Player extends Character {
     }
 
     /** AIGEN
-     * prompt: releasing plays a clip: a prayer near a Reminiscence, crushing the echo anywhere else; he can't walk meanwhile
-     * The echo is spent when it bursts or starts to fade, so a release that is cut short before that costs nothing.
+     * prompt 1: releasing plays a clip: a prayer near a Reminiscence, crushing the echo anywhere else; he can't walk meanwhile
+     * prompt 2: always the prayer. Near a Reminiscence he turns to it, anywhere else he prays the way he faces
+     * The echo is spent when it starts to fade, so a release that is cut short before that costs nothing.
      * @returns false if he can't act right now
      */
     releaseEcho(item) {
@@ -134,19 +135,18 @@ export default class Player extends Character {
         const scene = game.Scene?.currentScene;
         const pos = model?.getPosition();
         const place = pos ? findNearbyReminiscence(scene, pos) : null;
-        const release = place ? RELEASES.pray : RELEASES.crush;
-        if (!scene || !model?.hasAnimation(release.clip)) return this._spendReleasedEcho(item);
+        if (!scene || !model?.hasAnimation(PRAY.clip)) return this._spendReleasedEcho(item);
         const started = controls.startMechanism({
-            clip: release.clip,
+            clip: PRAY.clip,
             stand: { x: pos.x, z: pos.z },
             yaw: place ? Math.atan2(place.position.x - pos.x, place.position.z - pos.z) : controls.facingYaw,
-            duration: model.actions.get(release.clip).getClip().duration,
-            events: [{ time: release.at, run: () => {
+            duration: model.actions.get(PRAY.clip).getClip().duration,
+            events: [{ time: PRAY.at, run: () => {
                 this.echoRelease?.scatter();
                 this._spendReleasedEcho(item);
             } }],
         });
-        if (started) this.echoRelease = new EchoRelease(scene, model, release);
+        if (started) this.echoRelease = new EchoRelease(scene, model, PRAY);
         return started;
     }
 
