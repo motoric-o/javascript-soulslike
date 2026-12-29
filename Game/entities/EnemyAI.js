@@ -1306,7 +1306,7 @@ export default class EnemyAI {
             return;
         }
 
-        const playerAlive = player && player.state !== STATES.DEAD && player.model;
+        const playerAlive = player && player.state !== STATES.DEAD && player.model && !this.enemy.ignoresPlayer; // AIMOD: a player in a boss arena is out of reach, so he is forgotten the same way
         // AIMOD: after the player dies, engaged enemies walk home instead of freezing where they stand
         if (!playerAlive) {
             if (this.aiState === AI_STATES.IDLE) {

@@ -3,7 +3,7 @@
  * prompt 2: give the Remnant his own feral claw moveset (Task 2.9): fragile (300 health, 12 poise), fast and always pressing
  * Remnant enemy archetype config:
  * - REMNANT_MOVESET from movesets/remnant.js: no weapon, claws on both hands
- * - Uses Remnant.glb scaled to 2.2m, untinted; keeps its id remnant_knight so placed spawns keep working
+ * - Uses Remnant.glb scaled to 2.5m, untinted; keeps its id remnant_knight so placed spawns keep working
  */
 import { createEnemyConfig } from "./EnemyConfigSchema.js";
 import { REMNANT_MOVESET } from "./movesets/remnant.js";
@@ -12,7 +12,8 @@ export default createEnemyConfig({
     id: "remnant_knight",
     name: "Remnant",
     modelUrl: "./models/Remnant/Remnant.glb",
-    height: 2.2,
+    height: 2.5, // AIMOD: was 2.2; bigger, so his claws reach without homing
+    colliderHeight: 2.2, // AIGEN: the doorways of L07 are only 2.33 m high; he runs hunched, so his head hardly touches them
     colliderRadius: 0.48,
     groundOffset: 0, // metres; + raises the mesh, - lowers it (collider unaffected)
     tint: { multiply: 1, hueShift: 0, saturationShift: 0, lightnessShift: 0 },
@@ -36,11 +37,16 @@ export default createEnemyConfig({
     // AIGEN: prompt 1: he runs faster than the other knights, swings again quickly and only reaches about 2 m
     // AIGEN: prompt 2: he repositions much faster (run, charge, turn and pivot) and rarely holds back, so he gets in as often as the others
     // AIMOD: prompt 3: add a delay before he picks another combo so there is a window to dodge or attack, and let him tire sooner but recover quickly, just long enough for the player to heal
+    // AIMOD: prompt 4: he was overly homing and couldn't be outrun: slower than the player's sprint (6.7 m/s) but faster than the jog (4.3), he turns less during attacks and gives up sooner
     ai: {
-        attackRange: 2.4,
-        chaseSpeed: 7.0,
-        chargeSpeed: 8.5,
-        chargeDuration: 4,
+        attackRange: 2.8, // AIMOD: was 2.4, for his longer arms
+        chaseSpeed: 4.8, // AIMOD: was 7.0
+        chargeSpeed: 6.0, // AIMOD: was 8.5
+        chargeDuration: 2, // AIMOD: was 4
+        leashRange: 16, // AIGEN: default 22; he gives up at this distance
+        attackTurnRate: 360, // AIGEN: default 600
+        chainTurnRate: 450, // AIGEN: default 900
+        chainTurnLimit: 90, // AIGEN: default 150
         walkSpeed: 3.4,
         backOffSpeed: 3.4,
         turnRate: 220,

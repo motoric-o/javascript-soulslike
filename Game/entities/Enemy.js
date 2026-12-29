@@ -72,6 +72,7 @@ export default class Enemy extends Character {
         this.posed = false; // AIGEN: true while a cutscene pose holds it (CutsceneDirector.hold)
         this.dormant = false; // true: stands at its post and ignores the player
         this.defeated = false; // true: resetToSpawn() no longer revives it
+        this.ignoresPlayer = false; // AIGEN: true while the player is in a boss arena; MainLoop sets it
         this.encounter = null; // the BossEncounter it belongs to
 
         this.hurtboxRig = new HurtboxRig(this, this.model, normalized.hurtboxes ?? undefined);
@@ -803,6 +804,7 @@ export default class Enemy extends Character {
         const url = config.modelUrl;
         const height = config.height ?? 2.2;
         const colliderRadius = config.colliderRadius ?? 0.48;
+        const colliderHeight = config.colliderHeight ?? height; // AIGEN: prompt: the Remnant is bigger, but still fits through the doorways of the Lower Kingdom
 
         const root = await game.Assets.instantiate(url);
         root.updateMatrixWorld(true);
@@ -845,9 +847,9 @@ export default class Enemy extends Character {
         model.tags.push("enemy");
         model.collisionBlacklistTags.push("camera");
         model.setColliderShape("capsule", {
-            halfHeight: Math.max(height / 2 - colliderRadius, 0.1),
+            halfHeight: Math.max(colliderHeight / 2 - colliderRadius, 0.1), // AIMOD: + colliderHeight
             radius: colliderRadius,
-            offset: { x: 0, y: height / 2, z: 0 },
+            offset: { x: 0, y: colliderHeight / 2, z: 0 },
         });
         model.setAnimations(await game.Assets.getAnimations(url));
         if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper

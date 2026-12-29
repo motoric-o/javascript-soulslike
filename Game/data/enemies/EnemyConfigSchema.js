@@ -10,6 +10,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     modelUrl: "./models/Orin/Orin.glb",
     height: 2.2,
     colliderRadius: 0.48,
+    colliderHeight: null, // AIGEN: metres; lower than `height` lets it through a doorway its head would touch. null: the same as `height`
     tint: {
         multiply: 0.55,
         hueShift: 0.02,

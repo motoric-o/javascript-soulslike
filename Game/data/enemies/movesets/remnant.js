@@ -2,7 +2,7 @@
  * prompt: add the Remnant's own moveset from the timing sheet in ANIMATIONS_PLAN.md: a feral frenzy of claws, a pounce, a scramble to his right and a lash-out for players beside or behind him (Task 2.9)
  * Remnant moveset:
  * - Clips come from Remnant.glb (RemnantCombo<N>Seq<N>); times are the sheet's frames divided by 30
- * - No weapon: every move has its own hitbox on the hands (0.35 m long, radius 0.26), no sword and no glow
+ * - No weapon: every move has its own hitbox on the hands (0.35 m long before his size is applied, radius 0.3), no sword and no glow
  * - combo1_seq1 has chainOnHit: a landed claw makes the second claw certain. maxPerCombo 2 keeps a frenzy at 3 or 5 hits
  * - No windup: the clips have their own tells (the crouch before the pounce, both arms rising before the slam)
  * - stateDuration is cut short on the last move of a combo, so that (stateDuration - activeEnd) + RECOVER equals the
@@ -12,16 +12,18 @@ import { SWORD_KNIGHT_MOVESET } from "./sword_knight.js";
 
 /** AIGEN
  * prompt: a claw hitbox along the hand, from the palm to just past the fingertips
- * The hand bone runs along its local Y (the sword grip sits at y 0.18), so the capsule is 0.35 m long with a 0.26 m radius (was 0.25 and 0.14: it barely hit the player)
+ * The hand bone runs along its local Y (the sword grip sits at y 0.18), so the capsule is 0.35 m long with a 0.3 m radius (was 0.25 and 0.14: it barely hit the player; then 0.26, before he grew to 2.5 m)
  */
-const LEFT_CLAW = { bone: "LeftHand", bladeBase: [0, 0.05, 0], bladeTip: [0, 0.4, 0], radius: 0.26 };
-const RIGHT_CLAW = { bone: "RightHand", bladeBase: [0, 0.05, 0], bladeTip: [0, 0.4, 0], radius: 0.26 };
+const LEFT_CLAW = { bone: "LeftHand", bladeBase: [0, 0.05, 0], bladeTip: [0, 0.4, 0], radius: 0.3 };
+const RIGHT_CLAW = { bone: "RightHand", bladeBase: [0, 0.05, 0], bladeTip: [0, 0.4, 0], radius: 0.3 };
 
 /** AIGEN
- * prompt: the claws missed a player who walks backwards: he closes in from the first frame of the move and is 1.1 m away when the claw goes live
- * The claws reach a player about 1.8 m away. max is in m/s: the player jogs at 4.3 and sprints at 6.7
+ * prompt 1: the claws missed a player who walks backwards: he closes in from the first frame of the move and is 1.1 m away when the claw goes live
+ * prompt 2: he homed so much that nobody could run away from him: his steps are slower than a sprint now (max was 7.5)
+ * prompt 3: the homing made his feet slide: he only closes in during the step of the clip itself (no `from`), and slower. He is bigger instead, so the claws reach
+ * max is in m/s: the player jogs at 4.3 and sprints at 6.7
  */
-const HOMING = { standoff: 1.1, max: 7.5, from: 0 };
+const HOMING = { standoff: 1.25, max: 3.5 };
 
 export const REMNANT_MOVESET = {
     animations: { ...SWORD_KNIGHT_MOVESET.animations, idle: "RemnantIdle", jog: "RemnantRun" },
@@ -34,7 +36,7 @@ export const REMNANT_MOVESET = {
             clip: "RemnantCombo1Seq1",
             isOpener: true,
             minRange: 0,
-            maxRange: 1.9,
+            maxRange: 2.3, // AIMOD: was 1.9; he is bigger and reaches further
             weight: 1.0,
             nextMoves: ["combo1_seq2"],
             comboChance: 0.85,
@@ -63,7 +65,7 @@ export const REMNANT_MOVESET = {
             clip: "RemnantCombo1Seq2",
             isOpener: false,
             minRange: 0,
-            maxRange: 1.9,
+            maxRange: 2.3, // AIMOD: was 1.9; he is bigger and reaches further
             weight: 1.0,
             nextMoves: ["combo1_seq3", "combo1_seq1"],
             comboChance: 0.95,
@@ -90,7 +92,7 @@ export const REMNANT_MOVESET = {
             clip: "RemnantCombo1Seq3",
             isOpener: false,
             minRange: 0,
-            maxRange: 2.0,
+            maxRange: 2.5, // AIMOD: was 2.0; he is bigger and reaches further
             weight: 1.0,
             nextMoves: [],
             comboChance: 0,
@@ -227,7 +229,7 @@ export const REMNANT_MOVESET = {
             rearAngle: 60,
             rearChance: 0.5,
             minRange: 0,
-            maxRange: 1.4, // AIMOD: was 2.0, but the arms only reach about 1.4 m
+            maxRange: 1.8, // AIMOD: was 2.0, then 1.4, as far as his arms reached; he is bigger now
             weight: 1.0,
             nextMoves: [],
             comboChance: 0,
