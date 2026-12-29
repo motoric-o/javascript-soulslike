@@ -9,9 +9,9 @@
 | 1 | Feet match the ground | Coder | No | DONE |
 | 2 | Fight report and boss tuning | Coder, then the user plays | No | DONE |
 | 3 | Starting kit, economy and regular enemies | Coder, then the user plays | No | TODO |
-| 4 | Hit timing and blending review (done before Phase 3) | Coder measures and fixes, user plays and adds rows | No | IN REVIEW |
-| 5 | New and corrected clips | User in Blender, coder wires them | No | TODO |
-| 6 | Combat sounds | Coder adds the tools, user listens, coder adjusts | No | TODO |
+| 4 | Hit timing and blending review (done before Phase 3) | Coder measures and fixes, user plays and adds rows | No | DONE |
+| 5 | New and corrected clips | User in Blender, coder wires them | No | DONE |
+| 6 | Combat sounds and effects | Coder adds the tools and effects, user listens and looks, coder adjusts | No | IN PROGRESS |
 
 The user can work on Phase 5 in Blender while Phases 1 to 4 are being coded. Phase 6 needs none of the others. Doing its first part (6.1 to 6.4) early lets the user judge the sounds while playing Phases 2 to 4.
 
@@ -238,7 +238,7 @@ Geron can't go higher without one combo killing from full health.
 
 # Phase 4: Hit timing and blending review
 
-**Status:** IN REVIEW. The coder measured every attack and fixed the clear cases. The user still plays the checks and adds rows
+**Status:** DONE (closed by the user on December 29, 2026). Rows 10 to 13 stay as they are
 **Also read:** "Timing sheet" in `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`.
 
 The coder measured first, so the table starts with real findings. The user plays, adds what still looks wrong, and the coder fixes only those rows.
@@ -289,7 +289,10 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 
 # Phase 5: New and corrected clips
 
-**Status:** TODO
+**Status:** DONE (closed by the user on December 29, 2026)
+
+**What came of the list:** `BossDefeat` became `GeronDeath` and `FirstRemnantDeath`. `Walk`, `Jog` and `Sprint` were reworked. The King's change always plays as its cutscene, so `KingTransform` isn't needed.
+**Left out, never made:** `GeronAdvance`, `FirstRemnantAdvance` (both bosses still chase with their walk clip), the longer `RemnantRun`, a `GuardBreak` of Geron's own (his halberd's tip goes 0.5 m through the floor at 0.73 s), `KingIntro` and `Backstab`. Do them only if the user asks.
 **Also read:** "Making a clip" in `.agents/skills/soulslike-dev-handoff/references/animation_timing_sheet.md`.
 
 ### In Blender (user)
@@ -313,10 +316,10 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 
 ### In code (coder), as each clip arrives
 
-- [ ] **5.1 Build.** Add each clip to `character.json` for every model that uses it, then run `npm run build:character -- <Name>` for each. Ask the user before building if their `.blend` for that character is in `public/models/`, because the build overwrites it.
+- [x] **5.1 Build.** Add each clip to `character.json` for every model that uses it, then run `npm run build:character -- <Name>` for each. Ask the user before building if their `.blend` for that character is in `public/models/`, because the build overwrites it.
 - [ ] **5.2 Strides.** Run `clipSpeeds()` and update the table in `locomotionRate.js`, including the two new clips. Then raise `MAX_RATE` from 1.0 to about 1.25 and let the user judge it. The limit is shared, so clips that still have short steps speed up too.
 - [ ] **5.3 Chasing.** Set `animations.jog` to `GeronAdvance` in `movesets/geron.js` and to `FirstRemnantAdvance` in `movesets/first_remnant.js`. The King inherits it.
-- [ ] **5.4 `BossDefeat`.** Set `animations.death` in the same two movesets. Give `GERON_FORM` the same `deathLinger: 6` as the First Remnant, so the pose stays for his last words. Tell GavMS how long that is, because he adds the dialogue.
+- [x] **5.4 `BossDefeat`.** Set `animations.death` in the same two movesets. Give `GERON_FORM` the same `deathLinger: 6` as the First Remnant, so the pose stays for his last words. Tell GavMS how long that is, because he adds the dialogue.
 - [ ] **5.5 King.** In `final_boss.js`, set the clips of `KING_INTRO` and `KING_CHANGE`, and their `duration` to the clip lengths.
 - [ ] **5.6 Backstab.** `startCritical()` in `PlayerCombat.js` always prefers the riposte clip. Use `Backstab` for that type when the model has it, and check that `BackstabVictim` still matches.
 
@@ -332,12 +335,12 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 
 ---
 
-# Phase 6: Combat sounds
+# Phase 6: Combat sounds and effects
 
-**Status:** TODO
+**Status:** IN PROGRESS. The combat effects (6.8 to 6.13) were added on December 29, 2026; the user still has to approve that list
 **Also read:** `SOUND_BANK`, `playSfx()`, `playEnemySwing()` and `updateEnemySounds()` in `Game/audio/SoundFX.js`; the "Sounds" bullets in `references/architecture_and_gotchas.md` of the handoff.
 
-Two stops: the coder does 6.1 to 6.4 and stops, the user fills in the table, then the coder does 6.5 and 6.6.
+Stops: the coder does 6.1 to 6.4 and 6.7 and stops, the user fills in the tables, then the coder does 6.5 and 6.6. The effects (6.8 to 6.13) are a part of their own with their own stop, and can come first.
 
 **Before starting,** the user tells FerdinandBrian that the combat entries of `SOUND_BANK` are being edited on this branch. He works in the same file.
 
@@ -353,6 +356,34 @@ Two stops: the coder does 6.1 to 6.4 and stops, the user fills in the table, the
   - **See Question 1 under Clarifications first.** The file in `Impale` isn't the one that was in `Rip Out`.
 - [ ] **6.3 Geron's `flurry` (`EnemyAI._updateAttack()`).** It has three thrusts but only one swing sound, because `_swingSoundPlayed` allows one per move. For a move with `hitWindows`, play the swing once as each window reaches its `start`. The voice has its own cooldown, so it won't repeat three times.
 - [ ] **6.4 Remnants noticing the player (`updateEnemySounds()`).** They use the human `enemyAggro` voice, while every other sound they make is a growl. Play `remnantGrowl` for them, with the same `REMNANT` check as `playEnemyHurt()`.
+
+- [ ] **6.7 Sounds that aren't in time with their move.** The user hears that some are off.
+  - **Likely cause (not checked):** `EnemyAI._updateAttack()` starts the swing sound at `activeStart`, when the weapon is already in front of the player. A whoosh needs about 0.05 to 0.15 s to get loud, so it peaks late. Slowed wind-ups and moves with `hitWindows` can make it worse.
+  - **Measure first:** for every boss move, compare the loudest moment of its swing sound with the moment the weapon passes the player, and list every move that is off by more than 0.05 s.
+  - **Fix:** start the sound earlier by the time it needs to peak, in real seconds, so that `windupSpeed` and `creep` count. Do it once in `EnemyAI`, not per move. An exception gets its own field in the moveset. Include 6.3 here.
+  - The user adds the moves they notice to this table:
+
+| Move id | Which sound | Early or late | Fixed |
+| :--- | :--- | :--- | :--- |
+| | | | |
+
+### Combat effects (coder)
+
+**Goal:** the player can see a block, a parry, a heavy blade landing and the path of a swing. Quiet and dark, like the rest of the game: no white flash on bodies, no large glow, and nothing that hides the boss's wind-up.
+
+**Also read:** `Game/vfx/ParticlePresets.js` (`hitSparks()`, `bloodSpurt()`, `darkBlast()`), `Game/combat/BladeGround.js`, `Game/vfx/WaveCloud.js` (one draw call, premultiplied blending).
+
+**Rules:** never add a light, because three.js then rebuilds every material. Effects run on game time, so hitstop freezes them (`bloodSpurt()` removes itself with `setTimeout`; use `fadeAndRemove()` instead). No edits in `Engine/`.
+
+- [ ] **6.8 Block (`Player.takeDamage()` and `Enemy._blockHit()`).** A short spray of orange sparks at `hitInfo.hitPoint`, or at the shield when there is none, thrown back toward the attacker. More of them for a heavy blade, and a bigger burst when the guard breaks. New `blockSparks()` next to `hitSparks()`.
+- [ ] **6.9 Parry (`Player.takeDamage()`, the parry branch).** Clearly different from a block: brighter, pale gold sparks in a ring from the shield, for about 0.25 s. When posture runs out (`Enemy._breakPosture()`), a smaller burst at the chest, so the riposte chance can be seen.
+- [ ] **6.10 Weapon trails (new `Game/vfx/WeaponTrail.js`).** A thin ribbon between `bladeBase` and `bladeTip`, sampled each drawn frame, that fades out within about 0.15 s. It only draws around the damage window. Enemies have the points in `EnemyAI._blades`, the player in `PlayerCombat`. Faint gray-white for steel, dark red for the First Remnant. One mesh per weapon, made once and reused. `trail: false` in a weapon or move turns it off.
+  - **Gotcha:** during a long blend the weapon turns fast without hitting. Tie the trail to the damage window (or each `hitWindows` entry), not to speed.
+- [ ] **6.11 Heavy blade on the ground (`BladeGround`, where the landing is found).** Dust and a few stone chips where the blade lands, for weapons at `HEAVY_BLADE` or above. Skip it for a slam that already sends out a wave, and make it a splash in the pool (`ArenaPool.splash()`).
+- [ ] **6.12 Leaps (`EnemyAI`, `move.leap`).** A low puff of dust as he takes off and a larger one as he lands. In the pool: a splash.
+- [ ] **6.13 Grab strike (`strikeShake`).** A short streak of wind along the First Remnant's thrust, to go with the camera shake.
+
+**Order if time is short:** 6.8, 6.9, 6.10, 6.11, then the rest.
 
 ### Listening table (user)
 
@@ -376,16 +407,16 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 | 12 | `postureBreak` (1) | Empty an enemy's posture | | |
 | 13 | `attackWarning` (2) | The Veteran Guard's or Greatsword elite's glowing attack | Very deep, may be hard to hear on laptop speakers | |
 | 14 | `playerHurt1` to `playerHurt3` | Get hit; louder from 30% of max HP, a knockdown, a broken guard or the last hit of a grab | New recordings (2026-12-29). Never the same one twice in a row | |
-| 15 | `playerAttackVoice` (2) | Heavy attacks, half of the time | Loudest about 0.3 s after the swing starts | |
+| 15 | (removed) | Heavy attacks | Orin's attack voice was removed at the user's request (2026-12-29): only the weapon is heard | |
 | 16 | `enemyAttackVoice` (5), `enemyHurt` (3) | Fight a Guard Knight or Bandit | | |
 | 17 | `enemyAggro` (3) | Walk up to a Guard Knight or Bandit | | |
 | 18 | `enemyDeathVoice` (4), `bodyDrop` (2), `deathDissolve` (1) | `kill()` on a Bandit | The first body drop file is much brighter than the second. Does the drop match the fall? | |
 | 19 | `remnantGrowl` (6) | Fight the Remnant and the First Remnant | Also the First Remnant's attack voice, until he gets his own | |
 | 20 | `playerDeathCry` | Die | New recording (2026-12-29): the cry, then a last breath | |
 | 21 | `geronAttack` (3), `geronAttackHeavy` (2), `geronHurtStab`, `geronHurtRipOut` | Fight Geron; the hurt cries only on a backstab or riposte | New recordings (2026-12-29) | |
-| 22 | `kingAttack` (4), `kingHurt` (3), `kingGrab` | Fight the King | `attack_voice_04` starts with 0.5 s of near silence. The grab is 4 dB louder than Geron's | |
-| 23 | `geronPhase` with `geronRoar`, `geronDeathCry` | `damage("60%")`, then `kill()` on Geron | New recordings (2026-12-29). The death cry was recorded very quietly, so it is raised 4.5 times: listen for hiss | |
-| 24 | `bossRoar`, `remnantCharge`, `remnantHurtStab` (2), `remnantHurtRipOut` (2), `remnantDeathCry`, `firstRemnantGrab` | Fight the First Remnant below 40% health; the hurt cries only on a backstab or riposte | New recordings (2026-12-29), except the grab. The charge cry comes with the burst and the grab | |
+| 22 | `kingHurt` (3) | A backstab or riposte on the King | Raised about 6 dB (2026-12-29). His attack and grab voices are removed at the user's request | |
+| 23 | `geronPhase` with `geronRoar`, `geronDeathCry` | `damage("60%")`, then `kill()` on Geron | New recordings (2026-12-29). The death cry was recorded very quietly, so it is compressed (`pressed`; volume 9 without it was barely heard) and starts 0.3 s after the killing blow, also on a critical kill: listen for hiss | |
+| 24 | `bossRoar`, `remnantHurtStab` (2), `remnantHurtRipOut` (2), `remnantDeathCry` | Fight the First Remnant below 40% health; the hurt cries only on a backstab or riposte | New recordings (2026-12-29). Hurt and death raised about 5 dB; the growls, charge cry and grab voice are removed at the user's request | |
 | 25 | `guardHurt` (5), `guardDeath` | Fight a Guard Knight, Veteran Guard or Hollow Knight | Orin's old grunts, lower | |
 | 26 | `eliteAttack` (4), `eliteAttackHeavy` (2), `eliteHurt` (3), `eliteDeath`, `eliteBodyDrop` (3) | Fight the Greatsword Knight and the Shield Knight | Geron's old voice; the Shield Knight is 10% higher | |
 | 27 | `remnantAggro` (2) | Let a Remnant notice you | The First Remnant's old roars, higher | |
@@ -420,6 +451,10 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 4. Walk up to the Remnant. It growls when it notices you.
 5. Replay every row that wasn't marked Keep. The user confirms each one.
 6. Fight the Hollow Knight and the bosses once without `soundLog()`. Nothing stands out as too loud, and glowing attacks can still be heard.
+7. Block a light hit, a greatsword hit and until the guard breaks, then parry once. All four look different, also with the sound off.
+8. Watch each boss combo with trails on. The trail follows the blade, shows only around a hit, and is gone before the next wind-up.
+9. Fight both bosses for two minutes with the FPS counter on, before and after. No visible drop, and no stutter at the first spark or trail.
+10. Restart and die in the middle of an effect. Nothing stays behind in the air.
 
 ---
 
@@ -458,6 +493,7 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 
 ## Clarifications
 
+- **December 29, 2026:** the user closed Phases 4 and 5 here and the whole of `BOSS_COMBOS_PLAN.md`. Phase 6 stays open because some sounds aren't in time with their moves (6.7), and it now includes combat effects (6.8 to 6.13). The team checklist lists blocks, parries and weapon trails under GavMS.
 - **December 29, 2026:** the user considers Phase 2 done, and wants Phase 4 before Phase 3.
 - **December 25, 2026 (2.6):** the user, an experienced player, won all three fights almost unhurt by playing aggressively. The bosses hit too softly and died too fast to teach patience, and the sword upgrades alone were enough without Strength, Dexterity or Vitality. Health and damage were raised for the first part.
 - **December 25, 2026 (2.6):** the health from the formula (3500, 4650 and 3100) was replaced by the middle between old and new, at the user's request. New, longer combos will make the fights harder instead. They get their own plan, after a discussion, so the 2 to 3 minute target waits for them.

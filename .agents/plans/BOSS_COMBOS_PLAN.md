@@ -1,6 +1,6 @@
 # Boss Combos Plan
 
-**Status:** IN PROGRESS (approved December 25, 2026)
+**Status:** DONE (closed by the user on December 29, 2026)
 **Branch:** `feat/combat-and-animation-polish`
 **Written:** December 25, 2026. Feature freeze is Saturday, January 9, 2027.
 
@@ -9,8 +9,8 @@
 | 1 | Fixed combos made from the clips we have | Coder | No | DONE |
 | 2 | Ground debris, and Geron's forward shockwave | Coder | No | DONE |
 | 3 | Eight new clips | User in Blender | They are the work | DONE |
-| 4 | Wire the clips: spinning sweep, slam combo, both signatures | Coder | Yes | IN REVIEW |
-| 5 | Confirming fights and tuning | User plays, coder tunes | No | TODO |
+| 4 | Wire the clips: spinning sweep, slam combo, both signatures | Coder | Yes | DONE |
+| 5 | Confirming fights and tuning | User plays, coder tunes | No | DONE |
 
 Phase 3 can start at once, next to Phases 1 and 2. Phase 4 can be done clip by clip.
 
@@ -247,7 +247,7 @@ All of them have `comboChance` 1. B to E have `weight` 0.8, and the chop alone (
   - A **line** is a row of overlapping spheres across the boss's facing that travels straight ahead for `radius` metres. `_spherePoint()` and the search for the nearest spheres in `_checkPlayer()` are the only places that know the shape. The debug spheres must follow.
   - Everything else stays: one check per wave, rolled with i-frames, can be blocked, can't be parried.
 - [x] **2.3 Config (`EnemyConfigSchema.js`, `EnemyAI._sendShockwave()`).** Copy `look`, `shape` and `width`, and pass the boss's facing as `yaw`. Defaults are `"debris"`, `"ring"` and 2.4 m. The First Remnant's burst sets `look: "cloud"`. A wave from a `harmless` move is only for show (`spent`), which the warning in Phase 4 uses.
-- [x] **2.4 Geron's slam on its own** loses its 0.7 s hold and gets the line. `combo_slam` keeps the hold and gets a ring of 7 m. The line: `shape: "line"`, `width` 1.6 m at the axe, `endWidth` 16 m, 16 m long, 12 m/s, `rollableTo` 5 m, starting where the axe lands. **Why now:** the wave can be judged before its combo exists. **Also check** that he doesn't slide: the slam still has `lungeHome` with up to 10 m/s, and his clip only steps in frames 27 to 29.
+- [x] **2.4 Geron's slam on its own** loses its 0.7 s hold and gets the line. `combo_slam` keeps the hold and gets a ring of 7 m. The line: `shape: "line"`, `width` 1.6 m at the axe, `endWidth` 16 m, 16 m long, 12 m/s, `rollableTo` 5 m (replaced on December 29, see Deviations), starting where the axe lands. **Why now:** the wave can be judged before its combo exists. **Also check** that he doesn't slide: the slam still has `lungeHome` with up to 10 m/s, and his clip only steps in frames 27 to 29.
 - [x] **2.5 Prewarm** both looks where `Enemy.js` calls `Shockwave.prewarm()`, so the first slam doesn't stutter.
 
 ### Checks
@@ -267,7 +267,7 @@ All of them have `comboChance` 1. B to E have `weight` 0.8, and the chop alone (
 
 # Phase 3: Eight new clips (user, in Blender)
 
-**Status:** IN REVIEW. The user has the poses made through Blender MCP and reviews each clip. **All eight clips are made.** Geron's five (1, 2, 5, 6, 7) and the fixes to his older clips went through several reviews. The First Remnant's three (3, 4, 8) had their first review; the double spin and three of his older clips were changed after it and wait for the next one. Nothing is exported yet
+**Status:** DONE. All eight clips are exported and in the game
 **Also read:** "Making a clip" in `animation_timing_sheet.md`: the rules, the axes, the body language of both bosses, and how to export.
 
 | Order | Clip | Rig, file | Used in | Without this clip |
@@ -480,7 +480,7 @@ The list "Before handing a clip over" in `animation_timing_sheet.md`. Add each f
 
 # Phase 4: Wire the clips
 
-**Status:** IN REVIEW. Geron, Orin and the King were built on December 27, 2026, and every opener was tested again with the real models. The user still has to play it.
+**Status:** DONE (reviewed by the user on December 29, 2026)
 
 > **Changed on December 27, 2026.** The user renewed every boss clip, and every move now plays at its clip's own speed. **All speeds, holds and hit times in the tasks and the table below are outdated:** the moveset files are right. Their combos, damage, weights, cooldowns and ranges still hold. See the last Clarification and the Phase 4 Deviations.
 **Also read:** the finished rows in `animation_timing_sheet.md`.
@@ -531,14 +531,14 @@ All follow-ups have `comboChance` 1, and the opener pays the stamina (task 1.2).
 
 # Phase 5: Confirming fights
 
-**Status:** TODO
+**Status:** DONE. The user fought the bosses, and finds them balanced and their animations polished (December 29, 2026). No fight reports were copied here, so there are no measured fight times
 
 These replace the one confirming fight per boss that Phase 2 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md` still has open.
 
-- [ ] **5.1 Fight.** `testLoadout("geron")` and `testLoadout("final")`, at least two fights each. Copy the reports.
-- [ ] **5.2 Compare** with that plan's targets: 2 to 3 minutes per boss.
-- [ ] **5.3 Tune in this order:** opener weights and pauses, then single damage numbers, then health. The totals in "The movesets" stay below 145 and 190.
-- [ ] **5.4 Handoff.** After the user confirms, update its boss section, and the numbers in the polish plan.
+- [x] **5.1 Fight.** `testLoadout("geron")` and `testLoadout("final")`, at least two fights each. Copy the reports.
+- [x] **5.2 Compare** with that plan's targets: 2 to 3 minutes per boss.
+- [x] **5.3 Tune in this order:** opener weights and pauses, then single damage numbers, then health. The totals in "The movesets" stay below 145 and 190.
+- [x] **5.4 Handoff.** After the user confirms, update its boss section, and the numbers in the polish plan.
 
 ---
 
@@ -586,6 +586,7 @@ These replace the one confirming fight per boss that Phase 2 of `COMBAT_AND_ANIM
 - **December 25, 2026:** the user approved the leap slam, and asked for a copy of it that goes in at once, without the hold in the air.
 - **December 25, 2026, review of that copy:** the hanging pose still looked forced at frame 23, so the whole copy must be one smooth flow of movement.
 - **December 27, 2026:** the user renewed every boss clip and wants the movesets rewired and retimed. **Every move is timed from its animation alone, and the code never changes a clip's speed.** So no boss move uses `windupSpeed`, `swing` or `hold`. A move that is too fast or too slow gets a new clip, not a number.
+- **December 29, 2026:** the clips are final. From now on boss moves are tuned in code only, with fades, `clipStart`, `windupSpeed` and `swing`. This replaces the rule above. Clips change only when the user asks.
 
 # Deviations
 
@@ -637,6 +638,20 @@ These replace the one confirming fight per boss that Phase 2 of `COMBAT_AND_ANIM
 - **The cone:** `Shockwave` has two new options. `endWidth` spreads the row of spheres as it travels. `rollableTo` is checked once, when the wave leaves: if the player is farther than that from its start, `Player.takeDamage()` gets `ignoreIFrames`, which only ignores the i-frames of a roll, backstep or swing. Critical hits, getting up and being held still protect.
 - **Aiming the cone:** `leadWave` on `slam_far` adds the wave's travel time to the prediction in `EnemyAI`. `predictAngleMax` still limits it.
 - **Measured for the cone:** jogging in any direction from 4.4, 6 and 8.5 m is hit, by the wave or the axe. Rolls 0.3, 0.2 and 0.1 s before it arrives avoid it from 5 to 8 m, except rolling away 0.3 s early from 7 m on. From 8.5 m all twelve rolls are hit. A raised kite shield took 6 damage and 21 stamina. The player is 0.1 to 1 m from the middle of the cone when it arrives.
+- **The cone respects i-frames (December 29, 2026):** the user asked for a bigger hitbox far away instead of ignored i-frames. `rollableTo` and `ignoreIFrames` are gone. `growFrom` (5 m) and `endSphere` (2.2 m) make the spheres and the stones grow from 5 m on, from a radius of 0.75 m to 2.2 m at 16 m. A grown wave keeps checking while the player has i-frames, so a dodge has to last until it has passed. The ring of `combo_slam` and `sig_slam` had copied the old far rule; it now has neither.
+- **The First Remnant has no far leap slam any more (December 29, 2026):** the user wanted it gone, so `combo1_seq3_far`, `a_far` and `d_far` are removed, also as an opener. The leap slam with the hang and its quick copy stay and now follow up to 9 m. It came back later that day as the single move `far_leap`.
+- **He leaps on the spot first (December 29, 2026):** in both leap slams and the grab he rises and hangs where he took off, and only flies at the player as he comes down (`lungeStart` at the fall, 2.3 s for the grab, with a higher `lungeHome.max`). Measured: no drift before the dive, and he hits a player who stands or circles up to 8 m away (grab 6 m). A player who jogs straight away from the start escapes the slam from 8 m and the grab from 4.5 m. One roll avoids each, in any direction.
+- **Faster spins, dives and grab (December 29, 2026):** at the user's request, with clips of their own (`...Fast`), not with speeds in code. The dive of the leap slams takes 8 frames instead of 12 or 13, and the grab's lean and thrust 9 instead of 16. The King keeps his slower turning sweep.
+- **The charged pair (December 29, 2026):** `b_turn` was replaced by a clip with two steps and two spins (`FirstRemnantTurnPair`) for one round. The user wanted the combo back to normal, so it is the turning sweep again (its faster copy).
+- **The signature (December 29, 2026):** at the user's request the right swing (`sig_return`) follows the rising slash. The double spin has a clip of its own (`FirstRemnantDoubleSpinLate`): 0.7 s of slow wind-up, then two turns 0.2 s apart, and he comes at the player while he spins. One roll avoids both. The first one hits 1.3 s after the right swing.
+- **The grab (December 29, 2026):** from 2.0 s he creeps forward, faster and faster (`lungeCreep`, up to 5 m/s, about 0.75 m), then thrusts at full speed at 2.37 s.
+- **The right swing turns the sword over first (December 29, 2026):** `FirstRemnantCombo3Seq2` cut with the palm up. It is reworked, palm down, with the same times, for the King too. Its new end pose pulled the sword through his body on the way into the leap slam, so `d_leap` and `d_leap_quick` play their own copies (`FirstRemnantCombo1Seq3Swing`, `...QuickSwing`), whose first 9 frames start on frame 27 of the swing.
+- **New options on a hit window:** `severity` (this hit's own push), `whoosh: true` (its own swing sound) and `step.until` (the step ends before the hit).
+- **The grab's throw** breaks no ground any more when Orin lands, and the dark blast has a sound (`darkBlast` in `SoundFX.js`).
+- **The signature opens with a dash (December 29, 2026):** the user wanted a longer wind-up, the sword further back, an upright body and no leap. `FirstRemnantStanceLeap` is a new, longer clip (92 frames, hit 36 to 40, chain 48). `sig_leap` keeps its name. Measured: it hits at 1.32 s from 3 to 10 m (1.23 s at 1.5 m), a player who stands or circles, and the whole combo still lands. A player who jogs straight away from 8 m escapes. A heavy roll avoids it when started 0.9 to 1.15 s in.
+- **The twin cleave is faster and punishes a bad roll (December 29, 2026):** the user wanted both hits in one roll only with almost perfect timing. `GeronTwinCleave` is a new, shorter clip (81 frames; hits 17–21 and 28–31; chain 45), with the cleaves 0.35 s apart instead of 0.49. Between them he turns to the player again and lunges (`reAim` and `step` on the second hit window, `EnemyAI._reAimWindow()`). That turn doesn't use the combo's shared turn budget: a player circling close by had used it up by then. The second cleave is low now, because the old one rose over a player who was still down from the roll.
+- **Measured for it:** from 2, 2.8 and 3.6 m, the first version let 4 or 5 roll timings (one per 1/60 s) avoid both cleaves, which the user found a little too narrow. `dodgeGrace: 0.08` on the second hit window counts the 0.08 s after a roll's i-frames as dodged, for that hit only (`PlayerControls.dodgedWithin()`), so now 9 or 10 do (about 0.15 s). Earlier rolls are hit by the second cleave and later ones by the first. Rolling through him is a little easier. A heavy roll has 2 timings. In the whole signature the second cleave hits a player who stands still or circles him.
+- **Measured with a normal roll, 6 to 13 m from the slam:** rolling toward him works 0.2 to 0.1 s before the wave arrives (at 10 and 13 m from 0.4 s on), sideways 0.15 to 0.1 s before, and rolling away nearly always gets hit. Up to 5 m nothing changed. The heavy roll only gets through toward him past 8 m, with tight timing.
 - **Sliding (2.4):** in the slam his left foot takes the step and his right foot stays almost in place (0.2 to 0.3 m), so its `lungeHome` stays.
 
 Measured: with the first size (9 by 2.4 m), the wave hit up to 1.2 m to the side of its middle and missed at 2 m. It hit at 9.3 m and missed at 10.8 m. A timed roll avoids it. A player who jogs straight back from 3 m is hit by it, now that the slam is fast. One roll avoids the axe and the wave, line or ring, in all four directions. Rolling toward him 0.35 s before the combo slam lands is too early: the ring still hits.
@@ -676,7 +691,7 @@ Measured: with the first size (9 by 2.4 m), the wave hit up to 1.2 m to the side
 **Phase 4 (December 27, 2026)**
 
 - **Times are written as frames:** `at(frame)` in `movesets/geron.js` gives the second at which a frame of the sheet plays, (frame + 1) / 30. The hitbox opens where the weapon was measured to reach a standing player (`hitboxDelay` 0).
-- **Every follow-up starts on the frame its clip was made from.** Six joins have no shared pose and blend over 0.16 to 0.25 s: low sweep into sweep, sweep into slam, sweep into low sweep, thrust into low sweep, low sweep into twin cleave, and the First Remnant's right swing into his slams or chop. His `d_leap` skips the dragging spin (`clipStart` at frame 12).
+- **Every follow-up starts on the frame its clip was made from.** Six joins have no shared pose and blend over 0.16 to 0.25 s: low sweep into sweep, sweep into slam, sweep into low sweep, thrust into low sweep, low sweep into twin cleave, and the First Remnant's right swing into his chop. His `d_leap` skips the dragging spin and has had its own start since December 29, 2026.
 - **The King** lost his slower speeds (0.85 and 0.7), so he swings as fast as the First Remnant. His longer recoveries, pauses and damage stay. His grab holds the player at 1.5 m, because his arm is longer. **This ends "the King stays as he is".**
 - **Lighter pushes:** `severity` 0.15 to 0.2 in the twin thrust, both cleaves, the charged pair and `sig_low`. With more, the later hits missed a player who stood still.
 - **Steps:** the twin cleave closes in while his feet shuffle (frames 2 to 12). The grab closes its whole gap in 0.2 s, because the clip only steps from 23 to 29.
@@ -696,14 +711,50 @@ Measured: with the first size (9 by 2.4 m), the wave hit up to 1.2 m to the side
 | Geron B2 and C3, ending in the slam | 37 or 42, 44, 57 | 1.06 to 1.11 or 0.77, then 2.38 to 2.42 |
 | Geron flurry | 26, 26, 34 | 0.35, 0.78 |
 | Geron signature (kills) | 48, 44, 42, 25, 25, 50 | 1.13, 0.98, 1.07, 0.48, 0.97 |
-| First Remnant A: overhead, spin, leap slam | 42, 54, 78 | 0.82, 1.74 (1.42 without the hang) |
-| First Remnant B: charged pair, turning sweep | 27, 27, 57 | 0.38, 0.67 |
-| First Remnant C: two swings | 54, 57 | 0.95 to 1.00 |
-| First Remnant D: two swings, leap slam | 48, 51, 78 | 0.95 to 1.00, 1.45 (1.18 without the hang) |
-| First Remnant E: two swings, chop | 48, 51, 72 | 0.95 to 1.00, 1.45 |
-| First Remnant signature (kills) | 54, 51, 27, 27, 78 | 0.83, 0.77, 0.38, 1.74 |
+| First Remnant A: two swings, three-quarter spin, creep, leap slam | 36, 39, 42, 66 | 0.85, 0.9, 1.7 |
+| First Remnant B: stepping thrust, leap slam, delay, leap slam | 39, 57, 78 | 1.0, 1.42 |
+| First Remnant C: two swings | 54, 57 | 0.85 |
+| First Remnant D: overhead chop, double spin | 54, 36, 36 | 0.85, 0.20 |
+| First Remnant E: two swings, chop | 48, 51, 72 | 0.85, 1.00 |
+| First Remnant signature (kills) | 54, 51, 42, 27, 27, 78 | 0.45, 0.87, 1.15, 0.20, 1.07 |
 
 - **Single moves, from the start to the hit:** Geron's slam 2.05 s, his grab about 1.0 s, his spin 0.8 to 1.05 s. The First Remnant's overhead 0.38 s and his punch 0.10 s. Those two are the player's own clips at full speed, so the punch can't be reacted to.
-- **One roll** to the side or back avoids both hits of the twin thrust (pressed 0.02 to 0.2 s before the first), the charged pair, the double spin and the twin cleave. The cleaves are 0.48 s apart, more than the roll's i-frames, but he still misses, because the roll also moves the player.
+- **One roll** to the side or back avoids both hits of the twin thrust (pressed 0.02 to 0.2 s before the first), the double spin and the charged pair. (The twin cleave too, until December 29, 2026; see above.)
 - **Free fights** of 5 minutes with Geron and 6 with the King and the First Remnant, without errors. Each signature came 2 or 3 times.
 - **Not tested:** a person playing, and the sounds.
+
+**First Remnant, code only (December 29, 2026)**
+
+- **Signature, first into second hit:** `sig_leap` hands over at frame 41, right after its cut, and `sig_rise` starts at frame 16 with a 0.5 s fade at 0.35 speed until frame 18. The sword no longer stops between the cuts, and the hits are 0.45 s apart (first try 0.68 s). While the sword turns over in the fade, its tip dips up to 0.4 m into the ground.
+- **All other combos blend the same way** (`FLOW_RETURN`, `FLOW_CHOP`, `KEPT_CHANGES` and the copies in `first_remnant.js`): the move before hands over right after its hit, the next skips the start of its wind-up and fades in slowly. The freezes are gone: 0.3 s between overhead and spin and between thrust and rising slash, 0.18 s before the chop. **The leaps only take a short fade (0.15 s):** a longer one drives the sword into the ground or snaps it around. The King keeps the old numbers.
+- **Checked in the game:** all hits land on a player who stands still at every distance, and each combo can be dodged completely, the signature with four rolls. The gaps in the table above are the new ones.
+- **No landing sound while a move blends in:** `_updateAttack` watches the blade only from `swing.at` on in a follow-up with `clipStart` and `swing`.
+- **Grab:** `bladeDown { from, until, force }` in the grab data makes the sword's landing at 3.5 s audible. `force` 4 lifts it over the player's hurt and throw sounds. No debris.
+- **Combo B is new:** the user removed the charged pair and its turning sweep. `b_thrust`, `b_slam` and `b_slam_late` play a stepping thrust, a leap slam, a delay of about 0.5 s with the sword in the ground, and a second leap slam. **The two slams use different clips on purpose:** a clip can't fade into itself, so he would snap. `FirstRemnantChargedPair` is still in the model, but unused.
+- **Signature, third hit:** `sig_return` plays its wind-up at half speed until frame 16, with a 0.5 s fade. It comes about 0.2 s later and the sword never stops.
+- **All movesets** are listed for reading in `.agents/docs/boss_movesets.md`. Update it when a boss move changes.
+- **One leap slam, never random (user, December 29, 2026):** `combo1_seq3` now plays `FirstRemnantCombo1Seq3QuickFast`. After the right swing, the spin and the thrust it plays `FirstRemnantCombo1Seq3QuickSwing` (`FROM_RIGHT`), because the sword is on his right. The versions with the hang are no longer used, but stay in the model.
+- **Combo A is new:** left swing, right swing, then the spin and the leap slam in one flow (`a_sweep` to `a_leap`). It replaces the overhead combo, and `combo1_seq1` is removed. Four hits, 183 damage in total, so it doesn't kill from full health.
+- **Thrust into rising slash** is one flow: the hits are 0.37 s apart (was 0.50). A player who circles him is hit by only one of the two.
+- **Delays:** the slash after the roll hits 0.87 s after it takes over (`roll_slash`), and the signature's third hit comes 0.87 s after the second (was 0.75). Both slow the wind-up inside the blend.
+- **Later the same day the user changed these again:**
+  - **Combo A** spins three quarters of a turn (`a_spin`, the first turn of `FirstRemnantTurnSweepFast`, left at frame 17.5, see below). The single spin `Combo1Seq2Fast` brakes after half a turn, which looked like a stop. It hands over to the normal quick leap, because the sword is on his left there. The leap creeps for 1.2 s in the air: he shoots up, drifts higher while the clip crawls (frames 14 to 24), then dives. (First it was before the jump.)
+  - **Combo A, spin into leap:** the leap starts at frame 7 with a 0.25 s fade, so his body keeps turning from the cut into the jump. The fade starts at half the spin (frame 17.5), and the spin's next quarter plays inside it.
+  - **Combo B, between the slams:** `b_turn` joins them: frames 15.5 to 19 of combo A's turn, at 0.25 to 0.4 speed. It never hits (its active window starts at the end of the clip). The second slam starts out of it at frame 7, like in A.
+  - **Every leap slam is 10% slower** (`LEAP_SPEED`, `slowLeap()`). The creep keeps its 1.2 s.
+  - **Combo D** is the one-handed overhead chop, a small delay, then the signature's double spin (`d_chop`, `d_spin`; it shares `DOUBLE_SPIN` with `sig_spin`). The chop plays its wind-up at 0.75 speed and lands 0.52 s after he starts (was 0.42). The delay is the spin's slowed wind-up inside a 0.5 s fade.
+  - **A slowed clip keeps its speed while it fades out** into a follow-up (`EnemyAI._startAttackMove()`). It used to jump back to full speed, which showed as a jerk between A's slow turn and the leap.
+  - **A, C and E** have a delay between the left and the right swing (`SLOW_RETURN`, 0.85 s apart, was 0.55).
+  - **The grab's strike shakes the camera** (`strikeShake`, read by `EnemyAI`), hit or miss, as he shoots in at 2.4 s.
+  - **The signature** opens from 0 to 10 m and in any direction (`anyDirection` skips the check that the player is in front).
+  - **Punishing a drink:** a move with `healChance` can start as the player begins to heal within its `healRange` (`EnemyAI._tryHealPunish()`). The far leap slam uses it.
+  - **The far leap slam is back** as a single move, `far_leap` (`FirstRemnantCombo1Seq3Far`): `farChance` 0.35, `healChance` 0.8, not part of any combo. Its clip starts far from his idle, so it gets a 0.4 s fade and a 0.85 wind-up; the first-frame jump of the hand went from 26 cm to 10 cm. Orin was built again for its clip; the other 76 clips are identical to before. The model from before is in `soulslike assets/Rigs & Animations/Enemies/King/Backups/Orin_model_before_far_leap_2026-12-29`.
+  - **The grab's hold** aims up and down too: `leap.aimUntil` 0.9 is when the tilt is complete, then it follows the player.
+  - **No blend into the idle (all enemies):** after an attack the clip plays to its real end and the idle takes over at once (`EnemyAI._settleIdle()`, `Game/entities/clipEnds.js`). The old 0.2 s blend over the last recovery steps made hands jerk, up to 25 cm in one frame after the right swing. He also finishes those steps before he walks, so the pause after a move can last up to 0.8 s longer. The time to his next attack hardly changes, because `attackCooldown` runs meanwhile.
+  - **The roll's rising slash** has no delay any more (0.57 s).
+  - **The thrust** (`combo2_seq1`) stands alone and knocks the player down backwards (`knockdown: "thrust"`). The First Remnant no longer has `combo2_seq2`; the King still does.
+  - **The far leap slam flies in from takeoff** (`lungeStart` at frame 8 instead of 13): the user doesn't want the "rise on the spot first" rule for this one move. It still hits at 0.78 s, from 4 to 9 m, for a player who stands, circles or walks away.
+  - **Geron and the King blend their combos too,** but keep the time between hits (`FLOW` in `geron.js`, changes in `king.js`). Each move hands over right after its hit, the follow-up fades in over 0.25 to 0.8 s, and its wind-up runs at 0.4 to 0.77 speed. This replaces "no speeds in code" for their follow-ups; openers, single moves, swings, damage and waves are the same.
+  - **Measured in the game** at two distances per combo, standing and circling both ways: every hit is within 0.04 s of its old time, nothing that hit before misses now except the first cleave of the signature for a player who circles at 4 m (the second still hits), and all combos can be dodged completely. The twin thrust hands over 3 frames later than the others, because his hand jumped 30 cm there otherwise (now 9 cm).
+  - **No blend from thrust to sweep or from sweep to chop (Geron):** the user found those odd, so they have their old hand-over frames and short fades back. That covers the drill, tearing thrust, twin thrust and charge into any sweep, and every sweep into a chop. The note about the twin thrust above no longer applies.
+  - **The King also uses the First Remnant's combo E** (`e_sweep`), because the user found him too simple. He copies it from `FIGHT_ATTACKS` with his own damage factor and longer recovery. The hits come 0.85 and 0.95 s apart, and it can be dodged completely. He also has `far_leap` and `d_chop`. His model was built again for `FirstRemnantCombo1Seq3Far`, `GreatswordSeq1` and `FirstRemnantDoubleSpinLate`; his other clips are identical, except `GetUp_Back`, which was outdated and now matches Orin's. The model from before is in `soulslike assets/Rigs & Animations/Enemies/King/Backups/King_model_before_far_leap_and_d_2026-12-29`.

@@ -83,5 +83,5 @@ Cross-check these files in the workspace if any gameplay timing or speed has bee
 * Shortsword combos & heavy attacks: `Game/data/items/weapons/iron_shortsword.js`
 * Greatsword combos & heavy attacks: `Game/data/items/weapons/knight_greatsword.js`
 * Unarmed punches: `Game/data/unarmed.js`
-* Shield parries & shield bash: `Game/data/items/shields/wooden_buckler.js`, `heater_shield.js`, `kite_shield.js`
+* Shield parries & shield bash: `Game/data/items/shields/kite_shield.js`
 * Critical beats & windup scaling logic: `Game/entities/Player/PlayerCombat.js`

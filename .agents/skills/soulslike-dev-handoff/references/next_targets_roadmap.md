@@ -26,7 +26,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 - **Area A2 (City / Market) & Area A3 (Lower Castle) Spawning:**
   - A2: `ENEMY_STD_C02_01..10`, `ENEMY_ELITE_C02_01..02`.
   - A3: `ENEMY_STD_L06_01..02`, `ENEMY_STD_L06_L08_01..02`, `ENEMY_STD_L08_01..02`, `ENEMY_STD_L09_01..02`, `ENEMY_ELITE_L09_01`.
-  - Distance-based sleeping is planned but on hold: Phase 4 of `WORLD_POPULATION_PLAN.md`.
+  - Distance-based sleeping and cheaper hit checks are on hold. Don't start them unless the user finds that FPS needs them.
 - **Horde Zones:**
   - `HORDE_ZONE_1..3` (A1) and `HORDE_ZONE_C02_1..3` (A2) were exported without a usable size, so they can't be trigger areas yet. Groups work through the `pack` spawn option instead.
 
@@ -34,7 +34,8 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 
 ## Milestone 4 — Boss Encounters & Boss UI (framework and both fights COMPLETE, placement open)
 - **Done:** the boss framework (`BOSS_FRAMEWORK_PLAN.md`): encounters, boss HP bar, health phases, shockwaves, grabs, several forms and fog gate hooks. Geron is a full fight in the greybox. See [architecture_and_gotchas.md](./architecture_and_gotchas.md) Section 11.
-- **Open for Geron:** tune his damage, place him at `BOSS_GERON` with his fog gate (his intro cutscene then works by itself; see Section 12 there), and gate the C05 Memory Echo behind his defeat.
+- **Done:** the movesets, balance and clips of all three boss forms, closed by the user on December 29, 2026 (`BOSS_COMBOS_PLAN.md`). What they do now is in `.agents/docs/boss_movesets.md`. Combat effects and sound timing are Phase 6 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md`.
+- **Open for Geron:** place him at `BOSS_GERON` with his fog gate (his intro cutscene then works by itself; see Section 12 there), and gate the C05 Memory Echo behind his defeat.
 - **Done:** the final boss (`FINAL_BOSS_PLAN.md`), one fight with two forms, playable in the greybox.
 - **Open for the final boss:** place him at `BOSS_KING` with his fog gate and check that the arena is big enough (leaps cover up to 9 m). Both cutscenes and the effects of the change are done. For music and other effects, listen to `boss:intermission` and `boss:formChanged`. `KingIntro` and `KingTransform` replace stand-ins by changing one name each. His death is done (`FirstRemnantDeath`, 2026-12-29): he is gone after about 5 s and his last words follow.
 - **Map Markers:**
@@ -47,7 +48,7 @@ Done: dead enemy colliders, ThreeHelpers fixes, kill plane (`-70` world, `-15` g
 ---
 
 ## Milestone 5 — Interactive World Mechanics (`markers.json`)
-- **Levers, Shortcut Gates & Lift:** done for levers A, B, C, D and F, gates S2, S3, G3 and S4, the L08 to L07 door and the L03 to L04 lift (`LIFT_AND_LEVERS_PLAN.md`). `MARKER_GATE_G1` and `MARKER_GATE_G4` weren't part of that plan.
+- **Levers, Shortcut Gates & Lift:** done for levers A, B, C, D and F, gates S2, S3, G3 and S4, the L08 to L07 door and the L03 to L04 lift. `MARKER_GATE_G1` and `MARKER_GATE_G4` weren't part of that work.
 - **World Pickups, Narrative Memories & Area Banners:**
   - Item pickup: `ITEM_C02_01`.
   - Lore/Narrative Memories: `MEMORY_1` (A1), `MEMORY_C02_01` (A2), `MEMORY_ECHO_L06` (A3).

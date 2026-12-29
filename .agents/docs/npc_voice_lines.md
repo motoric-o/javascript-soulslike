@@ -1,8 +1,7 @@
 # NPC Voice Lines
 
-Written December 28, 2026. The 12 spoken lines of the two camp NPCs, for a session that makes their voice lines. Nothing here is recorded yet.
+Written December 28, 2026. The 12 spoken lines of the two camp NPCs, for a session that makes their voice lines. They are recorded and play in the game (`public/sounds/NPCLines/`).
 
-- **How to write prompts:** follow `audio_prompt_guide.md` (Sections 1, 3 and 6). Where it differs from `audio_prompts.md`, the newer notes there win.
 - **Source of the text:** `Game/data/npcDialogues.js`. If it differs from this file, the code is right.
 - **Don't change the words.** If a line doesn't work when spoken, tell the user.
 
