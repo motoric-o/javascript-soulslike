@@ -15,6 +15,7 @@ import { hasSeen, markSeen } from "../scripts/core/SeenCutscenes.js"; // AIGEN
 import { STATES } from "./Character.js";
 
 const TALK_LEEWAY = 1.5; // AIGEN: metres he may step out of reach during the dialogue and still get the menu
+const FAREWELL_LEEWAY = 0.3; // AIGEN: prompt: walking back during the farewell must not bring the prompt back; more than he moves in one tick
 const DEFAULT_BLACKSMITH_URL = "./models/Blacksmith/Blacksmith.glb";
 
 export default class BlacksmithNPC {
@@ -111,7 +112,7 @@ export default class BlacksmithNPC {
         if (this._inMenu && !this.menuUI?.isOpen) {
             this._inMenu = false;
             if (player && player.state !== STATES.DEAD && this.dialogueUI) {
-                this.dialogueUI.farewell(this.dialogue.farewell, () => this._inRange); // AIGEN: + isNear
+                this.dialogueUI.farewell(this.dialogue.farewell, () => this._distanceTo(player) <= this.interactRadius + FAREWELL_LEEWAY); // AIGEN: + isNear
                 return; // AIGEN: no prompt yet, the press that closed the menu could reach it
             }
         }

@@ -6,6 +6,7 @@
  * - Interact belongs to the dialogue until it is over (interactTaken in MainLoop.js)
  * - The menu waits until he can act, and doesn't open if he walked away
  * prompt 4: pressing interact during the farewell must not start the conversation again
+ * prompt 5: not even after walking away and back while it is still being said
  */
 import { game, INPUT_CONTEXTS } from "../../scripts/Game.js";
 
@@ -15,8 +16,8 @@ export default class NpcDialogue {
     /** @param {import("./SpokenLines.js").default} spokenLines */
     constructor(spokenLines) {
         this.spokenLines = spokenLines;
-        this.isOpen = false;
-        this._talk = null;
+        this.isOpen = false; // interact belongs to the dialogue
+        this._talk = null; // AIMOD: a farewell stays here while he is out of reach, with isOpen false
         this._wait = null; // seconds until the menu, once the last line is over
     }
 
@@ -32,19 +33,16 @@ export default class NpcDialogue {
 
     /** @param {{ waits?: boolean }} options waits: a menu or popup is open, which gets the presses first */
     update(dt, player, { waits = false } = {}) {
-        if (!this.isOpen || waits || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) return;
-        if (this._talk.isFarewell && !this._talk.isNear()) { // it goes on, but interact is free for what he walked to
-            this.isOpen = false;
-            this._talk = null;
-            return;
-        }
+        if (!this._talk || waits || !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) return;
+        // AIMOD: away from the NPC the farewell goes on, but interact is free for what he walked to; back in reach it skips the farewell again
+        if (this._talk.isFarewell) this.isOpen = this._talk.isNear();
         if (this._wait === null) {
-            if (game.Input.isActionPressed("uiConfirm", INPUT_CONTEXTS.GAMEPLAY)) this.spokenLines.next();
+            if (this.isOpen && game.Input.isActionPressed("uiConfirm", INPUT_CONTEXTS.GAMEPLAY)) this.spokenLines.next();
             return;
         }
         this._wait -= dt;
         if (this._talk.isFarewell) {
-            if (this._wait <= 0) this.close();
+            if (this._wait <= 0) this._reset(); // AIMOD: its line is over, and another speech may have begun
             return;
         }
         const { isNear, onHeard, onEnd } = this._talk;
@@ -62,7 +60,7 @@ export default class NpcDialogue {
     /** AIGEN
      * prompt 1: the NPC says goodbye when the player leaves the menu
      * prompt 2: interact belongs to it like to the rest of the dialogue, so it is skipped instead of opening the menu again
-     * @param {() => boolean} isNear false once he is out of the NPC's reach
+     * @param {() => boolean} isNear false once he is out of the NPC's reach; a little farther than the prompt's, so the prompt never shows first
      */
     farewell(line, isNear) {
         if (line) this.open({ lines: [line], isNear, isFarewell: true });
@@ -70,10 +68,16 @@ export default class NpcDialogue {
 
     /** The player died or the scene ends. */
     close() {
-        if (!this.isOpen) return;
+        if (!this._talk) return; // AIMOD: was isOpen, which is false for a farewell he walked away from
+        this._reset();
+        this.spokenLines.clear();
+    }
+
+    // AIGEN
+    _reset() {
         this.isOpen = false;
         this._talk = null;
-        this.spokenLines.clear();
+        this._wait = null;
     }
 
     destroy() {
