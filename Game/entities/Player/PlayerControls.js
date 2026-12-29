@@ -516,7 +516,7 @@ export default class PlayerControls {
             // AIMOD: no sprinting while picking up an item
             if (!pickingUp && this.sprintButtonDownTime >= holdThreshold && isMoving && this.player.canMove() && this.player.stamina > 0 && !this.player.staminaExhausted) {
                 this.player.setState(STATES.SPRINT);
-                this.player.consumeStamina(this.config.stamina.sprintDrainPerSec * dt, 0.5);
+                this.player.consumeStamina(this.config.stamina.sprintDrainPerSec * dt, this.config.stamina.sprintRegenDelay ?? 0.3); // AIMOD: 0.3 s like the other actions (was 0.5), set in config.json
                 this.wasSprinting = true;
                 isSprinting = true;
             }
@@ -629,6 +629,17 @@ export default class PlayerControls {
             this.startRoll(moveDir);
         }
         return true;
+    }
+
+    /** AIGEN
+     * prompt: make the twin cleave's dodge timing more forgiving, only for its second hit
+     * @param {number} [grace] seconds
+     * @returns {boolean} true while still rolling or stepping back, up to `grace` seconds after the i-frames ended
+     */
+    dodgedWithin(grace = 0) {
+        const cfg = this.player.state === STATES.ROLL ? this.rollCfg : this.player.state === STATES.BACKSTEP ? (this.config.backstep ?? this.config.roll) : null;
+        const end = cfg?.iFrameEnd ?? 0.34;
+        return Boolean(cfg) && grace > 0 && this.rollElapsed >= end && this.rollElapsed <= end + grace;
     }
 
     /** AIGEN

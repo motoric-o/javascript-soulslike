@@ -11,6 +11,7 @@ import { HurtboxRig, HurtboxRegistry } from "../../combat/HurtboxRig.js";
 import ProceduralHurtAnimator from "../../combat/ProceduralHurtAnimator.js";
 import Inventory from "../../items/Inventory.js";
 import ModelObject from "../../../Engine/GameObjects/3D/ModelObject.js";
+import { setSkinnedBounds } from "../skinnedBounds.js"; // AIGEN
 import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
 import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.js";
 import { registerShieldClips } from "../../combat/shieldClips.js"; // AIMOD: shared masked shield clips
@@ -23,7 +24,6 @@ import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, slideCharacter } from "..
 import { bloodSpurt, bloodDirection } from "../../vfx/ParticlePresets.js"; // AIGEN: the player bleeds on unblocked hits
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
-import { grabSlam } from "../../combat/grabSlam.js"; // AIGEN
 import { KNOCKDOWNS } from "../../combat/knockdowns.js"; // AIGEN
 import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playPlayerHurt, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
 import EchoRelease, { CONSUME, RELEASES, findNearbyReminiscence } from "./EchoRelease.js"; // AIGEN
@@ -74,12 +74,12 @@ export default class Player extends Character {
         this.grab = null; // AIGEN: { time, duration, attacker } while grabbed or getting up
         this.echoRelease = null; // AIGEN: the echo in his hands while he releases or consumes one
         this.inventory = new Inventory(this);
+        /** AIMOD
+         * prompt: take the greatsword, bash shield and tower shield off Orin, so their pickups in the map aren't pointless
+         * They come from scenes/WorldItems.js now.
+         */
         this.inventory.addItem("iron_shortsword", 1);
-        this.inventory.addItem("knight_greatsword", 1);
-        // AIMOD: the buckler is gone; all three shields are carried so they can be compared
         this.inventory.addItem("kite_shield_parry", 1);
-        this.inventory.addItem("kite_shield_bash", 1);
-        this.inventory.addItem("tower_shield", 1);
         this.inventory.addItem("eucalyptus_flask", 5);
         this.inventory.addItem("memory_shard", 3);
 
@@ -1083,13 +1083,16 @@ export default class Player extends Character {
             shakeCamera(shake, { duration: 0.35 });
         }
         /** AIGEN
-         * prompt: a thrown player breaks the ground where they land
+         * prompt 1: a thrown player breaks the ground where they land
+         * prompt 2: no debris when Orin lands, only the sound of the fall
          * The first moments don't count, because the feet have only just left the floor.
          */
         if (grab.landing) {
             grab.landing.time += dt;
             if (grab.landing.time > 0.2 && this.cc?.grounded) {
-                grabSlam(this, grab.landing.attacker);
+                playSfx("bodyDrop");
+                playSfx("armorRattle", { volume: 2 });
+                shakeCamera(0.35, { duration: 0.35 });
                 grab.landing = null;
             }
         }
@@ -1106,7 +1109,7 @@ export default class Player extends Character {
         if (this.state !== PLAYER_STATES.GRABBED || this.grab?.attacker !== attacker) return;
         this.grab.fling = { x: Math.sin(yaw), z: Math.cos(yaw), distance, time, elapsed: 0, body: attacker.model };
         this.grab.duration = Math.max(this.grab.duration, this.grab.time + time); // never stands up while still flying
-        this.grab.landing = { attacker, time: 0 }; // AIGEN: breaks the ground as he comes down
+        this.grab.landing = { time: 0 }; // AIGEN: heard as he comes down
         playSfx("grabThrow"); // AIGEN
         if (this.controls) this.controls.verticalVelocity = lift;
     }
@@ -1179,9 +1182,7 @@ export default class Player extends Character {
 
     /** AIGEN: player takeDamage with i-frames, frontal parry, shield block + guard break, procedural hurt recoil & poise */
     takeDamage(amount, attacker = null, hitInfo = {}) {
-        // AIMOD: prompt: Geron's cone of stones can't be rolled from far away (ignoreIFrames); a critical hit, getting up or being held still protects
-        const pierced = hitInfo.ignoreIFrames && [STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, PLAYER_STATES.ROLL, PLAYER_STATES.BACKSTEP].includes(this.state);
-        if ((this.invulnerable && !pierced) || this.state === STATES.DEAD) {
+        if (this.invulnerable || this.state === STATES.DEAD || this.controls?.dodgedWithin(hitInfo.dodgeGrace)) { // AIMOD: + dodgeGrace, a hit that is easier to roll through
             return 0;
         }
 
@@ -1255,7 +1256,7 @@ export default class Player extends Character {
                 }
 
                 const guardBroken = this.stamina <= stamCost;
-                this.consumeStamina(stamCost, guardBroken ? 1.2 : 0.85);
+                this.consumeStamina(stamCost, guardBroken ? 1.2 : (this.controls?.config?.stamina?.blockRegenDelay ?? 0.5)); // AIMOD: stamina comes back 0.5 s after a block (was 0.85), set in config.json
                 playSfx(guardBroken ? "guardBreak" : "block"); // AIGEN: shield or weapon guard takes the hit
                 shakeCamera(guardBroken ? 0.6 : hitsWithHeavyBlade(attacker) ? 0.35 : 0.15, { duration: guardBroken ? 0.5 : 0.3 }); // AIGEN
 
@@ -1436,6 +1437,7 @@ export default class Player extends Character {
         root.scale.setScalar(height / rawHeight);
         applyGroundOffset(root, groundOffset);
 
+        setSkinnedBounds(root, height); // AIGEN: prompt: a hand went missing in the middle of an animation
         const model = new ModelObject(root);
         model.setColliderShape("capsule", {
             halfHeight: Math.max(height / 2 - colliderRadius, 0.05),
