@@ -6,6 +6,7 @@
  * prompt 2: the end credits follow every ending by themselves, also after a skip
  * - An ending's onComplete may return a promise, for example for an ending screen; the credits wait for it
  * prompt 3: no sound of the arena leaks into the epilogue; the scene is muted at once, before its torches and hum can start again
+ * - skippable: true lets the player skip it by holding a key; without it he can't
  * - Returns false if nothing was started: another cutscene is playing, the player is dead, or no scene is loaded
  */
 import { setSceneMuted } from "../audio/SoundFX.js";

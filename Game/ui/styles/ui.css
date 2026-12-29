@@ -417,6 +417,14 @@
     gap: 12px;
 }
 
+/* AIGEN: a long device name must not push the arrows out of the row */
+.ds-settings-val {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .ds-arrow-btn {
     padding: 2px 8px;
     background: rgba(39, 39, 42, 0.9);
@@ -1090,6 +1098,17 @@
     background: #000000;
     opacity: 0;
     transition: opacity 0s linear;
+}
+
+/* AIGEN: prompt: "Hold [Q] Skip", in the same place and look as in the end credits (.mk-endcredits-hint) */
+.ds-cutscene-hint {
+    right: 28px;
+    bottom: 22px;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    text-shadow: 0 0 4px #000000, 0 1px 6px rgba(0, 0, 0, 0.9);
 }
 
 .ds-cutscene-subtitle,

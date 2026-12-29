@@ -5,6 +5,7 @@
  * prompt 4: the endings and Geron's intro: a stage without anyone else, his gear standing in the pool, fades inside the shots, and a cutscene that moves to another part of the map
  * prompt 5: a cutscene can fade in slowly (fadeIn in its data)
  * prompt 6: let the last sounds finish on black, with a little pause, before the next scene (lingers in its data, seconds)
+ * prompt 7: the player can skip a cutscene that was started with skippable
  * - One per scene (scene.cutscenes). Start a cutscene with playCutscene(), not with this class
  * - Order: fade to black, take over the characters, play, black, give everything back, onComplete, fade back
  * - A cutscene without shots, or whose files or characters are missing here, is a short fade with its lines as text
@@ -60,7 +61,8 @@ export default class CutsceneDirector {
         return this._run?.focus ?? null;
     }
 
-    play(id, { onComplete = null } = {}) {
+    /** @param {{ onComplete?: Function, skippable?: boolean }} options skippable: the player may hold a key to skip it */
+    play(id, { onComplete = null, skippable = false } = {}) { // AIMOD: + skippable
         if (this._run || this.player.state === STATES.DEAD) return false;
         const def = CUTSCENES[id] ?? { lines: [] };
         if (!CUTSCENES[id]) console.warn(`[Cutscene] "${id}" doesn't exist. Known: ${Object.keys(CUTSCENES).join(", ")}`);
@@ -80,7 +82,7 @@ export default class CutsceneDirector {
         game.hitstopTimer = 0;
         settlePlayer(this.player);
         pushInputContext(INPUT_CONTEXTS.CUTSCENE);
-        this.screen.open({ onSkip: () => this.skip() });
+        this.screen.open({ onSkip: skippable ? () => this.skip() : null }); // AIMOD
         this.screen.setBlack(true, OPEN_TIME);
         this._load(def).then(
             (loaded) => { run.loaded = loaded; },

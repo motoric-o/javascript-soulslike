@@ -8,6 +8,7 @@
  * - No memories and no drops: his echo decides the ending (entities/FinalEcho.js)
  * prompt 6: both forms died too fast and hit too softly: more health (damage is in their movesets)
  * prompt 7: after the victory text he speaks his last words (narration.md), and only then his body fades and his echo appears in the pool
+ * prompt 8: his change into the First Remnant plays as the cutscene in every attempt, and can be skipped once it has been seen
  * - Health and damage are tuned with testLoadout("final"); the other numbers are first guesses
  */
 import { createBossConfig } from "./BossConfigSchema.js";
@@ -18,7 +19,7 @@ import FIRST_REMNANT_MOVESET, { FIRST_REMNANT_PHASES } from "../enemies/movesets
 const CLOUDS = { clouds: 90, trail: 120, sparks: true }; // vfx/CloudAura.js
 const RISE = { clip: "FirstRemnantRise" };
 const KING_INTRO = { clip: "FirstRemnantIdle", duration: 2.5, cutscene: "king_intro", triggerRadius: 15, startAtGate: true }; // AIGEN: startAtGate: right after the fog gate; the radius is for scenes without one
-const KING_CHANGE = { clip: "GuardBreak", duration: 3, cutscene: "remnant_intro" };
+const KING_CHANGE = { clip: "GuardBreak", duration: 3, cutscene: "remnant_intro", everyTime: true }; // AIGEN: everyTime: also on a retry; the clip is only for the greybox
 
 export const KING_FORM = createBossConfig({
     id: "king",
@@ -99,7 +100,7 @@ export const FIRST_REMNANT_FORM = createBossConfig({
      * prompt: his own death clip in the game, with a sound for every part of him that hits the ground, at the moment it does in FirstRemnantDeath (frame / 30)
      */
     deathSounds: [
-        { at: 0.05, sound: "remnantDeathCry" }, // AIGEN: prompt: his new death recording
+        { at: 0.05, sound: "remnantDeathCry", voice: true }, // AIGEN: prompt: his new death recording
         { at: 0.27, sound: "remnantStep", volume: 0.8, inPool: true }, // one step back
         { at: 0.6, sound: "heavyThud", volume: 0.5 }, // seat
         { at: 0.6, sound: "splash", volume: 1.5, inPool: true },
