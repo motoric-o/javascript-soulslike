@@ -8,9 +8,10 @@
  * - Only a fast landing counts. A blade that is dragged or laid down slowly is silent
  */
 import * as THREE from "three";
-import { HEAVY_BLADE, playBladeGround } from "../audio/SoundFX.js";
+import { HEAVY_BLADE, isOnGrass, playBladeGround } from "../audio/SoundFX.js";
 import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import { game } from "../scripts/Game.js";
+import { groundImpact } from "../vfx/ParticlePresets.js"; // AIGEN
 
 const TOUCHING = 0.06; // metres above the floor
 const MIN_SPEED = 5; // metres per second downward; swings land at 7 or more, dragged blades below 3
@@ -51,7 +52,7 @@ export default class BladeGround {
     /**
      * @param {object} model the attacker's model
      * @param {object} weapon its bone, weight, and groundPoint or else bladeTip
-     * @param {{ activeStart: number, activeEnd: number }} move
+     * @param {{ activeStart: number, activeEnd: number, wave?: boolean }} move wave: AIGEN: the slam sends out a wave, which brings its own dust
      * @param {number} time the attack's clip time
      * @param {number} dt
      * @param {object | null} at the enemy the sound comes from; null for the player
@@ -83,6 +84,7 @@ export default class BladeGround {
         if (!landed || this.fall.speed < MIN_SPEED) return;
         this.done = true;
         playBladeGround(_tip.clone(), weapon.weight, at, force); // AIMOD: + force
+        if (weapon.weight >= HEAVY_BLADE && !move.wave) groundImpact(game.Scene?.currentScene, _tip, { size: at ? 1.2 : 1, chips: isOnGrass(_tip) ? 0 : 16 }); // AIGEN: prompt: dust and stone chips where a heavy blade lands
         if (weapon.weight >= HEAVY_BLADE) shakeCamera(at ? 0.6 : 0.5, { at: at ? _tip : null }); // AIGEN: prompt: heavy weapons shake the camera when they slam the ground
     }
 }

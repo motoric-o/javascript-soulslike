@@ -365,10 +365,10 @@ const next = (name, id, changes = {}) => move(name, id, { ...FOLLOWUP, nextMoves
 const flow = (clipStart, swingAt, fadeIn, windupSpeed) => ({ clipStart: at(clipStart), fadeIn, windupSpeed, swing: { at: at(swingAt), speed: 1 } });
 const FLOW = {
     // not for a thrust into a sweep or a sweep into a chop: the blend looked odd there, so those keep the clips' own hand-over
+    // AIMOD: nor for the low sweep into the twin cleave (signature): the head is turned the opposite way in the two clips, so blending them spun it all the way around
     sweepToSlam: flow(3, 22, 0.65, 0.69), // the hold at the top is still the clip's own
     sweepToLow: flow(9, 18, 0.8, 0.41),
     lowToSweep: flow(12, 18, 0.45, 0.445),
-    lowToCleave: flow(1, 10, 0.65, 0.58),
     slamToTear: flow(3, 12, 0.55, 0.41),
     warningToCharge: flow(0, 22, 0.8, 0.68),
     cleaveToChop: flow(13, 22, 0.65, 0.4),
@@ -451,7 +451,19 @@ export const GERON_PHASE2_ATTACKS = [
     next("spinSweep", "breaker_sweep", { damage: 26, nextMoves: ["breaker_chop"] }),
     next("quickChop", "breaker_chop", { clipStart: at(11), damage: 38 }),
 
-    opener("flurry", "flurry", { weight: 0.8, staminaCost: 32 }), // three hard thrusts; it starts like the twin thrust
+    /** AIMOD
+     * prompt 1: the first and second thrust of the flurry don't aim perfectly, but the third one does
+     * prompt 2: the first two were too inaccurate and never came close
+     * He aims before each thrust, but only leads a moving player with the third. So the first two hit someone who walks. They just miss someone who jogs to his right, or either way from about 4 m.
+     * A smaller trackUntil makes the first one miss by more; a negative predict does that for the second.
+     */
+    opener("flurry", "flurry", { // three hard thrusts; it starts like the twin thrust
+        weight: 0.8,
+        staminaCost: 32,
+        trackUntil: 0.4,
+        predict: 0,
+        hitWindows: MOVES.flurry.hitWindows.map((window, i) => (i === 0 ? window : { ...window, reAim: true, predict: i === 2 ? 1 : 0 })),
+    }),
     opener("spin", "spin", { weight: 1.0, staminaCost: 28 }),
 
     // the drill and the two sweeps, ending in the slam
@@ -530,8 +542,8 @@ export const GERON_PHASE2_ATTACKS = [
     },
     next("charge", "sig_thrust", { ...FLOW.warningToCharge, minRange: 0, chainRange: 12, lungeHome: { standoff: 3.0, max: 10 }, comboWindowStart: at(39), nextMoves: ["sig_sweep"], severity: 0.4, knockdown: null }), // AIMOD: no knockdown, the combo goes on
     next("sweep", "sig_sweep", { chainRange: 7, fadeIn: 0.2, lungeHome: { standoff: 2.8, max: 7 }, comboWindowStart: at(26), nextMoves: ["sig_low"], severity: 0.4 }),
-    next("lowSweep", "sig_low", { ...FLOW.sweepToLow, minRange: 0, chainRange: 6, nextMoves: ["sig_cleave"], severity: 0.2 }),
-    next("twinCleave", "sig_cleave", { ...FLOW.lowToCleave, chainRange: 6, nextMoves: ["sig_slam"] }),
+    next("lowSweep", "sig_low", { ...FLOW.sweepToLow, minRange: 0, chainRange: 6, comboWindowStart: at(31), nextMoves: ["sig_cleave"], severity: 0.2 }), // AIMOD: hands over later than the other low sweeps, once his head is back
+    next("twinCleave", "sig_cleave", { chainRange: 6, nextMoves: ["sig_slam"] }), // AIMOD: no blend, only the clip's short fade: from about 0.2 s on, his head spins. It hits at the same time as before
     next("quickChop", "sig_slam", { ...FLOW.cleaveToChop, chainRange: 6, damage: 45, poiseDamage: 70, parryable: false, telegraph: true, recovery: 2.5, knockdown: "launch", shockwave: { ...COMBO_SLAM.shockwave, time: at(27) } }), // AIMOD: + knockdown
 ];
 

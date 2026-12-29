@@ -23,12 +23,12 @@ import LootOrb from "./LootOrb.js"; // AIGEN: world pick-up orb for enemy drops
 import { getItemTemplate } from "../items/ItemFactory.js"; // AIGEN: to find directDrop items
 import { MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE } from "./groundChecks.js"; // AIGEN: shared slope limits
 import { ensureCombatMaterial, resetDissolve } from "../vfx/ShaderPresets.js"; // AIMOD: combat material for the dissolve
-import { bloodSpurt, bloodDirection } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
+import { blockSparks, bloodSpurt, bloodDirection, parryRing } from "../vfx/ParticlePresets.js"; // AIMOD: blood instead of sparks
 import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
-import { playDeathSounds, playEnemyDeath, playCriticalCry, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
+import { hitsWithHeavyBlade, playDeathSounds, playEnemyDeath, playCriticalCry, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -236,6 +236,9 @@ export default class Enemy extends Character {
         this.hurtAnimator.triggerHit({ region: "leftArm", hitDirection: hitInfo.hitDirection ?? null, severity: 0.5 });
         game.hitstopTimer = 0.035;
         playSfx(this.posture <= 0 ? "guardBreak" : "block", { at: this }); // AIGEN: the hit that breaks the guard sounds like it
+        // AIGEN: prompt: sparks where a shield blocks a hit
+        const shield = hitInfo.hitPoint ?? this.model.root.getObjectByName("LeftHand")?.getWorldPosition(new THREE.Vector3());
+        blockSparks(game.Scene?.currentScene, shield, bloodDirection(null, this.model.getPosition(), attacker?.model?.getPosition?.()), this.posture <= 0 ? 2.5 : hitsWithHeavyBlade(attacker) ? 1.7 : 1);
 
         if (this.posture <= 0) {
             this.poise = this.stats.maxPoise ?? 30;
@@ -391,7 +394,7 @@ export default class Enemy extends Character {
             severity: hitInfo.severity ?? 1.0,
         });
 
-        this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
+        this._spurtBlood(hitInfo, attacker, hitInfo.headshot ? 1.8 : 1); // AIMOD: blood instead of a white flash and sparks, more for a bolt in the head
         playWeaponHit(this.config.hitSound, attacker, { at: this }); // AIMOD: flesh or metal, lower for a greatsword
         playEnemyHurt(this); // AIMOD: hurt voice (remnant growl or grunt); bosses only cry out on critical hits
 
@@ -474,7 +477,12 @@ export default class Enemy extends Character {
     _breakPosture(duration, soundDelay = 0) {
         const wasStunned = this.ai.aiState === "stunned";
         this.ai.triggerStunned(duration);
-        if (!wasStunned && this.ai.aiState === "stunned") playSfx("postureBreak", { at: this, delay: soundDelay });
+        if (wasStunned || this.ai.aiState !== "stunned") return; // AIMOD
+        playSfx("postureBreak", { at: this, delay: soundDelay });
+        // AIGEN: prompt: a small burst at the chest shows the chance for a riposte
+        const chest = this.model.root.getObjectByName("UpperTorso")?.getWorldPosition(new THREE.Vector3());
+        const yaw = this.ai.facingYaw;
+        parryRing(game.Scene?.currentScene, chest, new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 0.5);
     }
 
     /** AIGEN
