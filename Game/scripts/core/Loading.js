@@ -93,6 +93,21 @@ function setLoadingMuted(muted, seconds) {
     gain.linearRampToValueAtTime(muteRamp.to, now + seconds);
 }
 
+/** AIGEN
+ * prompt: Continue keeps the scene muted until its loading screen fades, so only the start sound is heard
+ * Runs once, as the current or next loading screen starts to go.
+ */
+let onLeave = null;
+export function whenLoadingEnds(callback) {
+    onLeave = callback;
+}
+
+function leave() {
+    const callback = onLeave;
+    onLeave = null;
+    callback?.();
+}
+
 export function showLoadingScreen(text = "Loading", { mute = true } = {}) { // AIMOD: + mute
     if (!game?.UIManager) return;
     injectStyle();
@@ -120,6 +135,7 @@ export function showLoadingScreen(text = "Loading", { mute = true } = {}) { // A
 }
 
 export function hideLoadingScreen() {
+    leave(); // AIGEN
     if (!loadingEl) return;
     showCount++;
     loadingEl.addClass("mk-loading-out");
@@ -134,6 +150,7 @@ export function hideLoadingScreen() {
  */
 export async function revealFromLoading(onVisible = null, onReveal = null) { // AIMOD: + onReveal
     if (!loadingEl) {
+        leave(); // AIGEN
         onReveal?.();
         onVisible?.();
         return;
@@ -145,6 +162,7 @@ export async function revealFromLoading(onVisible = null, onReveal = null) { // 
     loadingEl.addClass("mk-loading-dark");
     await wait(TEXT_OUT_MS);
     if (mine !== showCount) return;
+    leave(); // AIGEN
     onReveal?.();
     loadingEl.addClass("mk-loading-reveal");
     setLoadingMuted(false, REVEAL_MS / 1000); // AIGEN

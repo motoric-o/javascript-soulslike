@@ -1,0 +1,1 @@
+use the second sound for the death sound

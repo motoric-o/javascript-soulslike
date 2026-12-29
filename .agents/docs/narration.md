@@ -392,7 +392,7 @@ They answer the same question:
 
 ## Ending I — Verdant (True Ending)
 
-**Condition:** Orin has found and released all 5 **Reminiscence Echoes** (bearing the full −40% Max HP sacrifice) and releases the First Remnant's echo, and with it the remaining Memories.
+**Condition:** Orin had released at least 2 **Reminiscence Echoes** when he defeated Geron and all 5 when he defeated the final boss, and releases the First Remnant's echo, and with it the remaining Memories.
 
 **First Remnant:**
 "Was I truly wrong... to wish that someone would remember?"
@@ -432,7 +432,7 @@ For the first time, there is nothing left to preserve.
 
 ## Ending II — Ashen
 
-**Condition:** Orin releases the First Remnant's echo, and with it the remaining Memories, without having released all 5 **Reminiscence Echoes** (having consumed at least one, or left any unfound/unreleased).
+**Condition:** Orin releases the First Remnant's echo, and with it the remaining Memories, without having released enough **Reminiscence Echoes** at the two bosses (2 when Geron is defeated, all 5 when the final boss is defeated).
 
 **First Remnant:**
 "And what of me?"
@@ -558,14 +558,15 @@ Four are slightly hidden off the main paths across the kingdom's regions, and on
 - **Consume:** Absorbs the echo and grants **2,000 Memories** (the game's progression currency, used to level up and strengthen Orin), making the journey easier while binding him closer to the past.
 - **Release:** Lets the echo go at a permanent cost to Orin's vitality. The released count is shown in the medallion beside his HP bar, and the lost share of the bar is sealed off:
   - Each of the **4 scattered Reminiscence Echoes** permanently reduces Orin's **Max HP by 5%**.
-  - **Geron's Reminiscence Echo** permanently reduces Orin's **Max HP by 20%**, reflecting the deeper weight of letting go of someone Orin once admired and followed.
-  - Releasing **all 5 Reminiscence Echoes** totals a **−40% Max HP** sacrifice (60% left) and is required to unlock **Ending I — Verdant (True Ending)**.
+  - **Geron's Reminiscence Echo** permanently reduces Orin's **Max HP by 10%**, reflecting the deeper weight of letting go of someone Orin once admired and followed.
+  - Releasing **all 5 Reminiscence Echoes** totals a **−30% Max HP** sacrifice (70% left).
+  - **Ending I — Verdant (True Ending)** needs at least **2 released when Geron is defeated** and **all 5 when the final boss is defeated**. Echoes released during a fight still count.
 
 **The First Remnant's echo:** after its last words, the First Remnant leaves an echo in the pool of the Main Chamber. It is not one of the five, costs no HP and grants no Memories. What Orin does with it decides the ending:
 
 - **Consume:** Enduring Kingdom.
-- **Release**, with any of the five not yet released: Ashen.
-- **Release**, with all five released: Verdant.
+- **Release**, with too few echoes released at the two bosses: Ashen.
+- **Release**, with at least 2 released when Geron is defeated and all 5 when the final boss is defeated: Verdant.
 
 This mechanic reinforces the central conflict of the game: letting go is never painless. Clinging to the past—or turning it into fuel—makes surviving easier, while truly releasing what shaped you demands real vulnerability and sacrifice.
 
@@ -575,7 +576,7 @@ This mechanic reinforces the central conflict of the game: letting go is never p
 | :--- | :--- | :--- | :--- | :--- |
 | **1** | **Echo of the Departed** *(Forest)* | **A1 — Forest Trail (`F05`)** | Slightly hidden off the main descending forest trail, tucked in an overgrown clearing / side detour away from the road (replaces open-road `MEMORY_1` placement; e.g. off the southern clearing or northern ridge). | **−5% Max HP** |
 | **2** | **Echo of the Abandoned** *(Castle Town)* | **A2 — Castle Town (`C02`)** | Hidden off the main ceremonial boulevard in the secluded **Northeast Plaza** behind the town buildings, guarded by the off-path elite (`ENEMY_ELITE_C02_02`, around `x ≈ 186, z ≈ -55`; moved off the main Market Plaza `MEMORY_C02_01`). | **−5% Max HP** |
-| **3** | **Geron's Reminiscence Echo** | **A2 — Castle Courtyard (`C05`)** | Granted directly upon defeating **Boss I — Geron, The Gatekeeper** (`BOSS_GERON`). | **−20% Max HP** |
+| **3** | **Geron's Reminiscence Echo** | **A2 — Castle Courtyard (`C05`)** | Granted directly upon defeating **Boss I — Geron, The Gatekeeper** (`BOSS_GERON`). | **−10% Max HP** |
 | **4** | **Echo of the Unforgiven** *(Lower Kingdom)* | **A3 — The Sealed Wing (`L08`)** | Tucked inside a fractured, out-of-the-way recess in the **Sealed Wing** (deep off-path archive corner around `x ≈ 244, z ≈ -91`; moved out of the open Gallery of Remembrance `MEMORY_ECHO_L06`). | **−5% Max HP** |
 | **5** | *To be decided* | *To be decided* | Slightly hidden off a main path, like the others. | **−5% Max HP** |
 
@@ -586,6 +587,7 @@ The resting points are:
 1. **Forest Camp:** Initial checkpoint.
 2. **Castle Courtyard:** Appears after defeating Geron.
 3. **Guard Hall:** Safe resting point in the Lower Kingdom.
+4. **Main Chamber:** Appears after the First Remnant is defeated, with no person beside it.
 
 Memory Echoes provide the resting interaction at these locations.
 

@@ -3,16 +3,17 @@
  * - collectProgress() reads everything that outlives a scene, applyProgress() puts it back. MainLoop.js decides when.
  * - Continue starts at the last Memory Echo, like a respawn. Enemies and dropped enemy loot aren't saved.
  * - Something new to save: add it to both functions. If old saves can't be read any more, raise FORMAT.
+ * - Format 1 had four attributes, and its vitality raised stamina. readProgress() turns it into endurance, so those levels aren't lost.
  */
 import { game } from "../Game.js";
-import { getDefeatedBosses, setDefeatedBosses } from "./BossProgress.js";
+import { getAllEchoesAtWins, getDefeatedBosses, setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js";
 import { getLostMemories, setLostMemories } from "./LostMemories.js";
 import { getOpened, setOpened } from "./Mechanisms.js";
 import { getSeenCutscenes, setSeenCutscenes } from "./SeenCutscenes.js";
 import { getCollectedPickups, setCollectedPickups } from "./WorldPickups.js";
 
 const SLOT = "progress";
-const FORMAT = 1;
+const FORMAT = 2; // AIMOD
 const SCENES = ["greybox", "world"];
 
 /** What travels with the player, also used for fast travel. */
@@ -42,6 +43,7 @@ export function collectProgress(player, scene, activatedEchoes) {
         lostMemories: getLostMemories(),
         activatedEchoes,
         defeatedBosses: getDefeatedBosses(),
+        echoesAtFights: getAllEchoesAtWins(), // AIGEN
         openedMechanisms: getOpened(),
         collectedPickups: getCollectedPickups(),
         seenCutscenes: getSeenCutscenes(),
@@ -52,6 +54,7 @@ export function collectProgress(player, scene, activatedEchoes) {
 export function applyProgress(progress) {
     setLostMemories(progress.lostMemories);
     setDefeatedBosses(progress.defeatedBosses);
+    setAllEchoesAtWins(progress.echoesAtFights); // AIGEN: missing in older saves
     setOpened(progress.openedMechanisms);
     setCollectedPickups(progress.collectedPickups);
     setSeenCutscenes(progress.seenCutscenes);
@@ -64,6 +67,12 @@ export function writeProgress(progress) {
 /** @returns the saved progress, or null if there is none that this version can read */
 export function readProgress() {
     const progress = game.Saves.load(SLOT);
+    // AIGEN: prompt: a save from before Vitality got its new meaning keeps its stamina levels, as Endurance
+    if (progress?.format === 1 && progress.player?.levels) {
+        const { vitality, ...levels } = progress.player.levels;
+        progress.player.levels = { ...levels, endurance: vitality, vitality: 10 };
+        progress.format = FORMAT;
+    }
     const usable = progress?.format === FORMAT && SCENES.includes(progress.scene) && progress.player?.inventory;
     return usable ? progress : null;
 }

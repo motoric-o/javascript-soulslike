@@ -27,7 +27,7 @@ import { readProgress } from "./SaveGame.js"; // AIGEN
 import { showConfirm } from "../../ui/menu/ConfirmPrompt.js"; // AIGEN
 import { playSfx, preloadSounds, setSceneMuted } from "../../audio/SoundFX.js";
 import { fadeOutScreenMusic, playScreenMusic } from "../../audio/ScreenMusic.js"; // AIGEN
-import { revealFromLoading, showLoadingScreen } from "./Loading.js"; // AIGEN
+import { revealFromLoading, showLoadingScreen, whenLoadingEnds } from "./Loading.js"; // AIGEN
 import "../../ui/styles/ui.css";
 
 const STYLE_ID = "mnelum-title-style";
@@ -282,7 +282,8 @@ class TitleScreen {
     }
 
     /** AIGEN
-     * prompt: Continue goes on from the saved game
+     * prompt 1: Continue goes on from the saved game
+     * prompt 2: its start sound isn't cut off, like New Game's
      */
     continueGame() {
         if (this.closing) return null;
@@ -292,8 +293,9 @@ class TitleScreen {
         fadeOutScreenMusic(START_FADE / 1000);
         setTimeout(() => {
             if (title !== this) return;
-            showLoadingScreen(); // it mutes the old scene, which close() would let through
-            this.close();
+            showLoadingScreen(undefined, { mute: false }); // AIMOD: the scene stays muted instead, so the start sound can finish
+            this.close({ keepMuted: true });
+            whenLoadingEnds(() => setSceneMuted(false));
             continueGame(this.progress).catch((err) => {
                 console.error("[MainMenu] can't load the saved game:", err);
                 window.location.reload(); // back to the title
@@ -320,7 +322,8 @@ class TitleScreen {
         return "uiStartGame"; // AIGEN: played by the navigator
     }
 
-    close() {
+    /** @param {{ keepMuted?: boolean }} options AIGEN: keepMuted: the caller unmutes the scene later */
+    close({ keepMuted = false } = {}) {
         const idx = game.stepped.indexOf(this._update);
         if (idx !== -1) game.stepped.splice(idx, 1);
         this.stopListening(); // AIGEN
@@ -335,7 +338,7 @@ class TitleScreen {
         } else {
             game.UIManager.setCursorVisible(false);
         }
-        setSceneMuted(false); // AIGEN
+        if (!keepMuted) setSceneMuted(false); // AIMOD
         title = null;
         this.onNewGame?.();
     }

@@ -1,7 +1,8 @@
 /** AIGEN
- * prompt: for the endings, clear everyone else off the stage and let Orin's sword and shield stand in the pool, since both his hands hold the echo; afterwards everything is back where it was
+ * prompt 1: for the endings, clear everyone else off the stage and let Orin's sword and shield stand in the pool, since both his hands hold the echo; afterwards everything is back where it was
+ * prompt 2: the Memory Echo in the final arena doesn't light the endings
  * - Works with whatever the player has equipped: `gear` is where the hand would be that holds it like that, not where the sword is
- * - Lights stay as they are. Hiding one changes how many there are, and three.js would rebuild every material
+ * - Lights stay in the scene, those of the Memory Echoes at zero. Hiding one changes how many there are, and three.js would rebuild every material
  */
 import * as THREE from "three";
 
@@ -12,6 +13,7 @@ export default class CutsceneStage {
     constructor(scene, player, actors, { alone = false, gear = null }) {
         this._hidden = [];
         this._moved = [];
+        this._dimmed = []; // AIGEN: { light, intensity }
         if (alone) this._clear(scene, Object.values(actors).map((actor) => actor.model));
         for (const [slot, hand] of Object.entries(gear ?? {})) this._stand(scene, player.inventory.getEquipped(slot), hand);
     }
@@ -21,6 +23,11 @@ export default class CutsceneStage {
         for (const gate of Object.values(scene.fogGates ?? {})) this._hide(gate.mesh, gate.mist?.root);
         for (const orb of scene.lootOrbs ?? []) this._hide(...withoutLights(orb.group));
         for (const echo of scene.memoryEchoes ?? []) this._hide(...withoutLights(echo.group), echo.echoNpc?.root, echo.motes?.root);
+        // AIGEN
+        for (const { light } of scene.memoryEchoes ?? []) {
+            this._dimmed.push({ light, intensity: light.intensity });
+            light.intensity = 0;
+        }
     }
 
     _hide(...objects) {
@@ -54,6 +61,7 @@ export default class CutsceneStage {
 
     destroy() {
         for (const object of this._hidden) object.visible = true;
+        for (const { light, intensity } of this._dimmed) light.intensity = intensity; // AIGEN
         for (const { object, hand, parent, position, quaternion, visible } of this._moved) {
             parent?.add(object);
             object.position.copy(position);

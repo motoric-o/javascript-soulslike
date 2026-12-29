@@ -55,8 +55,9 @@ export default class BladeGround {
      * @param {number} time the attack's clip time
      * @param {number} dt
      * @param {object | null} at the enemy the sound comes from; null for the player
+     * @param {number} force AIGEN: prompt: a grab's slam is louder than a normal landing (1)
      */
-    update(model, weapon, move, time, dt, at = null) {
+    update(model, weapon, move, time, dt, at = null, force = 1) {
         const point = weapon?.groundPoint ?? weapon?.bladeTip;
         if (this.done || !point || !model?.root || dt <= 0) return;
         if (time < move.activeStart - Math.min(BEFORE_HIT, move.activeStart * WINDUP_SHARE)) return;
@@ -81,7 +82,7 @@ export default class BladeGround {
         this.sinceMoved = 0;
         if (!landed || this.fall.speed < MIN_SPEED) return;
         this.done = true;
-        playBladeGround(_tip.clone(), weapon.weight, at);
+        playBladeGround(_tip.clone(), weapon.weight, at, force); // AIMOD: + force
         if (weapon.weight >= HEAVY_BLADE) shakeCamera(at ? 0.6 : 0.5, { at: at ? _tip : null }); // AIGEN: prompt: heavy weapons shake the camera when they slam the ground
     }
 }

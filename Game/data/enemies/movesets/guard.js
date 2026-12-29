@@ -193,7 +193,8 @@ export const GUARD_MOVESET = {
             lungeDuration: 0,
             lungeSpeed: 0, // the clip has no step, and its turn stays in place
             activeStart: 0.467,
-            activeEnd: 0.633,
+            activeEnd: 0.683, // AIMOD: was 0.633; the blade reaches a player on his left at 0.65
+            hitboxDelay: 0.05, // AIMOD: no late start, or it passes a close player on his right before it can hit
             recovery: 0.6,
             fadeIn: 0.14,
             severity: 1.0,

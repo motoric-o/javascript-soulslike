@@ -377,7 +377,9 @@ export default class PlayerControls {
         this.inputBuffer.update(dt); // AIGEN: queued presses expire
 
         const ctx = INPUT_CONTEXTS.GAMEPLAY;
-        if (!justEnteredGameplay && game.Input.isActionPressed("lockOn", ctx)) {
+        // AIGEN: prompt: closing the system menu with B must not also roll; the press belongs to the menu (set by MainLoop.js)
+        const skipPresses = justEnteredGameplay || Boolean(this.menuTookPress);
+        if (!skipPresses && game.Input.isActionPressed("lockOn", ctx)) { // AIMOD
             this.toggleLockOn();
         }
         this.updateLockOn(dt);
@@ -393,6 +395,7 @@ export default class PlayerControls {
             this.staggerTimer -= dt;
             if (this.staggerTimer <= 0) {
                 this.staggerTimer = 0;
+                this._recoveryBlendTimer = 0.25; // AIGEN: prompt: the arms snapped back to a two-handed or greatsword stance after a stagger, so it blends out like a roll
                 this.player.setState(STATES.IDLE);
             }
         }
@@ -427,7 +430,7 @@ export default class PlayerControls {
         this._updateDrink(dt); // AIGEN
         this._updateConsume(dt); // AIGEN
         const moveDir = this.getMoveDirection();
-        this.updateStates(dt, moveDir, justEnteredGameplay);
+        this.updateStates(dt, moveDir, skipPresses); // AIMOD
 
         const combatVel = this.combat.update(dt, moveDir);
         if (this.player.state === STATES.ATTACK && !this.combat.isAttacking) {
@@ -513,7 +516,7 @@ export default class PlayerControls {
             // AIMOD: no sprinting while picking up an item
             if (!pickingUp && this.sprintButtonDownTime >= holdThreshold && isMoving && this.player.canMove() && this.player.stamina > 0 && !this.player.staminaExhausted) {
                 this.player.setState(STATES.SPRINT);
-                this.player.consumeStamina(this.config.stamina.sprintDrainPerSec * dt, 0.5);
+                this.player.consumeStamina(this.config.stamina.sprintDrainPerSec * dt, this.config.stamina.sprintRegenDelay ?? 0.3); // AIMOD: 0.3 s like the other actions (was 0.5), set in config.json
                 this.wasSprinting = true;
                 isSprinting = true;
             }
@@ -626,6 +629,17 @@ export default class PlayerControls {
             this.startRoll(moveDir);
         }
         return true;
+    }
+
+    /** AIGEN
+     * prompt: make the twin cleave's dodge timing more forgiving, only for its second hit
+     * @param {number} [grace] seconds
+     * @returns {boolean} true while still rolling or stepping back, up to `grace` seconds after the i-frames ended
+     */
+    dodgedWithin(grace = 0) {
+        const cfg = this.player.state === STATES.ROLL ? this.rollCfg : this.player.state === STATES.BACKSTEP ? (this.config.backstep ?? this.config.roll) : null;
+        const end = cfg?.iFrameEnd ?? 0.34;
+        return Boolean(cfg) && grace > 0 && this.rollElapsed >= end && this.rollElapsed <= end + grace;
     }
 
     /** AIGEN

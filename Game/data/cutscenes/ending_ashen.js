@@ -68,6 +68,7 @@ export default {
             ],
             cues: [
                 { frame: 1, sound: "echoOrbHum", loop: true, until: 539, fade: 3.5 }, // goes silent as the echo turns to ash
+                { frame: 10, sound: "ashenSwell" }, // AIGEN: a reverse swell that ends as the first word begins
                 { frame: 25, sound: "ashenLine1" },
                 { frame: 112, sound: "ashenLine2" },
                 { frame: 314, sound: "armorRattle", volume: 0.6 }, // lifts his head

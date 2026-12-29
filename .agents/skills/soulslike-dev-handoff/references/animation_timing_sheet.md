@@ -21,7 +21,7 @@ Frames are at 30 fps, counted from 0, read from the finished clip in Blender.
 | Reach | From his centre to the tip at full extension | A first guess for `maxRange`. Trust the game over this number |
 | Hold | Frame where the drift starts, only for held attacks | `hold.at` |
 
-These are the clips' own numbers. The movesets were tuned in the game afterwards (`windupSpeed`, `swing`, `hold`), so **the moveset file is right where the two differ**. **Not so for Geron, the King and the First Remnant:** since December 27, 2026 every one of their moves plays at its clip's own speed, without any of those three. If one is too fast or too slow, change the clip.
+These are the clips' own numbers. The movesets were tuned in the game afterwards (`windupSpeed`, `swing`, `hold`), so **the moveset file is right where the two differ**. **Not so for Geron, the King and the First Remnant:** since December 27, 2026 every one of their moves plays at its clip's own speed, without any of those three. If one is too fast or too slow, change the clip. **From December 29, 2026** boss clips may be sped up or slowed down in code again, so there too the moveset file is right.
 
 **One frame of delay:** the baked clip keeps an extra frame at its start, so frame `f` of the sheet shows at `(f + 1) ÷ 30` seconds. The bosses' movesets use `at(f)`, which adds it. The others use `f ÷ 30`. The 0.03 s only matters for two hits very close together. (Checked in the game for Geron and the First Remnant, December 25, 2026.)
 
@@ -92,16 +92,16 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 | `GeronSpinSweep` | 81 | 22–27 (across his front at 24) | 45 | 3–21 | 7.9 (3.7 m) | no |
 | `GeronTearThrust` | 54 | 20–23 | 29 | 15–19 | 8.8 (4.1 m) | no |
 | `GeronWarning` | 64 | none | 38 | none | none | no |
-| `GeronTwinCleave` | 88 | 20–24, 35–38 | 52 | none | 8.3 (3.9 m) | no |
+| `GeronTwinCleave` | 81 | 17–21, 28–31 (across his front at 19 and 29–30) | 45 | 22–27 (between the hits) | 8.3 (3.9 m) | no |
 | `GeronQuickChop` | 80 | 25–27 | none | none | 8.9 (4.2 m) | no |
 
 - Reach is how far the halberd's tip gets from his middle, in Blender units on his own rig, then in metres at 0.47 m per unit. Measured with the halberd at the size it has in the game (December 25, 2026).
-- **The timings of `movesets/geron.js` fit these clips** since December 27, 2026.
+- **The timings of `movesets/geron.js` fit these clips** since December 27, 2026. Since December 29 the hand-overs in `FLOW` in that file no longer use the "chain" frames in the table: they come right after the hit and blend. Thrust to sweep and sweep to chop still use the chain frames.
 - `GeronWarning`: the butt hits the floor at 18, and he stands upright until 28.
-- `GeronSpinSweep` 45 and `GeronTwinCleave` 52 are the pose of `GeronQuickChop` 12. Its feet stay planted until 52.
+- `GeronSpinSweep` 45 and `GeronTwinCleave` 45 are the pose of `GeronQuickChop` 12. Its feet stay planted from 28 to 45.
 - `GeronSpin` is two sweeps from his left to his right with a full turn between them. The game's window for it (0.8–1.5 s) covers both.
 - `GeronTearThrust` starts on `GeronSlam` 75 and is `GeronCombo1Seq1` from 14 on, so its hits, step and chain are the same frames as in that clip. `GeronSpinSweep` starts on `GeronCombo1Seq1` 29. `BOSS_COMBOS_PLAN.md` still has the older numbers of both.
-- `GeronTwinCleave` starts from `GeronIdle` 0 and winds up like `GeronCombo3Seq1` (coiled at 18). As a follow-up it can start inside the clip at about 12, already coiled to his left.
+- `GeronTwinCleave` starts from `GeronIdle` 0 and winds up like `GeronCombo3Seq1` (coiled at 15). As a follow-up it can start inside the clip at about 10, already coiled to his left.
 - `GeronFlurry` can also be stopped at frame 21 or 31, after its first or second thrust.
 - Other clips: `GeronIdle` 60 (loop), `GeronWalk` 40 (loop), `GeronIntro` 75, `GeronPhase` 60 (butt hits the floor at 18, roar 24–42), `GeronGrabHit` 90 (squeeze at 12, slam at 60).
 - `GeronGrabVictim` (90) is Orin's half of the grab. He stands **1.35 m** in front of Geron. The King is bigger, so his hand reaches about 0.2 m past Orin's neck at that distance: `king.js` uses 1.5 m, and the grab catches at that distance in the game.
@@ -113,25 +113,29 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 | `FirstRemnantCombo1Seq2` | 60 | 13–17 | 22 | none | 7.47 (4.0 m) | no |
 | `FirstRemnantCombo1Seq3` | 85 | 43–44 | none | 14–40 | 7.80 (4.2 m) | no, hangs at 25–30 |
 | `FirstRemnantCombo1Seq3Quick` | 76 | 34–35 | none | 14–31 | 7.80 (4.2 m) | no |
-| `FirstRemnantCombo1Seq3Far` | 66 | 19–21 | none | 8–17 | 7.23 (4.46 m) | no |
+| `FirstRemnantCombo1Seq3Far` (`far_leap`) | 66 | 19–21 | none | 8–17 | 7.23 (4.46 m) | no |
 | `FirstRemnantCombo2Seq1` | 70 | 27–31 | 37 | 6–25 | 7.42 (4.58 m) | no |
 | `FirstRemnantCombo2Seq2` | 80 | 14–19 | none | none | 7.34 (4.53 m) | no |
 | `FirstRemnantCombo3Seq1` | 76 | 23–30 | 34 | 17–24 | 7.35 (4.54 m) | no |
-| `FirstRemnantCombo3Seq2` | 70 | 18–25 | none | 13–19 | 6.92 (4.27 m) | no |
+| `FirstRemnantCombo3Seq2` | 70 | 18–23 | 27 | 13–19 | 7.11 (3.8 m) | no, turns the sword over at 0–10 |
 | `FirstRemnantCombo4Seq1` | 90 | 28–31 | none | 23–28 | 7.27 (4.49 m) | no |
 | `FirstRemnantTurnSweep` | 70 | 18–35 | none | none | 7.46 (4.61 m) | no |
 | `FirstRemnantRollSlash` | 66 | 20–27 | 30 | 15–22 | 7.39 (4.0 m) | no |
 | `FirstRemnantBurst` | 110 | 36–39 (ring) | none | none | 6.98 (4.31 m) | 24 |
 | `FirstRemnantGrab` | 131 | 82–86 (catch) | none | 10–80 | 8.15 (5.03 m, tip) | no |
-| `FirstRemnantStanceLeap` | 84 | 28–33 | 40 | 16–28 | 7.05 (3.8 m) | no, low stance at 8–17 |
+| `FirstRemnantStanceLeap` | 92 | 36–40 | 48 | 28–35 | 7.45 (4.0 m) | no, low stance at 8–28 |
 | `FirstRemnantDoubleSpin` | 74 | 13–17, 24–28 | 34 | 4–12 | 7.90 (4.3 m) | no |
+| `FirstRemnantDoubleSpinLate` | 82 | 29–32, 35–38 | 42 | 21–37 | 7.90 (4.3 m) | no, slow coil at 10–21 |
 | `FirstRemnantChargedPair` | 90 | 28–32, 40–44 | 54 | 24–28 | 7.06 (3.8 m) | no |
+| `FirstRemnantTurnPair` | 77 | 9–14, 38–42 | none | 2–9, 24–31 | 7.95 (4.3 m) | no, waits on his left at 14–24; not used in the game |
 
-- The last three rows, `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3`, its `Quick` copy and `FirstRemnantRollSlash` use 0.54 m per Blender unit, his real size in the game. The other rows use 0.62, so their metres are too long.
+- The last four rows, `FirstRemnantCombo3Seq2`, `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3`, its `Quick` copy and `FirstRemnantRollSlash` use 0.54 m per Blender unit, his real size in the game. The other rows use 0.62, so their metres are too long.
 - `FirstRemnantCombo1Seq2`, `FirstRemnantCombo1Seq3` and `FirstRemnantRollSlash` were changed on December 25, 2026. `FirstRemnantCombo1Seq3Quick` is `FirstRemnantCombo1Seq3` without the pause in the air and with the motion there smoothed, made from it: bake it again whenever that one changes.
-- `FirstRemnantStanceLeap` 40 is `FirstRemnantRollSlash` 8, `FirstRemnantDoubleSpin` 0 is `FirstRemnantRollSlash` 30 and its 34 is `FirstRemnantCombo1Seq2` 22, and `FirstRemnantChargedPair` 54 is `FirstRemnantTurnSweep` 10.
+- `FirstRemnantStanceLeap` 48 is `FirstRemnantRollSlash` 8 (feet and hips only), `FirstRemnantDoubleSpin` 0 is `FirstRemnantRollSlash` 30 and its 34 is `FirstRemnantCombo1Seq2` 22, and `FirstRemnantChargedPair` 54 is `FirstRemnantTurnSweep` 10 and `FirstRemnantTurnPair` 0.
+- **Faster copies, which the First Remnant plays since December 29, 2026** (length, hit, chain): `Combo1Seq2Fast` 54, 9–12, 16. `Combo1Seq3Fast` 76, 34–35, none. `Combo1Seq3QuickFast` 68, 26–27, none. `TurnSweepFast` 63, 14–26, none. `DoubleSpinFast` 66, 10–14 and 18–21, 26. `GrabFast` 124, 75–78 (catch), none; it leans slowly and then faster from 59 to 72, while the game creeps him forward (`lungeCreep`). `DoubleSpinFast` is no longer in the model. Only the spins, dives and thrusts are faster; the stances and recoveries keep their speed. The rows above are the originals.
+- **`Combo1Seq3Swing` 76 and `Combo1Seq3QuickSwing` 68** are those two fast leaps with another first 9 frames, so they can start from `FirstRemnantCombo3Seq2` 27. Hits and all later times are the same.
 
-- Other clips: `FirstRemnantIdle` 90 (loop), `FirstRemnantWalk` 48 (loop), `FirstRemnantRise` 90, `FirstRemnantDesperate` 78 (tip floor slam at 21, anchored-blade roar 27–53), `FirstRemnantGrabHit` 156 (thrust at 0, dark blast at 66, throw at 106, slam at 108).
+- Other clips: `FirstRemnantIdle` 90 (loop), `FirstRemnantWalk` 48 (loop), `FirstRemnantRise` 90, `FirstRemnantDesperate` 78 (tip floor slam at 21, anchored-blade roar 27–53), `FirstRemnantGrabHit` 156 (thrust at 0, dark blast at 66, throw at 106, slam at 108), `FirstRemnantDeath` 180 (step 8, seat 18, back 21, sword 22, bounce 26–31, arm up 44–80, sinks shaking 90–180; the body fades at 106–149).
 - `FirstRemnantGrabVictim` (156) is Orin's half of the grab. He stands **2.5 m** in front of the boss. He stays within 0.5 m of his start until 32, hangs about 0.9 m from it (1.1 m after the blast, 1.2 m at 86) because the sword is nearly upright, then rides the blade over the boss's shoulder, up to 3.7 m away at 102, and is back by 107. His collider and the camera stay at the start.
 - **The grab was reworked on December 26, 2026.** The new clips are exported and built into Orin. Catch 2.733–2.867 s, leap 0.35 to 2.7 (starts falling at 2.5), glide until 2.667, attack over at 4.133 (the end of his last step), and no `hold`, because the 1.5 s in the air is in the clip. In the hit, the blast is at 2.2 s and the throw at 3.533 s. `leap.aimFrom` (2.2) keeps him upright in the stance and tilts him down at the player only as he leans, never steeper than for a player 2.5 m away, or the blade goes through the floor. `turnLimit` is 290 because he turns with the player for about twice as long as before.
 - **`Actions.fbx` has another rest pose than `Orin-Rig.fbx`.** Never copy its raw keys onto Orin's rig: take whole bone poses, as both `grab_victim.py` scripts do (First Remnant since December 26, 2026, Geron since December 27). The refitted `GeronGrab_Victim.fbx` ends exactly on `GetUp_Back`, and has been in the game since December 27, 2026. Always export it together with `Geron.fbx`, because the two halves only fit each other.
@@ -184,7 +188,7 @@ Geron's and the First Remnant's clips were generated from key poses by scripts n
 
 1. Export the FBX to the file above.
 2. Add a line to `clips` in the `character.json` of **every** model that plays it, in the same form as the lines there. A line that points to a missing action stops the build. The First Remnant's clips belong to `Orin`; the King's model needs its own line for each clip he uses.
-3. Run `npm run build:character -- Geron`, with the right model name. This overwrites that model's `.glb` **and** `.blend` in `public/models/`, so keep working files elsewhere. A bone that the model's own rig doesn't have, like Geron's `Weapon`, goes under `extraBones` in `character.json`.
+3. Run `npm run build:character -- Geron`, with the right model name. This overwrites that model's `.glb` **and** `.blend` in `public/models/`, so keep working files elsewhere. A bone that the model's own rig doesn't have, like Geron's `Weapon`, goes under `extraBones` in `character.json`. `moveWeights` there lets such a bone carry a part of the mesh, like Geron's stiff cape.
 4. The build prints `BUILD_OK` and lists the new clip.
 
 ### How to read or write a pose sheet
@@ -261,6 +265,6 @@ Three clips: `<Boss>Grab` (the reach, which also covers a miss), `<Boss>GrabHit`
 
 ## Never made
 
-- **`BossDefeat`, longer walks and runs, and the King's own clips** are in Phase 5 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md`.
+- **Longer walks and runs, and the King's own clips** are in Phase 5 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md`. Its `BossDefeat` became `GeronDeath` and `FirstRemnantDeath`, both in the game.
 - **Spear and tower shield elite** (optional, never approved): 2.5 m tall, makes the player come to him. Two spear thrusts over the raised shield; a run behind the shield from 4 to 6 m into a wide sweep; a shield slam that pushes close players away and leaves him open for about 1.5 s. It needs 5 attacks, a guarding idle and walk, a spear model, and code to stay guarded while attacking.
 - **Optional loops** (ask the teammate who owns the script first): `Hammering` for the Blacksmith, `Talk` for the Blacksmith and the Ghosts.

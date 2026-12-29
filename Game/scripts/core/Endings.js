@@ -13,6 +13,7 @@ import { playCutscene } from "../../cutscenes/playCutscene.js"; // AIGEN
 import { ENDINGS, endingOfCutscene, pickEnding } from "../../data/endings.js"; // AIGEN
 import EndCredits from "../../ui/menu/EndCredits.js";
 import { game, INPUT_CONTEXTS, returnToTitle, setInputContext } from "../Game.js";
+import { countReleased, getEchoesAtWin } from "./BossProgress.js"; // AIGEN
 import { saveGame, startMainLoop } from "./MainLoop.js"; // AIMOD: + saveGame
 
 let credits = null;
@@ -39,7 +40,9 @@ export function preloadEndings(scene) {
 export function startEnding(choice, player, finalEcho) {
     saveGame(); // Continue returns to before the choice
     finalEcho.setShown(false);
-    if (!playCutscene(pickEnding(choice, player.releasedEchoes).cutscene)) finalEcho.setShown(true);
+    // AIGEN: a boss without a count (an older save, or a debug jump) counts what is released now
+    const ending = pickEnding(choice, (boss) => getEchoesAtWin(boss) ?? countReleased(player));
+    if (!playCutscene(ending.cutscene)) finalEcho.setShown(true);
 }
 
 export async function rollCredits(cutsceneId) {

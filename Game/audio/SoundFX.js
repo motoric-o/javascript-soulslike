@@ -9,6 +9,7 @@
  *   boss roar, plus world sounds (door, lever, gate, lift) ready for playSfx(name, { at: object })
  */
 import { addReverb } from "./reverb.js"; // AIGEN
+import { addHelmet, addVoices, makeSwell, pressVoice } from "./voiceEffects.js"; // AIGEN
 import { makeSeamlessLoop } from "./seamlessLoop.js"; // AIGEN
 import { sendToAreaReverb, setAreaReverbMuted } from "./AreaReverb.js"; // AIGEN
 import * as THREE from "three";
@@ -18,6 +19,23 @@ import { STATES } from "../entities/Character.js";
 const ROOT = "/sounds/";
 const MAX_VOICES = 32;
 const POSITIONAL_LEVEL = 0.45; // AIGEN: sounds placed in the world come out about twice as loud as the others
+
+/** AIGEN
+ * prompt 1: the First Remnant's lines get a small stone hall around them and the King faintly inside them: a deeper copy, `under` dB next to the line
+ * prompt 2: so he doesn't sound human, also many voices at once and a whisper following his words; `fade` dB less of both, for his last words
+ * prompt 3: two more voices, far higher and lower; the whisper is off, because it sounded like a distortion
+ * prompt 4: extreme differences in pitch, towards an ancient being of many voices: an octave below and a fifth above, in a bigger hall
+ * prompt 5: further apart still (the pitches are in voiceWorker.js), and small echoes
+ * prompt 6: the King's own lines get it too, without the deeper copy, which stands for him
+ */
+const REMNANT_HALL = { seconds: 3.5, wet: 0.45, preDelay: 0.04 };
+const remnantVoice = (under, fade = 0) => ({ double: { level: under, crowd: -11 - fade, deep: -6 - fade, high: -14 - fade, echo: -13 - fade }, reverb: REMNANT_HALL });
+/** AIGEN
+ * prompt: make the level-up lady sound like a spirit
+ * Her own voice twice more, barely apart, a faint one an octave above like a breath of light, a soft echo and a long, soft hall
+ */
+const SPIRIT_VOICE = { double: { crowd: -10, high: -21, echo: -19 }, reverb: { seconds: 4.5, wet: 0.55, preDelay: 0.06 } };
+const SWELL = 0.7; // AIGEN: seconds of the reverse swell before the first line of an ending
 
 export const SOUND_BANK = {
     swingSword: {
@@ -113,6 +131,8 @@ export const SOUND_BANK = {
     haftSlamThud: { files: ["Combat/Hits/Thud/eminyildirim_enemy_hurt_01.ogg"], volume: 0.72, pitch: [0.5, 0.5], offset: 0.01, layer: "haftSlamBoom" },
     haftSlamBoom: { files: ["World/Castle Collapse/baradari_you_died_boom_02.ogg"], volume: 0.27, pitch: [0.8, 0.8], layer: "haftSlamStone" },
     haftSlamStone: { files: ["Combat/Critical Hit/Impale/eminyildirim_ripout_slam_1.ogg"], volume: 0.32, pitch: [0.62, 0.62] },
+    // AIGEN: prompt: Geron's halberd hits the ground when he falls dead; the clank of a heavy shield, lowered to a long iron shaft
+    halberdDrop: { files: ["Combat/Shield/Guard Break/shield_clank_04.ogg"], volume: 0.6, pitch: [0.74, 0.8], reverb: { seconds: 1.5, wet: 0.35, preDelay: 0.03 } },
     /** AIGEN
      * prompt: sound effects for the King's intro cutscene
      * Dry, because the Lower Kingdom's own echo is added to every sound there.
@@ -134,21 +154,21 @@ export const SOUND_BANK = {
      * prompt: the King's recorded voice lines in his intro cutscene
      * The recordings are quiet and not equally loud, so each has its own volume. The whisper of the first line stays the quietest.
      */
-    kingIntroLine1: { files: ["CutsceneLines/KingIntro/king_intro_1.mp3"], volume: 2.6, pitch: [1, 1] },
-    kingIntroLine2: { files: ["CutsceneLines/KingIntro/king_intro_2.mp3"], volume: 2.3, pitch: [1, 1] },
-    kingIntroLine3: { files: ["CutsceneLines/KingIntro/king_intro_3.mp3"], volume: 2.1, pitch: [1, 1] },
-    kingIntroLine4: { files: ["CutsceneLines/KingIntro/king_intro_4.mp3"], volume: 1.6, pitch: [1, 1] },
-    kingIntroLine5: { files: ["CutsceneLines/KingIntro/king_intro_5.mp3"], volume: 2.6, pitch: [1, 1] },
+    kingIntroLine1: { files: ["CutsceneLines/KingIntro/king_intro_1.mp3"], volume: 2.6, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    kingIntroLine2: { files: ["CutsceneLines/KingIntro/king_intro_2.mp3"], volume: 2.3, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    kingIntroLine3: { files: ["CutsceneLines/KingIntro/king_intro_3.mp3"], volume: 2.1, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    kingIntroLine4: { files: ["CutsceneLines/KingIntro/king_intro_4.mp3"], volume: 1.6, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    kingIntroLine5: { files: ["CutsceneLines/KingIntro/king_intro_5.mp3"], volume: 2.6, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
     /** AIGEN
      * prompt: the recorded voice lines of the Remnant's intro cutscene
      * The King speaks the first three. The fourth is Orin's voice with the King's quietly underneath, and the last is only Orin's.
      */
-    remnantIntroLine1: { files: ["CutsceneLines/RemnantIntro/remnant_intro_1.mp3"], volume: 3, pitch: [1, 1] },
-    remnantIntroLine2: { files: ["CutsceneLines/RemnantIntro/remnant_intro_2.mp3"], volume: 2.2, pitch: [1, 1] },
-    remnantIntroLine3: { files: ["CutsceneLines/RemnantIntro/remnant_intro_3.mp3"], volume: 1.4, pitch: [1, 1] },
-    remnantIntroLine4: { files: ["CutsceneLines/RemnantIntro/remnant_intro_4_orin.mp3"], volume: 1.15, pitch: [1, 1] },
-    remnantIntroLine4King: { files: ["CutsceneLines/RemnantIntro/remnant_intro_4.mp3"], volume: 0.9, pitch: [1, 1] },
-    remnantIntroLine5: { files: ["CutsceneLines/RemnantIntro/remnant_intro_5_orin.mp3"], volume: 1, pitch: [1, 1] },
+    remnantIntroLine1: { files: ["CutsceneLines/RemnantIntro/remnant_intro_1.mp3"], volume: 3, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    remnantIntroLine2: { files: ["CutsceneLines/RemnantIntro/remnant_intro_2.mp3"], volume: 2.2, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    remnantIntroLine3: { files: ["CutsceneLines/RemnantIntro/remnant_intro_3.mp3"], volume: 1.4, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    remnantIntroLine4: { files: ["CutsceneLines/RemnantIntro/remnant_intro_4_orin.mp3"], volume: 1.15, pitch: [1, 1], ...remnantVoice(null) }, // AIMOD
+    remnantIntroLine4King: { files: ["CutsceneLines/RemnantIntro/remnant_intro_4.mp3"], volume: 0.9, pitch: [1, 1], reverb: REMNANT_HALL }, // AIMOD
+    remnantIntroLine5: { files: ["CutsceneLines/RemnantIntro/remnant_intro_5_orin.mp3"], volume: 1, pitch: [1, 1], ...remnantVoice(-15) }, // AIMOD
     /** AIGEN
      * prompt 1: sound effects for the Remnant's intro cutscene
      * prompt 2: a metal impact as the blade catches his fall, and one like Geron's halberd slam when he slams the sword down
@@ -171,34 +191,65 @@ export const SOUND_BANK = {
      * prompt 1: the recorded voice lines and sound effects of the verdant ending: the orb's hum, the dust flying out, the kingdom falling apart
      * The Remnant's recording is much quieter than Orin's. A stone has its crack and rumble in one sound, and its splash in another.
      */
-    verdantLine1: { files: ["CutsceneLines/Endings/Verdant/remnant_1.mp3"], volume: 3, pitch: [1, 1] },
-    verdantLine2: { files: ["CutsceneLines/Endings/Verdant/orin_2.mp3"], volume: 1.2, pitch: [1, 1] },
-    verdantLine3: { files: ["CutsceneLines/Endings/Verdant/orin_3.mp3"], volume: 1.5, pitch: [1, 1] },
+    verdantSwell: { files: ["CutsceneLines/Endings/Verdant/remnant_1.mp3"], volume: 3, pitch: [1, 1], swell: SWELL }, // AIGEN: rises into the line below
+    verdantLine1: { files: ["CutsceneLines/Endings/Verdant/remnant_1.mp3"], volume: 3, pitch: [1, 1], ...remnantVoice(-20) }, // AIMOD
+    verdantLine2: { files: ["CutsceneLines/Endings/Verdant/orin_2.mp3"], volume: 1.2, pitch: [1, 1], helmet: true },
+    verdantLine3: { files: ["CutsceneLines/Endings/Verdant/orin_3.mp3"], volume: 1.5, pitch: [1, 1], helmet: true },
+    /** AIGEN
+     * prompt: the recorded last words of Geron and the First Remnant, leveled to their cutscene lines
+     */
+    geronLastLine1: { files: ["CutsceneLines/GeronLastWords/geron_1.mp3"], volume: 1.9, pitch: [1, 1], helmet: true },
+    geronLastLine2: { files: ["CutsceneLines/GeronLastWords/geron_2.mp3"], volume: 1.9, pitch: [1, 1], helmet: true },
+    remnantLastLine1: { files: ["CutsceneLines/RemnantLastWords/remnant_1.mp3"], volume: 3, pitch: [1, 1], ...remnantVoice(-16) }, // AIMOD
+    remnantLastLine2: { files: ["CutsceneLines/RemnantLastWords/remnant_2.mp3"], volume: 3, pitch: [1, 1], ...remnantVoice(-19, 2) }, // AIMOD
+    remnantLastLine3: { files: ["CutsceneLines/RemnantLastWords/remnant_3.mp3"], volume: 2.2, pitch: [1, 1], ...remnantVoice(-22, 4) }, // AIMOD
+    remnantLastLine4: { files: ["CutsceneLines/RemnantLastWords/remnant_4.mp3"], volume: 2.3, pitch: [1, 1], ...remnantVoice(-25, 6) }, // AIMOD
+    remnantLastLine5: { files: ["CutsceneLines/RemnantLastWords/remnant_5.mp3"], volume: 1.9, pitch: [1, 1], ...remnantVoice(-28, 8) }, // AIMOD
+    remnantLastLine6: { files: ["CutsceneLines/RemnantLastWords/remnant_6.mp3"], volume: 2.3, pitch: [1, 1], ...remnantVoice(-34, 13) }, // AIMOD
+    /** AIGEN
+     * prompt: the recorded lines of the Spirit and the Blacksmith, leveled to the other voice lines
+     */
+    spiritIntro1: { files: ["NPCLines/Spirit/spirit_intro_1.mp3"], volume: 1.65, pitch: [1, 1], ...SPIRIT_VOICE }, // AIMOD
+    spiritIntro2: { files: ["NPCLines/Spirit/spirit_intro_2.mp3"], volume: 0.95, pitch: [1, 1], ...SPIRIT_VOICE }, // AIMOD
+    spiritIntro3: { files: ["NPCLines/Spirit/spirit_intro_3.mp3"], volume: 1.2, pitch: [1, 1], ...SPIRIT_VOICE }, // AIMOD
+    spiritGreeting1: { files: ["NPCLines/Spirit/spirit_greeting_1.mp3"], volume: 0.7, pitch: [1, 1], ...SPIRIT_VOICE }, // AIMOD
+    spiritGreeting2: { files: ["NPCLines/Spirit/spirit_greeting_2.mp3"], volume: 0.95, pitch: [1, 1], ...SPIRIT_VOICE }, // AIMOD
+    spiritGreeting3: { files: ["NPCLines/Spirit/spirit_greeting_3.mp3"], volume: 0.95, pitch: [1, 1], ...SPIRIT_VOICE }, // AIMOD
+    spiritFarewell: { files: ["NPCLines/Spirit/spirit_farewell.mp3"], volume: 0.9, pitch: [1, 1], ...SPIRIT_VOICE }, // AIMOD
+    blacksmithIntro1: { files: ["NPCLines/Blacksmith/blacksmith_intro_1.mp3"], volume: 1.4, pitch: [1, 1] },
+    blacksmithIntro2: { files: ["NPCLines/Blacksmith/blacksmith_intro_2.mp3"], volume: 1.9, pitch: [1, 1] },
+    blacksmithIntro3: { files: ["NPCLines/Blacksmith/blacksmith_intro_3.mp3"], volume: 0.75, pitch: [1, 1] },
+    blacksmithGreeting1: { files: ["NPCLines/Blacksmith/blacksmith_greeting_1.mp3"], volume: 1.5, pitch: [1, 1] },
+    blacksmithGreeting2: { files: ["NPCLines/Blacksmith/blacksmith_greeting_2.mp3"], volume: 1.1, pitch: [1, 1] },
+    blacksmithGreeting3: { files: ["NPCLines/Blacksmith/blacksmith_greeting_3.mp3"], volume: 1.1, pitch: [1, 1] },
+    blacksmithFarewell: { files: ["NPCLines/Blacksmith/blacksmith_farewell.mp3"], volume: 1.35, pitch: [1, 1] },
     // AIGEN: the voice lines of geron_intro, leveled to each other
-    geronLine1: { files: ["CutsceneLines/GeronIntro/geron_1.mp3"], volume: 1.7, pitch: [1, 1] },
-    geronLine2: { files: ["CutsceneLines/GeronIntro/geron_2.mp3"], volume: 1.15, pitch: [1, 1] },
-    geronLine3: { files: ["CutsceneLines/GeronIntro/orin_3.mp3"], volume: 1.55, pitch: [1, 1] },
-    geronLine4: { files: ["CutsceneLines/GeronIntro/geron_4.mp3"], volume: 2.3, pitch: [1, 1] },
-    geronLine5: { files: ["CutsceneLines/GeronIntro/geron_5.mp3"], volume: 1.28, pitch: [1, 1] },
-    geronLine6: { files: ["CutsceneLines/GeronIntro/orin_6.mp3"], volume: 2, pitch: [1, 1] },
-    geronLine7: { files: ["CutsceneLines/GeronIntro/orin_7.mp3"], volume: 1.45, pitch: [1, 1] },
-    geronLine8: { files: ["CutsceneLines/GeronIntro/geron_8.mp3"], volume: 0.85, pitch: [1, 1] },
+    geronLine1: { files: ["CutsceneLines/GeronIntro/geron_1.mp3"], volume: 1.7, pitch: [1, 1], helmet: true },
+    geronLine2: { files: ["CutsceneLines/GeronIntro/geron_2.mp3"], volume: 1.15, pitch: [1, 1], helmet: true },
+    geronLine3: { files: ["CutsceneLines/GeronIntro/orin_3.mp3"], volume: 1.55, pitch: [1, 1], helmet: true },
+    geronLine4: { files: ["CutsceneLines/GeronIntro/geron_4.mp3"], volume: 2.3, pitch: [1, 1], helmet: true },
+    geronLine5: { files: ["CutsceneLines/GeronIntro/geron_5.mp3"], volume: 1.28, pitch: [1, 1], helmet: true },
+    geronLine6: { files: ["CutsceneLines/GeronIntro/orin_6.mp3"], volume: 2, pitch: [1, 1], helmet: true },
+    geronLine7: { files: ["CutsceneLines/GeronIntro/orin_7.mp3"], volume: 1.45, pitch: [1, 1], helmet: true },
+    geronLine8: { files: ["CutsceneLines/GeronIntro/geron_8.mp3"], volume: 0.85, pitch: [1, 1], helmet: true },
     // AIGEN: prompt 1: the recorded voice lines and sound effects of the ashen ending
-    ashenLine1: { files: ["CutsceneLines/Endings/Ashen/remnant_1.mp3"], volume: 1.9, pitch: [1, 1] },
-    ashenLine2: { files: ["CutsceneLines/Endings/Ashen/remnant_2.mp3"], volume: 2.35, pitch: [1, 1] },
-    ashenLine3: { files: ["CutsceneLines/Endings/Ashen/orin_3.mp3"], volume: 1.9, pitch: [1, 1] },
-    ashenLine4: { files: ["CutsceneLines/Endings/Ashen/orin_4.mp3"], volume: 1.45, pitch: [1, 1] },
+    ashenSwell: { files: ["CutsceneLines/Endings/Ashen/remnant_1.mp3"], volume: 1.9, pitch: [1, 1], swell: SWELL }, // AIGEN: rises into the line below
+    ashenLine1: { files: ["CutsceneLines/Endings/Ashen/remnant_1.mp3"], volume: 1.9, pitch: [1, 1], ...remnantVoice(-20) }, // AIMOD
+    ashenLine2: { files: ["CutsceneLines/Endings/Ashen/remnant_2.mp3"], volume: 2.35, pitch: [1, 1], ...remnantVoice(-20) }, // AIMOD
+    ashenLine3: { files: ["CutsceneLines/Endings/Ashen/orin_3.mp3"], volume: 1.9, pitch: [1, 1], helmet: true },
+    ashenLine4: { files: ["CutsceneLines/Endings/Ashen/orin_4.mp3"], volume: 1.45, pitch: [1, 1], helmet: true },
     // prompt 2: real wind outside, without drips and with a clean loop: made from the wind of the castle town, without its whistles and clicks
     ashenWind: { files: ["Ambience/Ashen Ending/ashen_wind_01.ogg"], volume: 0.48, pitch: [0.9, 0.9], seamless: true, fadeIn: 3 },
     ashenFlake: { files: ["World/Memory Echo/Activate/pray_chime_copper_bells_01.ogg"], volume: 0.08, pitch: [1.3, 1.3], fadeIn: 0.05, reverb: { seconds: 4, wet: 0.8 } },
     // AIGEN: prompt: the recorded voice lines and sound effects of the enduring kingdom ending. The last recording has its line twice, so it stops after the first
-    enduringLine1: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_1.mp3"], volume: 2, pitch: [1, 1] },
-    enduringLine2: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_2.mp3"], volume: 1.65, pitch: [1, 1] },
-    enduringLine3: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_3.mp3"], volume: 1.95, pitch: [1, 1] },
-    enduringLine4: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_4.mp3"], volume: 1.2, pitch: [1, 1] },
-    enduringLine5: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_5.mp3"], volume: 0.97, pitch: [1, 1] },
-    enduringLine6: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_6.mp3"], volume: 1.9, pitch: [1, 1] },
-    enduringLine7: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_7.mp3"], volume: 0.95, pitch: [1, 1], duration: 4.6 },
+    enduringSwell: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_1.mp3"], volume: 2, pitch: [1, 1], swell: SWELL }, // AIGEN: rises into the line below
+    enduringLine1: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_1.mp3"], volume: 2, pitch: [1, 1], ...remnantVoice(-20) }, // AIMOD
+    enduringLine2: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_2.mp3"], volume: 1.65, pitch: [1, 1], ...remnantVoice(-20) }, // AIMOD
+    enduringLine3: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_3.mp3"], volume: 1.95, pitch: [1, 1], ...remnantVoice(-20) }, // AIMOD
+    enduringLine4: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_4.mp3"], volume: 1.2, pitch: [1, 1], helmet: true },
+    enduringLine5: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_5.mp3"], volume: 0.97, pitch: [1, 1], helmet: true },
+    enduringLine6: { files: ["CutsceneLines/Endings/EnduringKingdom/remnant_6.mp3"], volume: 1.9, pitch: [1, 1], ...remnantVoice(-20) }, // AIMOD
+    enduringLine7: { files: ["CutsceneLines/Endings/EnduringKingdom/orin_7.mp3"], volume: 0.95, pitch: [1, 1], helmet: true, duration: 4.6 },
     enduringDread: { files: ["Ambience/Boss Arena - First Remnant/echo_hum_shrine_02.ogg"], volume: 0.16, pitch: [0.8, 0.8], seamless: true, fadeIn: 2.5 }, // long enough to loop without a seam, unlike kingDread
     enduringDust: { files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"], volume: 0.35, pitch: [0.5, 0.5], fadeIn: 1.5 }, // a low wind around him
     echoOrbHum: { files: ["World/Memory Echo/Rest Loop/echo_rest_loop_01.ogg"], volume: 0.25, pitch: [1, 1], fadeIn: 2.5 },
@@ -429,8 +480,51 @@ export const SOUND_BANK = {
         volume: 0.5,
         pitch: [0.97, 1.03],
     },
-    // AIGEN: only the first grunt, and not on every hit of a combo. Grunt 2 is one long recording, unused for now
-    playerHurt: { files: ["Player/Hurt/Grunt 1.ogg"], volume: 0.8, pitch: [0.94, 1.06], cooldown: 2 },
+    /** AIGEN
+     * prompt 1: wire in the new hurt and death recordings of Orin; one file can hold two sounds, which are used separately
+     * prompt 2: vary his hurt sounds and never play the same one twice in a row; playPlayerHurt() picks one of the three
+     * `part` is [start, end] in seconds.
+     */
+    playerHurt1: { files: [{ file: "Combat/Hurt/Orin/hurt_1_2.mp3", part: [0.07, 0.5] }], volume: 0.8, pitch: [0.93, 1.06], helmet: true },
+    playerHurt2: { files: [{ file: "Combat/Hurt/Orin/hurt_1_2.mp3", part: [0.76, 1.3] }], volume: 0.65, pitch: [0.93, 1.06], helmet: true },
+    playerHurt3: { files: ["Combat/Hurt/Orin/hurt_strong.mp3"], volume: 0.7, pitch: [0.93, 1.06], helmet: true, offset: 0.06 },
+    /** AIGEN
+     * prompt: the recordings that the new voices replaced go to other enemies (ENEMY_VOICES)
+     * guard: Orin's old grunts, for the armored guards. elite: Geron's old voice, for the Greatsword and Shield Knights, whose armor lands with the First Remnant's old impacts.
+     * remnantAggro: the First Remnant's old roars, higher, for the ordinary Remnants.
+     */
+    guardHurt: {
+        files: [
+            "Player/Hurt/Grunt 1.ogg",
+            { file: "Player/Hurt/Grunt 2.ogg", part: [0.2, 0.48], volume: 0.6 },
+            { file: "Player/Hurt/Grunt 2.ogg", part: [0.94, 1.52], volume: 3 },
+            { file: "Player/Hurt/Grunt 2.ogg", part: [2.08, 2.8], volume: 0.5 },
+            { file: "Player/Hurt/Grunt 2.ogg", part: [3.4, 4.1], volume: 3.5 },
+        ],
+        volume: 0.9,
+        pitch: [0.88, 1],
+    },
+    guardDeath: { files: [{ file: "Player/Hurt/Grunt 2.ogg", part: [4.97, 6.5] }], volume: 0.55, pitch: [0.86, 0.98] },
+    eliteAttack: {
+        files: [
+            "Bosses/Geron/Attack Voice/geron_attack_voice_01.ogg",
+            "Bosses/Geron/Attack Voice/geron_attack_voice_02.ogg",
+            { file: "Bosses/Geron/Attack Voice/geron_attack_voice_03.ogg", part: [0.04, 0.9] },
+            { file: "Bosses/Geron/Attack Voice/geron_attack_voice_03.ogg", part: [0.98, 1.58] },
+        ],
+        volume: 0.9,
+        pitch: [0.96, 1.05],
+    },
+    eliteAttackHeavy: { files: ["Bosses/Geron/Attack Voice/geron_attack_voice_04.ogg", "Bosses/Geron/Grab/geron_grab_01.ogg"], volume: 1, pitch: [0.96, 1.03] },
+    eliteHurt: { files: ["Bosses/Geron/Hurt/geron_hurt_01.ogg", "Bosses/Geron/Hurt/geron_hurt_02.ogg", "Bosses/Geron/Hurt/geron_hurt_03.ogg"], volume: 0.95, pitch: [0.95, 1.05] },
+    eliteDeath: { files: [{ file: "Bosses/Geron/Defeat/geron_defeat_01.ogg", part: [0.58, 2.7] }], volume: 1, pitch: [0.97, 1.03] },
+    eliteBodyDrop: {
+        files: ["Bosses/First Remnant/Hurt/eminyildirim_boss_slam_01.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_02.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_04.ogg"],
+        volume: 0.5,
+        pitch: [1, 1.1],
+        layer: "bodyDrop",
+    },
+    remnantAggro: { files: [{ file: "Bosses/First Remnant/Roar/remnant_roar_01.ogg", offset: 0.1 }, { file: "Bosses/First Remnant/Roar/remnant_roar_02.ogg", offset: 0.3 }], volume: 0.75, pitch: [1.12, 1.28], cooldown: 0.4 }, // cooldown: a pack that wakes together doesn't roar as one
     /** AIMOD
      * prompt 1: heard on every sprint step, at a very low volume
      * prompt 2: a different pitch for every rustle, but not too far off
@@ -443,11 +537,6 @@ export const SOUND_BANK = {
             pitch: [pitch, pitch],
         })),
         volume: 0.07,
-    },
-    playerAttackVoice: {
-        files: ["Player/Attack Voice/player_attack_voice_01.ogg", "Player/Attack Voice/player_attack_voice_02.ogg"],
-        volume: 0.6,
-        pitch: [0.95, 1.05],
     },
     /** AIGEN
      * prompt: play the enemies' footstep thuds at a much lower pitch, only on concrete, with the player's stone steps quietly on top; the player uses the same sounds
@@ -473,11 +562,10 @@ export const SOUND_BANK = {
         volume: 0.9,
         pitch: [0.9, 1.05],
     },
-    bossRoar: {
-        files: ["Bosses/First Remnant/Roar/remnant_roar_01.ogg", "Bosses/First Remnant/Roar/remnant_roar_02.ogg"],
-        volume: 1.2,
-        pitch: [0.95, 1.05],
-    },
+    /** AIGEN
+     * prompt: the First Remnant's new roar; its file holds two, and the note next to it says the second one is the roar
+     */
+    bossRoar: { files: [{ file: "Combat/Hurt/King/roar.mp3", part: [1.86, 3.1] }], volume: 0.9, pitch: [0.97, 1.02], refDistance: 8, ...remnantVoice(-16) },
     // AIGEN: lighting a Memory Echo, and travelling between two
     echoActivate: { files: ["World/Memory Echo/Activate/pray_chime_copper_bells_01.ogg"], volume: 0.7, pitch: [1, 1] },
     fastTravel: {
@@ -511,15 +599,18 @@ export const SOUND_BANK = {
     enemyAttackVoice: { files: ["Enemies/Attack Voice/enemy_attack_voice_01.ogg", "Enemies/Attack Voice/enemy_attack_voice_02.ogg", "Enemies/Attack Voice/enemy_attack_voice_03.ogg", "Enemies/Attack Voice/enemy_attack_voice_04.ogg", "Enemies/Attack Voice/enemy_attack_voice_05.ogg"], volume: 0.75, pitch: [0.92, 1.08] },
     remnantGrowl: { files: ["Enemies/Remnant Growl/remnant_growl_01.ogg", "Enemies/Remnant Growl/remnant_growl_02.ogg", "Enemies/Remnant Growl/remnant_growl_03.ogg", "Enemies/Remnant Growl/remnant_growl_04.ogg", "Enemies/Remnant Growl/remnant_growl_05.ogg", "Enemies/Remnant Growl/remnant_growl_06.ogg"], volume: 0.85, pitch: [0.9, 1.08] },
     remnantClaw: { files: ["Enemies/Remnant Claw/remnant_claw_swipe_01.ogg", "Enemies/Remnant Claw/remnant_claw_swipe_02.ogg", "Enemies/Remnant Claw/remnant_claw_swipe_03.ogg"], volume: 0.9, pitch: [0.92, 1.08] },
-    geronAttack: { files: ["Bosses/Geron/Attack Voice/geron_attack_voice_01.ogg", "Bosses/Geron/Attack Voice/geron_attack_voice_02.ogg", "Bosses/Geron/Attack Voice/geron_attack_voice_03.ogg", "Bosses/Geron/Attack Voice/geron_attack_voice_04.ogg"], volume: 1, pitch: [0.96, 1.04] },
-    geronHurt: { files: ["Bosses/Geron/Hurt/geron_hurt_01.ogg", "Bosses/Geron/Hurt/geron_hurt_02.ogg", "Bosses/Geron/Hurt/geron_hurt_03.ogg"], volume: 0.95, pitch: [0.95, 1.05] },
-    geronGrab: { files: ["Bosses/Geron/Grab/geron_grab_01.ogg"], volume: 1, pitch: [1, 1] },
+    /** AIGEN
+     * prompt: Geron's new voice, with the files that hold two sounds split up
+     * Short shouts for quick swings, the two big ones for heavy blows and the grab. The two hurt cries are one for each beat of a critical hit.
+     */
+    geronAttack: { files: [{ file: "Combat/Hurt/Geron/attack_2_3.mp3", part: [0.04, 0.5], volume: 1.3 }, { file: "Combat/Hurt/Geron/attack_4_5.mp3", part: [0.15, 0.56] }, { file: "Combat/Hurt/Geron/attack_4_5.mp3", part: [0.99, 1.44] }], volume: 1, pitch: [0.97, 1.03], helmet: true },
+    geronAttackHeavy: { files: [{ file: "Combat/Hurt/Geron/attack_1.mp3", offset: 0.1 }, { file: "Combat/Hurt/Geron/attack_2_3.mp3", part: [1.18, 1.8], volume: 0.85 }], volume: 1.15, pitch: [0.96, 1.02], helmet: true },
+    geronHurtStab: { files: [{ file: "Combat/Hurt/Geron/hurt_1_2.mp3", part: [0.1, 0.62] }], volume: 1.25, pitch: [0.97, 1.03], helmet: true },
+    geronHurtRipOut: { files: [{ file: "Combat/Hurt/Geron/hurt_1_2.mp3", part: [1.05, 1.62] }], volume: 1.2, pitch: [0.97, 1.03], helmet: true },
+    geronRoar: { files: ["Combat/Hurt/Geron/roar.mp3"], volume: 0.75, pitch: [1, 1], helmet: true, refDistance: 8 },
+    geronDeathCry: { files: [{ file: "Combat/Hurt/Geron/death.mp3", part: [1.61, 2.9] }], volume: 2.7, pitch: [1, 1], helmet: true, pressed: true, refDistance: 10 }, // the note next to it says the second sound; a very quiet recording. AIMOD: pressed, because volume 9 without it was barely heard
     geronPhase: { files: ["Bosses/Geron/Phase Transition/geron_phase_change_01.ogg"], volume: 1.1, pitch: [1, 1] },
-    geronDefeat: { files: ["Bosses/Geron/Defeat/geron_defeat_01.ogg"], volume: 1.1, pitch: [1, 1] },
-    kingAttack: { files: ["Bosses/The King/Attack Voice/king_attack_voice_01.ogg", "Bosses/The King/Attack Voice/king_attack_voice_02.ogg", "Bosses/The King/Attack Voice/king_attack_voice_03.ogg", "Bosses/The King/Attack Voice/king_attack_voice_04.ogg"], volume: 1, pitch: [0.96, 1.04] },
-    kingHurt: { files: ["Bosses/The King/Hurt/king_hurt_01.ogg", "Bosses/The King/Hurt/king_hurt_02.ogg", "Bosses/The King/Hurt/king_hurt_03.ogg"], volume: 0.95, pitch: [0.95, 1.05] },
-    kingGrab: { files: ["Bosses/The King/Grab/king_grab_01.ogg"], volume: 1, pitch: [1, 1] },
-    firstRemnantGrab: { files: ["Bosses/First Remnant/Grab/first_remnant_grab_01.ogg"], volume: 1.1, pitch: [1, 1] },
+    kingHurt: { files: ["Bosses/The King/Hurt/king_hurt_01.ogg", "Bosses/The King/Hurt/king_hurt_02.ogg", "Bosses/The King/Hurt/king_hurt_03.ogg"], volume: 2, pitch: [0.95, 1.05] }, // AIMOD: prompt: make his hurt voice louder (was 0.95)
     /** AIMOD
      * prompt 2: the start has a reverb and lasts longer
      * prompt 1: resting without the crackles and the fire: a dark swell and mist as the fog rolls in, a low hum while he rests, and the getting up sound at the end
@@ -536,14 +627,13 @@ export const SOUND_BANK = {
     echoRelease: { files: ["World/Reminiscence Echo/Release/memory_release_03.ogg"], volume: 0.3, pitch: [1, 1] },
     /** AIGEN
      * prompt: dying sounds: the player's death cry, the "YOU DIED" toll, enemy death voices, the body hitting the ground and the dissolve
-     * The death cry is the last, longest grunt of Grunt 2.ogg (4.98 s to 6.42 s), which the sound list says to cut in code.
      */
     echoConsume: {
         files: ["World/Memory Consume/eminyildirim_soul_fade_01.ogg", "World/Memory Consume/eminyildirim_soul_fade_02.ogg"],
         volume: 0.8,
         pitch: [0.96, 1.04],
     },
-    playerDeathCry: { files: [{ file: "Player/Hurt/Grunt 2.ogg", offset: 4.98, duration: 1.44 }], volume: 0.5, pitch: [0.95, 1.02] },
+    playerDeathCry: { files: ["Combat/Hurt/Orin/death.mp3"], volume: 0.6, pitch: [0.98, 1.02], helmet: true, offset: 0.08 }, // AIMOD: the new recording: the cry, then his last breath
     youDied: { files: ["Player/You Died Text/you_died_scary_toll_01.ogg"], volume: 0.9, pitch: [1, 1] },
     enemyDeathVoice: {
         files: [
@@ -561,12 +651,14 @@ export const SOUND_BANK = {
      * prompt: the bosses' last sounds: the First Remnant's hurt, phase change, charge cry and defeat, the shockwave,
      * the King falling before his transformation, and the victory sound under "RUMINATION VANQUISHED"
      */
-    remnantHurt: {
-        files: ["Bosses/First Remnant/Hurt/eminyildirim_boss_slam_01.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_02.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_03.ogg", "Bosses/First Remnant/Hurt/eminyildirim_boss_slam_deep_04.ogg"],
-        volume: 0.75,
-        pitch: [0.94, 1.06],
-    },
-    remnantCharge: { files: ["Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_01.ogg", "Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_02.ogg"], volume: 0.9, pitch: [0.95, 1.03] },
+    /** AIGEN
+     * prompt 1: the First Remnant's new hurt and death recordings, with the file that holds two split up; bosses only cry out on critical hits
+     * prompt 2: make his hurt and death voices louder (about 5 dB; much more would distort)
+     * The two short cries are for the stab, the two long ones for the blade coming out. Same many voices as his lines.
+     */
+    remnantHurtStab: { files: [{ file: "Combat/Hurt/King/hurt_3_4.mp3", part: [0.12, 1.1] }, { file: "Combat/Hurt/King/hurt_3_4.mp3", part: [1.36, 2.26], volume: 0.85 }], volume: 2, pitch: [0.96, 1.03], double: remnantVoice(-16).double },
+    remnantHurtRipOut: { files: [{ file: "Combat/Hurt/King/hurt_1.mp3", offset: 0.2 }, { file: "Combat/Hurt/King/hurt_2.mp3", offset: 0.2, volume: 1.25 }], volume: 2, pitch: [0.96, 1.03], double: remnantVoice(-16).double },
+    remnantDeathCry: { files: [{ file: "Combat/Hurt/King/death.mp3", offset: 0.2 }], volume: 3, pitch: [1, 1], refDistance: 6, ...remnantVoice(-16) },
     remnantPhase: {
         files: ["Bosses/First Remnant/Phase Transition/baradari_dark_swell_01.ogg", "Bosses/First Remnant/Phase Transition/blender_phase2_eruption_01.ogg", "Bosses/First Remnant/Phase Transition/blender_void_omen_01.ogg"],
         volume: 0.7,
@@ -590,6 +682,12 @@ export const SOUND_BANK = {
     groundBreak: { files: ["World/Castle Collapse/gregorquendel_rock_break.ogg"], volume: 2.6, pitch: [0.92, 1.05], refDistance: 10 },
     // AIGEN: prompt: a grab slams the player to the ground: shield_crumble_01 over Geron's debris sound
     grabSlam: { files: ["Combat/Body Drop/shield_crumble_01.ogg"], volume: 1.8, pitch: [0.95, 1.05], refDistance: 6, layer: "groundBreak" },
+    /** AIGEN
+     * prompt: a sound for the First Remnant's dark blast in his grab
+     * The eruption of his transformation, a little higher and shorter, with the deep boom of the burst's wave under it
+     */
+    darkBlast: { files: ["Bosses/First Remnant/Phase Transition/blender_phase2_eruption_01.ogg"], volume: 1.6, pitch: [1.15, 1.25], refDistance: 6, layer: "darkBlastBoom" },
+    darkBlastBoom: { files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"], volume: 1.8, pitch: [1.05, 1.15], refDistance: 6 },
     grabThrow: { files: ["Combat/Swings/General/rest_whoosh_air_01.ogg"], volume: 0.7, pitch: [0.7, 0.78] }, // AIGEN: the player flies out of a grab
     /** AIGEN
      * prompt: sounds for moments that had none: getting up, the guard, two-handing, sheathing and drawing, an empty flask, the area name and tutorial messages
@@ -668,7 +766,7 @@ export function isSceneMuted() {
  */
 let onlyVoiceLines = false;
 
-const isVoiceLine = (entry) => (entry.files[0].file ?? entry.files[0]).startsWith("CutsceneLines/");
+const isVoiceLine = (entry) => /^(CutsceneLines|NPCLines)\//.test(entry.files[0].file ?? entry.files[0]); // AIMOD: + the NPCs' lines
 
 export function isOnlyVoiceLines() {
     return onlyVoiceLines;
@@ -684,17 +782,54 @@ export function setOnlyVoiceLines(on, fade = 0.15) {
 /** AIMOD
  * prompt: an entry can have a `reverb` (see reverb.js); the same file can be used with and without one
  * prompt 2: `seamless` makes a loop out of a file that fades in and out
+ * prompt 3: `double` adds layers under a voice line (see voiceWorker.js), before the reverb
+ * prompt 5: `helmet` puts the voice inside a helmet, for Orin's and Geron's lines
+ * prompt 4: `swell` makes only the reverse swell into the file's first words, that many seconds long
+ * prompt 7: `pressed` makes a very quiet recording loud (pressVoice)
+ * prompt 6: a file can hold two sounds: an item's `part` is cut out before the effects, so the echo of one is never heard in the other
  */
-function bufferKey(file, { reverb, seamless }) {
-    return reverb || seamless ? `${file} ${JSON.stringify({ reverb, seamless })}` : file;
+function bufferKey(item, { reverb, seamless, double, swell, helmet, pressed }) {
+    const file = item.part ? `${item.file} ${item.part}` : item.file ?? item; // AIMOD
+    return reverb || seamless || double || swell || helmet || pressed ? `${file} ${JSON.stringify({ reverb, seamless, double, swell, helmet, pressed })}` : file; // AIMOD: + double, swell, helmet
 }
 
-function loadFile(file, entry) {
-    const { reverb, seamless } = entry;
-    const key = bufferKey(file, entry);
+/** AIGEN
+ * prompt: files that combine two sounds are used as two separate ones
+ * @param {number[]} part start and end in seconds; the ends fade for a few milliseconds so they don't click
+ */
+function cutPart(buffer, [start, end]) {
+    const { sampleRate, numberOfChannels } = buffer;
+    const from = Math.round(start * sampleRate);
+    const length = Math.min(buffer.length, Math.round(end * sampleRate)) - from;
+    const soft = Math.round(0.005 * sampleRate);
+    const cut = new AudioBuffer({ length, numberOfChannels, sampleRate });
+    for (let c = 0; c < numberOfChannels; c++) {
+        const samples = buffer.getChannelData(c).slice(from, from + length);
+        for (let i = 0; i < soft; i++) {
+            samples[i] *= i / soft;
+            samples[length - 1 - i] *= i / soft;
+        }
+        cut.copyToChannel(samples, c);
+    }
+    return cut;
+}
+
+function loadFile(item, entry) { // AIMOD: takes the item, for its part
+    const file = item.file ?? item;
+    const { reverb, seamless, double, swell, helmet, pressed } = entry; // AIMOD: + double, swell, helmet
+    const key = bufferKey(item, entry);
     if (buffers.has(key) || !game?.Audio) return;
     buffers.set(key, null);
     game.Audio.loadBuffer(ROOT + file)
+        .then((buffer) => (item.part ? cutPart(buffer, item.part) : buffer)) // AIGEN
+        .then((buffer) => {
+            if (double && !swell) buffers.set(key, buffer); // AIGEN: the clean line until its layers are ready
+            return buffer;
+        })
+        .then((buffer) => (helmet ? addHelmet(buffer) : buffer)) // AIGEN
+        .then((buffer) => (pressed ? pressVoice(buffer) : buffer)) // AIGEN
+        .then((buffer) => (double ? addVoices(game.Audio.listener.context, buffer, double) : buffer)) // AIGEN
+        .then((buffer) => (swell ? makeSwell(buffer, swell) : buffer)) // AIGEN
         .then((buffer) => (seamless ? makeSeamlessLoop(game.Audio.listener.context, buffer) : reverb ? addReverb(buffer, reverb) : buffer))
         .then((buffer) => buffers.set(key, buffer))
         .catch((err) => {
@@ -719,7 +854,7 @@ export function preloadSounds() {
     preloadStarted = true;
     game?.bindToUpdate?.(followSfxVolume); // AIGEN
     for (const entry of Object.values(SOUND_BANK)) {
-        for (const item of entry.files) loadFile(item.file ?? item, entry); // AIMOD: an item can be a part of a file
+        for (const item of entry.files) loadFile(item, entry); // AIMOD: an item can be a part of a file
     }
 }
 
@@ -758,7 +893,7 @@ function placePanner(sound) {
 /** AIMOD
  * prompt 1: skip the silence at the start of a file, and start a sound a moment later, for the silent moments that already have files
  * prompt 2: a cooldown, so the player doesn't grunt on every hit
- * - An item in `files` is a path, or { file, offset, volume, pitch } to change the entry for that file only
+ * - An item in `files` is a path, or { file, offset, volume, pitch, part } to change the entry for that file only; `part` is [start, end] in seconds
  * - `cooldown` in an entry is the least time in seconds between two plays
  * - `delay` is in seconds, for a sound that belongs to a later moment of an animation
  * - `fadeIn` in an entry is the seconds it takes to reach its full volume
@@ -783,10 +918,9 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     if (entry.cooldown && now - (lastPlayed.get(name) ?? -Infinity) < entry.cooldown) return null;
 
     const item = pickFile(name, entry.files);
-    const file = item.file ?? item;
-    const buffer = buffers.get(bufferKey(file, entry));
+    const buffer = buffers.get(bufferKey(item, entry)); // AIMOD
     if (!buffer) {
-        loadFile(file, entry);
+        loadFile(item, entry);
         return null;
     }
 
@@ -807,6 +941,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     sound.offset = item.offset ?? entry.offset ?? 0;
     sound.duration = item.duration ?? entry.duration; // AIGEN: play only part of a file
     sound.userData.isVoiceLine = isVoiceLine(entry); // AIGEN: for setOnlyVoiceLines()
+    sound.userData.isUi = name.startsWith("ui"); // AIGEN: for stopAllSfx()
     if (loop) sound.setLoop(true);
 
     if (sound.panner) { // AIMOD: was isPositionalAudio, which Three.js doesn't have, so every enemy sound stayed in the middle of the map
@@ -840,8 +975,13 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     return sound;
 }
 
-export function stopAllSfx() {
+/** AIGEN
+ * prompt: the start sound of Continue plays on while the saved scene loads
+ * @param {{ keepUi?: boolean }} options keepUi: menu sounds finish
+ */
+export function stopAllSfx({ keepUi = false } = {}) {
     for (const sound of voices) {
+        if (keepUi && sound.userData.isUi) continue;
         try { sound.stop(); } catch { }
         sound.onEnded();
     }
@@ -853,7 +993,7 @@ export function playPlayerSwing(step, weapon, isHeavy = false, isTwoHanding = fa
     if (step?.punch) return playSfx("swingPunch");
     if (step?.bash) return playSfx("shieldBash");
     const heavyWeapon = HEAVY_WEAPON.test(weapon?.id ?? weapon?.name ?? "");
-    if (isHeavy && Math.random() < 0.5) playSfx("playerAttackVoice");
+    // AIMOD: prompt: Orin's strong attacks have no voice, only the sounds of the weapon
     if (heavyWeapon || (isHeavy && isTwoHanding)) return playSfx("swingHeavy", { layered: heavyWeapon }); // AIMOD: the low whoosh is only for heavy weapons
     return playSfx("swingSword", { pitch: isHeavy ? [0.84, 0.94] : null });
 }
@@ -868,11 +1008,30 @@ function isBladeless(enemy, move) {
 }
 
 const BOSS_VOICES = {
-    geron: { attack: "geronAttack", hurt: "geronHurt", grab: "geronGrab" },
-    king: { attack: "kingAttack", hurt: "kingHurt", grab: "kingGrab" },
-    first_remnant: { attack: "remnantGrowl", hurt: "remnantHurt", grab: "firstRemnantGrab" },
+    // AIMOD: critical: the cries for the two beats of a critical hit; heavy: for heavy blows
+    geron: { attack: "geronAttack", heavy: "geronAttackHeavy", critical: ["geronHurtStab", "geronHurtRipOut"] }, // no grab: his heavy shout already comes with the lunge
+    // AIMOD: prompt: no attack sounds for the King and the First Remnant; only their weapon is heard
+    king: { critical: ["kingHurt", "kingHurt"] },
+    first_remnant: { critical: ["remnantHurtStab", "remnantHurtRipOut"] },
 };
 const REMNANT = /remnant/i;
+
+/** AIGEN
+ * prompt: use the old recordings of Orin, Geron and the First Remnant for other enemies
+ * A sound that is left out is the common one (enemyAttackVoice, enemyHurt, enemyDeathVoice, enemyAggro, bodyDrop); the Bandit has only those.
+ * rate: the same voice a little higher, so the two elites aren't the same man
+ */
+const GUARD_VOICE = { hurt: "guardHurt", death: "guardDeath" };
+const ELITE_VOICE = { attack: "eliteAttack", heavy: "eliteAttackHeavy", hurt: "eliteHurt", death: "eliteDeath", bodyDrop: "eliteBodyDrop" };
+const ENEMY_VOICES = {
+    guard_knight: GUARD_VOICE,
+    guard_veteran: GUARD_VOICE,
+    hollow_knight: GUARD_VOICE,
+    elite_greatsword: ELITE_VOICE,
+    elite_shield: { ...ELITE_VOICE, rate: 1.1 },
+    remnant_knight: { aggro: "remnantAggro" },
+};
+const voiceOf = (enemy) => ENEMY_VOICES[enemy?.config?.id ?? ""] ?? {};
 const voiceCooldown = new WeakMap();
 
 function voiceReady(enemy, cooldown) {
@@ -882,34 +1041,57 @@ function voiceReady(enemy, cooldown) {
     return true;
 }
 
-const CHARGE_MOVES = /^(burst|grab)/; // AIGEN: the First Remnant's big moves get its charge cry
+const HEAVY_BLOW = 42; // AIGEN: damage from which a boss shouts louder
+
+/** AIGEN: prompt: use the different attack recordings creatively: the big shouts belong to the big blows */
+const isHeavyBlow = (move) => Boolean(move?.grab || move?.knockdown || move?.shockwave?.damage) || (move?.damage ?? 0) >= HEAVY_BLOW;
 
 function playAttackVoice(enemy, move) {
     const id = enemy?.config?.id ?? "";
     const boss = BOSS_VOICES[id];
-    if (id === "first_remnant" && CHARGE_MOVES.test(move?.id ?? "")) {
-        if (voiceReady(enemy, 1.2)) playSfx("remnantCharge", { at: enemy });
+    if (boss && !boss.attack) return; // AIGEN: prompt: remove the attack sounds of the King and the First Remnant
+    if (boss?.heavy && isHeavyBlow(move)) { // AIGEN
+        if (voiceReady(enemy, 1.2)) playSfx(boss.heavy, { at: enemy });
     } else if (boss) {
         if (Math.random() < 0.6 && voiceReady(enemy, 1.2)) playSfx(boss.attack, { at: enemy });
     } else if (REMNANT.test(id)) {
         if (Math.random() < 0.5 && voiceReady(enemy, 1.5)) playSfx("remnantGrowl", { at: enemy });
-    } else if (Math.random() < 0.35 && voiceReady(enemy, 2)) {
-        playSfx("enemyAttackVoice", { at: enemy });
+    } else {
+        // AIMOD: + the elites' own shouts; their heavy blows always have one
+        const { attack = "enemyAttackVoice", heavy, rate } = voiceOf(enemy);
+        const big = heavy && isHeavyBlow(move);
+        if ((big || Math.random() < 0.35) && voiceReady(enemy, 2)) playSfx(big ? heavy : attack, { at: enemy, rate });
     }
 }
 
 /** AIGEN
- * prompt: an enemy's death: a death voice (a growl for Remnants, nothing for bosses), the body hitting the ground, then the dissolve
+ * prompt 1: an enemy's death: a death voice (a growl for Remnants, nothing for bosses), the body hitting the ground, then the dissolve
+ * prompt 2: a boss with his own death clip has a sound for each part that hits the ground (deathSounds in his config), played by playDeathSounds()
  * @param {object} death the enemy's _death state: useClip and fadeStart say when the body lands and when it dissolves
  */
 export function playEnemyDeath(enemy, death = {}) {
     const id = enemy?.config?.id ?? "";
+    const { death: cry = "enemyDeathVoice", bodyDrop = "bodyDrop", rate } = voiceOf(enemy); // AIGEN
     if (!enemy?.config?.isBoss) {
         if (REMNANT.test(id)) playSfx("remnantGrowl", { at: enemy, pitch: [0.78, 0.86] });
-        else playSfx("enemyDeathVoice", { at: enemy });
+        else playSfx(cry, { at: enemy, rate }); // AIMOD
     }
-    playSfx("bodyDrop", { at: enemy, delay: death.useClip ? 0.9 : 0.6 });
+    if (!death.sounds?.some((sound) => !sound.voice)) playSfx(bodyDrop, { at: enemy, delay: death.useClip ? 0.9 : 0.6 }); // AIMOD: + sounds
     playSfx("deathDissolve", { at: enemy, delay: death.fadeStart ?? 1 });
+}
+
+/** AIGEN
+ * prompt 1: the sounds of a boss's own death clip, on the clip's time, so the freeze on the killing blow or a pause can't pull them apart
+ * prompt 2: the First Remnant falls into the pool: a sound with inPool only plays there
+ * @param {object} death the enemy's _death state
+ * @param {number} from its time before this frame
+ */
+export function playDeathSounds(enemy, death, from) {
+    for (const { at, sound, volume = 1, inPool = false } of death.sounds ?? []) {
+        if (at <= from || at > death.time) continue;
+        if (inPool && !isInPool(enemy.model.getPosition())) continue;
+        playSfx(sound, { at: enemy, volume });
+    }
 }
 
 /** AIGEN: the player's death: the cry, the body hitting the ground, then the dissolve (Player starts it 1.3 s in) */
@@ -919,15 +1101,45 @@ export function playPlayerDeath() {
     playSfx("deathDissolve", { delay: 1.3 });
 }
 
+/** AIGEN
+ * prompt 1: Orin's hurt sounds
+ * prompt 2: mostly one of them played; vary them and never play the same one twice in a row
+ * Every hit picks one of the other two recordings. A strong hit (a big part of his health, a knockdown, a broken guard, the last hit of a grab) is louder.
+ * After any cry he doesn't grunt for 2 s, so a combo isn't a row of grunts, but a strong hit is still heard.
+ */
+const PLAYER_HURTS = ["playerHurt1", "playerHurt2", "playerHurt3"];
+let lastHurt = -Infinity;
+let lastHurtName = null;
+
+export function playPlayerHurt(strong = false) {
+    const now = performance.now() / 1000;
+    if (now - lastHurt < (strong ? 0.8 : 2)) return;
+    const others = PLAYER_HURTS.filter((name) => name !== lastHurtName);
+    const name = others[Math.floor(Math.random() * others.length)];
+    if (!playSfx(name, { volume: strong ? 1.3 : 1 })) return;
+    lastHurt = now;
+    lastHurtName = name;
+}
+
+/** AIGEN
+ * prompt: bosses only have hurt sounds when they take a critical hit (backstab or riposte)
+ * One cry as the blade goes in, another as it comes out. A killing blow has the death cry instead.
+ * @param {number} beat 1 or 2
+ */
+export function playCriticalCry(enemy, beat) {
+    const cry = BOSS_VOICES[enemy?.config?.id ?? ""]?.critical?.[beat - 1];
+    if (cry && enemy.health > 0) playSfx(cry, { at: enemy });
+}
+
+/** AIMOD: prompt: bosses stay silent on normal hits */
 export function playEnemyHurt(enemy) {
     const id = enemy?.config?.id ?? "";
-    const boss = BOSS_VOICES[id];
-    if (boss) {
-        if (boss.hurt && Math.random() < 0.5 && voiceReady(enemy, 1.5)) playSfx(boss.hurt, { at: enemy });
-    } else if (REMNANT.test(id)) {
+    if (BOSS_VOICES[id]) return;
+    if (REMNANT.test(id)) {
         if (Math.random() < 0.6 && voiceReady(enemy, 0.8)) playSfx("remnantGrowl", { at: enemy, pitch: [1.05, 1.2] });
     } else if (!enemy?.config?.isBoss && Math.random() < 0.6) {
-        playSfx("enemyHurt", { at: enemy });
+        const { hurt = "enemyHurt", rate } = voiceOf(enemy); // AIGEN
+        playSfx(hurt, { at: enemy, rate });
     }
 }
 
@@ -982,6 +1194,7 @@ export function hitsWithHeavyBlade(attacker) { // AIMOD: exported for the camera
  */
 export function playWeaponHit(name, attacker, options = {}) {
     const heavy = hitsWithHeavyBlade(attacker);
+    lastBladeHit = { by: attacker, time: game?.Audio?.listener.context.currentTime ?? 0 }; // AIGEN: for playBladeGround()
     if (heavy) playSfx("heavyThud", options); // AIGEN
     return playSfx(name, { ...options, rate: heavy ? HEAVY_HIT_RATE : 1 });
 }
@@ -990,19 +1203,30 @@ export function playWeaponHit(name, attacker, options = {}) {
  * prompt 1: a blade hits the ground, with its pitch set by the blade's weight
  * prompt 2: greatswords lower and a little longer
  * 1.5 (dagger) is high and light, 3.5 (straight sword) about normal, 8.5 (greatsword) and up low and louder. Grass and soil dull the steel.
+ * prompt 3: the ground impact can't be heard when the blade has just hit someone
+ * The hit has the same deep thud and comes only 0.02 to 0.05 s earlier, so both sounded like one. After a hit the ground sounds a moment later, with louder steel and knock.
  * @param {THREE.Vector3} pos where the tip landed
+ * prompt 4: the slam at the end of the First Remnant's grab must be heard over the player's hurt and throw sounds
  * @param {object | null} enemy null for the player, whose sounds aren't placed in the world
+ * @param {number} force how much louder than a normal landing, for a big slam (1 = normal)
  */
-export function playBladeGround(pos, weight = 3.5, enemy = null) {
+const AFTER_BODY_HIT = { gap: 0.16, memory: 0.3, volume: 1.5, heavyVolume: 3 }; // seconds between both sounds, how long a hit counts, and how much louder; a heavy blade's hit rings longer
+let lastBladeHit = { by: null, time: -Infinity };
+export function playBladeGround(pos, weight = 3.5, enemy = null, force = 1) { // AIMOD: + force
     const pitch = THREE.MathUtils.clamp((3.5 / weight) ** (weight > 3.5 ? 0.95 : 0.55), 0.36, 1.35); // AIMOD: heavy blades fall off faster (8.5: 0.61 -> 0.43)
     const heavy = weight >= HEAVY_BLADE ? "Heavy" : ""; // AIGEN
     const range = [pitch * 0.95, pitch * 1.05];
     const volume = THREE.MathUtils.clamp((weight / 8.5) ** 0.4, 0.5, 1.2);
     const at = enemy ? pos : null;
     const soft = isOnGrass(pos);
-    playSfx(`bladeGround${heavy}`, { at, volume: volume * (soft ? 0.3 : 1), pitch: range });
-    if (heavy) playSfx("heavyThud", { at }); // AIGEN
-    playSfx(`bladeGroundKnock${heavy}`, { at, volume, pitch: range });
+    // AIGEN: his own hit just before this landing
+    const since = (game?.Audio?.listener.context.currentTime ?? 0) - lastBladeHit.time;
+    const afterHit = since < AFTER_BODY_HIT.memory && (enemy ? lastBladeHit.by === enemy : Boolean(lastBladeHit.by) && !lastBladeHit.by.ai);
+    const delay = afterHit ? Math.max(0, AFTER_BODY_HIT.gap - since) : 0;
+    const louder = Math.max(force, !afterHit ? 1 : heavy ? AFTER_BODY_HIT.heavyVolume : AFTER_BODY_HIT.volume); // AIMOD: + force
+    playSfx(`bladeGround${heavy}`, { at, volume: volume * louder * (soft ? 0.3 : 1), pitch: range, delay }); // AIMOD: + louder, delay
+    if (heavy) playSfx("heavyThud", { at, delay, volume: force }); // AIGEN
+    playSfx(`bladeGroundKnock${heavy}`, { at, volume: volume * louder, pitch: range, delay }); // AIMOD: + louder, delay
 }
 
 /** AIGEN
@@ -1281,7 +1505,7 @@ export function updateEnemySounds(enemies, player, dt) {
 
         const aiState = enemy.ai?.aiState;
         if (CALM_STATES.has(st.aiState) && aiState && !CALM_STATES.has(aiState) && st.cooldown <= 0) {
-            if (!enemy.config?.isBoss) playSfx("enemyAggro", { at: enemy });
+            if (!enemy.config?.isBoss) playSfx(voiceOf(enemy).aggro ?? "enemyAggro", { at: enemy }); // AIMOD
             st.cooldown = AGGRO_COOLDOWN;
         }
         st.aiState = aiState;

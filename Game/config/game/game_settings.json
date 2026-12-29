@@ -8,7 +8,9 @@
     "bgm": 0.8,
     "sfx": 1.0,
     "voice": 1.0,
-    "muted": false
+    "muted": false,
+    "outputDevice": "",
+    "outputDeviceName": ""
   },
   "graphics": {
     "bloom": true,

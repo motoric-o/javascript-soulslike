@@ -10,6 +10,7 @@ import CharacterController from "../../Engine/GameObjects/Physics/CharacterContr
 import { HurtboxRig, HurtboxRegistry } from "../combat/HurtboxRig.js";
 import ProceduralHurtAnimator from "../combat/ProceduralHurtAnimator.js";
 import { game } from "../scripts/Game.js";
+import { setSkinnedBounds } from "./skinnedBounds.js"; // AIGEN
 import { createEnemyConfig } from "../data/enemies/EnemyConfigSchema.js";
 import Character, { STATES } from "./Character.js";
 import EnemyAI, { AI_STATES } from "./EnemyAI.js"; // AIGEN: AI_STATES, only idle enemies sleep
@@ -27,7 +28,7 @@ import Shockwave from "../combat/Shockwave.js"; // AIGEN
 import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
-import { playEnemyDeath, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
+import { playDeathSounds, playEnemyDeath, playCriticalCry, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -71,6 +72,7 @@ export default class Enemy extends Character {
         this.posed = false; // AIGEN: true while a cutscene pose holds it (CutsceneDirector.hold)
         this.dormant = false; // true: stands at its post and ignores the player
         this.defeated = false; // true: resetToSpawn() no longer revives it
+        this.ignoresPlayer = false; // AIGEN: true while the player is in a boss arena; MainLoop sets it
         this.encounter = null; // the BossEncounter it belongs to
 
         this.hurtboxRig = new HurtboxRig(this, this.model, normalized.hurtboxes ?? undefined);
@@ -391,7 +393,7 @@ export default class Enemy extends Character {
 
         this._spurtBlood(hitInfo, attacker); // AIMOD: blood instead of a white flash and sparks
         playWeaponHit(this.config.hitSound, attacker, { at: this }); // AIMOD: flesh or metal, lower for a greatsword
-        playEnemyHurt(this); // AIGEN: hurt voice (remnant growl, boss voice or grunt)
+        playEnemyHurt(this); // AIMOD: hurt voice (remnant growl or grunt); bosses only cry out on critical hits
 
         if (attacker) this.ai.onAttacked(false); // AIGEN: before the death check so a one-hit kill still alerts the pack
 
@@ -508,6 +510,7 @@ export default class Enemy extends Character {
         // AIGEN: the stab and pulling the blade out have their own sounds
         const criticalSound = { 1: "criticalImpale", 2: "criticalRipOut" }[hitInfo.beat] ?? this.config.hitSound;
         playWeaponHit(criticalSound, attacker, { at: this, volume: 1.25 }); // AIMOD
+        playCriticalCry(this, hitInfo.beat); // AIGEN: prompt: bosses only have hurt sounds on critical hits
 
         if (attacker) this.ai.onAttacked(true); // AIGEN: alert only, the victim is locked in its animation
 
@@ -662,7 +665,10 @@ export default class Enemy extends Character {
         const linger = this.config.deathLinger ?? 0; // AIGEN
         const fadeStart = (useClip ? DEATH.clipFadeStart : DEATH.fadeStart) + linger; // AIMOD
         const end = (useClip ? DEATH.clipEnd : DEATH.end) + linger; // AIMOD
-        this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false };
+        // AIGEN: prompt: Geron's death cry wasn't heard: they belong to its own death clip, but the cry (voice) is also for a kill by a critical hit
+        const ownSounds = this.config.deathSounds;
+        const sounds = keepCriticalFall ? ownSounds?.filter((sound) => sound.voice) : useClip ? ownSounds : null;
+        this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false, sounds }; // AIMOD: + sounds
 
         // AIMOD: white dissolve with dust blowing away from the killer (the enemy's back without one)
         const wind = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -684,6 +690,7 @@ export default class Enemy extends Character {
         const d = this._death;
         if (!d) return;
         d.time += dt;
+        playDeathSounds(this, d, d.time - dt); // AIGEN
 
         if (!d.useClip) {
             const t = Math.min(1, d.time / DEATH.fall);
@@ -797,6 +804,7 @@ export default class Enemy extends Character {
         const url = config.modelUrl;
         const height = config.height ?? 2.2;
         const colliderRadius = config.colliderRadius ?? 0.48;
+        const colliderHeight = config.colliderHeight ?? height; // AIGEN: prompt: the Remnant is bigger, but still fits through the doorways of the Lower Kingdom
 
         const root = await game.Assets.instantiate(url);
         root.updateMatrixWorld(true);
@@ -811,6 +819,7 @@ export default class Enemy extends Character {
         const rawHeight = box.getSize(new THREE.Vector3()).y || 1;
         root.scale.setScalar(height / rawHeight);
         applyGroundOffset(root, config.groundOffset ?? 0);
+        setSkinnedBounds(root, height); // AIGEN: prompt: a hand went missing in the middle of an animation
 
         const tint = config.tint;
         const needsTint = Boolean(
@@ -838,9 +847,9 @@ export default class Enemy extends Character {
         model.tags.push("enemy");
         model.collisionBlacklistTags.push("camera");
         model.setColliderShape("capsule", {
-            halfHeight: Math.max(height / 2 - colliderRadius, 0.1),
+            halfHeight: Math.max(colliderHeight / 2 - colliderRadius, 0.1), // AIMOD: + colliderHeight
             radius: colliderRadius,
-            offset: { x: 0, y: height / 2, z: 0 },
+            offset: { x: 0, y: colliderHeight / 2, z: 0 },
         });
         model.setAnimations(await game.Assets.getAnimations(url));
         if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper
@@ -882,7 +891,7 @@ export default class Enemy extends Character {
         scene.lockableTargets.push(model);
         ensureCombatMaterial(enemy); // AIGEN: compile the dissolve shader while loading, not on the first death
         const looks = (enemy.config.attacks ?? []).filter((move) => move.shockwave).map((move) => move.shockwave.look); // AIMOD
-        if ((enemy.config.attacks ?? []).some((move) => move.grab?.hits.some((hit) => hit.slam || hit.throw))) looks.push("debris"); // AIGEN: a grab's slam breaks the ground too
+        if ((enemy.config.attacks ?? []).some((move) => move.grab?.hits.some((hit) => hit.slam))) looks.push("debris"); // AIGEN: a grab's slam breaks the ground too
         if (looks.length > 0) Shockwave.prewarm(scene, looks); // AIGEN: the same for the wave's cloud and stones
 
         return enemy;

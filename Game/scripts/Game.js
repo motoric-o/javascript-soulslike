@@ -10,6 +10,7 @@ import { configurePostProcessing, syncPostProcessingSettings } from "../config/a
 import { saveGame, startMainLoop } from "./core/MainLoop.js";
 import { startMainMenu } from "./core/MainMenu.js";
 import { setSceneMuted } from "../audio/SoundFX.js"; // AIGEN
+import { setOutputDevice } from "../audio/outputDevice.js"; // AIGEN
 
 // USER
 export let game = null;
@@ -72,6 +73,7 @@ export function applySettings(nextSettings = defaultSettings) {
     game.Audio.setChannelVolume("sfx", settings.audio.sfx);
     game.Audio.setChannelVolume("voice", settings.audio.voice);
     game.Audio.setMuted(settings.audio.muted);
+    setOutputDevice(game.Audio.listener.context, settings.audio.outputDevice); // AIGEN: prompt: a setting for the audio device
 
     if (game.Debug && typeof game.Debug.setEnabled === "function") {
         game.Debug.setEnabled(Boolean(settings.graphics.debug));

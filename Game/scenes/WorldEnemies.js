@@ -45,7 +45,7 @@ export const WORLD_ENEMY_PLACEMENTS = Object.freeze([
     // South Street Elite (solo)
     { marker: "ENEMY_ELITE_C02_01", type: "guard_veteran", area: "town", pack: null, yaw: -1.85 },
 
-    // --- Area A3: Lower Kingdom (L06-L09) — Remnants, all 2.2 m tall so they fit the L07-L08 passage ---
+    // --- Area A3: Lower Kingdom (L06-L09) — Remnants, 2.5 m tall with a 2.2 m collider so they fit the L07-L08 passage --- // AIMOD: was all 2.2 m tall
     { marker: "ENEMY_STD_L06_01", type: "remnant_knight", area: "lower", pack: "l06", yaw: 0 },
     { marker: "ENEMY_STD_L06_02", type: "remnant_knight", area: "lower", pack: "l06", yaw: 0 },
     { marker: "ENEMY_STD_L06_L08_01", type: "remnant_knight", area: "lower", pack: "l06_l08", yaw: 0 },

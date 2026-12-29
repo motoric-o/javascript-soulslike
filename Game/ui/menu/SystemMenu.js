@@ -1,5 +1,7 @@
 /** AIGEN
- * prompt: create 2-step Dark Souls 1 SystemMenu (top strip -> panel) with cursorless controller + KBM navigation
+ * prompt 1: create 2-step Dark Souls 1 SystemMenu (top strip -> panel) with cursorless controller + KBM navigation
+ * prompt 2: the player keeps all his controls while only the strip is open; a panel (equipment, inventory...) still takes them
+ * - So the strip stays in the GAMEPLAY context, and only a panel pushes MENU
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
@@ -11,6 +13,7 @@ import SettingsPanel from "./SettingsPanel.js";
 import StatusPanel from "./StatusPanel.js";
 import ControlsPanel from "./ControlsPanel.js"; // AIGEN: Controls screen
 import { playSfx } from "../../audio/SoundFX.js";
+import { STATES } from "../../entities/Character.js"; // AIGEN
 import "../styles/ui.css";
 
 const TABS = [
@@ -51,6 +54,7 @@ export default class SystemMenu {
 
         this.stripNav = new MenuNavigator({
             cols: 1,
+            context: INPUT_CONTEXTS.GAMEPLAY, // AIGEN
             onBack: () => {
                 this.close();
                 return null; // AIGEN: close() plays uiClose
@@ -75,7 +79,7 @@ export default class SystemMenu {
         this._onMenuAction = () => {
             const ctx = game.Input.getActiveContext();
             if (ctx === INPUT_CONTEXTS.CUTSCENE || ctx === INPUT_CONTEXTS.DEAD) return;
-            if (!this.isOpen && ctx !== INPUT_CONTEXTS.GAMEPLAY) return;
+            if (!this.isOpen && (ctx !== INPUT_CONTEXTS.GAMEPLAY || this.player.state === STATES.DEAD)) return; // AIMOD: not while he is dying
             this.toggle();
         };
         game.Input?.onActionPressed("menu", this._onMenuAction, "any");
@@ -94,7 +98,6 @@ export default class SystemMenu {
         this.activeTabIndex = 0;
         this._prevCursorLocked = game.Input.cursorLocked;
 
-        pushInputContext(INPUT_CONTEXTS.MENU);
         this.syncCursorForMode();
 
         this.stripEl.style.display = "flex";
@@ -106,13 +109,13 @@ export default class SystemMenu {
 
     close() {
         if (!this.isOpen) return;
+        if (this.inPanel) popInputContext(); // AIMOD: only a panel has a context of its own
         this.closePanel();
         playSfx("uiClose");
         this.isOpen = false;
         this.inPanel = false;
         this.rootEl.hide();
         document.activeElement?.blur?.();
-        popInputContext();
 
         if (game.Input.getInputMode() === "kbm") {
             game.Input.setCursorLocked(this._prevCursorLocked);
@@ -133,6 +136,7 @@ export default class SystemMenu {
 
     openPanel(tabIndex) {
         this.closePanel();
+        if (!this.inPanel) pushInputContext(INPUT_CONTEXTS.MENU); // AIGEN
         this.activeTabIndex = tabIndex;
         this.inPanel = true;
 
@@ -167,6 +171,7 @@ export default class SystemMenu {
     }
 
     exitPanel() {
+        if (this.inPanel) popInputContext(); // AIGEN
         this.closePanel();
         this.inPanel = false;
         this.bodyEl.style.display = "none";
@@ -195,6 +200,11 @@ export default class SystemMenu {
 
     update(dt) {
         if (!this.isOpen) return;
+        // AIGEN: something else took over while he walked around with the strip open, e.g. a cutscene or an NPC's menu
+        if (!this.inPanel && !game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY)) {
+            this.close();
+            return;
+        }
 
         if (this.inPanel && this.activePanel) {
             this.activePanel.update(dt);

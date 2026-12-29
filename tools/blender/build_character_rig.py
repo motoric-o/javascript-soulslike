@@ -28,6 +28,12 @@ Run through tools/build-character.js (npm run build:character -- <Folder>), or d
                                             // optional: bones the base FBX doesn't have, e.g. for a held weapon.
                                             // Offset and length in the FBX's units, along the parent's own axes.
                                             // A clip without this bone leaves it at rest
+  "moveWeights": { "bones": { "CapeUpper": "UpperTorso" }, "meshes": { "Cape": null, "Armour": 1.5 }, "fade": [4.05, 3.4] }
+                                            // optional: let extra bones carry a loose part, e.g. a stiff cape. Each bone takes over
+                                            // the weight of the bone named after it, so clips without keys on it look as before.
+                                            // Meshes by the end of their name: null = all of it, a number = only the connected pieces
+                                            // that reach that far behind the character. Above the first fade height nothing moves
+                                            // over, below the second everything does. Lengths in the FBX's units, in the bind pose
 }
 """
 import bpy
@@ -478,6 +484,60 @@ def add_extra_bones(arm, cfg):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+# AIGEN
+# prompt: Geron's cape is stiff and would stand up like a sail when he dies face down; let the built model carry it on its own bones, like Geron.blend does
+def move_weights(arm, meshes, cfg):
+    """Hand the weight of a loose part over to the extra bones that carry it."""
+    spec = cfg.get("moveWeights")
+    if not spec:
+        return
+    top, bottom = spec["fade"]
+    for end, behind in spec["meshes"].items():
+        found = [o for o in meshes if o.name.endswith(end)]
+        if len(found) != 1:
+            raise RuntimeError(f"moveWeights: {len(found)} meshes end with {end!r}; meshes are {sorted(o.name for o in meshes)}")
+        o = found[0]
+        to_arm = arm.matrix_world.inverted() @ o.matrix_world
+        co = [to_arm @ v.co for v in o.data.vertices]
+        chosen = range(len(co))
+        if behind is not None:
+            root = list(chosen)
+
+            def find(i):
+                while root[i] != i:
+                    root[i] = root[root[i]]
+                    i = root[i]
+                return i
+            for e in o.data.edges:
+                a, b = (find(i) for i in e.vertices)
+                root[a] = b
+            reach = {}
+            for i, c in enumerate(co):
+                reach[find(i)] = max(reach.get(find(i), -1e9), c.y)
+            chosen = [i for i in range(len(co)) if reach[find(i)] > behind]
+        names = {g.index: g.name for g in o.vertex_groups}
+        moved = 0
+        for bone, source in spec["bones"].items():
+            if bone not in arm.data.bones:
+                raise RuntimeError(f"moveWeights: there is no bone {bone!r}")
+            arm.data.bones[bone].use_deform = True
+            old = o.vertex_groups[source]
+            new = o.vertex_groups.new(name=bone)
+            for i in chosen:
+                t = max(0.0, min(1.0, (top - co[i].z) / (top - bottom)))
+                t = t * t * (3 - 2 * t)
+                w = next((g.weight for g in o.data.vertices[i].groups if names.get(g.group) == source), 0.0)
+                if t <= 0 or w <= 0:
+                    continue
+                new.add([i], w * t, 'REPLACE')
+                if t < 1:
+                    old.add([i], w * (1 - t), 'REPLACE')
+                else:
+                    old.remove([i])
+                moved += 1
+        log(f"moveWeights: {o.name!r}: {moved} weights moved to {sorted(spec['bones'])}")
+
+
 def rest_poses_match(arm, other, tol=1e-4):
     for b in arm.data.bones:
         ob = other.data.bones.get(b.name)
@@ -558,6 +618,7 @@ def build():
     apply_reference_bone_frames(arm, cfg)
     bind_rigid_parts(arm, meshes, cfg, base_action)
     add_extra_bones(arm, cfg)  # AIGEN: after the parts, so none of them can end up on an extra bone
+    move_weights(arm, meshes, cfg)  # AIGEN
 
     # 2. Take only the armature action from every clip FBX
     clips = {}

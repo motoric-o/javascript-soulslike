@@ -4,10 +4,13 @@
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
+import { fadeIn } from "./fadeIn.js"; // AIGEN
 import MenuNavigator from "./MenuNavigator.js";
 import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN
 import { playSfx } from "../../audio/SoundFX.js"; // AIGEN
 import "../styles/ui.css";
+
+const MENU_FADE = 0.45; // AIGEN: seconds
 
 export default class WeaponReinforceUI {
     constructor() {
@@ -65,6 +68,7 @@ export default class WeaponReinforceUI {
         this._prevCursorLocked = game.Input.cursorLocked;
 
         this.rootEl.show();
+        fadeIn(this.rootEl.getElement(), MENU_FADE); // AIGEN
         pushInputContext(INPUT_CONTEXTS.MENU);
         if (game.Input.getInputMode() === "kbm") {
             game.Input.setCursorLocked(false);

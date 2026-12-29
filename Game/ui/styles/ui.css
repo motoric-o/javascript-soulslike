@@ -417,6 +417,14 @@
     gap: 12px;
 }
 
+/* AIGEN: a long device name must not push the arrows out of the row */
+.ds-settings-val {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .ds-arrow-btn {
     padding: 2px 8px;
     background: rgba(39, 39, 42, 0.9);
@@ -1092,6 +1100,17 @@
     transition: opacity 0s linear;
 }
 
+/* AIGEN: prompt: "Hold [Q] Skip", in the same place and look as in the end credits (.mk-endcredits-hint) */
+.ds-cutscene-hint {
+    right: 28px;
+    bottom: 22px;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    text-shadow: 0 0 4px #000000, 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
 .ds-cutscene-subtitle,
 .ds-spoken-lines {
     left: 12%;
@@ -1125,6 +1144,11 @@
 .ds-cutscene-subtitle:not(:empty)::before,
 .ds-spoken-lines:not(:empty)::before {
     opacity: 1;
+    transition: opacity 0.35s ease;
+}
+
+/* AIGEN: prompt: the gradient fades out at once when the final line is skipped or over, without the wait between two lines */
+.ds-spoken-lines.ds-speech-over::before {
     transition: opacity 0.35s ease;
 }
 
@@ -1165,11 +1189,13 @@
 .mk-endcredits-open .mk-endcredits-black { opacity: 0; }
 .mk-endcredits-shade { opacity: 0; transition: opacity 4s ease-in-out; background: linear-gradient(to right, rgba(8, 10, 8, 0.78) 0%, rgba(8, 10, 8, 0.66) 28%, transparent 52%); }
 .mk-endcredits-left.mk-endcredits-text .mk-endcredits-shade { opacity: 1; }
-/* AIGEN: prompt: the ending's name in large letters before the credits, over the scenery or on black */
+/* AIGEN
+ * prompt 1: the ending's name in large letters before the credits, over the scenery or on black
+ * prompt 2: always in the center of the screen, also over the scenery
+ */
 .mk-endcredits-ending { display: flex; align-items: center; justify-content: center; font-size: clamp(40px, min(9vh, 6vw), 92px); letter-spacing: 0.14em; padding-left: 0.14em;
     text-transform: uppercase; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 1.6s ease-in-out; }
 .mk-endcredits-named .mk-endcredits-ending { opacity: 1; }
-.mk-endcredits-left .mk-endcredits-ending { align-items: flex-end; padding-bottom: 10vh; } /* in the middle it would cover Orin's face */
 .mk-endcredits-window { left: 50%; width: min(680px, 86vw); transform: translateX(-50%); transition: opacity 2s ease-in-out;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
     mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent); }

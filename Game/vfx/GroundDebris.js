@@ -1,5 +1,6 @@
 /** AIGEN
  * prompt: Geron's slam breaks up the ground instead of raising a cloud: slabs of the floor burst up where the wave is, tumble and sink away, with chips flying ahead and only a thin, low dust
+ * prompt 2: the stones grow with the wave's hitbox (growth)
  * - The look of a Shockwave, like WaveCloud: the same methods, so the wave can use either
  * - A slab is at its highest at the moment the wave's sphere hitboxes pass it, so the stones are where it hurts
  * - Every stone's position comes from the time alone. Two draw calls: the stones and the dust
@@ -60,9 +61,9 @@ export default class GroundDebris {
     /**
      * @param {THREE.Object3D} parent
      * @param {THREE.Vector3} center Where the slam landed, at floor height
-     * @param {object} options { radius, speed, shape, yaw, width } as in Shockwave: "ring" spreads out to radius, "line" runs radius metres along yaw, width metres wide at first and endWidth at its end
+     * @param {object} options { radius, speed, shape, yaw, width, endWidth, growth } as in Shockwave: "ring" spreads out to radius, "line" runs radius metres along yaw, width metres wide at first and endWidth at its end. growth(far) is how many times their normal size the hitboxes are there
      */
-    constructor(parent, center, { radius, speed, shape = "ring", yaw = 0, width = 2.4, endWidth = width }) {
+    constructor(parent, center, { radius, speed, shape = "ring", yaw = 0, width = 2.4, endWidth = width, growth = () => 1 }) { // AIMOD: + growth
         this.speed = speed;
         this.stones = [];
         const puffs = [];
@@ -75,7 +76,7 @@ export default class GroundDebris {
                 const chip = n >= slabs;
                 const spot = chip ? Math.random() : (n + between(0.2, 0.8)) / slabs; // 0 to 1 along the row
                 const reach = far + between(-0.2, 0.2);
-                this.stones.push(this._stone(line ? yaw : yaw + spot * Math.PI * 2, line ? (spot - 0.5) * wide : 0, reach, chip));
+                this.stones.push(this._stone(line ? yaw : yaw + spot * Math.PI * 2, line ? (spot - 0.5) * wide : 0, reach, chip, growth(far)));
             }
             if (row % 2) continue;
             const clouds = line ? Math.max(1, Math.round(across / 3)) : Math.max(2, Math.round(across / 3));
@@ -83,7 +84,7 @@ export default class GroundDebris {
                 const angle = line ? yaw : yaw + ((n + Math.random()) / clouds) * Math.PI * 2;
                 const aside = line ? ((n + 0.5) / clouds - 0.5) * wide : 0;
                 const at = [Math.sin(angle) * far + Math.cos(angle) * aside, 0, Math.cos(angle) * far - Math.sin(angle) * aside];
-                puffs.push({ frame: (far / speed) * DUST_FPS, at, size: line ? 0.8 : 1 });
+                puffs.push({ frame: (far / speed) * DUST_FPS, at, size: (line ? 0.8 : 1) * Math.sqrt(growth(far)) }); // AIMOD: + growth
             }
         }
 
@@ -100,12 +101,13 @@ export default class GroundDebris {
         this.update(0);
     }
 
-    _stone(angle, side, far, chip) {
+    _stone(angle, side, far, chip, grown) { // AIMOD: + grown
         const ahead = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
         const across = new THREE.Vector3(ahead.z, 0, -ahead.x);
         const size = chip
             ? new THREE.Vector3(between(0.07, 0.17), between(0.06, 0.12), between(0.07, 0.17))
             : new THREE.Vector3(between(0.5, 1.25), between(0.14, 0.26), between(0.5, 1.1));
+        if (!chip) size.multiplyScalar(Math.sqrt(grown)); // AIGEN: higher more than wider, or they would hide each other
         return {
             chip,
             size,
@@ -113,7 +115,8 @@ export default class GroundDebris {
             across, // turning around it tips the slab's top forward, the way the wave runs
             from: ahead.clone().multiplyScalar(far).addScaledVector(across, side),
             peak: far / this.speed, // when the wave is right under it
-            hop: chip ? between(0.9, 1.9) : between(0.35, 0.95),
+            rise: RISE * grown, // AIGEN: a bigger hitbox arrives earlier, so its stones do too
+            hop: (chip ? between(0.9, 1.9) : between(0.35, 0.95)) * grown,
             push: chip ? between(1.5, 3.5) : between(0.15, 0.45), // metres it travels
             tilt: chip ? between(4, 12) : between(0.6, 1.7), // radians
             // which way it lies in the floor, and how far it tips to one side once it is up
@@ -126,10 +129,10 @@ export default class GroundDebris {
     update(time) {
         this.stones.forEach((s, i) => {
             const age = time - s.peak;
-            const shown = age > -RISE && age < LIFE;
+            const shown = age > -s.rise && age < LIFE;
             if (shown) {
-                const flight = THREE.MathUtils.clamp((age + RISE) / (LIFE - SINK + RISE), 0, 1); // 0 in the floor, 1 down again
-                const up = age < 0 ? 1 - (age / RISE) ** 2 : Math.max(0, 1 - (age / (LIFE - SINK)) ** 2);
+                const flight = THREE.MathUtils.clamp((age + s.rise) / (LIFE - SINK + s.rise), 0, 1); // 0 in the floor, 1 down again
+                const up = age < 0 ? 1 - (age / s.rise) ** 2 : Math.max(0, 1 - (age / (LIFE - SINK)) ** 2);
                 const sunk = THREE.MathUtils.smoothstep(age, LIFE - SINK, LIFE);
                 _position.copy(s.from).addScaledVector(s.ahead, s.push * flight);
                 _position.y = s.hop * up - s.size.y * 0.35 - sunk * (s.size.x + s.size.y);

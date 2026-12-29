@@ -3,6 +3,7 @@
  * prompt 2: a boss can fall and come back as another form with its own HP bar, where the last one fell; only the last form ends the fight
  * prompt 3: a form can also change while alive, at a share of its health (changeAt): it stops, can't be hurt, and the next form takes its place at full health
  * prompt 4: the intro and a change alive can be cutscenes, the first time they are seen; afterwards and in other scenes the short clips play
+ * prompt 5: a cutscene with everyTime in its data plays in every attempt; from the second time on it can be skipped
  * - spawn() places a boss, find() gets a fight from a fog gate, sensor or dialogue script, start() begins it
  * - States: dormant | intro | fighting | intermission (between two forms) | defeated
  * - Fires boss:started, boss:phase, boss:intermission, boss:formChanged, boss:reset and boss:defeated with { id, encounter };
@@ -19,7 +20,7 @@ import { STATES } from "./Character.js";
 import { PLAYER_STATES } from "./Player/Player.js"; // AIGEN
 import { game } from "../scripts/Game.js";
 import { playSfx } from "../audio/SoundFX.js";
-import { isBossDefeated, markBossDefeated } from "../scripts/core/BossProgress.js";
+import { isBossDefeated, markBossDefeated, noteEchoesAtWin } from "../scripts/core/BossProgress.js";
 import { hasSeen, markSeen } from "../scripts/core/SeenCutscenes.js";
 import { placeOnMark } from "../cutscenes/placeOnMark.js";
 
@@ -52,6 +53,7 @@ export default class BossEncounter {
         this._victoryWaits = false; // AIGEN: true from the killing blow until the victory text
         this._intermission = null; // { time, spot, wasLocked } between two forms
         this._prepared = false; // AIGEN: files of the cutscenes requested, boss in its waiting pose
+        this._cameIn = false; // AIGEN: the player pushed through the fog gate, see holds()
         this._lockedOn = false; // the player was locked onto the boss last tick; a death clears the lock before the encounter sees it
     }
 
@@ -90,6 +92,19 @@ export default class BossEncounter {
     /** True from the intro until defeat or reset. */
     get active() {
         return this.state !== "dormant" && this.state !== "defeated";
+    }
+
+    /** AIGEN
+     * prompt: enemies that chased the player back off and forget him when he enters a boss arena
+     * True from the push through this fight's fog gate until the boss is beaten or the player is out of the arena again. The fight itself starts a few steps later.
+     */
+    holds(player) {
+        if (this.active) return true;
+        const gate = this._fogGate();
+        if (this.state !== "dormant" || !gate || !player?.model || player.state === STATES.DEAD) this._cameIn = false;
+        else if (player.controls?.fogTraverse?.gate === gate) this._cameIn = true;
+        else if (this._cameIn) this._cameIn = !gate.canEnterFrom(player.model.getPosition()) && this._isWithin(player, this.def.arenaRadius ?? ARENA_RADIUS, ARENA_HEIGHT);
+        return this._cameIn;
     }
 
     get currentForm() {
@@ -134,7 +149,7 @@ export default class BossEncounter {
 
         const intro = this.def.intro;
         // AIGEN: untouchable without a clip until the cutscene is over; its last frame is where the fight starts
-        if (!skipIntro && this._playCutscene(intro?.cutscene, (marks) => {
+        if (!skipIntro && this._playCutscene(intro, (marks) => {
             this._release(form);
             this._takeMarks(marks);
             form.ai.endScripted();
@@ -155,16 +170,25 @@ export default class BossEncounter {
     }
 
     /** AIGEN
-     * prompt: play a cutscene of this fight if this scene has its shots and nobody has seen it yet
-     * It counts as seen when it starts, so skipping counts too.
+     * prompt 1: play a cutscene of this fight if this scene has its shots and nobody has seen it yet
+     * prompt 2: one with everyTime always plays, and can be skipped once it has been seen
+     * It counts as seen when it starts.
+     * @param {{ cutscene?: string, everyTime?: boolean }} part def.intro or def.intermission
      * @returns false if it doesn't play: use the short version
      */
-    _playCutscene(id, onEnd) {
+    _playCutscene(part, onEnd) {
         const { cutscenes } = this.scene;
-        if (!id || hasSeen(id) || !cutscenes?.hasShots(id)) return false;
-        if (!cutscenes.play(id, { onComplete: ({ marks }) => onEnd(marks) })) return false;
+        if (!this._willPlay(part)) return false;
+        const id = part.cutscene;
+        if (!cutscenes.play(id, { skippable: hasSeen(id), onComplete: ({ marks }) => onEnd(marks) })) return false;
         markSeen(id);
         return true;
+    }
+
+    // AIGEN
+    _willPlay(part) {
+        const id = part?.cutscene;
+        return Boolean(id && (part.everyTime || !hasSeen(id)) && this.scene.cutscenes?.hasShots(id));
     }
 
     _release(form) {
@@ -194,9 +218,9 @@ export default class BossEncounter {
         const { cutscenes } = this.scene;
         if (this._prepared || !cutscenes) return;
         this._prepared = true;
-        const wanted = [this.def.intro?.cutscene, this.def.intermission?.cutscene].filter((id) => id && !hasSeen(id) && cutscenes.hasShots(id));
-        for (const id of wanted) cutscenes.preload(id);
-        if (wanted.includes(this.def.intro?.cutscene)) cutscenes.hold(this.def.intro.cutscene, this.currentForm);
+        const { intro, intermission } = this.def;
+        for (const part of [intro, intermission]) if (this._willPlay(part)) cutscenes.preload(part.cutscene);
+        if (this._willPlay(intro)) cutscenes.hold(this.def.intro.cutscene, this.currentForm);
     }
 
     /** AIGEN
@@ -204,9 +228,15 @@ export default class BossEncounter {
      */
     notePhase(index) {
         this._fire("boss:phase", { phase: index + 1 });
-        if (this.def.id === "geron") playSfx("geronPhase", { at: this.currentForm });
+        if (this.def.id === "geron") {
+            playSfx("geronPhase", { at: this.currentForm });
+            playSfx("geronRoar", { at: this.currentForm, delay: 0.25 }); // AIGEN: prompt: his new roar; it swells up to full strength as he throws his chest open (0.73 s into GeronPhase)
+        }
         // AIGEN: the First Remnant's desperate phase
-        if (index > 0 && this.currentForm?.config?.id === "first_remnant") playSfx("remnantPhase", { at: this.currentForm });
+        if (index > 0 && this.currentForm?.config?.id === "first_remnant") {
+            playSfx("remnantPhase", { at: this.currentForm });
+            playSfx("bossRoar", { at: this.currentForm, delay: 0.85 }); // AIGEN: prompt: his new roar, with the roar in FirstRemnantDesperate (0.9 to 1.77 s)
+        }
     }
 
     update(dt, player) {
@@ -294,9 +324,9 @@ export default class BossEncounter {
         if (form.config?.id === "king") playSfx("kingFall", { at: form }); // AIGEN: the King falls before his transformation
         let duration = this.def.intermission?.duration ?? INTERMISSION;
         if (!form.isDead) form.ai.dropGrab(); // first, or the player would still get up from it after the cutscene
-        // AIGEN: seen for the first time, the change is a cutscene, and its end brings in the next form
-        const { clip, cutscene } = this.def.intermission ?? {};
-        const watching = !form.isDead && this._playCutscene(cutscene, (marks) => this._nextForm(this._player, marks));
+        // AIGEN: the change can be a cutscene, and its end brings in the next form
+        const { clip } = this.def.intermission ?? {};
+        const watching = !form.isDead && this._playCutscene(this.def.intermission, (marks) => this._nextForm(this._player, marks));
         if (watching) duration = Infinity;
         // AIGEN: a living form lets go of the player and plays its change, untouchable until the next form hides it
         if (!form.isDead) form.ai.playScripted({ clip: watching ? null : clip, duration: duration + 5 });
@@ -353,7 +383,7 @@ export default class BossEncounter {
         const camera = player.controls?.cameraController;
         // AIMOD: after a change alive the camera is still locked onto the old form
         if (camera && (camera.lockTarget === last.model || (wasLocked && !camera.lockTarget))) camera.setLockTarget(model);
-        // AIMOD: no roar after the watched cutscene, which ends on a quiet line; the short change on a retry keeps it
+        // AIMOD: no roar after the cutscene, which ends on a quiet line; the short change keeps it
         if (!marks && /remnant/i.test(form.config?.id ?? "")) playSfx("bossRoar", { at: form });
         this._fire("boss:formChanged", { form: this.formIndex + 1 });
     }
@@ -372,6 +402,7 @@ export default class BossEncounter {
     _finish(playerAlive) {
         const form = this.currentForm;
         this.state = "defeated";
+        noteEchoesAtWin(this.id, this._player); // AIGEN: prompt: the Verdant ending asks how many echoes were released when he was beaten; Geron's own comes later
         markBossDefeated(this.id);
         for (const each of this.forms) each.defeated = true;
         Shockwave.clearAll(this.scene);
@@ -380,21 +411,21 @@ export default class BossEncounter {
         this._pendingDrops = (form.config.drops ?? [])
             .filter((drop) => Math.random() <= (drop.chance ?? 1.0))
             .map((drop) => ({ itemId: drop.itemId, qty: drop.qty ?? 1 }));
-        this._rewardTimer = REWARD_DELAY;
+        this._rewardTimer = this.def.rewardDelay ?? REWARD_DELAY; // AIMOD: a boss with last words pays after them
 
         // AIMOD: both can fall at once: "YOU DIED" keeps the screen, but the win still counts
         this._victoryWaits = playerAlive;
         if (form.config?.id === "first_remnant") playSfx("remnantDefeat", { at: form }); // AIGEN
         this._fogGate()?.dissolve();
         this._openTheWay(); // AIGEN
-        if (this.def.id === "geron") playSfx("geronDefeat", { at: form }); // AIGEN
         this._fire("boss:defeated");
     }
 
     /** AIGEN
      * prompt 1: a boss does his death animation first, then a delay, and only then the victory text appears
      * prompt 2: the text appears as he starts to fade away, and stays longer
-     * prompt 3: a boss with last words gets the text first (victoryAt in his data), speaks after it, and only then fades away
+     * prompt 3: a boss with last words gets the text first (victoryAt in his data) and speaks after it
+ * prompt 4: he fades away first and his last words follow, instead of fading only after them
      * A player who dies meanwhile gets "YOU DIED" instead, and the reward after respawning.
      */
     _waitForVictory(playerAlive) {

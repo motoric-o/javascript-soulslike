@@ -50,7 +50,7 @@ export default class ScreenBanner {
             lootHint: el.querySelector('[data-ref="lootHint"]'),
         };
 
-        // AIGEN: queue of picked-up items; the popup stays open (input paused) until interact closes the last one
+        // AIGEN: queue of picked-up items; the popup stays open until interact closes the last one
         this._lootQueue = [];
         this._lootOpen = false;
         this._lootSkipFrames = 0;
@@ -125,8 +125,9 @@ export default class ScreenBanner {
     }
 
     /** AIGEN
-     * prompt: show a centred "Item acquired" popup after a loot pick-up that stays until the player presses interact (like Dark Souls 3)
-     * Queues further items and pauses player input (MENU context) while any popup is open.
+     * prompt 1: show a centred "Item acquired" popup after a loot pick-up that stays until the player presses interact (like Dark Souls 3)
+     * prompt 2: the player keeps all his controls meanwhile; only interact belongs to the popup (interactTaken in MainLoop.js)
+     * Queues further items while a popup is open.
      */
     showLootPopup({ name, qty = 1 }) {
         this._lootQueue.push(qty > 1 ? `${name} \u00d7${qty}` : name);
@@ -142,8 +143,6 @@ export default class ScreenBanner {
         if (first) {
             playSfx("itemAcquired"); // AIGEN: also for boss rewards. Only for the first item, because closing one already has its own boom
             this._lootOpen = true;
-            game.allowCameraInMenu = true; // AIGEN: keep camera look working while the popup pauses other input
-            pushInputContext(INPUT_CONTEXTS.MENU);
         }
         this._lootSkipFrames = 1; // ignore the interact press that opened the popup
     }
@@ -154,15 +153,13 @@ export default class ScreenBanner {
     }
 
     /** AIGEN
-     * prompt: close the loot popup (and drop queued items) so input is restored, e.g. on player death or scene exit
+     * prompt: close the loot popup (and drop queued items), e.g. on player death or scene exit
      */
     closeLootPopup() {
         this._lootQueue.length = 0;
         if (!this._lootOpen) return;
         this._lootOpen = false;
-        game.allowCameraInMenu = false;
         this.refs.lootPopup.classList.remove("ds-visible");
-        popInputContext();
     }
 
     get isLootPopupOpen() {
@@ -295,7 +292,8 @@ export default class ScreenBanner {
         }
     }
 
-    update(dt) {
+    /** @param {{ canClosePopup?: boolean }} options AIGEN: canClosePopup: false while the system menu uses the same key */
+    update(dt, { canClosePopup = true } = {}) {
         if (this._restMenuOpen) {
             this._restNavigator.update();
         }
@@ -306,12 +304,12 @@ export default class ScreenBanner {
                 this.refs.banner.classList.remove("ds-visible");
             }
         }
-        // AIGEN: loot popup closes with interact; the next queued item shows, input resumes after the last
+        // AIGEN: loot popup closes with interact; the next queued item shows
         if (this._lootOpen) {
             this._updateLootHint();
             if (this._lootSkipFrames > 0) {
                 this._lootSkipFrames--;
-            } else if (game.Input.isActionPressed("interact", INPUT_CONTEXTS.MENU)) {
+            } else if (canClosePopup && game.Input.isActionPressed("interact", INPUT_CONTEXTS.GAMEPLAY)) { // AIMOD
                 playSfx("uiPopupClose"); // AIGEN
                 if (this._lootQueue.length > 0) {
                     this._openNextLoot(false);

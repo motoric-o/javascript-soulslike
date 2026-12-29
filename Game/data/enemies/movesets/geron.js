@@ -7,9 +7,12 @@
  * prompt 5: bring his flurry and the old sweep endings back next to the new combos, so he has a lot more variance
  * prompt 6: all of his clips are new: rewire and retime every move to its animation, without speeding up, slowing down or holding a clip in code. If a move is too fast or too slow, change the clip
  * prompt 7: add the spinning sweep, the slam that he rips into a thrust, and his signature combo
+ * prompt 8: mark which moves knock the player down: the charge and only the third thrust of the flurry throw them backwards, a slam and its broken ground throw them up. A hit that a combo goes on after never does, or the player would lie safely through the rest
+ * prompt 9: the slam's wave doesn't ignore i-frames far away any more; its hitbox gets bigger instead
+ * prompt 10: blend the hits of his combos into each other like the First Remnant's, but keep the time between the hits. This replaces prompt 6 for follow-ups only: their wind-ups are slowed in code, never the swings (FLOW)
  * - Clips come from Geron.glb (Geron<Name>). at(frame) turns a clip's frame into seconds
  * - GERON_PHASE1_ATTACKS is what he starts with, GERON_PHASE2_ATTACKS adds the slams, flurry, spin, grab and signature. data/bosses/geron.js switches between them by health
- * - Every follow-up starts on the frame its clip was animated from. Where two clips don't share a pose, fadeIn is 0.2 s or longer
+ * - A move hands over to its follow-up right after its hit (comboWindowStart), and FLOW says how the follow-up blends in
  * - Weapon numbers are metres at his 3 m height (his rig is 4.86 units tall, so 1 unit is 0.617 m)
  */
 
@@ -144,6 +147,7 @@ const MOVES = {
         aimSkew: { distance: 3.9, slope: 0.18 },
         fadeIn: 0.14,
         severity: 1.4,
+        knockdown: "thrust", // AIGEN
     },
     lowSweep: { // very wide low sweep, left to right
         clip: "GeronCombo3Seq1",
@@ -159,7 +163,7 @@ const MOVES = {
         activeStart: at(20), // across his front at 0.77 s
         activeEnd: at(25),
         hitboxDelay: 0,
-        comboWindowStart: at(31),
+        comboWindowStart: at(26.5), // AIMOD: was 31, or 34 before a sweep
         recovery: 0.9,
         aimOffset: -0.25, // it lands to his right, the opposite of the other sweep
         fadeIn: 0.14,
@@ -200,7 +204,7 @@ const MOVES = {
         hitWindows: [
             { start: 0.483, end: at(17) },
             { start: 0.817, end: at(27) },
-            { start: at(47), end: at(50), damage: 1.3 },
+            { start: at(47), end: at(50), damage: 1.3, knockdown: "thrust" }, // AIMOD: + knockdown, only for the third
         ],
         hitboxDelay: 0,
         recovery: 1.1,
@@ -250,24 +254,31 @@ const MOVES = {
         fadeIn: 0.1,
         severity: 1.5,
     },
-    twinCleave: { // low cleave there, rising cleave back, 0.48 s apart
+    /** AIMOD
+     * prompt 1: aim the twin cleave's second hit too, instead of once at the start
+     * prompt 2: make it faster and re-aim accurately, so only an almost perfect roll dodges both and the second hit punishes a bad one
+     * prompt 3: the timing is a little too narrow, make it more forgiving
+     */
+    twinCleave: { // a cleave there, then a low one back 0.35 s later; a roll protects for 0.43 s
         clip: "GeronTwinCleave",
         minRange: 0,
         maxRange: 3.8,
         parryable: true,
         damage: 23, // per cleave
         poiseDamage: 28,
-        stateDuration: at(74),
+        stateDuration: at(67),
         lungeStart: at(2), // both feet shuffle into the stance
-        lungeDuration: span(2, 12),
+        lungeDuration: span(2, 11),
         lungeSpeed: 0,
         lungeHome: { standoff: 2.6, max: 6 },
         hitWindows: [
-            { start: at(20), end: at(24) },
-            { start: at(34), end: at(38) },
+            { start: at(17), end: at(21) },
+            // between the cleaves he turns to the player again and lunges after a roll; this one is low, or it would go over a player who is still down
+            // AIMOD: dodgeGrace makes one roll through both more forgiving; raise it for more
+            { start: at(27.5), end: at(31), reAim: true, step: { standoff: 2.6, max: 7 }, dodgeGrace: 0.08 },
         ],
         hitboxDelay: 0,
-        comboWindowStart: at(52), // frame 12 of the quick chop
+        comboWindowStart: at(32.5), // AIMOD: was 45
         recovery: 1.0,
         aimOffset: 0,
         fadeIn: 0.14,
@@ -315,7 +326,8 @@ const MOVES = {
         ...CHOP_AIM,
         fadeIn: 0.16,
         severity: 1.7,
-        shockwave: { time: at(63), shape: "line", radius: 16, width: 1.6, endWidth: 16, rollableTo: 5, speed: 12, forward: 2.9, damage: 28, poiseDamage: 40 }, // broken ground that runs straight ahead from where the axe lands and widens like a cone. A player about 8 m from him or farther when the axe lands can only block it, not roll through it
+        knockdown: "launch", // AIGEN: the floor bursts under the player
+        shockwave: { time: at(63), shape: "line", radius: 16, width: 1.6, endWidth: 16, growFrom: 5, endSphere: 2.2, speed: 12, forward: 2.9, damage: 28, poiseDamage: 40, knockdown: "launch" }, // broken ground that runs straight ahead from where the axe lands and widens like a cone. AIMOD: from about 8 m in front of him the stones and their hitbox grow, up to three times as big; i-frames always work
     },
     spin: { // a sweep, a full turn and a second sweep, for a player beside or behind him
         clip: "GeronSpin",
@@ -342,8 +354,25 @@ const move = (name, id, changes = {}) => ({ ...MOVES[name], id, ...changes });
 const opener = (name, id, changes = {}) => move(name, id, { isOpener: true, nextMoves: [], comboChance: changes.nextMoves ? 1 : 0, ...changes });
 const next = (name, id, changes = {}) => move(name, id, { ...FOLLOWUP, nextMoves: [], ...changes });
 
-// how a chop is entered with the axe already up, from the end of the spinning sweep and the twin cleave
-const RAISED = { fadeIn: 0.1 };
+/** AIGEN
+ * prompt: blend the King's and Geron's combos like the First Remnant's, but keep the timings the same as before, with delays
+ * prompt 2: remove the blends from thrust to sweep and from sweep to chop
+ * How each follow-up comes out of the move before it. That move hands over right after its hit, while the halberd still moves. The follow-up skips
+ * the start of its clip (clipStart) and fades in slowly, so the fade carries the halberd around instead of stopping it.
+ * windupSpeed slows the wind-up until swing.at to fill the time this saves, so every hit still lands when it used to. After a change to a hand-over,
+ * clipStart or swing.at, work it out again: frames from clipStart to swing.at / (30 * real seconds they should take).
+ */
+const flow = (clipStart, swingAt, fadeIn, windupSpeed) => ({ clipStart: at(clipStart), fadeIn, windupSpeed, swing: { at: at(swingAt), speed: 1 } });
+const FLOW = {
+    // not for a thrust into a sweep or a sweep into a chop: the blend looked odd there, so those keep the clips' own hand-over
+    sweepToSlam: flow(3, 22, 0.65, 0.69), // the hold at the top is still the clip's own
+    sweepToLow: flow(9, 18, 0.8, 0.41),
+    lowToSweep: flow(12, 18, 0.45, 0.445),
+    lowToCleave: flow(1, 10, 0.65, 0.58),
+    slamToTear: flow(3, 12, 0.55, 0.41),
+    warningToCharge: flow(0, 22, 0.8, 0.68),
+    cleaveToChop: flow(13, 22, 0.65, 0.4),
+};
 
 /** AIMOD
  * prompt 1: chance only picks how a combo starts; every variant has a fixed order, paid by its opener
@@ -360,14 +389,14 @@ export const GERON_PHASE1_ATTACKS = [
     // the drill again, but he spins into a sweep from the other side
     opener("drill", "spin_thrust", { weight: 0.8, staminaCost: 72, nextMoves: ["spin_sweep"] }),
     next("spinSweep", "spin_sweep", { nextMoves: ["spin_chop"] }),
-    next("quickChop", "spin_chop", { ...RAISED, clipStart: at(11) }),
+    next("quickChop", "spin_chop", { clipStart: at(11) }),
 
     // his main answer to a far player: he is slow on foot
     opener("charge", "combo2_seq1", { weight: 3.0, staminaCost: 30 }),
 
     // two sweeps: left to right, then right to left. The second one starts where the halberd is already out to his right
-    opener("lowSweep", "combo3_seq1", { weight: 0.7, staminaCost: 48, comboWindowStart: at(34), nextMoves: ["combo3_seq2"] }), // 24 + 24
-    next("sweep", "combo3_seq2", { clipStart: at(12), fadeIn: 0.22, severity: 1.1 }),
+    opener("lowSweep", "combo3_seq1", { weight: 0.7, staminaCost: 48, nextMoves: ["combo3_seq2"] }), // 24 + 24
+    next("sweep", "combo3_seq2", { ...FLOW.lowToSweep, severity: 1.1 }),
 
     opener("jab", "combo4_seq1", { closeOnly: true, closeChance: 0.6, weight: 0.5, staminaCost: 16 }),
 
@@ -386,15 +415,15 @@ export const GERON_PHASE1_ATTACKS = [
         comboWindowStart: at(28),
         severity: 0.15, // barely pushes: he stands still for the sweep and the chop, so they have to stay in reach
     }),
-    next("lowSweep", "twin_sweep", { minRange: 0, fadeIn: 0.2, nextMoves: ["twin_chop"], severity: 0.2 }),
+    next("lowSweep", "twin_sweep", { minRange: 0, fadeIn: 0.2, comboWindowStart: at(31), nextMoves: ["twin_chop"], severity: 0.2 }),
     next("quickChop", "twin_chop", { freeTurn: false, trackUntil: 0.7, predict: 0.35 }), // commits early and barely leads a moving player
 
     // the two sweeps, then the chop
-    opener("lowSweep", "lowchop_sweep", { weight: 0.5, staminaCost: 76, comboWindowStart: at(34), nextMoves: ["lowchop_return"], severity: 0.5 }), // 24 + 24 + 28
-    next("sweep", "lowchop_return", { clipStart: at(12), fadeIn: 0.22, nextMoves: ["combo1_seq3"], severity: 0.4 }), // light pushes: he stands still for the chop, so it has to stay in reach
+    opener("lowSweep", "lowchop_sweep", { weight: 0.5, staminaCost: 76, nextMoves: ["lowchop_return"], severity: 0.5 }), // 24 + 24 + 28
+    next("sweep", "lowchop_return", { ...FLOW.lowToSweep, nextMoves: ["combo1_seq3"], severity: 0.4 }), // light pushes: he stands still for the chop, so it has to stay in reach
 ];
 
-const COMBO_SLAM = { minRange: 0, shockwave: { ...MOVES.slam.shockwave, shape: "ring", radius: 7 } }; // a slam that ends a combo sends its broken ground outward in a circle
+const COMBO_SLAM = { minRange: 0, shockwave: { ...MOVES.slam.shockwave, shape: "ring", radius: 7, endSphere: null } }; // a slam that ends a combo sends its broken ground outward in a circle. AIMOD: the ring doesn't grow
 
 export const GERON_PHASE2_ATTACKS = [
     ...GERON_PHASE1_ATTACKS,
@@ -417,20 +446,20 @@ export const GERON_PHASE2_ATTACKS = [
         aimSkew: null,
         leadWave: true, // so the cone runs over a moving player instead of starting beside them
     }),
-    opener("slam", "breaker_slam", { weight: 0.8, staminaCost: 100, cooldown: 6, damage: 38, comboWindowStart: at(75), nextMoves: ["tear_thrust"], severity: 0.6 }), // 34 + 18 + 22 + 26
-    next("tearThrust", "tear_thrust", { chainRange: 9, nextMoves: ["breaker_sweep"] }),
+    opener("slam", "breaker_slam", { weight: 0.8, staminaCost: 100, cooldown: 6, damage: 38, comboWindowStart: at(66), nextMoves: ["tear_thrust"], severity: 0.6, knockdown: null, shockwave: { ...MOVES.slam.shockwave, knockdown: null } }), // 34 + 18 + 22 + 26. AIMOD: no knockdown, the combo goes on
+    next("tearThrust", "tear_thrust", { ...FLOW.slamToTear, chainRange: 9, nextMoves: ["breaker_sweep"] }),
     next("spinSweep", "breaker_sweep", { damage: 26, nextMoves: ["breaker_chop"] }),
-    next("quickChop", "breaker_chop", { ...RAISED, clipStart: at(11), damage: 38 }),
+    next("quickChop", "breaker_chop", { clipStart: at(11), damage: 38 }),
 
     opener("flurry", "flurry", { weight: 0.8, staminaCost: 32 }), // three hard thrusts; it starts like the twin thrust
     opener("spin", "spin", { weight: 1.0, staminaCost: 28 }),
 
     // the drill and the two sweeps, ending in the slam
     opener("drill", "drillslam_thrust", { weight: 0.8, staminaCost: 78, nextMoves: ["drillslam_sweep"] }), // 20 + 24 + 34
-    next("sweep", "drillslam_sweep", { nextMoves: ["combo_slam"] }),
-    opener("lowSweep", "lowslam_sweep", { weight: 0.5, staminaCost: 82, comboWindowStart: at(34), nextMoves: ["lowslam_return"], severity: 0.5 }), // 24 + 24 + 34
-    next("sweep", "lowslam_return", { clipStart: at(12), fadeIn: 0.22, nextMoves: ["combo_slam"], severity: 0.4 }),
-    next("slam", "combo_slam", COMBO_SLAM),
+    next("sweep", "drillslam_sweep", { comboWindowStart: at(27.5), nextMoves: ["combo_slam"] }),
+    opener("lowSweep", "lowslam_sweep", { weight: 0.5, staminaCost: 82, nextMoves: ["lowslam_return"], severity: 0.5 }), // 24 + 24 + 34
+    next("sweep", "lowslam_return", { ...FLOW.lowToSweep, comboWindowStart: at(27.5), nextMoves: ["combo_slam"], severity: 0.4 }),
+    next("slam", "combo_slam", { ...COMBO_SLAM, ...FLOW.sweepToSlam }),
 
     /** AIGEN
      * prompt 1: Geron reaches for the throat with his free hand, lifts Orin and slams him into the floor; it can't be blocked or parried, only rolled
@@ -494,16 +523,16 @@ export const GERON_PHASE2_ATTACKS = [
         activeStart: 0.5, // the butt is on its way down: only the whoosh, and the end of his turning
         activeEnd: at(18),
         hitboxDelay: 0,
-        comboWindowStart: at(38), // frame 4 of the charge
+        comboWindowStart: at(23.5), // AIMOD: was 38
         aimOffset: 0,
         fadeIn: 0.16,
         shockwave: { time: at(18), radius: 1.6, speed: 6, forward: 0.65, damage: 0, poiseDamage: 0 },
     },
-    next("charge", "sig_thrust", { minRange: 0, clipStart: at(4), chainRange: 12, lungeHome: { standoff: 3.0, max: 10 }, comboWindowStart: at(39), nextMoves: ["sig_sweep"], severity: 0.4 }),
-    next("sweep", "sig_sweep", { chainRange: 7, fadeIn: 0.2, lungeHome: { standoff: 2.8, max: 7 }, comboWindowStart: at(34), nextMoves: ["sig_low"], severity: 0.4 }),
-    next("lowSweep", "sig_low", { minRange: 0, chainRange: 6, clipStart: at(4), fadeIn: 0.2, nextMoves: ["sig_cleave"], severity: 0.2 }),
-    next("twinCleave", "sig_cleave", { chainRange: 6, fadeIn: 0.25, nextMoves: ["sig_slam"] }),
-    next("quickChop", "sig_slam", { ...RAISED, chainRange: 6, clipStart: at(12), damage: 45, poiseDamage: 70, parryable: false, telegraph: true, recovery: 2.5, shockwave: { ...COMBO_SLAM.shockwave, time: at(27) } }),
+    next("charge", "sig_thrust", { ...FLOW.warningToCharge, minRange: 0, chainRange: 12, lungeHome: { standoff: 3.0, max: 10 }, comboWindowStart: at(39), nextMoves: ["sig_sweep"], severity: 0.4, knockdown: null }), // AIMOD: no knockdown, the combo goes on
+    next("sweep", "sig_sweep", { chainRange: 7, fadeIn: 0.2, lungeHome: { standoff: 2.8, max: 7 }, comboWindowStart: at(26), nextMoves: ["sig_low"], severity: 0.4 }),
+    next("lowSweep", "sig_low", { ...FLOW.sweepToLow, minRange: 0, chainRange: 6, nextMoves: ["sig_cleave"], severity: 0.2 }),
+    next("twinCleave", "sig_cleave", { ...FLOW.lowToCleave, chainRange: 6, nextMoves: ["sig_slam"] }),
+    next("quickChop", "sig_slam", { ...FLOW.cleaveToChop, chainRange: 6, damage: 45, poiseDamage: 70, parryable: false, telegraph: true, recovery: 2.5, knockdown: "launch", shockwave: { ...COMBO_SLAM.shockwave, time: at(27) } }), // AIMOD: + knockdown
 ];
 
 export const GERON_MOVESET = {
@@ -513,7 +542,7 @@ export const GERON_MOVESET = {
         jog: "GeronWalk", // the shared Jog swings both arms, which would whip a 5 m halberd around
         stagger: "Stagger",
         stunned: "GuardBreak",
-        death: "Death",
+        death: "GeronDeath", // AIGEN: his own; he kneels on one leg, then falls forwards
         criticalVictim: "CriticalVictim",
     },
     weapon: { ...GERON_HALBERD },

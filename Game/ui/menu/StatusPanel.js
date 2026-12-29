@@ -2,7 +2,7 @@
  * prompt: create StatusPanel showing Orin's character sheet (Souls Released, HP, Stamina, Attributes, Combat Stats)
  */
 import MenuNavigator from "./MenuNavigator.js";
-import { getPlayerLevel } from "../../data/progression.js";
+import { ATTRIBUTES, formatAbsorption, getPlayerLevel } from "../../data/progression.js"; // AIMOD
 import { formatEquipLoad } from "../../data/equipLoad.js"; // AIGEN: equip load row
 
 export default class StatusPanel {
@@ -33,13 +33,12 @@ export default class StatusPanel {
                     <div class="ds-stat-row"><span class="ds-stat-label">Stamina</span><span class="ds-stat-val">${p.stats.maxStamina}</span></div>
                 </div>
                 <div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Vigor</span><span class="ds-stat-val">${lv.vigor ?? 10}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Vitality</span><span class="ds-stat-val">${lv.vitality ?? 10}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Strength</span><span class="ds-stat-val">${lv.strength ?? 10}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Dexterity</span><span class="ds-stat-val">${lv.dexterity ?? 10}</span></div>
+                    <!-- AIMOD: the same attributes as the level menu -->
+                    ${ATTRIBUTES.map(({ key, label }) => `<div class="ds-stat-row"><span class="ds-stat-label">${label}</span><span class="ds-stat-val">${lv[key] ?? 10}</span></div>`).join("")}
                     <div class="ds-stat-row"><span class="ds-stat-label">R-Hand Attack</span><span class="ds-stat-val">${combat.attackPower}</span></div>
                     <div class="ds-stat-row"><span class="ds-stat-label">L-Hand Guard</span><span class="ds-stat-val">${combat.guardDefense}</span></div>
-                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val ${combat.heavyLoad ? "ds-stat-down" : ""}">${formatEquipLoad(combat.equipWeight)}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Equip Load</span><span class="ds-stat-val ${combat.heavyLoad ? "ds-stat-down" : ""}">${formatEquipLoad(combat.equipWeight, lv)}</span></div>
+                    <div class="ds-stat-row"><span class="ds-stat-label">Absorption</span><span class="ds-stat-val">${formatAbsorption(p.stats.damageAbsorption)}</span></div>
                 </div>
             </div>
         `;

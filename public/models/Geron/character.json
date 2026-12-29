@@ -1,7 +1,16 @@
 {
   "name": "Geron",
   "base": "Geron-rig.fbx",
-  "extraBones": { "Weapon": { "parent": "LeftHand", "offset": [0, 0.593, 0], "length": 0.5 } },
+  "extraBones": {
+    "Weapon": { "parent": "LeftHand", "offset": [0, 0.593, 0], "length": 0.5 },
+    "CapeUpper": { "parent": "UpperTorso", "offset": [0, 1.4333751, 0.8065692], "length": 0.5 },
+    "CapeLower": { "parent": "LowerTorso", "offset": [0, 1.5727168, 1.2548594], "length": 0.5 }
+  },
+  "moveWeights": {
+    "bones": { "CapeUpper": "UpperTorso", "CapeLower": "LowerTorso" },
+    "meshes": { "HandleWrapLayer.MeshPart.001": null, "HandleWrapLayer.MeshPart": 1.5 },
+    "fade": [4.05, 3.4]
+  },
   "clips": {
     "Idle": { "file": "../../animations/BasicMovements.fbx", "action": "Idle" },
     "Walk": { "file": "../../animations/BasicMovements.fbx", "action": "Walk" },
@@ -30,7 +39,8 @@
     "GeronQuickChop": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronQuickChop" },
     "GeronWarning": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronWarning" },
     "GeronGrab": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrab" },
-    "GeronGrabHit": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrabHit" }
+    "GeronGrabHit": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrabHit" },
+    "GeronDeath": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronDeath" }
   },
   "height": 3.0,
   "idle": null,

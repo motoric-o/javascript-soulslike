@@ -19,6 +19,7 @@
  * prompt 9: jump to any lever, gate or the lift without walking there, and open or close every shortcut to test them
  * prompt 10: both bosses stand in the world now, so finalArena() and geronCourt() bring theirs back after a win
  * prompt 11: finalChoice(5) jumps to the First Remnant's echo with that many Reminiscence Echoes released, to test the endings
+ * prompt 12: forgetDialogues() lets the Spirit and the Blacksmith introduce themselves again
  * - goTo() lists the spots, goTo("leverF") jumps there, from any scene
  * - openAll(), closeAll() reload the world with every shortcut open or closed; mechanisms() lists the open ones
  */
@@ -26,21 +27,25 @@ import * as THREE from "three";
 import { game } from "../Game.js";
 import { playCutscene } from "../../cutscenes/playCutscene.js";
 import { CUTSCENES } from "../../data/cutscenes/index.js";
-import { setSeenCutscenes } from "./SeenCutscenes.js";
+import { BLACKSMITH_DIALOGUE, SPIRIT_DIALOGUE } from "../../data/npcDialogues.js"; // AIGEN
+import { getSeenCutscenes, setSeenCutscenes } from "./SeenCutscenes.js";
 import { printFightReports } from "./FightReport.js";
-import { getPlayerLevel } from "../../data/progression.js";
+import { formatAbsorption, getPlayerLevel } from "../../data/progression.js"; // AIMOD
 import { CLIP_GROUND_SPEEDS } from "../../entities/locomotionRate.js";
-import { getDefeatedBosses, markBossDefeated, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { getDefeatedBosses, markBossDefeated, setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN
 import { STATES } from "../../entities/Character.js"; // AIGEN
 import { isTitleOpen } from "./MainMenu.js"; // AIGEN
 import { MECHANISM_IDS, getOpened, setOpened } from "./Mechanisms.js"; // AIGEN
 
-/** AIGEN: what a player who skips some enemies has at each boss (COMBAT_AND_ANIMATION_POLISH_PLAN.md) */
+/** AIGEN
+ * prompt 1: what a player who skips some enemies has at each boss (COMBAT_AND_ANIMATION_POLISH_PLAN.md)
+ * prompt 2: some of the levels in Vitality. The total level and Vigor stay, because the bosses' damage is tuned to that HP
+ */
 const LOADOUTS = {
-    geron: { sword: 3, levels: { vigor: 13, vitality: 12, strength: 11, dexterity: 10 } },
-    final: { sword: 5, levels: { vigor: 16, vitality: 13, strength: 10, dexterity: 10 } },
+    geron: { sword: 3, levels: { vigor: 13, endurance: 11, vitality: 12, strength: 10, dexterity: 10 } },
+    final: { sword: 5, levels: { vigor: 16, endurance: 11, vitality: 12, strength: 10, dexterity: 10 } },
 };
 
 /** AIGEN
@@ -80,6 +85,12 @@ export function installDebugCommands(getPlayer, travel) {
         return "forgetCutscenes: ok. Run finalArena() or geronCourt() again to see them in the fight";
     };
     // AIGEN
+    window.forgetDialogues = () => {
+        const ids = [SPIRIT_DIALOGUE.id, BLACKSMITH_DIALOGUE.id];
+        setSeenCutscenes(getSeenCutscenes().filter((id) => !ids.includes(id)));
+        return "forgetDialogues: ok. Talk to the Spirit or the Blacksmith to hear their first lines again";
+    };
+    // AIGEN
     const bringBack = (boss) => setDefeatedBosses(getDefeatedBosses().filter((id) => id !== boss));
     window.finalArena = () => {
         bringBack("final_boss"); // AIGEN
@@ -108,17 +119,20 @@ export function installDebugCommands(getPlayer, travel) {
         return null;
     };
     /** AIGEN
-     * prompt: jump to the final choice with a chosen number of released Reminiscence Echoes; the travel keeps the list and lowers max HP to match
+     * prompt 1: jump to the final choice with a chosen number of released Reminiscence Echoes; the travel keeps the list and lowers max HP to match
+     * prompt 2: they count as released when the final boss was beaten; the second number is how many of them were released when Geron was beaten
      */
-    window.finalChoice = (released = 5) => {
+    window.finalChoice = (released = 5, atGeron = Math.min(released, 2)) => {
         const ids = Object.keys(ECHO_RELEASE_COSTS);
         if (!Number.isInteger(released) || released < 0 || released > ids.length) return `finalChoice: give a whole number from 0 to ${ids.length}`;
+        if (!Number.isInteger(atGeron) || atGeron < 0 || atGeron > released) return "finalChoice: the second number is how many of them were released before Geron";
         const refused = notNow("finalChoice");
         if (refused) return refused;
         getPlayer().releasedEchoes = ids.slice(0, released);
         markBossDefeated("final_boss");
+        setAllEchoesAtWins({ geron: atGeron, final_boss: released });
         travel("world", { bossArena: "final_boss" });
-        return `finalChoice: loading with ${released} released. The echo is in the middle of the pool`;
+        return `finalChoice: loading with ${released} released, ${atGeron} of them before Geron. The echo is in the middle of the pool`;
     };
     window.goTo = (name) => {
         const spot = Object.hasOwn(DEBUG_SPOTS, name) ? DEBUG_SPOTS[name] : null;
@@ -213,7 +227,7 @@ export function installDebugCommands(getPlayer, travel) {
         player.stamina = player.stats.maxStamina;
         player.staminaExhausted = false;
         player.inventory.refillBonfireItems();
-        return `testLoadout: level ${getPlayerLevel(player.stats.levels)}, ${player.stats.maxHealth} HP, ${weapon.getDisplayName()} (${weapon.getAttack()} attack)`;
+        return `testLoadout: level ${getPlayerLevel(player.stats.levels)}, ${player.stats.maxHealth} HP, ${player.stats.maxStamina} stamina, ${formatAbsorption(player.stats.damageAbsorption)} absorption, ${weapon.getDisplayName()} (${weapon.getAttack()} attack)`;
     };
 
     window.clipSpeeds = async () => {

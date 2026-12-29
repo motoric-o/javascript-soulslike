@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: the five Reminiscence Echoes: four scattered at -5% max HP each, Geron's at -20% and granted straight from his drops
+ * prompt 1: the five Reminiscence Echoes: four scattered at -5% max HP each, Geron's at -20% and granted straight from his drops
+ * prompt 2: Geron's costs 10% instead of 20%
  * Descriptions follow .agents/docs/narration.md. The fourth scattered echo's name and place aren't decided yet.
  */
 import ReminiscenceEcho from "../../../items/ReminiscenceEcho.js";
@@ -38,7 +39,7 @@ const ECHOES = {
         name: "Geron's Reminiscence Echo",
         shortLabel: "GER",
         description: "The heaviest of Orin's ties to Mnelum: the man he once admired and followed.",
-        releaseCost: 0.2,
+        releaseCost: 0.1,
         directDrop: true,
     },
 };

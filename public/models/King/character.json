@@ -18,6 +18,9 @@
     "FirstRemnantCombo3Seq2": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo3Seq2" },
     "FirstRemnantCombo4Seq1": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo4Seq1" },
     "FirstRemnantTurnSweep": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantTurnSweep" },
+    "FirstRemnantCombo1Seq3Far": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantCombo1Seq3Far" },
+    "FirstRemnantDoubleSpinLate": { "file": "../../animations/enemies/FirstRemnant.fbx", "action": "FirstRemnantDoubleSpinLate" },
+    "GreatswordSeq1": { "file": "../../animations/combat/Greatsword.fbx", "action": "GreatswordSeq1" },
     "GeronGrab": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrab" },
     "GeronGrabHit": { "file": "../../animations/enemies/Geron.fbx", "action": "GeronGrabHit" }
   },
