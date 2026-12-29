@@ -3,7 +3,8 @@
  * - addVoices(): the layers under a line (see voiceWorker.js), worked out in a worker
  * - makeSwell(): a reverse reverb, which rises into a line before he speaks
  * - addHelmet(): the voice of someone inside a helmet (prompt 2: make Orin sound like he wears one)
- * Both return a new buffer; the original stays as it is.
+ * - pressVoice(): a quiet recording as loud as it can be without distorting
+ * All return a new buffer; the original stays as it is.
  */
 import { makeImpulse } from "./reverb.js";
 
@@ -104,6 +105,32 @@ export async function addHelmet(buffer) {
     for (let c = 0; c < numberOfChannels; c++) {
         const samples = result.getChannelData(c);
         for (let i = 0; i < samples.length; i++) samples[i] *= even;
+    }
+    return result;
+}
+
+/** AIGEN
+ * prompt: Geron's death voice is still barely heard; make it louder
+ * More volume alone would distort: the recording is a few short peaks with almost nothing between them. This raises the quiet parts up to the peaks and rounds the peaks off.
+ */
+export function pressVoice(buffer) {
+    const { numberOfChannels, sampleRate, length } = buffer;
+    const LEVEL = 0.8; // where the voice is held
+    const MOST = 25; // the largest gain, so silence stays silent
+    const attack = Math.exp(-1 / (sampleRate * 0.003));
+    const release = Math.exp(-1 / (sampleRate * 0.08));
+    const ahead = Math.round(sampleRate * 0.004); // looks ahead, so a sudden shout is caught in time
+    const result = new AudioBuffer({ length, numberOfChannels, sampleRate });
+    for (let c = 0; c < numberOfChannels; c++) {
+        const from = buffer.getChannelData(c);
+        const to = result.getChannelData(c);
+        let loud = 0;
+        for (let i = 0; i < length; i++) {
+            const next = Math.abs(from[Math.min(length - 1, i + ahead)]);
+            const slow = next > loud ? attack : release;
+            loud = slow * loud + (1 - slow) * next;
+            to[i] = Math.tanh(from[i] * Math.min(MOST, LEVEL / (loud + 1e-6)));
+        }
     }
     return result;
 }

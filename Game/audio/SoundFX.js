@@ -9,7 +9,7 @@
  *   boss roar, plus world sounds (door, lever, gate, lift) ready for playSfx(name, { at: object })
  */
 import { addReverb } from "./reverb.js"; // AIGEN
-import { addHelmet, addVoices, makeSwell } from "./voiceEffects.js"; // AIGEN
+import { addHelmet, addVoices, makeSwell, pressVoice } from "./voiceEffects.js"; // AIGEN
 import { makeSeamlessLoop } from "./seamlessLoop.js"; // AIGEN
 import { sendToAreaReverb, setAreaReverbMuted } from "./AreaReverb.js"; // AIGEN
 import * as THREE from "three";
@@ -538,11 +538,6 @@ export const SOUND_BANK = {
         })),
         volume: 0.07,
     },
-    playerAttackVoice: {
-        files: ["Player/Attack Voice/player_attack_voice_01.ogg", "Player/Attack Voice/player_attack_voice_02.ogg"],
-        volume: 0.6,
-        pitch: [0.95, 1.05],
-    },
     /** AIGEN
      * prompt: play the enemies' footstep thuds at a much lower pitch, only on concrete, with the player's stone steps quietly on top; the player uses the same sounds
      */
@@ -569,9 +564,8 @@ export const SOUND_BANK = {
     },
     /** AIGEN
      * prompt: the First Remnant's new roar; its file holds two, and the note next to it says the second one is the roar
-     * The first one, shorter and rising, is his cry before the burst and the grab (remnantCharge).
      */
-    bossRoar: { files: [{ file: "Combat/Hurt/Remnant/roar.mp3", part: [1.86, 3.1] }], volume: 0.9, pitch: [0.97, 1.02], refDistance: 8, ...remnantVoice(-16) },
+    bossRoar: { files: [{ file: "Combat/Hurt/King/roar.mp3", part: [1.86, 3.1] }], volume: 0.9, pitch: [0.97, 1.02], refDistance: 8, ...remnantVoice(-16) },
     // AIGEN: lighting a Memory Echo, and travelling between two
     echoActivate: { files: ["World/Memory Echo/Activate/pray_chime_copper_bells_01.ogg"], volume: 0.7, pitch: [1, 1] },
     fastTravel: {
@@ -614,12 +608,9 @@ export const SOUND_BANK = {
     geronHurtStab: { files: [{ file: "Combat/Hurt/Geron/hurt_1_2.mp3", part: [0.1, 0.62] }], volume: 1.25, pitch: [0.97, 1.03], helmet: true },
     geronHurtRipOut: { files: [{ file: "Combat/Hurt/Geron/hurt_1_2.mp3", part: [1.05, 1.62] }], volume: 1.2, pitch: [0.97, 1.03], helmet: true },
     geronRoar: { files: ["Combat/Hurt/Geron/roar.mp3"], volume: 0.75, pitch: [1, 1], helmet: true, refDistance: 8 },
-    geronDeathCry: { files: [{ file: "Combat/Hurt/Geron/death.mp3", part: [1.61, 2.9] }], volume: 4.5, pitch: [1, 1], helmet: true, refDistance: 6 }, // the note next to it says the second sound; a very quiet recording
+    geronDeathCry: { files: [{ file: "Combat/Hurt/Geron/death.mp3", part: [1.61, 2.9] }], volume: 2.7, pitch: [1, 1], helmet: true, pressed: true, refDistance: 10 }, // the note next to it says the second sound; a very quiet recording. AIMOD: pressed, because volume 9 without it was barely heard
     geronPhase: { files: ["Bosses/Geron/Phase Transition/geron_phase_change_01.ogg"], volume: 1.1, pitch: [1, 1] },
-    kingAttack: { files: ["Bosses/The King/Attack Voice/king_attack_voice_01.ogg", "Bosses/The King/Attack Voice/king_attack_voice_02.ogg", "Bosses/The King/Attack Voice/king_attack_voice_03.ogg", "Bosses/The King/Attack Voice/king_attack_voice_04.ogg"], volume: 1, pitch: [0.96, 1.04] },
-    kingHurt: { files: ["Bosses/The King/Hurt/king_hurt_01.ogg", "Bosses/The King/Hurt/king_hurt_02.ogg", "Bosses/The King/Hurt/king_hurt_03.ogg"], volume: 0.95, pitch: [0.95, 1.05] },
-    kingGrab: { files: ["Bosses/The King/Grab/king_grab_01.ogg"], volume: 1, pitch: [1, 1] },
-    firstRemnantGrab: { files: ["Bosses/First Remnant/Grab/first_remnant_grab_01.ogg"], volume: 1.1, pitch: [1, 1] },
+    kingHurt: { files: ["Bosses/The King/Hurt/king_hurt_01.ogg", "Bosses/The King/Hurt/king_hurt_02.ogg", "Bosses/The King/Hurt/king_hurt_03.ogg"], volume: 2, pitch: [0.95, 1.05] }, // AIMOD: prompt: make his hurt voice louder (was 0.95)
     /** AIMOD
      * prompt 2: the start has a reverb and lasts longer
      * prompt 1: resting without the crackles and the fire: a dark swell and mist as the fog rolls in, a low hum while he rests, and the getting up sound at the end
@@ -661,14 +652,13 @@ export const SOUND_BANK = {
      * the King falling before his transformation, and the victory sound under "RUMINATION VANQUISHED"
      */
     /** AIGEN
-     * prompt: the First Remnant's new hurt and death recordings, with the file that holds two split up; bosses only cry out on critical hits
+     * prompt 1: the First Remnant's new hurt and death recordings, with the file that holds two split up; bosses only cry out on critical hits
+     * prompt 2: make his hurt and death voices louder (about 5 dB; much more would distort)
      * The two short cries are for the stab, the two long ones for the blade coming out. Same many voices as his lines.
      */
-    remnantHurtStab: { files: [{ file: "Combat/Hurt/Remnant/hurt_3_4.mp3", part: [0.12, 1.1] }, { file: "Combat/Hurt/Remnant/hurt_3_4.mp3", part: [1.36, 2.26], volume: 0.85 }], volume: 1.1, pitch: [0.96, 1.03], double: remnantVoice(-16).double },
-    remnantHurtRipOut: { files: [{ file: "Combat/Hurt/Remnant/hurt_1.mp3", offset: 0.2 }, { file: "Combat/Hurt/Remnant/hurt_2.mp3", offset: 0.2, volume: 1.25 }], volume: 1.1, pitch: [0.96, 1.03], double: remnantVoice(-16).double },
-    remnantDeathCry: { files: [{ file: "Combat/Hurt/Remnant/death.mp3", offset: 0.2 }], volume: 1.7, pitch: [1, 1], refDistance: 6, ...remnantVoice(-16) },
-    remnantCharge: { files: [{ file: "Combat/Hurt/Remnant/roar.mp3", part: [0.16, 1.42] }], volume: 0.65, pitch: [0.98, 1.04], double: remnantVoice(-16).double, layer: "remnantChargeRush" }, // AIMOD: his own voice over the rush of air
-    remnantChargeRush: { files: ["Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_01.ogg", "Bosses/First Remnant/Aggro Charge/eminyildirim_aggro_charge_02.ogg"], volume: 0.9, pitch: [0.95, 1.03] },
+    remnantHurtStab: { files: [{ file: "Combat/Hurt/King/hurt_3_4.mp3", part: [0.12, 1.1] }, { file: "Combat/Hurt/King/hurt_3_4.mp3", part: [1.36, 2.26], volume: 0.85 }], volume: 2, pitch: [0.96, 1.03], double: remnantVoice(-16).double },
+    remnantHurtRipOut: { files: [{ file: "Combat/Hurt/King/hurt_1.mp3", offset: 0.2 }, { file: "Combat/Hurt/King/hurt_2.mp3", offset: 0.2, volume: 1.25 }], volume: 2, pitch: [0.96, 1.03], double: remnantVoice(-16).double },
+    remnantDeathCry: { files: [{ file: "Combat/Hurt/King/death.mp3", offset: 0.2 }], volume: 3, pitch: [1, 1], refDistance: 6, ...remnantVoice(-16) },
     remnantPhase: {
         files: ["Bosses/First Remnant/Phase Transition/baradari_dark_swell_01.ogg", "Bosses/First Remnant/Phase Transition/blender_phase2_eruption_01.ogg", "Bosses/First Remnant/Phase Transition/blender_void_omen_01.ogg"],
         volume: 0.7,
@@ -692,6 +682,12 @@ export const SOUND_BANK = {
     groundBreak: { files: ["World/Castle Collapse/gregorquendel_rock_break.ogg"], volume: 2.6, pitch: [0.92, 1.05], refDistance: 10 },
     // AIGEN: prompt: a grab slams the player to the ground: shield_crumble_01 over Geron's debris sound
     grabSlam: { files: ["Combat/Body Drop/shield_crumble_01.ogg"], volume: 1.8, pitch: [0.95, 1.05], refDistance: 6, layer: "groundBreak" },
+    /** AIGEN
+     * prompt: a sound for the First Remnant's dark blast in his grab
+     * The eruption of his transformation, a little higher and shorter, with the deep boom of the burst's wave under it
+     */
+    darkBlast: { files: ["Bosses/First Remnant/Phase Transition/blender_phase2_eruption_01.ogg"], volume: 1.6, pitch: [1.15, 1.25], refDistance: 6, layer: "darkBlastBoom" },
+    darkBlastBoom: { files: ["Bosses/Shared/Shockwave/baradari_boss_shockwave_01.ogg", "Bosses/Shared/Shockwave/baradari_boss_shockwave_02.ogg"], volume: 1.8, pitch: [1.05, 1.15], refDistance: 6 },
     grabThrow: { files: ["Combat/Swings/General/rest_whoosh_air_01.ogg"], volume: 0.7, pitch: [0.7, 0.78] }, // AIGEN: the player flies out of a grab
     /** AIGEN
      * prompt: sounds for moments that had none: getting up, the guard, two-handing, sheathing and drawing, an empty flask, the area name and tutorial messages
@@ -789,11 +785,12 @@ export function setOnlyVoiceLines(on, fade = 0.15) {
  * prompt 3: `double` adds layers under a voice line (see voiceWorker.js), before the reverb
  * prompt 5: `helmet` puts the voice inside a helmet, for Orin's and Geron's lines
  * prompt 4: `swell` makes only the reverse swell into the file's first words, that many seconds long
+ * prompt 7: `pressed` makes a very quiet recording loud (pressVoice)
  * prompt 6: a file can hold two sounds: an item's `part` is cut out before the effects, so the echo of one is never heard in the other
  */
-function bufferKey(item, { reverb, seamless, double, swell, helmet }) {
+function bufferKey(item, { reverb, seamless, double, swell, helmet, pressed }) {
     const file = item.part ? `${item.file} ${item.part}` : item.file ?? item; // AIMOD
-    return reverb || seamless || double || swell || helmet ? `${file} ${JSON.stringify({ reverb, seamless, double, swell, helmet })}` : file; // AIMOD: + double, swell, helmet
+    return reverb || seamless || double || swell || helmet || pressed ? `${file} ${JSON.stringify({ reverb, seamless, double, swell, helmet, pressed })}` : file; // AIMOD: + double, swell, helmet
 }
 
 /** AIGEN
@@ -819,7 +816,7 @@ function cutPart(buffer, [start, end]) {
 
 function loadFile(item, entry) { // AIMOD: takes the item, for its part
     const file = item.file ?? item;
-    const { reverb, seamless, double, swell, helmet } = entry; // AIMOD: + double, swell, helmet
+    const { reverb, seamless, double, swell, helmet, pressed } = entry; // AIMOD: + double, swell, helmet
     const key = bufferKey(item, entry);
     if (buffers.has(key) || !game?.Audio) return;
     buffers.set(key, null);
@@ -830,6 +827,7 @@ function loadFile(item, entry) { // AIMOD: takes the item, for its part
             return buffer;
         })
         .then((buffer) => (helmet ? addHelmet(buffer) : buffer)) // AIGEN
+        .then((buffer) => (pressed ? pressVoice(buffer) : buffer)) // AIGEN
         .then((buffer) => (double ? addVoices(game.Audio.listener.context, buffer, double) : buffer)) // AIGEN
         .then((buffer) => (swell ? makeSwell(buffer, swell) : buffer)) // AIGEN
         .then((buffer) => (seamless ? makeSeamlessLoop(game.Audio.listener.context, buffer) : reverb ? addReverb(buffer, reverb) : buffer))
@@ -995,7 +993,7 @@ export function playPlayerSwing(step, weapon, isHeavy = false, isTwoHanding = fa
     if (step?.punch) return playSfx("swingPunch");
     if (step?.bash) return playSfx("shieldBash");
     const heavyWeapon = HEAVY_WEAPON.test(weapon?.id ?? weapon?.name ?? "");
-    if (isHeavy && Math.random() < 0.5) playSfx("playerAttackVoice");
+    // AIMOD: prompt: Orin's strong attacks have no voice, only the sounds of the weapon
     if (heavyWeapon || (isHeavy && isTwoHanding)) return playSfx("swingHeavy", { layered: heavyWeapon }); // AIMOD: the low whoosh is only for heavy weapons
     return playSfx("swingSword", { pitch: isHeavy ? [0.84, 0.94] : null });
 }
@@ -1012,8 +1010,9 @@ function isBladeless(enemy, move) {
 const BOSS_VOICES = {
     // AIMOD: critical: the cries for the two beats of a critical hit; heavy: for heavy blows
     geron: { attack: "geronAttack", heavy: "geronAttackHeavy", critical: ["geronHurtStab", "geronHurtRipOut"] }, // no grab: his heavy shout already comes with the lunge
-    king: { attack: "kingAttack", critical: ["kingHurt", "kingHurt"], grab: "kingGrab" },
-    first_remnant: { attack: "remnantGrowl", critical: ["remnantHurtStab", "remnantHurtRipOut"], grab: "firstRemnantGrab" },
+    // AIMOD: prompt: no attack sounds for the King and the First Remnant; only their weapon is heard
+    king: { critical: ["kingHurt", "kingHurt"] },
+    first_remnant: { critical: ["remnantHurtStab", "remnantHurtRipOut"] },
 };
 const REMNANT = /remnant/i;
 
@@ -1042,8 +1041,6 @@ function voiceReady(enemy, cooldown) {
     return true;
 }
 
-const CHARGE_MOVES = /^(burst|grab)/; // AIGEN: the First Remnant's big moves get its charge cry
-
 const HEAVY_BLOW = 42; // AIGEN: damage from which a boss shouts louder
 
 /** AIGEN: prompt: use the different attack recordings creatively: the big shouts belong to the big blows */
@@ -1052,9 +1049,8 @@ const isHeavyBlow = (move) => Boolean(move?.grab || move?.knockdown || move?.sho
 function playAttackVoice(enemy, move) {
     const id = enemy?.config?.id ?? "";
     const boss = BOSS_VOICES[id];
-    if (id === "first_remnant" && CHARGE_MOVES.test(move?.id ?? "")) {
-        if (voiceReady(enemy, 1.2)) playSfx("remnantCharge", { at: enemy });
-    } else if (boss?.heavy && isHeavyBlow(move)) { // AIGEN
+    if (boss && !boss.attack) return; // AIGEN: prompt: remove the attack sounds of the King and the First Remnant
+    if (boss?.heavy && isHeavyBlow(move)) { // AIGEN
         if (voiceReady(enemy, 1.2)) playSfx(boss.heavy, { at: enemy });
     } else if (boss) {
         if (Math.random() < 0.6 && voiceReady(enemy, 1.2)) playSfx(boss.attack, { at: enemy });
@@ -1080,7 +1076,7 @@ export function playEnemyDeath(enemy, death = {}) {
         if (REMNANT.test(id)) playSfx("remnantGrowl", { at: enemy, pitch: [0.78, 0.86] });
         else playSfx(cry, { at: enemy, rate }); // AIMOD
     }
-    if (!death.sounds) playSfx(bodyDrop, { at: enemy, delay: death.useClip ? 0.9 : 0.6 }); // AIMOD: + sounds
+    if (!death.sounds?.some((sound) => !sound.voice)) playSfx(bodyDrop, { at: enemy, delay: death.useClip ? 0.9 : 0.6 }); // AIMOD: + sounds
     playSfx("deathDissolve", { at: enemy, delay: death.fadeStart ?? 1 });
 }
 
@@ -1198,6 +1194,7 @@ export function hitsWithHeavyBlade(attacker) { // AIMOD: exported for the camera
  */
 export function playWeaponHit(name, attacker, options = {}) {
     const heavy = hitsWithHeavyBlade(attacker);
+    lastBladeHit = { by: attacker, time: game?.Audio?.listener.context.currentTime ?? 0 }; // AIGEN: for playBladeGround()
     if (heavy) playSfx("heavyThud", options); // AIGEN
     return playSfx(name, { ...options, rate: heavy ? HEAVY_HIT_RATE : 1 });
 }
@@ -1206,19 +1203,30 @@ export function playWeaponHit(name, attacker, options = {}) {
  * prompt 1: a blade hits the ground, with its pitch set by the blade's weight
  * prompt 2: greatswords lower and a little longer
  * 1.5 (dagger) is high and light, 3.5 (straight sword) about normal, 8.5 (greatsword) and up low and louder. Grass and soil dull the steel.
+ * prompt 3: the ground impact can't be heard when the blade has just hit someone
+ * The hit has the same deep thud and comes only 0.02 to 0.05 s earlier, so both sounded like one. After a hit the ground sounds a moment later, with louder steel and knock.
  * @param {THREE.Vector3} pos where the tip landed
+ * prompt 4: the slam at the end of the First Remnant's grab must be heard over the player's hurt and throw sounds
  * @param {object | null} enemy null for the player, whose sounds aren't placed in the world
+ * @param {number} force how much louder than a normal landing, for a big slam (1 = normal)
  */
-export function playBladeGround(pos, weight = 3.5, enemy = null) {
+const AFTER_BODY_HIT = { gap: 0.16, memory: 0.3, volume: 1.5, heavyVolume: 3 }; // seconds between both sounds, how long a hit counts, and how much louder; a heavy blade's hit rings longer
+let lastBladeHit = { by: null, time: -Infinity };
+export function playBladeGround(pos, weight = 3.5, enemy = null, force = 1) { // AIMOD: + force
     const pitch = THREE.MathUtils.clamp((3.5 / weight) ** (weight > 3.5 ? 0.95 : 0.55), 0.36, 1.35); // AIMOD: heavy blades fall off faster (8.5: 0.61 -> 0.43)
     const heavy = weight >= HEAVY_BLADE ? "Heavy" : ""; // AIGEN
     const range = [pitch * 0.95, pitch * 1.05];
     const volume = THREE.MathUtils.clamp((weight / 8.5) ** 0.4, 0.5, 1.2);
     const at = enemy ? pos : null;
     const soft = isOnGrass(pos);
-    playSfx(`bladeGround${heavy}`, { at, volume: volume * (soft ? 0.3 : 1), pitch: range });
-    if (heavy) playSfx("heavyThud", { at }); // AIGEN
-    playSfx(`bladeGroundKnock${heavy}`, { at, volume, pitch: range });
+    // AIGEN: his own hit just before this landing
+    const since = (game?.Audio?.listener.context.currentTime ?? 0) - lastBladeHit.time;
+    const afterHit = since < AFTER_BODY_HIT.memory && (enemy ? lastBladeHit.by === enemy : Boolean(lastBladeHit.by) && !lastBladeHit.by.ai);
+    const delay = afterHit ? Math.max(0, AFTER_BODY_HIT.gap - since) : 0;
+    const louder = Math.max(force, !afterHit ? 1 : heavy ? AFTER_BODY_HIT.heavyVolume : AFTER_BODY_HIT.volume); // AIMOD: + force
+    playSfx(`bladeGround${heavy}`, { at, volume: volume * louder * (soft ? 0.3 : 1), pitch: range, delay }); // AIMOD: + louder, delay
+    if (heavy) playSfx("heavyThud", { at, delay, volume: force }); // AIGEN
+    playSfx(`bladeGroundKnock${heavy}`, { at, volume: volume * louder, pitch: range, delay }); // AIMOD: + louder, delay
 }
 
 /** AIGEN
