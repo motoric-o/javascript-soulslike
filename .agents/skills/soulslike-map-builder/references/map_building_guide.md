@@ -63,46 +63,73 @@ Part of the [soulslike-map-builder](../SKILL.md) skill. For everyone who builds 
 
 ## 3. Tools and keys
 
+**Rule: finish this section before you build anything.** Install the add-ons, and if you work with an AI agent, connect Blender MCP and set up its sources too. The semi-realistic style (Section 8) depends on realistic textures and models, and the default low-poly sources don't have them.
+
 | Tool | Needed? | Cost | Key |
 | :--- | :--- | :--- | :--- |
 | **Blender 5.3.1**, the same version for everyone | Yes | Free | None |
-| **Poly Haven** (realistic textures, the best source for our style) | Optional | Free, CC0 | None |
-| **Poly Pizza** (low-poly models, most of them too cartoony, see Section 8) | Optional | Free | Only when you use it through an add-on or an agent |
-| **Blender MCP** (lets an AI agent work in your Blender) | Optional | Free, some extras cost money | Your own, only for the extras you turn on |
+| **Add-ons** (list below) | Yes, the ones for your area | Free | None |
+| **Blender MCP** (lets an AI agent work in your Blender) | Yes, if an AI agent helps you build | Free, some extras cost money | Your own, only for the sources below |
 
 **Blender version:** a file saved in a newer Blender may not open in an older one. Check yours under **Help > About Blender**.
 
-**Blender add-ons worth turning on** (Edit > Preferences > Add-ons, or Get Extensions):
+### Add-ons
 
-- **Node Wrangler**: connects a whole set of textures at once with `Ctrl+Shift+T`.
-- **LoopTools**: tidies edges, circles and bridges.
-- **Bool Tool**: cuts doors and windows out of walls.
+Node Wrangler comes with Blender: turn it on under **Edit > Preferences > Add-ons**. Install the others under **Edit > Preferences > Get Extensions**.
 
-If one isn't in the list, skip it. None of them is required.
+| Add-on | What it does | Who |
+| :--- | :--- | :--- |
+| **Node Wrangler** | Connects a whole set of textures at once with `Ctrl+Shift+T` | Everyone |
+| **Bool Tool** | Cuts doors and windows out of walls | Everyone |
+| **LoopTools** | Tidies edges, circles and bridges | Everyone |
+| **Archimesh** | Makes doors, windows, roofs and columns to start from | Town, Castle, Lower Kingdom |
+| **Stair Builder** | Makes stair models. Match the steps on your sheet | Town, Castle, Lower Kingdom |
+| **Scatter Objects** | Spreads rocks, plants and rubble over a surface | Everyone |
+| **A.N.T. Landscape** | Makes hills and rock shapes | Forest |
 
-**Your own Poly Pizza key:**
+They only help you start. The results still have to follow the sheet, the style and the limits. If one can't be found, continue without it and write it in your hand-in note.
 
-1. Make a free account on [poly.pizza](https://poly.pizza).
-2. Open [poly.pizza/settings/api](https://poly.pizza/settings/api) and create a key.
-3. Paste it only into the add-on's own settings in Blender.
+### Blender MCP and its sources
 
-You don't need a key to download models by hand from the website.
+Get the add-on and its instructions from [mcp-for-blender.com](https://mcp-for-blender.com/). Turn the sources on and paste your keys in the add-on's own settings: **Edit > Preferences > Add-ons > MCP for Blender**.
+
+| Source | Use it for | Key | Turn on? |
+| :--- | :--- | :--- | :--- |
+| **Poly Haven** | Realistic textures and some models. Look here first | None, just turn it on | **Yes** |
+| **Sketchfab** | Realistic and scanned models: statues, ruins, furniture, rocks | Free, your own | **Yes** |
+| **Poly Pizza** | Simple shapes only. Most models are too cartoony, so give them our textured materials | Free, your own | Optional |
+| **Tripo** | Generating one special prop that you can't find anywhere | Your own. New accounts may get some free credits, after that it costs money | Optional, last choice |
+
+You don't need the other sources in the add-on (Hyper3D, Meshy, Hunyuan3D, World Labs, fal.ai, RenderBoy, Premium).
+
+**Getting the keys:**
+
+- **Sketchfab:** make a free account on [sketchfab.com](https://sketchfab.com), open [your account settings](https://sketchfab.com/settings/password) and copy the **API token**.
+- **Poly Pizza:** make a free account on [poly.pizza](https://poly.pizza), then create a key at [poly.pizza/settings/api](https://poly.pizza/settings/api).
+- **Tripo:** make an account on [platform.tripo3d.ai](https://platform.tripo3d.ai) and create a key there. Read its current licence terms first: a model may only be used if they allow it in a published game.
+
+**Check it:** ask your agent "Which Blender sources are on?". It should answer that Poly Haven and Sketchfab are on.
+
+**Without an AI agent** you need no keys. Download by hand from the same websites. [ambientCG](https://ambientcg.com) is another good source of free CC0 textures.
 
 **Rules for keys:** everyone uses their own. Never write one into a file of this project, a `.blend`, a commit, a screenshot or the group chat. If it happens, delete the key on the website and make a new one.
 
 **Rules for downloaded models:**
 
-- Use only **CC0** or **CC-BY** models. Nothing "non-commercial", nothing taken from other games.
+- Use only **CC0** or **CC-BY** models. Check the licence of each one, because Sketchfab also has models with stricter licences. Nothing "non-commercial", nothing taken from other games.
 - For every CC-BY model, write its name, author and link in your hand-in note. We must credit them.
 - Look in Section 13 first. A model we already have costs nothing.
 - It must fit the style in Section 8. If the shape is good but the look is cartoony, give it our textured materials.
-- Paid generators are not needed. Don't spend money on this.
+- Realistic models are often far too heavy. Before you copy one around, bring it under the limits in Section 12: reduce the triangles, shrink its textures to 1024 × 1024 and merge its materials into yours.
+- Don't spend money on this. If the free credits of a generator are used up, stop using it.
 
 ---
 
 ## 4. Setup (once)
 
 Run all commands in PowerShell, from the `javascript-soulslike` folder.
+
+**0. Finish Section 3 first:** add-ons installed, and Blender MCP with Poly Haven and Sketchfab on if you use an AI agent.
 
 **1. Get the newest project.** Pull the latest `development` and check that `tools/blender/map_area.py` and `tools/blender/map_areas.json` exist.
 

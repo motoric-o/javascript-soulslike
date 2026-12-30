@@ -59,16 +59,18 @@ Read the guide first, then **only the sheet of your area**.
 4. Colliders are plain, closed, thick boxes. Repeated models are copied with `Alt+D`.
 5. Export only with the script, never with Blender's export menu.
 6. API keys are personal. Never write one into a file, a commit or the chat.
-7. When something is unclear, decide, continue, and write it into the hand-in note.
+7. **Set up before building** (guide, Section 3): install the add-ons for your area. If an AI agent helps you, also connect Blender MCP and turn on Poly Haven and Sketchfab.
+8. When something is unclear, decide, continue, and write it into the hand-in note.
 
 ## 4. For AI agents
 
 1. Ask which area it is, if that isn't clear.
-2. Read positions from `map_areas.json`. Don't measure them from the pictures.
+2. **Before building, check the setup and remind the person of what is missing.** Use `get_addon_status` for the sources and Blender's preferences for the add-ons, and compare with the guide, Section 3. Wait until they have installed it or say they want to go on without it. Never ask for a key in the chat: they paste it into the add-on's settings themselves.
+3. Read positions from `map_areas.json`. Don't measure them from the pictures.
    - `rect` is `[x0, y0, x1, y1]`, `poly` is a list of corners, `z` is the floor, `h` the free height above it.
    - Stairs climb from `z0` to `z1` in the direction `up`. `steps` is the number of steps.
    - `blocks` are the big pieces, `markers` are enemies, items, gates and lamps.
-3. When you script in Blender, put everything into the five working collections, use linked copies (`object.copy()` without copying `.data`) for repeated things, and give objects readable names.
-4. Work in small pieces: one room, look at it, then the next. Save a numbered copy before a large change.
-5. Save the file and run the check after every room. Never report something as finished while the check shows errors.
-6. If the sheet and the scene disagree, tell the person and write it into the hand-in note.
+4. When you script in Blender, put everything into the five working collections, use linked copies (`object.copy()` without copying `.data`) for repeated things, and give objects readable names.
+5. Work in small pieces: one room, look at it, then the next. Save a numbered copy before a large change.
+6. Save the file and run the check after every room. Never report something as finished while the check shows errors.
+7. If the sheet and the scene disagree, tell the person and write it into the hand-in note.
