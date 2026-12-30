@@ -39,15 +39,12 @@ import SkyDome, { SKIES } from "../vfx/SkyDome.js"; // AIGEN
 import AreaBanner from "../ui/hud/AreaBanner.js"; // AIGEN: souls-like area name banner
 import TutorialMessages from "../ui/hud/TutorialMessages.js"; // AIGEN: tutorial messages in the forest
 import { game } from "../scripts/Game.js";
+import { getShadowQuality, setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: resolution cap and shadow quality presets
+import { createPropBatches } from "./PropBatches.js"; // AIGEN: BatchedMesh instancing and distance LOD for repeated surface props
 import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
+import { MVP_MAP, validateMapDefinition } from "../data/maps/mvp.js"; // AIGEN: area-based map definition and validation
 
-export const MAP_ASSETS = Object.freeze({
-    markersUrl: "/models/map/markers.json",
-    surfaceVisual: "/models/map/surface_visual.glb",
-    surfaceCollider: "/models/map/surface_collider.glb",
-    lowerVisual: "/models/map/lower_visual.glb",
-    lowerCollider: "/models/map/lower_collider.glb",
-});
+export const MAP_ASSETS = MVP_MAP;
 
 const CHUNK_SIZE = 50;
 const SHADOW_CAST_MIN_HEIGHT = 2.5;
@@ -70,12 +67,13 @@ export function findMapMarker(markersData, name) {
     return null;
 }
 
-/**
- * Bake world transform into a non-indexed clone without stripping vertex colors, secondary UVs,
+/** AIMOD
+ * prompt: keep geometry indices when cloning world meshes so shared vertices are not duplicated during chunk merging
+ * Bake world transform into a clone without stripping vertex colors, secondary UVs,
  * or tangents — preserving every material's exact shading and textures.
  */
 function prepareWorldGeometry(rawGeom, matrixWorld) {
-    const g = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom.clone();
+    const g = rawGeom.clone();
     g.applyMatrix4(matrixWorld);
     if (!g.attributes.normal) {
         g.computeVertexNormals();
@@ -90,7 +88,7 @@ const FOLIAGE_ALPHA_TEST = 0.5; // AIGEN: alpha cutoff for foliage cutouts
  * The map exports bark, leaves and flowers as BLEND. Treat them as cutouts instead, so they
  * write depth, draw once and can be merged. Safe to run again on cached materials.
  */
-function makeFoliageCutout(material) {
+export function makeFoliageCutout(material) {
     if (!material.transparent || !material.map || material.opacity < 1) return;
     material.transparent = false;
     material.depthWrite = true; // GLTFLoader turns this off for BLEND
@@ -187,7 +185,8 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
             .sort()
             .map((name) => `${name}:${baked.attributes[name].itemSize}`)
             .join(",");
-        const key = `${cx},${cz}|${child.material.uuid}|${attrSig}|${castShadow ? 1 : 0}`;
+        // AIMOD: include indexed vs non-indexed in the bucket key because mergeGeometries() fails on a mix
+        const key = `${cx},${cz}|${child.material.uuid}|${attrSig}|${baked.index ? 1 : 0}|${castShadow ? 1 : 0}`;
 
         let bucket = buckets.get(key);
         if (!bucket) {
@@ -245,6 +244,142 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
     return optimizedGroup;
 }
 
+/** AIGEN
+ * prompt: load opt/instances.glb and opt/instances.json and build BatchedMesh LOD batches under scene.surfaceVisualRoot
+ */
+async function loadPropBatches(instancesSpec, parent) {
+    if (!instancesSpec?.library || !instancesSpec?.copies) return null;
+    const [libraryRoot, copiesRes] = await Promise.all([
+        game.Assets.instantiate(instancesSpec.library),
+        fetch(instancesSpec.copies),
+    ]);
+    if (!copiesRes.ok) {
+        throw new Error(`Failed to load ${instancesSpec.copies}: HTTP ${copiesRes.status}`);
+    }
+    const copies = await copiesRes.json();
+    return createPropBatches(libraryRoot, copies, parent);
+}
+
+async function addStaticColliderBundle(scene, colliderUrl) {
+    const colliderRoot = await game.Assets.instantiate(colliderUrl);
+    colliderRoot.updateMatrixWorld(true);
+    colliderRoot.visible = false;
+    const colliderObj = new PhysicalObject(colliderRoot);
+    colliderObj.tags.push("world");
+    colliderObj.setColliderShape("trimesh");
+    scene.addStaticObject(colliderObj);
+    return colliderRoot;
+}
+
+/** AIGEN
+ * prompt: load area-split surface visuals (base + per-area full & far proxy models) and build an overlap-safe area visibility switcher
+ */
+function pointInBox(pos, box) {
+    return (
+        pos.x >= box.min[0] && pos.x <= box.max[0] &&
+        pos.y >= box.min[1] && pos.y <= box.max[1] &&
+        pos.z >= box.min[2] && pos.z <= box.max[2]
+    );
+}
+
+async function loadSurfaceAreas(scene, mapDef) {
+    const surfaceRoot = new THREE.Group();
+    surfaceRoot.name = "surface_root";
+    surfaceRoot.matrixAutoUpdate = false;
+    surfaceRoot.updateMatrix();
+    scene.root.add(surfaceRoot);
+
+    const areaGroups = [];
+
+    if (mapDef.base) {
+        const baseRoot = await game.Assets.instantiate(mapDef.base);
+        const baseOpt = buildOptimizedVisualGroup(baseRoot, "surface_base");
+        surfaceRoot.add(baseOpt);
+        areaGroups.push(baseOpt);
+    }
+
+    const areaEntries = [];
+    for (const area of mapDef.areas ?? []) {
+        let fullGroup = null;
+        if (area.visual) {
+            const fullRaw = await game.Assets.instantiate(area.visual);
+            fullGroup = buildOptimizedVisualGroup(fullRaw, `area_${area.id}`);
+            surfaceRoot.add(fullGroup);
+            areaGroups.push(fullGroup);
+        }
+
+        let farGroup = null;
+        if (area.farModel) {
+            farGroup = await game.Assets.instantiate(area.farModel);
+            farGroup.name = `area_${area.id}_far`;
+            farGroup.traverse((child) => {
+                if (!child.isMesh) return;
+                child.castShadow = false;
+                child.receiveShadow = false;
+                child.matrixAutoUpdate = false;
+                child.updateMatrix();
+            });
+            farGroup.matrixAutoUpdate = false;
+            farGroup.updateMatrix();
+            farGroup.visible = false;
+            surfaceRoot.add(farGroup);
+            areaGroups.push(farGroup);
+        }
+
+        areaEntries.push({ def: area, fullGroup, farGroup });
+    }
+
+    await addStaticColliderBundle(scene, mapDef.surfaceCollider);
+    scene.areaGroups = areaGroups;
+
+    let currentArea = null;
+    const applyAreaVisibility = (nextArea) => {
+        currentArea = nextArea;
+        if (!currentArea) return;
+        const fullSet = new Set([currentArea.def.id, ...(currentArea.def.full ?? [])]);
+        const farSet = new Set(currentArea.def.far ?? []);
+        for (const entry of areaEntries) {
+            if (entry.fullGroup) entry.fullGroup.visible = fullSet.has(entry.def.id);
+            if (entry.farGroup) entry.farGroup.visible = farSet.has(entry.def.id);
+        }
+    };
+
+    const undergroundCfg = mapDef.underground ?? {};
+    const surfaceHideY = undergroundCfg.surfaceHideY ?? -30;
+    const lowerShowY = undergroundCfg.lowerShowY ?? -18;
+
+    const updateAreas = (focusPos) => {
+        if (areaEntries.length > 0 && focusPos) {
+            // Only switch when outside the current area's box and inside another area's box (no flicker in overlapping gate zones)
+            if (!currentArea || !pointInBox(focusPos, currentArea.def.box)) {
+                const match = areaEntries.find((e) => pointInBox(focusPos, e.def.box));
+                if (match && match !== currentArea) {
+                    applyAreaVisibility(match);
+                } else if (!currentArea) {
+                    applyAreaVisibility(areaEntries[0]);
+                }
+            }
+        }
+
+        const inUndergroundArea = Boolean(currentArea?.def?.underground);
+        const y = focusPos?.y ?? 0;
+        if (scene.surfaceVisualRoot) {
+            scene.surfaceVisualRoot.visible = !inUndergroundArea && y > surfaceHideY;
+        }
+        if (scene.lowerVisualRoot) {
+            scene.lowerVisualRoot.visible = inUndergroundArea || y < lowerShowY;
+        }
+    };
+
+    if (areaEntries.length > 0) applyAreaVisibility(areaEntries[0]);
+
+    return {
+        surfaceRoot,
+        updateAreas,
+        getCurrentArea: () => currentArea?.def ?? null,
+    };
+}
+
 async function addMapBundle(scene, label, visualUrl, colliderUrl, options = {}) {
     const visualRoot = await game.Assets.instantiate(visualUrl);
     visualRoot.updateMatrixWorld(true);
@@ -256,13 +391,7 @@ async function addMapBundle(scene, label, visualUrl, colliderUrl, options = {}) 
     const optimizedVisual = buildOptimizedVisualGroup(visualRoot, label, options.skipNames);
     scene.root.add(optimizedVisual);
 
-    const colliderRoot = await game.Assets.instantiate(colliderUrl);
-    colliderRoot.updateMatrixWorld(true);
-    colliderRoot.visible = false;
-    const colliderObj = new PhysicalObject(colliderRoot);
-    colliderObj.tags.push("world");
-    colliderObj.setColliderShape("trimesh");
-    scene.addStaticObject(colliderObj);
+    await addStaticColliderBundle(scene, colliderUrl);
 
     return optimizedVisual;
 }
@@ -296,26 +425,103 @@ const SHADOW_MAP_SIZE = 2048;
 const SHADOW_FADE_TOP = -16;
 const SHADOW_FADE_BOTTOM = -20;
 
+// AIGEN: shadow quality presets (map size, half-extent around player, redraw cadence in fixed ticks)
+const SHADOW_PRESETS = Object.freeze({
+    high: Object.freeze({ mapSize: 2048, extent: 70, interval: 1 }),
+    medium: Object.freeze({ mapSize: 2048, extent: 50, interval: 2 }),
+    low: Object.freeze({ mapSize: 1024, extent: 35, interval: 2 }),
+    off: Object.freeze({ mapSize: 0, extent: 0, interval: 0 }),
+});
+
 /** AIGEN
- * prompt: make the sun's shadow area follow the player (snapped to shadow-map texels so edges don't shimmer) and fade shadows out underground
+ * prompt 1: make the sun's shadow area follow the player (snapped to shadow-map texels so edges don't shimmer) and fade shadows out underground
+ * prompt 2: support High/Medium/Low/Off shadow quality levels with configurable map size, area, and tick-rate redraws using autoUpdate = false
  * Fades with light.shadow.intensity; castShadow is never toggled, which would recompile every lit material.
  */
-function createShadowFollower(light) {
+function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = null) {
     const basis = new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
     const right = new THREE.Vector3().setFromMatrixColumn(basis, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(basis, 1);
-    const texel = (SHADOW_EXTENT * 2) / SHADOW_MAP_SIZE;
     const center = new THREE.Vector3();
+    const fadeTop = undergroundCfg.shadowFadeTop ?? SHADOW_FADE_TOP;
+    const fadeBottom = undergroundCfg.shadowFadeBottom ?? SHADOW_FADE_BOTTOM;
 
-    light.shadow.needsUpdate = true; // always render once, even if the player starts underground
+    light.shadow.autoUpdate = false;
+    let currentLevel = null;
+    let texel = (SHADOW_EXTENT * 2) / SHADOW_MAP_SIZE;
+    let tickCount = 0;
+    let hasRenderedOnce = false;
+    let wasCulled = true;
+
+    const applyPreset = (level) => {
+        currentLevel = level;
+        const preset = SHADOW_PRESETS[level] ?? SHADOW_PRESETS.high;
+        if (preset.interval === 0) {
+            light.shadow.intensity = 0;
+            light.shadow.needsUpdate = false;
+            return preset;
+        }
+
+        const cam = light.shadow.camera;
+        if (cam.right !== preset.extent) {
+            cam.left = -preset.extent;
+            cam.right = preset.extent;
+            cam.top = preset.extent;
+            cam.bottom = -preset.extent;
+            cam.updateProjectionMatrix();
+        }
+        if (light.shadow.mapSize.width !== preset.mapSize || light.shadow.mapSize.height !== preset.mapSize) {
+            light.shadow.mapSize.set(preset.mapSize, preset.mapSize);
+            if (light.shadow.map) {
+                light.shadow.map.dispose();
+                light.shadow.map = null;
+            }
+            if (light.shadow.mapPass) {
+                light.shadow.mapPass.dispose();
+                light.shadow.mapPass = null;
+            }
+        }
+        texel = (preset.extent * 2) / preset.mapSize;
+        tickCount = 0;
+        return preset;
+    };
+
+    applyPreset(getShadowQuality());
 
     return (playerPos) => {
-        const fade = THREE.MathUtils.clamp(
-            (playerPos.y - SHADOW_FADE_BOTTOM) / (SHADOW_FADE_TOP - SHADOW_FADE_BOTTOM), 0, 1
-        );
+        const level = getShadowQuality();
+        const preset = level !== currentLevel
+            ? applyPreset(level)
+            : (SHADOW_PRESETS[currentLevel] ?? SHADOW_PRESETS.high);
+
+        if (preset.interval === 0) {
+            light.shadow.intensity = 0;
+            light.shadow.needsUpdate = false;
+            wasCulled = true;
+            return;
+        }
+
+        const fade = isUndergroundArea?.()
+            ? 0
+            : THREE.MathUtils.clamp((playerPos.y - fadeBottom) / (fadeTop - fadeBottom), 0, 1);
         light.shadow.intensity = fade;
-        light.shadow.autoUpdate = fade > 0; // skip the shadow pass underground
-        if (fade <= 0) return;
+        if (fade <= 0) {
+            wasCulled = true;
+            if (!hasRenderedOnce) {
+                hasRenderedOnce = true;
+                light.shadow.needsUpdate = true; // initialize shadow map once even if starting underground
+            }
+            return;
+        }
+
+        if (wasCulled) {
+            wasCulled = false;
+            tickCount = 0;
+        }
+
+        const shouldRedraw = (tickCount % preset.interval) === 0;
+        tickCount += 1;
+        if (!shouldRedraw) return;
 
         center.copy(playerPos);
         const r = center.dot(right);
@@ -324,6 +530,8 @@ function createShadowFollower(light) {
         center.addScaledVector(up, Math.round(u / texel) * texel - u);
         light.target.position.copy(center);
         light.position.copy(center).add(SUN_OFFSET);
+        hasRenderedOnce = true;
+        light.shadow.needsUpdate = true;
     };
 }
 
@@ -342,9 +550,14 @@ function markerWorldPos(markersData, name, offset = [0, 0, 0]) {
 }
 
 /** #AI GEN - Prompt: Blend Surface, Underground, and Boss Arena lighting, fog, and RenderManager bloom/vignette uniforms smoothly without recompiling shaders or rebuilding EffectPass */
-function createAtmosphereController({ scene, ambient, hemi, sun, markersData }) {
+/** AIMOD
+ * prompt: blend surface fog density toward the active area's fogDensity over ~2s before boss zones, and read underground dimming thresholds from mapDef
+ */
+function createAtmosphereController({ scene, ambient, hemi, sun, markersData, undergroundCfg = {}, getCurrentArea = null }) {
     const surf = WORLD_ATMOSPHERE_ZONES.surface;
     const under = WORLD_ATMOSPHERE_ZONES.underground;
+    const dimTop = undergroundCfg.dimTop ?? DIM_TOP;
+    const dimBottom = undergroundCfg.dimBottom ?? DIM_BOTTOM;
     const zoneColors = {
         surfFog: colorFromHex(surf.fogColor),
         underFog: colorFromHex(under.fogColor),
@@ -375,14 +588,30 @@ function createAtmosphereController({ scene, ambient, hemi, sun, markersData }) 
     const tmpSky = new THREE.Color();
     const tmpGround = new THREE.Color();
     const tmpSun = new THREE.Color();
+    let blendedAreaFog = null;
+    let lastTime = performance.now() * 0.001;
 
     return (playerPos) => {
-        const underT = THREE.MathUtils.clamp((DIM_TOP - playerPos.y) / (DIM_TOP - DIM_BOTTOM), 0, 1);
+        const now = performance.now() * 0.001;
+        const dt = Math.min(Math.max(now - lastTime, 0.001), 0.1);
+        lastTime = now;
+
+        const area = getCurrentArea?.();
+        const targetAreaFog = area?.fogDensity ?? surf.fogDensity;
+        if (blendedAreaFog === null) {
+            blendedAreaFog = targetAreaFog;
+        } else {
+            blendedAreaFog = THREE.MathUtils.lerp(blendedAreaFog, targetAreaFog, 1 - Math.exp(-dt * 1.5));
+        }
+
+        const underT = area?.underground
+            ? 1
+            : THREE.MathUtils.clamp((dimTop - playerPos.y) / (dimTop - dimBottom), 0, 1);
 
         let ambientIntensity = THREE.MathUtils.lerp(surf.ambientIntensity, under.ambientIntensity, underT);
         let hemiIntensity = THREE.MathUtils.lerp(surf.hemiIntensity, under.hemiIntensity, underT);
         let sunIntensity = THREE.MathUtils.lerp(surf.sunIntensity, under.sunIntensity, underT);
-        let fogDensity = THREE.MathUtils.lerp(surf.fogDensity, under.fogDensity, underT);
+        let fogDensity = THREE.MathUtils.lerp(blendedAreaFog, under.fogDensity, underT);
         let bloomIntensity = THREE.MathUtils.lerp(surf.bloomIntensity, under.bloomIntensity, underT);
         let vignetteOffset = THREE.MathUtils.lerp(surf.vignetteOffset, under.vignetteOffset, underT);
         let vignetteDarkness = THREE.MathUtils.lerp(surf.vignetteDarkness, under.vignetteDarkness, underT);
@@ -910,7 +1139,8 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     return createLightAndVfxManager(env, camera, rawLightSources, vfxEntries, glowEntries);
 }
 
-export async function createWorldScene() {
+export async function createWorldScene(mapDef = MAP_ASSETS) {
+    validateMapDefinition(mapDef);
     const markersData = await loadMapMarkers();
     const envCfg = markersData?.recommendedEnvironment ?? {};
     const surf = WORLD_ATMOSPHERE_ZONES.surface;
@@ -918,12 +1148,10 @@ export async function createWorldScene() {
     const fogColor = new THREE.Color(fogCfg.color ?? surf.fogColor);
 
     // Cap high-DPI pixel ratio to keep fill-rate smooth on large scenes
-    if (game?.renderer?.setPixelRatio) {
-        game.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    }
+    setPixelRatioCap(1.5); // AIMOD: cap pixel ratio through GraphicsQuality so resolution setting is preserved
 
     const camera = new GameCamera();
-    camera.root.far = envCfg.cameraFar ?? 500;
+    camera.root.far = mapDef.cameraFar ?? envCfg.cameraFar ?? 500;
     camera.root.updateProjectionMatrix();
     camera.root.position.set(0, 3, 7);
     camera.lookAt(Vector3(0, 0.5, 0));
@@ -945,6 +1173,7 @@ export async function createWorldScene() {
     sun.shadow.normalBias = 0.08; // removes the striped shadow acne on sloped ground
 
     const scene = new GameScene("world", camera, env);
+    scene.onExit.push(() => setPixelRatioCap()); // AIGEN: restore default pixel ratio cap when leaving the world scene
     scene.markers = markersData;
     scene.getMarker = (name) => findMapMarker(markersData, name);
     // AIGEN: prompt: a skybox for the world, with the moon where the light comes from
@@ -953,12 +1182,22 @@ export async function createWorldScene() {
         scene.root.add(scene.sky.root);
         scene.onExit.push(() => scene.sky.dispose());
     }
-    scene.killPlaneY = -70; // AIGEN: lowest map collider is at -52.7; below this the player/enemies are dead
+    scene.killPlaneY = mapDef.killPlaneY ?? -70; // AIMOD: read kill plane from map definition
 
-    scene.surfaceVisualRoot = await addMapBundle(scene, "surface", MAP_ASSETS.surfaceVisual, MAP_ASSETS.surfaceCollider);
+    let areaController = null;
+    if (mapDef.areas?.length) {
+        areaController = await loadSurfaceAreas(scene, mapDef); // AIGEN: load split base + areas + far proxy models
+        scene.surfaceVisualRoot = areaController.surfaceRoot;
+    } else {
+        scene.surfaceVisualRoot = await addMapBundle(scene, "surface", mapDef.surfaceVisual, mapDef.surfaceCollider);
+    }
+    const propBatches = await loadPropBatches(mapDef.surfaceInstances, scene.surfaceVisualRoot); // AIGEN: instanced props with distance LOD
+    if (propBatches) {
+        scene.onExit.push(() => propBatches.dispose());
+    }
     scene.isOnSoil = createSoilCheck(scene.root.getObjectByName(SOIL_COLLIDER)?.parent); // AIGEN: for the footstep sounds
     const propTemplates = {};
-    scene.lowerVisualRoot = await addMapBundle(scene, "lower", MAP_ASSETS.lowerVisual, MAP_ASSETS.lowerCollider, {
+    scene.lowerVisualRoot = await addMapBundle(scene, "lower", mapDef.lowerVisual, mapDef.lowerCollider, {
         skipNames: LOWER_HIDDEN_MAP_NODES,
         extractTemplates: {
             wallSconce: { nodeName: "A03_L05_WallSconce_01", anchorMode: "westWall" },
@@ -994,20 +1233,46 @@ export async function createWorldScene() {
     scene.areaBanner = new AreaBanner(); // AIGEN
     scene.tutorialMessages = new TutorialMessages(scene, [scene.surfaceVisualRoot].filter(Boolean)); // AIGEN
 
-    scene.updateLevelCulling = (playerY) => {
-        if (scene.surfaceVisualRoot) {
-            scene.surfaceVisualRoot.visible = playerY > -30;
-        }
-        if (scene.lowerVisualRoot) {
-            scene.lowerVisualRoot.visible = playerY < -18;
-        }
-    };
-    scene.updateLevelCulling(0);
-    const followShadows = createShadowFollower(sun);
-    const updateAtmosphere = createAtmosphereController({ scene, ambient, hemi, sun, markersData });
+    // AIMOD: area and underground visibility now run inside updateShadowTarget(focus) with the full 3D position;
+    // keep updateLevelCulling as a no-op when areaController is active so existing callers don't change.
+    const undergroundCfg = mapDef.underground ?? {};
+    scene.updateLevelCulling = areaController
+        ? () => {}
+        : (playerY) => {
+            if (scene.surfaceVisualRoot) {
+                scene.surfaceVisualRoot.visible = playerY > (undergroundCfg.surfaceHideY ?? -30);
+            }
+            if (scene.lowerVisualRoot) {
+                scene.lowerVisualRoot.visible = playerY < (undergroundCfg.lowerShowY ?? -18);
+            }
+        };
+    if (!areaController) scene.updateLevelCulling(0);
+
+    const getCurrentArea = () => areaController?.getCurrentArea?.() ?? null;
+    const followShadows = createShadowFollower(sun, undergroundCfg, () => Boolean(getCurrentArea()?.underground));
+    const updateAtmosphere = createAtmosphereController({
+        scene,
+        ambient,
+        hemi,
+        sun,
+        markersData,
+        undergroundCfg,
+        getCurrentArea,
+    });
+    const lodCamPos = new THREE.Vector3();
     // AIGEN: called each frame from MainLoop with the player position
     scene.updateShadowTarget = (playerPos) => {
+        areaController?.updateAreas(playerPos);
         followShadows(playerPos);
+        if (propBatches) {
+            const cam = game?.camera?.root ?? scene.camera?.root;
+            if (cam) {
+                cam.getWorldPosition(lodCamPos);
+                propBatches.update(lodCamPos);
+            } else {
+                propBatches.update(playerPos);
+            }
+        }
         updateAtmosphere(playerPos);
         updateLightsAndVfx(playerPos);
         scene.worldMemories.update(playerPos);

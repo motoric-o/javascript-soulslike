@@ -11,6 +11,7 @@ import { saveGame, startMainLoop } from "./core/MainLoop.js";
 import { startMainMenu } from "./core/MainMenu.js";
 import { setSceneMuted } from "../audio/SoundFX.js"; // AIGEN
 import { setOutputDevice } from "../audio/outputDevice.js"; // AIGEN
+import { applyGraphicsQuality } from "./core/GraphicsQuality.js"; // AIGEN: resolution, pixel ratio cap, shadows and detail quality
 
 // USER
 export let game = null;
@@ -79,6 +80,7 @@ export function applySettings(nextSettings = defaultSettings) {
         game.Debug.setEnabled(Boolean(settings.graphics.debug));
     }
     syncPostProcessingSettings(game.Render, settings.graphics); // #AI GEN - Prompt: sync bloom and vignette settings to RenderManager
+    applyGraphicsQuality(settings.graphics); // AIGEN: apply resolution scaling and graphics quality settings
 
     return settings;
 }
@@ -153,6 +155,7 @@ export function getInputContext() {
  */
 export async function startGame() {
     const instance = new EngineGame({
+        antialias: false, // AIGEN: post-processing composer already runs SMAA, so disable redundant WebGL MSAA
         clearColor: Number(gameConfig.clearColor ?? 0x16162a),
         savePrefix: gameConfig.savePrefix ?? "soulslike_",
         inputMode: settings.input.mode,

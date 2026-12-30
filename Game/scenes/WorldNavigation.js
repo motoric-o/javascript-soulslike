@@ -3,6 +3,7 @@
  */
 import Navigation from "../../Engine/Core/Navigation.js";
 import { game } from "../scripts/Game.js";
+import { MVP_MAP } from "../data/maps/mvp.js"; // AIGEN: read underground navmesh threshold from map definition
 
 const NAVMESHES = {
     surface: "/models/map/navmesh_surface.glb",
@@ -13,8 +14,8 @@ const LOWER_LEVEL_Y = -30; // the surface navmesh ends at -17.9, the lower one s
 let cached = null;
 
 /** Builds both navmesh zones once and reuses them. Resolves to null if they can't be loaded. */
-export function loadWorldNavigation() {
-    cached ??= build().catch((err) => {
+export function loadWorldNavigation(mapDef = MVP_MAP) {
+    cached ??= build(mapDef).catch((err) => {
         console.warn("[WorldNavigation] enemies will walk in straight lines:", err);
         cached = null;
         return null;
@@ -22,8 +23,9 @@ export function loadWorldNavigation() {
     return cached;
 }
 
-async function build() {
+async function build(mapDef) {
     const navigation = new Navigation();
+    const lowerLevelY = mapDef?.underground?.navLowerY ?? LOWER_LEVEL_Y;
     for (const [zone, url] of Object.entries(NAVMESHES)) {
         const gltf = await game.Assets.load(url);
         gltf.scene.updateMatrixWorld(true);
@@ -36,6 +38,6 @@ async function build() {
     }
     return {
         navigation,
-        zoneFor: (position) => (position.y < LOWER_LEVEL_Y ? "lower" : "surface"),
+        zoneFor: (position) => (position.y < lowerLevelY ? "lower" : "surface"),
     };
 }

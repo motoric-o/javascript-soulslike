@@ -15,6 +15,7 @@ import GameCamera from "../../Engine/GameObjects/3D/GameCamera.js";
 import { Vector3 } from "../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { game } from "../scripts/Game.js";
+import { setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: respect user resolution setting alongside scene pixel ratio cap
 import SkyDome, { SKIES } from "../vfx/SkyDome.js"; // AIGEN
 
 export const EPILOGUE_ASSETS = Object.freeze({
@@ -1373,9 +1374,7 @@ function buildRestingOrinRig(orinRoot, poseClips, swordRoot, shieldRoot) {
 }
 
 export async function createEpilogueScene() {
-    if (game?.renderer?.setPixelRatio) {
-        game.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    }
+    setPixelRatioCap(1.5); // AIMOD: cap pixel ratio through GraphicsQuality so resolution setting is preserved
 
     const camStart = new THREE.Vector3(...EPILOGUE_MARKERS.camStart);
     const camTarget = new THREE.Vector3(...EPILOGUE_MARKERS.camTarget);
@@ -1498,7 +1497,7 @@ export async function createEpilogueScene() {
         restoreLook = () => {
             if (bloom) bloom.intensity = before.intensity;
             if (vignette) Object.assign(vignette, { offset: before.offset, darkness: before.darkness });
-            game.renderer.setPixelRatio(game.settings.pixelRatio);
+            setPixelRatioCap(); // AIMOD: restore default pixel ratio cap while keeping the user's resolution setting
         };
         if (vignette) {
             vignette.offset = 0.4;

@@ -78,6 +78,14 @@ function keepForcedMove() {
     boss.ai.nextOpener = move;
 }
 
+/** AIGEN
+ * prompt: add a dev-only noAggro() toggle so enemies ignore the player while exploring the map
+ */
+let _noAggro = false;
+export function isNoAggro() {
+    return _noAggro;
+}
+
 export function installDebugCommands(getPlayer, travel) {
     // AIGEN
     window.playCutscene = (id) => {
@@ -234,6 +242,12 @@ export function installDebugCommands(getPlayer, travel) {
             ? { value: maxHealth, writable: true, configurable: true, enumerable: true }
             : { get: () => player.stats.maxHealth, set: () => {}, configurable: true, enumerable: true });
         return isOn ? "god: off" : "god: on (fast travel turns it off)";
+    };
+
+    // AIGEN: prompt: toggle enemy aggro off so the player can walk the map unattacked
+    window.noAggro = () => {
+        _noAggro = !_noAggro;
+        return _noAggro ? "noAggro: on (enemies will ignore you)" : "noAggro: off";
     };
 
     window.fightReport = printFightReports;
