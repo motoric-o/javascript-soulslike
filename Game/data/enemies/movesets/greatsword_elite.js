@@ -119,6 +119,7 @@ export const GREATSWORD_ELITE_MOVESET = {
             comboWindowStart: 1.133,
             fadeIn: 0.14,
             severity: 0.6,
+            knockdown: "thrust", // AIMOD: prompt: his thrust knocks Orin down. The sweep then only follows if the thrust was blocked or missed
         },
         {
             id: "combo2_seq2", // sweep as he drags the blade out
