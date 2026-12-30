@@ -53,11 +53,10 @@ const REMINISCENCE_ECHO_SPAWNS = [
         drops: [{ itemId: "reminiscence_unforgiven", qty: 1 }],
     },
     {
-        // #4 Reminiscence Echo — TODO(Lead): confirm final off-path location (provisional spot in A3 Broken Archive L09)
-        id: "ECHO_FOURTH_L09",
-        marker: "ITEM_L09_01",
-        offset: [0, 0, 2.4],
-        fallback: [212.93, -51.82, -39.0],
+        // #4 Echo of the Faithful — A3 Maintenance Stair (S3)
+        // AIMOD: prompt: in the shortcut hallway from the lift room to the alcoves; just past its corner, so it can't be seen from the lift room through the closed gate (the map has no marker there)
+        id: "ECHO_FOURTH_L09", // from its old place in L09; saved games remember it by this
+        fallback: [262.2, -52.04, 33],
         drops: [{ itemId: "reminiscence_fourth", qty: 1 }],
     },
 ];

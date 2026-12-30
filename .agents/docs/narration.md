@@ -578,7 +578,7 @@ This mechanic reinforces the central conflict of the game: letting go is never p
 | **2** | **Echo of the Abandoned** *(Castle Town)* | **A2 — Castle Town (`C02`)** | Hidden off the main ceremonial boulevard in the secluded **Northeast Plaza** behind the town buildings, guarded by the off-path elite (`ENEMY_ELITE_C02_02`, around `x ≈ 186, z ≈ -55`; moved off the main Market Plaza `MEMORY_C02_01`). | **−5% Max HP** |
 | **3** | **Geron's Reminiscence Echo** | **A2 — Castle Courtyard (`C05`)** | Granted directly upon defeating **Boss I — Geron, The Gatekeeper** (`BOSS_GERON`). | **−10% Max HP** |
 | **4** | **Echo of the Unforgiven** *(Lower Kingdom)* | **A3 — The Sealed Wing (`L08`)** | Tucked inside a fractured, out-of-the-way recess in the **Sealed Wing** (deep off-path archive corner around `x ≈ 244, z ≈ -91`; moved out of the open Gallery of Remembrance `MEMORY_ECHO_L06`). | **−5% Max HP** |
-| **5** | *To be decided* | *To be decided* | Slightly hidden off a main path, like the others. | **−5% Max HP** |
+| **5** | **Echo of the Faithful** *(the castle's servants)* | **A3 — Maintenance Stair (`S3`)** | Just past the corner of the shortcut hallway between the Lower Lift Landing (`L04`) and the Memory Alcoves (`L07`). On the new map it lies in the servants' chapel inside the castle. | **−5% Max HP** |
 
 ## Checkpoints
 

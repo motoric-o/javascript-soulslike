@@ -27,7 +27,7 @@ There are five, plus the First Remnant's echo, which isn't an item.
 | 1 | **Echo of the Departed** | *A stray recollection left in the forest by those who fled Mnelum.* | Forest side of the postern shortcut (`S2`), at the dead end beside the broken cart. `(183.5, -14.0, 60.4)` | 5% | Placed |
 | 2 | **Echo of the Abandoned** | *The memory of a town that went on living after its people were gone.* | Castle Town, north-east plaza, guarded by a Veteran Guard and 2 Guard Knights. `(186.0, -13.4, -55.0)` | 5% | Placed |
 | 3 | **Echo of the Unforgiven** | *Sealed away with the memories the kingdom could not bear to face.* | Lower Kingdom, in the passage from the Sealed Wing (`L08`) to the Broken Archive (`L09`). `(244.2, -52.5, -90.9)` | 5% | Placed |
-| 4 | **Reminiscence Echo** (no final name) | *A deeply rooted recollection of Mnelum, waiting to be named.* | Lower Kingdom, in the Archive Passage (`S4`) between `L09` and `L06`. `(212.9, -51.8, -39.0)` | 5% | **Temporary spot, name and description** |
+| 4 | **Echo of the Faithful** | *The prayers of those who served the castle, still waiting for an answer.* | Lower Kingdom, just past the corner of the Maintenance Stair (`S3`) between the lift landing (`L04`) and the Memory Alcoves (`L07`), which Lever B opens. `(262.2, -52.0, 33.0)`. On the new map: the servants' chapel in the castle | 5% | Placed |
 | 5 | **Geron's Reminiscence Echo** | *The heaviest of Orin's ties to Mnelum: the man he once admired and followed.* | Not in the map. Goes straight into the inventory after Geron is defeated. | 10% | Boss reward |
 | – | **The First Remnant's echo** | None, because it never enters the inventory | Appears in the pool of the Main Chamber after his last words. `(222.1, -52.4, -127.5)` | None | Final choice |
 
@@ -63,7 +63,7 @@ Ten pickups. Each can be taken once and never comes back. "Gives" is what the ga
 | `ITEM_C02_04` | Castle Town, south-east side | Smith Shard x2, Bolt x6 | `(176.5, -13.4, 35.3)` | `memory_shard`, `bolt` |
 | `ITEM_L07_01` | Memory Alcoves (`L07`) | Smith Shard x3, Bolt x8 | `(262.1, -52.5, -28.0)` | `memory_shard`, `bolt` |
 | `ITEM_L08_01` | Passage from `L08` to `L09`, about 2 m from the Echo of the Unforgiven | Smith Shard x3 | `(242.4, -52.5, -89.5)` | `memory_shard` |
-| `ITEM_L09_01` | Archive Passage (`S4`), about 2 m from the fourth echo | Smith Shard x3 | `(212.9, -51.8, -41.4)` | `tower_shield` |
+| `ITEM_L09_01` | Archive Passage (`S4`) | Smith Shard x3 | `(212.9, -51.8, -41.4)` | `tower_shield` |
 
 **Total:** 14 Smith Shards and 4 pieces of equipment.
 
@@ -144,7 +144,6 @@ The five Reminiscence Echoes from section 1.
 
 ## 5. Still to decide
 
-Both wait for the map redesign.
+This waits for the map redesign.
 
-1. **The fourth echo isn't final.** It needs a name, a description and a confirmed spot.
-2. **Two echoes aren't hidden.** The Echo of the Unforgiven and the fourth echo lie in passages the player walks through, each about 2 m from a Smith Shard pickup. `narration.md` wants them slightly off the main path.
+1. **The Echo of the Unforgiven isn't hidden.** It lies in a passage the player walks through, about 2 m from a Smith Shard pickup. `narration.md` wants it slightly off the main path.

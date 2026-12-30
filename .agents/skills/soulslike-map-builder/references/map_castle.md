@@ -233,7 +233,7 @@ Their position and rough size. Shown as wire boxes in the guide.
 | :--- | :--- | :--- | :--- |
 | `CONNECTION_2` | 255, 33, 27 | south | Kingdom Town / Castle |
 | `REST_UNDERCROFT` | 299.6, 6, 18 | west | Memory Echo beside stairs C2 |
-| `ECHO_CHAPEL` | 294, 97.8, 36 |  | Fourth Reminiscence Echo (name still open). Servants' chapel, in front of the altar |
+| `ECHO_CHAPEL` | 294, 97.8, 36 |  | Echo of the Faithful, the fourth Reminiscence Echo. Servants' chapel, in front of the altar |
 | `LEVER_C_LIFT` | 337.4, 63.4, 36 | east | Opens: `GATE_C_LOWER`, `GATE_C_UPPER`, `LIFT_L03_L04` |
 | `GATE_C_LOWER` | 325, 60, 27 | west | 6 × 6 m |
 | `GATE_C_UPPER` | 325, 60, 36 | west | 6 × 6 m |

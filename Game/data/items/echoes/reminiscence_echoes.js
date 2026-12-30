@@ -1,7 +1,8 @@
 /** AIGEN
  * prompt 1: the five Reminiscence Echoes: four scattered at -5% max HP each, Geron's at -20% and granted straight from his drops
  * prompt 2: Geron's costs 10% instead of 20%
- * Descriptions follow .agents/docs/narration.md. The fourth scattered echo's name and place aren't decided yet.
+ * prompt 3: name and describe the fourth echo, after the servants whose chapel holds it on the new map
+ * Descriptions follow .agents/docs/narration.md. reminiscence_fourth keeps its id, because saved games use it.
  */
 import ReminiscenceEcho from "../../../items/ReminiscenceEcho.js";
 
@@ -30,9 +31,9 @@ const ECHOES = {
         releaseCost: 0.05,
     },
     reminiscence_fourth: {
-        name: "Reminiscence Echo",
-        shortLabel: "ECH",
-        description: "A deeply rooted recollection of Mnelum, waiting to be named.",
+        name: "Echo of the Faithful",
+        shortLabel: "EFA",
+        description: "The prayers of those who served the castle, still waiting for an answer.",
         releaseCost: 0.05,
     },
     reminiscence_geron: {
