@@ -32,6 +32,7 @@ export default createEnemyConfig({
 
     hitSound: "hitMetal", // AIGEN: full armor
     isBoss: false,
+    climbsLadders: true, // AIGEN: climbs ladders after the player
     soulsReward: 0,
     memoriesReward: 240,
     // AIMOD: + bolts, which are limited and only come from loot

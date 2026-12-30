@@ -523,6 +523,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const banditCrossbow = await Enemy.spawn(scene, Vector3(-25, 0.2, 23), ENEMY_CONFIGS.bandit_crossbow, { yaw: 2.3 });
         enemyCoordinator.register(banditCrossbow);
         /** AIGEN
+         * prompt: one bandit and one Guard Knight near the foot of the tall test ladder (26, 0, 6.3), 20 m from other enemies
+         */
+        const ladderBandit = await Enemy.spawn(scene, Vector3(22.5, 0.2, 8.0), ENEMY_CONFIGS.bandit, { yaw: 0 });
+        enemyCoordinator.register(ladderBandit);
+        const ladderGuard = await Enemy.spawn(scene, Vector3(29.5, 0.2, 8.0), ENEMY_CONFIGS.guard_knight, { yaw: 0 });
+        enemyCoordinator.register(ladderGuard);
+        /** AIGEN
          * prompt 1: spawn Geron and the final boss in the greybox for testing; training_boss.js stays in the project, not spawned
          * prompt 2: give each boss its own walled platform with a Memory Echo, so testing one never wakes or resets another
          */
@@ -685,7 +692,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         player.controls.update(dt);
         scene.mechanisms?.updateLift(dt, player); // AIGEN: directly after the controls, so the lift carries him in the same tick
         updateFootsteps(player, dt); // AIGEN
-        safeSpots.update(dt, player, Boolean(scene.mechanisms?.lift.holds(player.model.getPosition()))); // AIMOD: the lift is no safe spot
+        safeSpots.update(dt, player, player.state === STATES.CLIMB || Boolean(scene.mechanisms?.lift.holds(player.model.getPosition()))); // AIMOD: the lift and ladders are no safe spot
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition().y);
         }
@@ -733,14 +740,17 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         // AIGEN: levers join the same choice
         const mechanisms = scene.mechanisms;
         for (const item of mechanisms?.interactables ?? []) item.refreshNearest(playerPos);
+        const ladders = scene.ladders ?? []; // AIGEN
+        for (const ladder of ladders) ladder.refreshNearest(playerPos); // AIGEN
         finalEcho?.refreshNearest(playerPos); // AIGEN
         const target = nearestOrb
-            ?? (bossActive || interactTaken ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, finalEcho, ...fogGates, ...(mechanisms?.interactables ?? [])], playerPos)); // AIMOD: no Echoes, NPCs, gates or levers during a boss fight
+            ?? (bossActive || interactTaken ? null : findNearestInteractable([...(scene.memoryEchoes ?? []), blacksmithNpc, spiritNpc, finalEcho, ...fogGates, ...(mechanisms?.interactables ?? []), ...ladders], playerPos)); // AIMOD: no Echoes, NPCs, gates, levers or ladders during a boss fight
         // AIMOD: prompt: tutorial messages open with the interact key; they come last, so they never take the press from anything else
         const canRead = !target && !bossActive && !interactTaken && player.canAct() && game.Input.isActiveContext(INPUT_CONTEXTS.GAMEPLAY);
         scene.tutorialMessages?.update(player.state === STATES.DEAD || systemMenu?.isOpen ? null : playerPos, dt, screenBanner, canRead);
         for (const gate of fogGates) gate.update(dt, player, screenBanner, gate === target); // AIGEN
         mechanisms?.update(dt, player, screenBanner, target); // AIGEN: levers and shortcut gates
+        for (const ladder of ladders) ladder.update(dt, player, screenBanner, ladder === target); // AIGEN
         // AIGEN: prompt: quiet loops for fog walls, Memory Echoes and the Spirit
         updateHums({ fog: fogGates, echo: (scene.memoryEchoes ?? []).filter((echo) => echo.present), spirit: spiritNpc ? [spiritNpc] : [] }, playerPos, dt);
         for (const echo of scene.memoryEchoes ?? []) {
@@ -828,6 +838,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             updateAuras(dt);
             return;
         }
+        player.controls.climb?.applyPose(); // AIGEN: first, so everything below sees him where he is drawn
         player.controls.undoAimPose(); // AIGEN: before the flinch and the head, which turn the same bones
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
@@ -836,6 +847,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         banditDummy?.hurtAnimator?.update(dt); // AIGEN: keep the Bandit dummy hit recoil running
         for (const enemy of scene.enemies ?? []) {
             if (enemy.posed || enemy.sleeping || !enemy.present) continue; // AIGEN: a cutscene pose holds it, or it is far away or hidden
+            enemy.ai?.climb?.applyPose(); // AIGEN: keep climbing enemy hands and feet locked to rungs every render frame
             enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
             enemy.ai?.updateLegTurn(dt); // AIGEN: his legs walk where he goes when he strafes

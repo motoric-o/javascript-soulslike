@@ -60,7 +60,9 @@ Use this skill to resume development quickly without re-discovering completed sy
   - **Combat and animation polish (`COMBAT_AND_ANIMATION_POLISH_PLAN.md`, DONE):** boss tuning, hit timing, new clips, weapon trails and hit effects, and the balance of the regular enemies and the starting kit (`references/architecture_and_gotchas.md` Section 8).
 
 - **Crossbow and hand slots (done December 30, 2026):** two equipment slots per hand, a crossbow for the player with aiming, headshots and limited bolts, and guards and bandits who use one. See "Crossbows and hand slots" in `references/architecture_and_gotchas.md`. Its sounds are placeholders.
-- **Open plans in `.agents/plans/`:** `BOSSES_AND_ENDINGS_PLAN.md` is in progress, `PERFORMANCE_PLAN.md` is a draft.
+- **Fall damage and ladders (Phases 0–5 implemented December 30, 2026):** height-based fall damage (`Game/data/fallDamage.js`: hard landing `LandHard` from 6 m, linear damage from 9 m, death at 24 m, console `drop(metres)`), climbable/slidable ladders (`entities/Ladder.js`, `entities/ladderClimb.js`, `entities/ladderClips.js`), ladder punch up / kick down (`data/ladderCombat.js`, own attacks never drop you and require stamina > 0, hit at/to 0 stamina knocks you off), climbing and ladder combat for bandits & guards (`Bandit.glb` and `Guard.glb` rebuilt with ladder + fall clips, eased body scaling to 1.8 m), kick-down folded shortcut ladders persisted in `Mechanisms.js` (`LADDER_TEST` in greybox, `WorldLadders.js` ready for new map markers), placeholder ladder sounds in `SoundFX.js`, and console `ladder(top)`. See "Ladders and fall damage" in `references/architecture_and_gotchas.md`.
+- **New map (designed December 30, 2026, being built in Blender):** has its own skill, `../soulslike-map-builder/SKILL.md`. The game doesn't load the new files (`public/models/map_v2/`) yet; `.agents/plans/MAP_LOADER_PLAN.md` describes how it will. The rule that the exported map and `markers.json` are final is about the current map only.
+- **Open plans in `.agents/plans/`:** `LADDERS_PLAN.md` (Phase 5 in review, world placement awaits new map), `BOSSES_AND_ENDINGS_PLAN.md` is in progress, `PERFORMANCE_PLAN.md` is a draft.
 
 ---
 
@@ -75,6 +77,7 @@ Load only the reference file relevant to the current task:
 | Touching animations, cutscenes, WorldScene merging, camera raycasts, inputs, or scene travel | [references/architecture_and_gotchas.md](./references/architecture_and_gotchas.md) |
 | Hit frames of any enemy or boss clip, or making a new clip | [references/animation_timing_sheet.md](./references/animation_timing_sheet.md) |
 | What moves and combos each boss has now, with damage and timing | [boss_movesets.md](../../docs/boss_movesets.md) |
+| Building or auditing an area of the new map in Blender | Use the sibling [soulslike-map-builder](../soulslike-map-builder/SKILL.md) skill. Nothing else here is needed |
 | Authoring or debugging Blender animations on `__Orin_Armature` | Use the sibling `blender-soulslike-animation` skill |
 
 ---

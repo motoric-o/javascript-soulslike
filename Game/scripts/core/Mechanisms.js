@@ -2,7 +2,8 @@
  * prompt: remember which shortcut gates and doors have been opened, so they stay open after death, resting and fast travel
  * Module state survives scene travel, as in BossProgress.js. A page reload clears it until saving exists.
  */
-export const MECHANISM_IDS = Object.freeze(["GATE_S2", "GATE_S3", "GATE_G3", "GATE_S4", "DOOR_L08_L07"]);
+// AIMOD: include folded shortcut ladders (world T1 and greybox LADDER_TEST) in openAll/closeAll
+export const MECHANISM_IDS = Object.freeze(["GATE_S2", "GATE_S3", "GATE_G3", "GATE_S4", "DOOR_L08_L07", "LADDER_T1", "LADDER_TEST"]);
 
 let opened = new Set();
 

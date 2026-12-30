@@ -17,6 +17,7 @@ import EnemyAI, { AI_STATES } from "./EnemyAI.js"; // AIGEN: AI_STATES, only idl
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
 import { registerCrossbowClips, setBoltVisible, setStringDraw } from "../combat/crossbowClips.js"; // AIGEN
+import { registerLadderClips } from "./ladderClips.js"; // AIGEN: mirrored ladder clips for bandits and guards
 import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked shield-arm clips for guarding enemies
 import { registerGetUpClips } from "../combat/getUpClips.js"; // AIGEN: temporary get-up clips after a critical hit
 import { removeClipYaw } from "../combat/stunClips.js"; // AIGEN: a parried enemy no longer turns away
@@ -30,6 +31,11 @@ import CloudAura from "../vfx/CloudAura.js"; // AIGEN
 import ShiningEyes from "../vfx/ShiningEyes.js"; // AIGEN
 import DeathDissolve from "../vfx/DeathDissolve.js"; // AIGEN: dissolve and dust shared with the player
 import { hitsWithHeavyBlade, playDeathSounds, playEnemyDeath, playCriticalCry, playEnemyHurt, playSfx, playWeaponHit } from "../audio/SoundFX.js"; // AIGEN: combat sounds
+import { KNOCKDOWNS } from "../combat/knockdowns.js"; // AIGEN: ladder fall back landing
+import { fallDamageShare } from "../data/fallDamage.js"; // AIGEN: fall damage after falling off a ladder
+import { ENEMY_HITS_TO_FALL } from "../data/ladderCombat.js"; // AIGEN
+
+const LADDER_LANDING = 0.6; // AIGEN: Knockdown_Launch clip time just before the back hits the floor
 
 // AIGEN: enemy death timeline (seconds), fall angle (rad) and lift to keep the body above ground
 // AIMOD: the dissolve starts at fadeStart / clipFadeStart and takes `dissolve` s; dust keeps drifting `dustLinger` s after the body is gone
@@ -83,6 +89,12 @@ export default class Enemy extends Character {
         if (normalized.phases?.length) this.setPhase(0); // AIGEN
 
         this._weaponMode = this.ai.weaponMode; // AIGEN: which weapon is in his hand, for an enemy with two
+        this._stowed = false; // AIGEN: hides weapons and shield while climbing a ladder
+        this._baseScale = model?.root?.scale?.x ?? 1; // AIGEN: full body scale before ladder resizing
+        this._climbScaleT = 0; // AIGEN: 0 = full height, 1 = 1.8 m ladder height
+        this._ladderLastAttacker = null; // AIGEN: credits fall-kill rewards to who knocked it off
+        this._pendingLadderDeath = null; // AIGEN: { attacker } while falling dead off a ladder
+        this._finishingLadderDeath = false; // AIGEN
         this.gearLoaded = Promise.all([this._attachWeapon(), this._attachShield(), this._attachRangedWeapon()]); // AIMOD: warmUpShaders() waits for the weapon and shield
     }
 
@@ -109,12 +121,15 @@ export default class Enemy extends Character {
                     });
                     this._weaponRoot = meshRoot; // AIGEN
                     this._placeWeapons(); // AIGEN
+                    this._applyStowed(); // AIGEN
                 } else {
                     if (wb.scale) meshRoot.scale.setScalar(wb.scale);
                     if (Array.isArray(wb.offset)) meshRoot.position.set(...wb.offset);
                     if (Array.isArray(wb.rotation)) meshRoot.rotation.set(...wb.rotation);
                     this._prepareWeaponGlow(meshRoot);
                     this.model.attachToBone(boneName, meshRoot);
+                    this._weaponRoot = meshRoot; // AIGEN
+                    this._applyStowed(); // AIGEN
                 }
             }).catch((err) => {
                 console.warn(`[Enemy] Failed to load weapon model ${wb.modelUrl}:`, err);
@@ -153,6 +168,8 @@ export default class Enemy extends Character {
         group.add(blade, guard);
         this._prepareWeaponGlow(group);
         this.model.attachToBone(boneName, group);
+        this._weaponRoot = group; // AIGEN
+        this._applyStowed(); // AIGEN
     }
 
     /** AIGEN
@@ -189,6 +206,38 @@ export default class Enemy extends Character {
         const place = (root, { bone, position, rotation }, scale) => root && this.model.attachToBone(bone, root, { position, rotation, scale });
         place(this._rangedRoot, shooting ? ranged.weapon.attachConfig : ranged.weapon.stowConfig, ranged.weapon.attachConfig.scale);
         place(this._weaponRoot, shooting ? ranged.bladeStow : { bone: "RightHand", ...weapon.attachConfig }, weapon.attachConfig?.scale ?? 1);
+        this._applyStowed(); // AIGEN: keep hidden if currently climbing a ladder
+    }
+
+    /** AIGEN
+     * prompt: hide the enemy's weapons and shield while climbing without detaching them, working together with _placeWeapons() and death dissolve
+     */
+    setStowed(on) {
+        const next = Boolean(on);
+        if (this._stowed === next) return;
+        this._stowed = next;
+        this._applyStowed();
+    }
+
+    _applyStowed() {
+        const visible = !this._stowed;
+        if (this._weaponRoot) this._weaponRoot.visible = visible;
+        if (this._rangedRoot) this._rangedRoot.visible = visible;
+        if (this._shieldRoot) this._shieldRoot.visible = visible;
+    }
+
+    /** AIGEN
+     * prompt: ease enemy body size to 1.8 / config.height while mounting a ladder and back when getting off or rising; lock-on height and hurtboxes follow
+     * @param {number} t 0 = normal full size, 1 = 1.8 m ladder size
+     */
+    setClimbScale(t) {
+        const clamped = THREE.MathUtils.clamp(t, 0, 1);
+        if (this._climbScaleT === clamped) return;
+        this._climbScaleT = clamped;
+        const height = this.config?.height ?? 2.2;
+        const ratio = THREE.MathUtils.lerp(1, 1.8 / height, clamped);
+        this.model?.root?.scale.setScalar(this._baseScale * ratio);
+        if (this.model) this.model.lockHeightOffset = height * ratio * 0.62;
     }
 
     /** AIGEN
@@ -256,6 +305,8 @@ export default class Enemy extends Character {
                 rotation: cfg.rotation ?? [0, 0, 0],
                 scale: cfg.scale ?? 1,
             });
+            this._shieldRoot = meshRoot; // AIGEN
+            this._applyStowed(); // AIGEN
         }).catch((err) => {
             console.warn(`[Enemy] Failed to load shield model ${sh.modelUrl}:`, err);
         });
@@ -427,6 +478,9 @@ export default class Enemy extends Character {
         if (this.state === STATES.DEAD || this.isDead) return 0;
         if (this.dormant) this.encounter?.start({ skipIntro: true }); // AIGEN: hitting a waiting boss starts its fight at once
 
+        // AIMOD: on a ladder, hits loosen his grip with no shield block, stagger, poise or knockback
+        if (this.ai?.climb) return this._takeHitOnLadder(amount, attacker, hitInfo);
+
         // AIGEN: a raised shield blocks hits from the front; hits from behind, criticals and hits with the guard down go through
         if (this.ai.guardUp && this._isInGuardArc(attacker)) return this._blockHit(attacker, hitInfo);
 
@@ -487,6 +541,89 @@ export default class Enemy extends Character {
         }
 
         return finalDmg;
+    }
+
+    /** AIGEN
+     * prompt 1: ladder hits cost health without shield block, poise, stagger or knockback; at 0 HP he falls off
+     * prompt 2: he falls after 3 hits instead of when his stamina is gone
+     */
+    _takeHitOnLadder(amount, attacker, hitInfo = {}) {
+        const climb = this.ai?.climb;
+        if (!climb || this.health <= 0 || climb.phase === "fall") return 0;
+        const finalDmg = Math.min(Math.round(amount), this.health - this.healthFloor);
+        this.health = Math.max(0, this.health - finalDmg);
+        this.lastDamagedTime = performance.now() * 0.001;
+        this.recentDamage += finalDmg;
+        this.recentDamageTimer = 1.6;
+        if (attacker) this._ladderLastAttacker = attacker;
+
+        this.hurtAnimator.triggerHit({
+            region: hitInfo.region ?? "upperTorso",
+            hitDirection: hitInfo.hitDirection ?? null,
+            severity: (hitInfo.severity ?? 1) * 0.7,
+        });
+        this._spurtBlood(hitInfo, attacker, hitInfo.headshot ? 1.8 : 1);
+        playWeaponHit(this.config.hitSound, attacker, { at: this });
+        playEnemyHurt(this);
+        if (attacker) this.ai.onAttacked(false);
+
+        if (this.health <= 0) {
+            this.die(attacker);
+            return finalDmg;
+        }
+        if (climb.shake() && ++climb.hitsTaken >= ENEMY_HITS_TO_FALL) climb.slipPending = true;
+        return finalDmg;
+    }
+
+    /** AIGEN
+     * prompt: enemy landing after falling off a ladder: apply fall damage, finish a ladder death on its back at the landing spot, or get up through GET_UP (Phases 4.1 & 4.3)
+     */
+    landFromLadder(height, low = false) {
+        const dying = this.health <= 0 || Boolean(this._pendingLadderDeath);
+        if (!dying) {
+            const share = fallDamageShare(height);
+            if (share > 0) {
+                const dmg = Math.min(Math.ceil(this.stats.maxHealth * share), this.health - this.healthFloor);
+                this.health = Math.max(0, this.health - dmg);
+                this.lastDamagedTime = performance.now() * 0.001;
+                this.recentDamage += dmg;
+                this.recentDamageTimer = 1.6;
+            }
+        }
+
+        if (this.health <= 0 || this._pendingLadderDeath) {
+            const attacker = this._pendingLadderDeath?.attacker ?? this._ladderLastAttacker ?? null;
+            this._pendingLadderDeath = null;
+            this.ai._endClimb({ keepScale: true, keepStowed: false });
+            if (!low && this.model?.hasAnimation(KNOCKDOWNS.launch.clip)) {
+                this.model.playOnce(KNOCKDOWNS.launch.clip, 0.05);
+                this.model.currentAction.timeScale = 1;
+                this.model.currentAction.time = LADDER_LANDING;
+            }
+            if (!low) {
+                playSfx("bodyDrop", { at: this, volume: 1.3 });
+                if (this.config?.wearsArmor ?? this.config?.hitSound === "hitMetal") playSfx("armorRattle", { at: this, volume: 2 });
+            }
+            this._finishingLadderDeath = true;
+            this.die(attacker, { keepPose: !low });
+            this._finishingLadderDeath = false;
+            return;
+        }
+
+        if (low) {
+            this.ai._endClimb();
+            this.hurtboxRig.enabled = true;
+            this.ai.aiState = AI_STATES.RECOVER;
+            this.ai.stateTimer = 0.4;
+            this.setState(STATES.IDLE);
+            if (this.model?.hasAnimation("Land")) {
+                this.model.playOnce("Land", 0.08);
+                if (this.model.currentAction) this.model.currentAction.timeScale = 1;
+            }
+            return;
+        }
+
+        this.ai.beginLadderLanding();
     }
 
     /** AIGEN
@@ -629,6 +766,7 @@ export default class Enemy extends Character {
      */
     setSleeping(sleep) {
         if (this.sleeping === sleep) return;
+        if (sleep) this.ai?._endClimb(); // AIGEN: release any ladder before sleeping
         this.sleeping = sleep;
         if (this.model?.root) this.model.root.visible = !sleep;
         if (this.model?.mixer) this.model.mixer.timeScale = sleep ? 0 : 1;
@@ -659,16 +797,28 @@ export default class Enemy extends Character {
         return Math.min(this.health, Math.ceil(share * this.stats.maxHealth));
     }
 
-    // AIMOD: return early if already dead so rewards can't be granted twice; disable collider on death
-    die(attacker) {
+    // AIMOD: return early if already dead so rewards can't be granted twice; disable collider on death; start ladder fall first if killed on a ladder
+    die(attacker, { keepPose = false } = {}) {
         if (this.isDead) return;
+        // AIGEN: dying on a ladder falls first; dust, loot and dissolve begin on landing (Phase 4.3)
+        if (this.ai?.climb && !this._finishingLadderDeath) {
+            this._pendingLadderDeath = { attacker: attacker ?? this._ladderLastAttacker ?? null };
+            this.hurtboxRig.enabled = false;
+            this._setColliderEnabled(false);
+            const climb = this.ai.climb;
+            if (climb.phase !== "fall" && (climb.canSlip || climb.phase === "attack")) {
+                climb.fall({ gravity: -25, dead: true });
+            }
+            return;
+        }
         this.isDead = true;
         this.setState(STATES.DEAD);
         this.hurtboxRig.enabled = false;
         this._setColliderEnabled(false);
         this.ai._cancelAttack();
+        this.ai._endClimb({ keepScale: keepPose }); // AIMOD: keep scale when lying dead on its back after a ladder fall
         this.ai.dropGrab(); // AIGEN: a dying enemy lets go of the player
-        this._beginDeath(attacker); // AIMOD: animate the death instead of hiding the model at once
+        this._beginDeath(attacker, { keepPose }); // AIMOD: animate the death instead of hiding the model at once
         playEnemyDeath(this, this._death); // AIGEN: death voice, body drop and dissolve
         this.respawnTimer = this.config.respawnDelay ?? 5.0;
 
@@ -695,7 +845,7 @@ export default class Enemy extends Character {
      * prompt 1: start the code-driven (or clip-driven) enemy death animation, falling away from the attacker
      * prompt 2: preserve active CriticalVictim / BackstabVictim collapse clip when killed by a critical hit
      */
-    _beginDeath(attacker) {
+    _beginDeath(attacker, { keepPose = false } = {}) {
         const model = this.model;
         if (!model?.root) return;
 
@@ -705,8 +855,8 @@ export default class Enemy extends Character {
             (model.currentAnimation === critClip || model.currentAnimation === bsClip);
 
         const clip = this.config.animations?.death;
-        const useClip = keepCriticalFall || Boolean(clip && model.hasAnimation(clip));
-        if (!keepCriticalFall) {
+        const useClip = keepPose || keepCriticalFall || Boolean(clip && model.hasAnimation(clip));
+        if (!keepPose && !keepCriticalFall) {
             if (useClip) model.playOnce(clip, 0.1);
             else this.ai._playIdle(0.15);
         }
@@ -727,7 +877,7 @@ export default class Enemy extends Character {
         // AIGEN: prompt: Geron's death cry wasn't heard: they belong to its own death clip, but the cry (voice) is also for a kill by a critical hit
         const ownSounds = this.config.deathSounds;
         const sounds = keepCriticalFall ? ownSounds?.filter((sound) => sound.voice) : useClip ? ownSounds : null;
-        this._death = { time: 0, yaw, direction, useClip, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false, sounds }; // AIMOD: + sounds
+        this._death = { time: 0, yaw, direction, useClip, keepPose, fadeStart, end, x: pos.x, y: pos.y, z: pos.z, fading: false, sounds }; // AIMOD: + sounds, + keepPose
 
         // AIMOD: white dissolve with dust blowing away from the killer (the enemy's back without one)
         const wind = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -807,6 +957,11 @@ export default class Enemy extends Character {
         this.respawnTimer = 0;
 
         this.setSleeping(false);
+        this._ladderLastAttacker = null; // AIGEN
+        this._pendingLadderDeath = null; // AIGEN
+        this._finishingLadderDeath = false; // AIGEN
+        this.setClimbScale(0); // AIGEN: always restore full body size
+        this.setStowed(false); // AIGEN: restore weapons and shield
         this.hurtboxRig.enabled = true;
         this._setColliderEnabled(true); // AIMOD: make revived enemy solid again
         this._death?.dissolve?.destroy(); // AIGEN: no stray dust after a respawn
@@ -913,6 +1068,7 @@ export default class Enemy extends Character {
         model.setAnimations(await game.Assets.getAnimations(url));
         if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper
         if (config.ranged) registerCrossbowClips(model); // AIGEN: CrossbowIdle_RightArm, CrossbowReload_Arms and what goes under them
+        if (config.climbsLadders) registerLadderClips(model); // AIGEN: mirrored ladder clips for bandits and guards
         registerGetUpClips(model); // AIGEN: GetUp_Back and GetUp_Front, unless the model has the real ones
         const stunClip = config.animations?.stunned;
         if (stunClip) removeClipYaw(model, stunClip); // AIGEN: the stun clip bends but no longer turns the body sideways
@@ -945,7 +1101,7 @@ export default class Enemy extends Character {
         model.takeDamage = (amt, atk, info) => enemy.takeDamage(amt, atk, info);
         model.ownerEnemy = enemy;
         Object.defineProperty(model, "isDead", {
-            get: () => enemy.isDead || !enemy.present, // AIMOD: lock-on ignores hidden enemies
+            get: () => enemy.isDead || Boolean(enemy._pendingLadderDeath) || !enemy.present, // AIMOD: lock-on ignores hidden or falling-dead enemies
             configurable: true,
         });
         scene.lockableTargets.push(model);

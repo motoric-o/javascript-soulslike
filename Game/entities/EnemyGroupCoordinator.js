@@ -24,6 +24,7 @@ const INCAPACITATED_STATES = new Set([
     AI_STATES.CRITICAL_VICTIM,
     AI_STATES.GET_UP, // AIGEN: rising enemies can't hold a token
     AI_STATES.SCRIPTED, // AIGEN: nor can a boss during its intro or phase change
+    AI_STATES.CLIMBING, // AIGEN: climbing enemies hold no token and don't count as waiting
     AI_STATES.DEAD,
 ]);
 
@@ -160,13 +161,13 @@ export default class EnemyGroupCoordinator {
 
     getSeparationVector(enemy) {
         const out = { x: 0, z: 0 };
-        if (!enemy?.model || enemy.isDead) return out;
+        if (!enemy?.model || enemy.isDead || enemy.ai?.aiState === AI_STATES.CLIMBING) return out; // AIMOD: climbing enemies are left out of separation push
         const pos = enemy.model.getPosition();
         const r = this.separationRadius;
         const rSq = r * r;
 
         for (const other of this.enemies) {
-            if (other === enemy || other.isDead || other.state === STATES.DEAD || !other.model) continue;
+            if (other === enemy || other.isDead || other.state === STATES.DEAD || other.ai?.aiState === AI_STATES.CLIMBING || !other.model) continue; // AIMOD: skip climbing enemies
             const oPos = other.model.getPosition();
             const dx = pos.x - oPos.x;
             const dz = pos.z - oPos.z;

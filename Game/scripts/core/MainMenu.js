@@ -14,6 +14,7 @@
  * prompt 8: ask for a click on the page first, with the usual confirm sound; "press any key" gets a low boom
  * prompt 9: every New Game shows the loading screen before the game appears
  * prompt 10: Continue goes on from the saved game, and New Game asks before it replaces one
+ * prompt 11: the game is called Orin: Fading Memories, not Distant Memories
  * - The browser allows sound, the cursor lock and controller input only after the page was clicked. Once per page load
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
@@ -98,7 +99,7 @@ class TitleScreen {
         this.rootEl.setHTML(`
             <div class="mk-title-logo">
                 <h1>Orin</h1>
-                <p>Distant Memories</p>
+                <p>Fading Memories</p>
             </div>
             <div class="mk-title-prompt" data-ref="prompt"></div>
             <div class="mk-title-list" data-ref="list" style="display:none;"></div>

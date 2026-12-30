@@ -23,6 +23,21 @@ function hasGround(model, x, y, z, length) {
     return game.Physics.raycast(_origin, DOWN, length, model, IGNORED_TAGS) !== null;
 }
 
+/** AIGEN
+ * prompt: measure a fall down to the floor itself, because the controller already counts as grounded up to half a metre above it
+ * @returns {number} metres between his feet and the highest floor under them, 0 if there is none within a metre
+ */
+export function getGapToFloor(model) {
+    const pos = model.getPosition();
+    let gap = Infinity;
+    for (const [x, z] of FOOT_OFFSETS) {
+        _origin.set(pos.x + x, pos.y + 0.4, pos.z + z);
+        const hit = game?.Physics?.raycast(_origin, DOWN, 1.4, model, IGNORED_TAGS);
+        if (hit) gap = Math.min(gap, hit.distance - 0.4);
+    }
+    return Number.isFinite(gap) ? Math.max(0, gap) : 0;
+}
+
 // Horizontal unit direction that slides a character off a corner its feet are no longer over, or null
 export function getLedgePush(model, cc) {
     if (!cc?.grounded || !game?.Physics) return null;

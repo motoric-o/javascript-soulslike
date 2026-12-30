@@ -6,9 +6,10 @@
  * - From FerdinandBrian's PR 31; also read by the end credits (Game/ui/menu/EndCredits.js)
  */
 
-// AIMOD: prompt: the title in two lines, like on the main menu
+// AIMOD: prompt 1: the title in two lines, like on the main menu
+// prompt 2: the game is called Orin: Fading Memories, not Distant Memories
 export const CREDITS_TITLE = "Orin";
-export const CREDITS_SUBTITLE = "Distant Memories";
+export const CREDITS_SUBTITLE = "Fading Memories";
 
 export const TEAM = [
     // AIMOD: prompt: the team's GitHub names, with the real name and NIM below them, like the works of the other credits

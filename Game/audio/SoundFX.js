@@ -648,6 +648,120 @@ export const SOUND_BANK = {
     bodyDrop: { files: ["Combat/Body Drop/ripout_flesh_tear_01.ogg", "Combat/Body Drop/ripout_flesh_tear_02.ogg"], volume: 0.45, pitch: [0.82, 0.95] },
     deathDissolve: { files: ["Combat/Death Dissolve/dissolve_air_exhale_01.ogg"], volume: 0.6, pitch: [0.95, 1.05] },
     /** AIGEN
+     * prompt: placeholder ladder sounds using existing files in public/sounds/ (Phase 5.3)
+     * - ladderRung: the greave steps heard on concrete
+     * - ladderSlide: fog_gate_mist_01 pitched up into a seamless rail friction loop
+     * - ladderSlip: kenney_handleSmallLeather + kenney_handleSmallLeather2 + backstep_cloth_02 for losing grip
+     * - ladderKick: eminyildirim_block_heavy_2 for the boot kicking the folded bundle
+     * - ladderDrop: gate_open_01 pitched up for the ladder rattling downward
+     * - ladderLand: gate_slam_01..02 pitched up for hitting the lower floor
+     */
+    ladderRung: { // AIMOD: the files of stepStone, louder because here no thud plays with them
+        files: [
+            "Player/Footsteps/Stone/minetest_greave_step_01.ogg",
+            "Player/Footsteps/Stone/minetest_greave_step_02.ogg",
+            "Player/Footsteps/Stone/minetest_greave_step_03.ogg",
+        ],
+        volume: 0.2,
+        pitch: [0.9, 1.1],
+    },
+    ladderSlide: {
+        files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"],
+        volume: 0.26,
+        pitch: [1.65, 1.65],
+        seamless: true,
+        fadeIn: 0.08,
+    },
+    ladderSlip: {
+        files: [
+            "Player/Equip/kenney_handleSmallLeather.ogg",
+            "Player/Equip/kenney_handleSmallLeather2.ogg",
+        ],
+        volume: 0.75,
+        pitch: [0.95, 1.1],
+        layer: "ladderSlipCloth",
+    },
+    ladderSlipCloth: {
+        files: ["Player/Backstep/backstep_cloth_02.ogg"],
+        volume: 0.45,
+        pitch: [0.95, 1.08],
+    },
+    /** AIMOD
+     * prompt 1: design a richer multi-layered sound for kicking down the folded ladder and for the ladder hitting and bouncing on the ground
+     * prompt 2: ladders will be metal; replace wooden knocks/creaks with heavy iron clanks, metal latch and steel rings
+     * Micro-delays between layers in playLadderKick() / playLadderLand() avoid peak clipping and add foley texture.
+     */
+    ladderKick: {
+        files: [
+            "Combat/Shield/Block Hit/eminyildirim_block_heavy_2.ogg",
+            "Combat/Shield/Guard Break/shield_clank_04.ogg",
+        ],
+        volume: 0.85,
+        pitch: [0.94, 1.06],
+    },
+    ladderKickThud: {
+        files: ["Combat/Hits/Thud/eminyildirim_enemy_hurt_01.ogg", "Combat/Hits/Thud/eminyildirim_enemy_hurt_02.ogg"],
+        volume: 0.72,
+        pitch: [0.68, 0.76],
+        offset: 0.01,
+    },
+    ladderKickLatch: {
+        files: ["Player/Equip/kenney_metalLatch.ogg"],
+        volume: 0.7,
+        pitch: [0.88, 0.98],
+    },
+    ladderKickSteel: {
+        files: [
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_01.ogg",
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_02.ogg",
+        ],
+        volume: 0.5,
+        pitch: [0.84, 0.96],
+    },
+    ladderDrop: {
+        files: ["World/Gate/Open/gate_open_01.ogg"],
+        volume: 0.55,
+        pitch: [1.3, 1.4],
+        duration: 0.38,
+        fadeOut: 0.12,
+    },
+    ladderLand: {
+        files: ["World/Gate/Slam/gate_slam_01.ogg", "World/Gate/Slam/gate_slam_02.ogg"],
+        volume: 0.65,
+        pitch: [1.1, 1.2],
+    },
+    ladderLandThud: {
+        files: ["Combat/Hits/Thud/eminyildirim_enemy_hurt_01.ogg", "Combat/Hits/Thud/eminyildirim_enemy_hurt_02.ogg"],
+        volume: 0.75,
+        pitch: [0.56, 0.64],
+        offset: 0.01,
+    },
+    ladderLandClank: {
+        files: [
+            "Combat/Shield/Guard Break/shield_clank_04.ogg",
+            "World/Blacksmith/kenney_metalPot1.ogg",
+            "World/Blacksmith/kenney_metalPot2.ogg",
+            "World/Blacksmith/kenney_metalPot3.ogg",
+        ],
+        volume: 0.85,
+        pitch: [0.78, 0.92],
+    },
+    ladderLandSteel: {
+        files: [
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_01.ogg",
+            "Combat/Hits/Metal/eminyildirim_aggro_steel_02.ogg",
+        ],
+        volume: 0.55,
+        pitch: [0.72, 0.86],
+    },
+    ladderLandStone: {
+        files: ["World/Castle Collapse/shield_crumble_01.ogg", "World/Castle Collapse/shield_crumble_02.ogg"],
+        volume: 0.35,
+        pitch: [0.95, 1.1],
+        duration: 0.28,
+        fadeOut: 0.2,
+    },
+    /** AIGEN
      * prompt: the bosses' last sounds: the First Remnant's hurt, phase change, charge cry and defeat, the shockwave,
      * the King falling before his transformation, and the victory sound under "RUMINATION VANQUISHED"
      */
@@ -1147,7 +1261,7 @@ export function playEnemyDeath(enemy, death = {}) {
         if (REMNANT.test(id)) playSfx("remnantGrowl", { at: enemy, pitch: [0.78, 0.86] });
         else playSfx(cry, { at: enemy, rate }); // AIMOD
     }
-    if (!death.sounds?.some((sound) => !sound.voice)) playSfx(bodyDrop, { at: enemy, delay: death.useClip ? 0.9 : 0.6 }); // AIMOD: + sounds
+    if (!death.keepPose && !death.sounds?.some((sound) => !sound.voice)) playSfx(bodyDrop, { at: enemy, delay: death.useClip ? 0.9 : 0.6 }); // AIMOD: + sounds, + keepPose (ladder landing already played impact)
     playSfx("deathDissolve", { at: enemy, delay: death.fadeStart ?? 1 });
 }
 
@@ -1163,6 +1277,53 @@ export function playDeathSounds(enemy, death, from) {
         if (inPool && !isInPool(enemy.model.getPosition())) continue;
         playSfx(sound, { at: enemy, volume });
     }
+}
+
+/** AIMOD
+ * prompt 1: a heavy landing after a fall from 6 m or more, stronger when it costs health; only sounds that already exist
+ * prompt 2: split knee crunch (LandHard f3) from fist slam peak (f4) so impact layers match the animation
+ */
+export function playHardLanding(hurts = false) {
+    playSfx(hurts ? "heavyThud" : "heavyThudLow", { volume: hurts ? 1 : 0.8 });
+    playSfx("rollArmor", { delay: 0.05 });
+}
+
+export function playHardLandingKnee(pos, hurts = false) {
+    playGroundStep(pos, { volume: hurts ? 1.15 : 0.9, pitch: [0.65, 0.75] });
+    playSfx("rollArmor", { volume: hurts ? 1.2 : 0.9 });
+}
+
+/** AIMOD
+ * prompt: layered metallic sound for kicking a folded iron shortcut ladder loose (boot thud + heavy iron clang + metal latch + steel ring)
+ */
+export function playLadderKick(at) {
+    playSfx("ladderKickThud", { at });
+    playSfx("ladderKick", { at, delay: 0.015 });
+    playSfx("ladderKickLatch", { at, delay: 0.025 });
+    playSfx("ladderKickSteel", { at, delay: 0.035 });
+}
+
+/** AIMOD
+ * prompt: layered metallic sound for a kicked-down iron ladder slamming onto stone and bouncing twice to a settle
+ * @param {THREE.Vector3} at lower floor impact position
+ * @param {number} [bounce] 0 = main slam, 1 = first bounce, 2 = final settle
+ */
+export function playLadderLand(at, bounce = 0) {
+    if (bounce === 0) {
+        playSfx("ladderLandThud", { at });
+        playSfx("ladderLand", { at, delay: 0.015 });
+        playSfx("ladderLandClank", { at, delay: 0.02 });
+        playSfx("ladderLandSteel", { at, delay: 0.03 });
+        playSfx("ladderLandStone", { at, delay: 0.035 });
+        playSfx("ladderLandClank", { at, delay: 0.06, volume: 0.65, rate: 1.08 });
+        return;
+    }
+    const scale = bounce === 1 ? 0.56 : 0.28;
+    const rate = bounce === 1 ? 1.08 : 1.18;
+    playSfx("ladderLandClank", { at, volume: scale, rate });
+    playSfx("ladderLandSteel", { at, delay: 0.015, volume: scale * 0.75, rate });
+    playSfx("ladderLandThud", { at, volume: scale * 0.6, rate });
+    if (bounce === 1) playSfx("ladderLandClank", { at, delay: 0.045, volume: scale * 0.5, rate: rate * 1.06 });
 }
 
 /** AIGEN: the player's death: the cry, the body hitting the ground, then the dissolve (Player starts it 1.3 s in) */
@@ -1251,6 +1412,7 @@ export function hitsWithHeavyBlade(attacker) { // AIMOD: exported for the camera
     const combat = attacker?.controls?.combat; // the player
     if (combat) {
         const step = combat.currentStep;
+        if (attacker.controls.climb) return false; // AIGEN: on a ladder he only punches and kicks
         if (combat.boltHits) return false; // AIGEN: a bolt, whatever his other hand holds
         return !step?.punch && !step?.bash && combat.getRightWeapon()?.weight >= HEAVY_BLADE;
     }
@@ -1415,7 +1577,7 @@ function playBackstep(player) {
     playSfx("rollArmor", { delay: landing + 0.04 });
 }
 
-const WALKING_STATES = new Set([STATES.WALK, STATES.JOG, STATES.SPRINT, STATES.CLIMB, STATES.DESCEND]);
+const WALKING_STATES = new Set([STATES.WALK, STATES.JOG, STATES.SPRINT]); // AIMOD: footsteps stay silent on ladders (removed CLIMB, DESCEND)
 
 /** AIMOD
  * prompt 1: play each footstep when a foot really touches the ground, not after a distance walked
@@ -1472,6 +1634,13 @@ export function updateFootsteps(player, dt) {
     if (stepState.model !== model) {
         stepState.model = model;
         stepState.feet = findFeet(model);
+        return;
+    }
+
+    // AIGEN: footsteps and landing sounds stay silent on ladders
+    if (player.state === STATES.CLIMB) {
+        stepState.wasAirborne = false;
+        stepState.lastState = player.state;
         return;
     }
 
@@ -1537,7 +1706,7 @@ const ENEMY_FOOT_DOWN = 0.006;
 const ENEMY_FOOT_LIFTED = 0.022;
 const STEP_GAP = 0.1; // seconds; a jump lands on both feet but sounds once
 const STEP_RANGE = 35; // metres from the player
-const LYING_STATES = new Set(["critical_victim", "get_up"]);
+const LYING_STATES = new Set(["critical_victim", "get_up", "climbing"]); // AIMOD: footsteps stay silent while climbing a ladder
 
 function updateEnemySteps(enemy, st, pos, dt, audible) {
     st.sinceStep += dt;

@@ -7,6 +7,7 @@ import Environment from "../../Engine/GameObjects/Scene/Environment.js";
 import GameCamera from "../../Engine/GameObjects/3D/GameCamera.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import FogGate from "../entities/FogGate.js"; // AIGEN: test fog gate
+import Ladder from "../entities/Ladder.js"; // AIGEN
 import { TORCH_POST_ASSET, TORCH_POST_FLAME_LOCAL } from "../config/atmosphere/presets.js";
 import { torchFlame } from "../vfx/ParticlePresets.js";
 import { createWorldAmbientAudio } from "./WorldAmbientAudio.js";
@@ -95,6 +96,25 @@ export function createGreyboxScene() {
         cover.receiveShadow = true;
         scene.addStaticObject(new PhysicalObject(cover));
     }
+
+    /** AIGEN
+     * prompt: a 12 m block and a low one with a ladder each, to test climbing, falling and an even and an odd number of rungs
+     * Out of the way of the enemies, with the ladders on the sunny side. The rungs are 0.3 m in front of the wall.
+     */
+    const addLadderBlock = (width, height, x, z) => {
+        const block = new THREE.Mesh(new THREE.BoxGeometry(width, height, width), rampMat);
+        block.position.set(x, height / 2, z);
+        block.castShadow = true;
+        block.receiveShadow = true;
+        scene.addStaticObject(new PhysicalObject(block));
+    };
+    addLadderBlock(8, 12, 26, 2);
+    addLadderBlock(4, 3.375, 15, 3);
+    scene.ladders = [
+        new Ladder(scene, { id: "GREYBOX_TALL", base: Vector3(26, 0, 6.3), yaw: Math.PI, rungs: 32 }),
+        new Ladder(scene, { id: "LADDER_TEST", base: Vector3(15, 0, 5.3), yaw: Math.PI, rungs: 9, folded: true }), // AIMOD: folded shortcut ladder for Phase 5
+        new Ladder(scene, { id: "GREYBOX_SHORT_ACCESS", base: Vector3(15, 0, 0.7), yaw: 0, rungs: 9 }), // AIGEN: unfolded ladder on the back of the short block to climb up and kick LADDER_TEST
+    ];
 
     scene.killPlaneY = -15; // AIGEN: falling off the greybox floor kills
 

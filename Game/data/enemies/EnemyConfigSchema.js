@@ -29,6 +29,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     },
 
     isBoss: false,
+    climbsLadders: false, // AIGEN: bandits and guards follow the player up and down ladders
     soulsReward: 0,
     memoriesReward: 150,
     drops: [],

@@ -5,11 +5,17 @@ import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
-import { getLedgePush, moveAcrossGround } from "../groundChecks.js"; // AIGEN: slide off ledge corners
+import { getGapToFloor, getLedgePush, moveAcrossGround } from "../groundChecks.js"; // AIMOD: slide off ledge corners, and the real height of a fall
 import { applyLocomotionRate, getCurrentRate, getStride, keepStride } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
-import { playRoll, playSfx } from "../../audio/SoundFX.js"; // AIGEN
+import { fadeOutSfx, isOnGrass, playCutsceneStep, playHardLanding, playHardLandingKnee, playRoll, playSfx } from "../../audio/SoundFX.js"; // AIMOD: + hard landing beat cues, + fadeOutSfx for ladder slide loop
 import { RELOAD_TIMES } from "../../combat/crossbowClips.js"; // AIGEN
+import { LadderClimber } from "../ladderClimb.js"; // AIGEN
+import { fallDamageShare, landingKind } from "../../data/fallDamage.js"; // AIGEN
+import { REGEN_ON_LADDER } from "../../data/ladderCombat.js"; // AIGEN
+import { HARD_LANDING } from "../landHardClip.js"; // AIGEN
+import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
+import { groundImpact } from "../../vfx/ParticlePresets.js"; // AIGEN: hard landing dust/chips/splash
 /** AIMOD
  * prompt: switch Game.js to named imports (game, settings, INPUT_CONTEXTS)
  */
@@ -22,6 +28,7 @@ const _aimForward = new THREE.Vector3();
 const _aimSide = new THREE.Vector3();
 const _aimPivot = new THREE.Vector3();
 const _aimPos = new THREE.Vector3();
+const _impactPos = new THREE.Vector3(); // AIGEN: hard landing fist/boot dust position
 const _aimTurn = new THREE.Quaternion();
 const _aimQuat = new THREE.Quaternion();
 const AIM = {
@@ -31,6 +38,12 @@ const AIM = {
     torsoPitch: 0.26, // radians the torso bends up or down; the arms and the head do the rest
     poseRate: 14, // how fast the arms and torso follow, per second
 };
+
+/** AIGEN
+ * prompt: fall damage
+ */
+const TELEPORTED = 1; // metres; further than he can move in one tick, so something else moved him
+
 
 // USER
 
@@ -45,7 +58,10 @@ export default class PlayerControls {
 
         this.verticalVelocity = 0;
         this.airborneTime = 0;
+        this.fallPeakY = null; // AIGEN: the highest point since he last stood on the ground
+        this._physicsPos = new THREE.Vector3(NaN, NaN, NaN); // AIGEN: where applyPhysics() last left him
         this.landTimer = 0;
+        this._hardLanding = null; // AIGEN: timed contact cues synced to LandHard
         this.rollTimer = 0;
         this.rollStateTimer = 0;
         this.rollElapsed = 0;
@@ -81,6 +97,8 @@ export default class PlayerControls {
         this._aimPose = { yaw: 0, pitch: 0, bones: new Map() }; // AIGEN: see updateAimPose()
         this.consume = null; // AIGEN: { time, at, ends, onSpend } while an echo is being consumed
         this.inputBuffer = new InputBuffer(this.config.combat?.inputBufferTime ?? 0.4); // AIGEN: early presses wait here
+        this.climb = null; // AIGEN: the LadderClimber while he is on a ladder
+        this._ladderSlideSound = null; // AIGEN: looping rail-slide sound while sliding down
         this.cycleTimer = 0; // AIGEN: time until a hand can switch slots again
         this.knockback = Vector3(0, 0, 0);
 
@@ -118,7 +136,7 @@ export default class PlayerControls {
 
     /** AIGEN: toggle lock-on to best in-sight target in range (falls back to camera reset) */
     toggleLockOn() {
-        if (!this.cameraController || this.combat?.isCritical || this.aiming) return; // AIMOD: no locking on during a riposte or backstab, or while aiming
+        if (!this.cameraController || this.combat?.isCritical || this.aiming || this.climb) return; // AIMOD: no locking on during a riposte or backstab, while aiming or on a ladder
         if (this.cameraController.lockTarget) {
             this.cameraController.setLockTarget(null);
             return;
@@ -413,6 +431,7 @@ export default class PlayerControls {
         this.inputBuffer.clear();
         this.drink = null;
         this.pickUp = null;
+        this._hardLanding = null; // AIGEN
         this.endConsume(); // AIGEN
         this.knockback.set(0, 0, 0);
         this.rollTrail.set(0, 0, 0);
@@ -508,6 +527,14 @@ export default class PlayerControls {
             return;
         }
 
+        // AIGEN: on a ladder he moves by script, without gravity or collisions
+        if (this.climb && this.player.state !== STATES.CLIMB) this.endClimb(); // a hit took him over
+        if (this.climb) {
+            this._updateClimb(dt, skipPresses);
+            this.player.syncHandProps();
+            return;
+        }
+
         // AIGEN: held by a grab or getting up from it: no input counts, only gravity and the timer run
         if (this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP) {
             this.player.updateGrab(dt);
@@ -522,6 +549,7 @@ export default class PlayerControls {
         this._updateDrink(dt); // AIGEN
         this._updateConsume(dt); // AIGEN
         this._updateReload(dt); // AIGEN
+        this._updateHardLanding(dt); // AIGEN
         const moveDir = this.getMoveDirection();
         this.updateStates(dt, moveDir, skipPresses); // AIMOD
 
@@ -565,6 +593,14 @@ export default class PlayerControls {
         }
         const mag = moveDir.length();
         const isMoving = mag > 0;
+
+        // AIGEN: prompt: a hard landing locks him for a moment; after that any input breaks off the rest of the clip
+        if (this.player.state === PLAYER_STATES.LAND_HARD) {
+            this.landTimer -= dt;
+            const wantsOut = isMoving || this.inputBuffer.peek() || input.isActionDown("block", ctx);
+            if (this.landTimer > 0 || !wantsOut) return;
+            this._endHardLanding();
+        }
 
         if (this.player.state === STATES.LAND) {
             this.landTimer -= dt;
@@ -1065,16 +1101,190 @@ export default class PlayerControls {
         }
     }
 
+    /** AIGEN
+     * prompt: get on a ladder with the interact button, at the bottom or the top; the weapons go away and nothing else he was doing goes on
+     * @param {import("../Ladder.js").default} ladder
+     * @param {"bottom" | "top"} end
+     * @returns false if he can't right now
+     */
+    startClimb(ladder, end) {
+        const { player } = this;
+        const { model } = player;
+        if (!model || !player.canAct() || this.blockStunTimer > 0 || !ladder.canEnter(end)) return false;
+
+        this.endReload();
+        this._aimLock = null; // endAim() would lock on again
+        this.endAim();
+        this.cameraController?.setLockTarget(null);
+        const yaw = this.facingYaw;
+        this.beginGrabbed(); // ends whatever he was doing, and every push
+        player.invulnerable = true; // AIMOD: until he is on the ladder
+        player.setActState(ACT_STATES.IDLE);
+        player.setState(STATES.CLIMB);
+        model.stopAllOverlays(0.1);
+        this.verticalVelocity = 0;
+        this.climb = new LadderClimber(ladder, model, player);
+        this.climb.start(end, yaw);
+        // At the top he turns round, and the camera swings with him
+        if (end === "top" && this.cameraController) this.cameraController.resetTargetYaw = ladder.yaw + Math.PI;
+        return true;
+    }
+
+    /** AIGEN
+     * prompt 1: climb with the movement keys, faster or sliding with sprint
+     * prompt 2: RB punches up, LB kicks down; without stamina or health he falls off; stamina also comes back while he climbs
+     * prompt 3: i-frames while he gets on, and drinking from the flask on a rung
+     */
+    _updateClimb(dt, skipPresses = false) {
+        const { climb, player } = this;
+        const input = game.Input;
+        const ctx = input.getActiveContext() === INPUT_CONTEXTS.MENU ? INPUT_CONTEXTS.MENU : INPUT_CONTEXTS.GAMEPLAY; // like walking, it goes on behind a menu
+        let want = 0;
+        if (input.getInputMode() === "kbm") want = Number(input.isActionDown("moveForward", ctx)) - Number(input.isActionDown("moveBackward", ctx));
+        else {
+            const { y } = input.getLeftStick(ctx);
+            if (Math.abs(y) > 0.5) want = -Math.sign(y);
+        }
+        const sprint = input.isActionDown("sprint", INPUT_CONTEXTS.GAMEPLAY);
+
+        // Read here, because _capturePresses() isn't reached on a ladder and ignores the kick button while he carries a shield
+        if (!skipPresses && climb.phase !== "fall") {
+            if (input.isActionPressed("lightAttack", INPUT_CONTEXTS.GAMEPLAY)) this.inputBuffer.push("ladderPunch");
+            if (input.isActionPressed("block", INPUT_CONTEXTS.GAMEPLAY)) this.inputBuffer.push("ladderKick");
+            if (input.isActionPressed("heal", INPUT_CONTEXTS.GAMEPLAY)) this.inputBuffer.push("heal"); // AIGEN
+        }
+        this._updateDrink(dt); // AIGEN
+        if (climb.drinking && player.actState !== ACT_STATES.HEALING) this._endLadderDrink(); // AIGEN: empty, or a hit stopped it
+        if (climb.canSlip || climb.phase === "attack") {
+            const dead = player.health <= 0;
+            if (dead || (climb.canSlip && climb.slipPending)) { // AIMOD: only fall from stamina when hit to/at 0, not from own attacks
+                climb.fall({ gravity: this.config.movement.gravity, dead });
+                this.inputBuffer.clear();
+                player.invulnerable = true; // until he has got up, so nothing interrupts it
+            }
+        }
+        // AIGEN: he drinks only while he rests on a rung, so he stops at the next one first, and the press waits for that
+        if (this.inputBuffer.peek() === "heal") {
+            if (climb.phase === "idle" && !climb.drinking) {
+                this.inputBuffer.consume();
+                this.tryHeal();
+            } else if (climb.phase === "step" || climb.phase === "slide") {
+                this.inputBuffer.push("heal");
+                want = 0;
+            }
+        }
+        if (climb.drinking) want = 0;
+        const buffered = { ladderPunch: "punch", ladderKick: "kick" }[this.inputBuffer.peek()] ?? null;
+        if (buffered && player.stamina <= 0 && climb.phase === "idle") this.inputBuffer.consume(); // AIMOD: cannot attack at 0 stamina
+        const attack = buffered && player.stamina > 0 && !climb.drinking ? buffered : null; // AIMOD: + drinking
+
+        const events = climb.update(dt, { want, fast: sprint && want > 0, slide: sprint, attack }); // AIMOD: climbing fast costs no stamina
+        player.invulnerable = climb.untouchable; // AIGEN
+        this.facingYaw = climb.yaw;
+        this.verticalVelocity = 0;
+        this.airborneTime = 0;
+        this.knockback.set(0, 0, 0);
+        if (events.includes("rung")) { // AIGEN: hand and foot on a rung
+            playSfx("ladderRung");
+            playSfx("armorRattle", { volume: 0.25 });
+        }
+        if (events.includes("slipped")) playSfx("ladderSlip"); // AIGEN: losing grip on the ladder
+        // AIGEN: rail-sliding loop while sliding down
+        if (climb.phase === "slide" && !this._ladderSlideSound) {
+            this._ladderSlideSound = playSfx("ladderSlide", { loop: true });
+        } else if (climb.phase !== "slide" && this._ladderSlideSound) {
+            fadeOutSfx(this._ladderSlideSound, 0.12);
+            this._ladderSlideSound = null;
+        }
+        if (events.includes("attack")) {
+            this.inputBuffer.consume();
+            player.consumeStamina(climb.attack.cost, this.config.stamina.attackRegenDelay);
+            playSfx("swingPunch", { delay: climb.attack.from - 0.1, file: 2 }); // AIMOD: always play the second punch sound for both punch up and kick down
+        }
+        if (climb.phase === "attack") this._strikeOnLadder(climb);
+        else if (climb.phase !== "fall") player.updateStamina(dt, this.config.stamina.regenRate * REGEN_ON_LADDER); // AIMOD: also while he climbs
+        if (events.includes("leftBottom") || events.includes("leftTop")) {
+            this.endClimb();
+            if (player.health <= 0) player._enterDeath(); // hit while he got off
+        } else if (events.includes("landed")) player.landFromLadder(climb.fallHeight);
+        else if (events.includes("landedLow")) {
+            this.endClimb();
+            if (player.health <= 0) player._enterDeath();
+            else {
+                player.setState(STATES.FALL);
+                this._land(0); // onto his feet, like a small drop
+            }
+        }
+    }
+
+    /** AIGEN
+     * prompt: a punch or kick on a ladder hits another climber, or somebody at its ends, and costs him his grip
+     */
+    _strikeOnLadder(climb) {
+        const { player } = this;
+        const { attack } = climb;
+        for (const hit of climb.findHits()) {
+            if (typeof hit.owner?.takeDamage !== "function") continue;
+            hit.rig?.flashPart(hit.part, 0.25);
+            hit.owner.takeDamage(Math.round(attack.damage * (hit.damageMultiplier ?? 1)), player, {
+                part: hit.part,
+                region: hit.region,
+                boneName: hit.boneName,
+                damageMultiplier: hit.damageMultiplier,
+                poiseDamage: attack.poiseDamage,
+                hitPoint: hit.hitPoint,
+                hitDirection: Vector3(0, attack.way, 0),
+                severity: 1,
+                ladderStamina: attack.takes,
+            });
+            shakeCamera(0.2, { duration: 0.25 });
+        }
+    }
+
+    /** AIGEN
+     * prompt: allow healing on ladders
+     */
+    _endLadderDrink() {
+        this.drink = null;
+        if (this.player.actState === ACT_STATES.HEALING) this.player.setActState(ACT_STATES.IDLE);
+        this.player.model.stopOverlay("upper", 0.2);
+        this.climb.drink(false);
+    }
+
+    /** AIGEN: every way off a ladder ends here: got off, hit, death, respawn, cutscene. Safe to call at any time. */
+    endClimb() {
+        if (!this.climb) return;
+        if (this._ladderSlideSound) { // AIGEN: stop rail-slide loop on any exit
+            fadeOutSfx(this._ladderSlideSound, 0.12);
+            this._ladderSlideSound = null;
+        }
+        if (this.climb.untouchable) this.player.invulnerable = false; // AIMOD
+        if (this.climb.drinking) this._endLadderDrink(); // AIGEN
+        this.climb.release();
+        this.climb = null;
+        this.inputBuffer.clear();
+        this.verticalVelocity = 0;
+        this.airborneTime = 0;
+        this.resetFall();
+        if (this.player.state === STATES.CLIMB) {
+            this.player.setState(STATES.IDLE);
+            this._recoveryBlendTimer = 0.25;
+        }
+    }
+
     // USER
     startDrink(item) {
-        if (!this.player.canHeal() || this.blockStunTimer > 0) return false;
+        const { climb } = this; // AIGEN: on a ladder only while he rests on a rung
+        const ready = climb ? climb.phase === "idle" && !climb.drinking && this.player.health > 0 : this.player.canHeal();
+        if (!ready || this.blockStunTimer > 0) return false; // AIMOD
         this.drink = { item, amount: item.getHealAmount(this.player), time: 0, healed: 0 }; // AIMOD: the flask heals a percentage of max health
         this.player.setActState(ACT_STATES.HEALING);
         // AIMOD: a weapon that holds its arm while healing (greatsword) drinks with the clip that leaves the right arm out
         const m = this.player.model;
         const weapon = this.combat?.getRightWeapon?.() ?? this.player.inventory?.getEquipped?.("rightHand");
         const holdsArm = weapon?.getCarryOverlay?.(this.player.isTwoHanding, "heal")?.mask === "rightArm";
-        const healClip = holdsArm && m.hasAnimation("Heal_Upper_NoRightArm") ? "Heal_Upper_NoRightArm" : "Heal_Upper";
+        climb?.drink(true); // AIGEN
+        const healClip = climb && m.hasAnimation("LadderHeal") ? "LadderHeal" : holdsArm && m.hasAnimation("Heal_Upper_NoRightArm") ? "Heal_Upper_NoRightArm" : "Heal_Upper";
         m.playOverlay("upper", healClip, {
             fadeTime: 0.12,
             loop: false,
@@ -1476,10 +1686,12 @@ export default class PlayerControls {
     /** AIGEN
      * prompt 1: apply Rapier CharacterController movement with 2-pass horizontal/vertical split (prevents Rapier GJK/EPA flat-floor freeze), gravity, knockback decay, and EXCLUDE_SENSORS (8)
      * prompt 2: push the player off a ledge instead of letting them stand in the air beside it
+     * prompt 3: measure the height of a fall in every state; being moved by something else (respawn, fast travel, goTo) is no fall
      */
     applyPhysics(dt, velocity) {
         const model = this.player.model;
         const cc = this.player.cc;
+        if (!(this._physicsPos.distanceTo(model.getPosition()) <= TELEPORTED)) this.resetFall(); // AIGEN: also true on the first call
 
         const anchored = this.player.state === PLAYER_STATES.CRITICAL || this.player.state === PLAYER_STATES.BONFIRE_REST
             || this.player.state === PLAYER_STATES.FOG_TRAVERSE // AIMOD: no ledge push while traversing
@@ -1497,18 +1709,11 @@ export default class PlayerControls {
         let dy = hMove.y;
 
         // 2. Vertical pass only when airborne or moving upward (snapToGround handles flat/slope grounding)
+        let landed = false; // AIGEN
         if (hMove.grounded && this.verticalVelocity <= 0) {
             this.verticalVelocity = 0;
             this.airborneTime = 0;
-            if (this.player.state === STATES.FALL) {
-                this.player.setState(STATES.LAND);
-                this.landTimer = 0.28;
-                model.playOnce("Land", 0.08, () => {
-                    if (this.player.state === STATES.LAND) {
-                        this.player.setState(STATES.IDLE);
-                    }
-                });
-            }
+            landed = true; // AIMOD: the landing itself moved to _land()
         } else {
             this.verticalVelocity += this.config.movement.gravity * dt;
             cc.controller.computeColliderMovement(model.collider, {
@@ -1520,15 +1725,7 @@ export default class PlayerControls {
             if (cc.grounded && this.verticalVelocity < 0) {
                 this.verticalVelocity = 0;
                 this.airborneTime = 0;
-                if (this.player.state === STATES.FALL) {
-                    this.player.setState(STATES.LAND);
-                    this.landTimer = 0.28;
-                    model.playOnce("Land", 0.08, () => {
-                        if (this.player.state === STATES.LAND) {
-                            this.player.setState(STATES.IDLE);
-                        }
-                    });
-                }
+                landed = true; // AIMOD: the landing itself moved to _land()
             } else if (!cc.grounded) {
                 this.airborneTime += dt;
                 if (this.airborneTime >= 0.16 && this.player.canMove()) {
@@ -1540,7 +1737,133 @@ export default class PlayerControls {
         }
 
         const pos = model.getPosition();
-        model.setPosition(pos.x + hMove.x, pos.y + dy, pos.z + hMove.z);
+        const y = pos.y + dy; // AIGEN
+        model.setPosition(pos.x + hMove.x, y, pos.z + hMove.z);
+
+        // AIGEN: prompt: measure how far he fell, in every state
+        this._physicsPos.copy(model.getPosition());
+        const peak = Math.max(this.fallPeakY ?? y, y);
+        this.fallPeakY = landed ? y : peak;
+        const fallen = peak - y;
+        if (landed) this._land(fallen > 1 ? fallen + getGapToFloor(model) : fallen); // he counts as grounded a little above the floor
+    }
+
+    /** AIGEN
+     * prompt: moving him by script, like the lift does, is no fall
+     */
+    resetFall() {
+        this.fallPeakY = null; // the next applyPhysics() starts at his height by then
+    }
+
+    /** AIGEN
+     * prompt: one landing for every fall: as before under 6 m, a hard landing that locks him from 6 m, and damage from 9 m
+     * Called on every tick on the ground, with the height he fell since he last stood on it.
+     */
+    _land(height) {
+        const { player } = this;
+        const { model } = player;
+        const kind = landingKind(height);
+        if (kind === "soft") {
+            if (player.state !== STATES.FALL) return;
+            player.setState(STATES.LAND);
+            this.landTimer = 0.28;
+            model.playOnce("Land", 0.08, () => {
+                if (player.state === STATES.LAND) player.setState(STATES.IDLE);
+            });
+            model.currentAction.timeScale = 1; // a hard landing may have slowed it down
+            return;
+        }
+        // Dead, or held by a script or an enemy: nothing may take him over
+        if ([STATES.DEAD, STATES.GET_UP, PLAYER_STATES.GRABBED, PLAYER_STATES.CRITICAL, PLAYER_STATES.BONFIRE_REST,
+            PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM].includes(player.state)) return;
+
+        const share = fallDamageShare(height);
+        const hurts = share > 0;
+        const pos = model.getPosition();
+        const scene = game.Scene?.currentScene;
+        player.takeFallDamage(share);
+        if (player.state === STATES.DEAD) {
+            playHardLanding(true);
+            shakeCamera(0.85, { duration: 0.55 });
+            groundImpact(scene, pos, { size: 1.35, chips: isOnGrass(pos) ? 0 : 14 });
+            return;
+        }
+
+        this.beginGrabbed(); // ends whatever he was doing, and every push
+        player.invulnerable = false;
+        player.setActState(ACT_STATES.IDLE);
+        player.setState(PLAYER_STATES.LAND_HARD);
+        this.landTimer = HARD_LANDING.lock;
+        model.stopAllOverlays(HARD_LANDING.fade);
+        const hasClip = model.hasAnimation(HARD_LANDING.clip);
+        model.playOnce(hasClip ? HARD_LANDING.clip : "Land", HARD_LANDING.fade, () => this._endHardLanding());
+        model.currentAction.timeScale = hasClip ? 1 : 0.4; // without its clip, the normal landing in slow motion
+
+        // AIMOD: sync boot touchdown, knee f3, fist slam f4, rise f18, and recovery step f33 to LandHard
+        if (hasClip) {
+            playSfx("armorRattle", { volume: hurts ? 0.75 : 0.55 });
+            shakeCamera(hurts ? 0.36 : 0.24, { duration: 0.18 });
+            groundImpact(scene, pos, { size: hurts ? 0.75 : 0.55 });
+            this._hardLanding = { time: 0, hurts, knee: false, fist: false, rise: false, step: false };
+        } else {
+            playHardLanding(hurts);
+            shakeCamera(hurts ? 0.8 : 0.45, { duration: hurts ? 0.55 : 0.4 });
+            groundImpact(scene, pos, { size: hurts ? 1.25 : 0.95, chips: isOnGrass(pos) ? 0 : (hurts ? 14 : 8) });
+        }
+    }
+
+    /** AIGEN
+     * prompt: trigger knee crunch, fist slam thud/dust/shake, push-off armor shift, and recovery step on LandHard's exact contact frames
+     */
+    _updateHardLanding(dt) {
+        const hl = this._hardLanding;
+        if (!hl) return;
+        if (this.player.state !== PLAYER_STATES.LAND_HARD) {
+            this._hardLanding = null;
+            return;
+        }
+        hl.time += dt;
+        const model = this.player.model;
+        const pos = model.getPosition();
+
+        if (!hl.knee && hl.time >= HARD_LANDING.knee) {
+            hl.knee = true;
+            playHardLandingKnee(pos, hl.hurts);
+        }
+        if (!hl.fist && hl.time >= HARD_LANDING.fist) {
+            hl.fist = true;
+            playHardLanding(hl.hurts);
+            shakeCamera(hl.hurts ? 0.8 : 0.48, { duration: hl.hurts ? 0.55 : 0.4 });
+            const hand = model.getBone?.("RightHand") ?? model.root?.getObjectByName("RightHand");
+            if (hand) {
+                hand.updateWorldMatrix(true, false);
+                _impactPos.setFromMatrixPosition(hand.matrixWorld);
+                _impactPos.y = pos.y;
+            } else {
+                _impactPos.copy(pos);
+            }
+            groundImpact(game.Scene?.currentScene, _impactPos, {
+                size: hl.hurts ? 1.25 : 0.95,
+                chips: isOnGrass(_impactPos) ? 0 : (hl.hurts ? 14 : 8),
+            });
+        }
+        if (!hl.rise && hl.time >= HARD_LANDING.rise) {
+            hl.rise = true;
+            playSfx("armorRattle", { volume: 0.55, pitch: [0.85, 0.95] });
+        }
+        if (!hl.step && hl.time >= HARD_LANDING.step) {
+            hl.step = true;
+            playCutsceneStep(pos, { volume: 0.9 });
+        }
+    }
+
+    // AIGEN
+    _endHardLanding() {
+        this._hardLanding = null;
+        if (this.player.state !== PLAYER_STATES.LAND_HARD) return;
+        this.landTimer = 0;
+        this.player.setState(STATES.IDLE);
+        this._recoveryBlendTimer = 0.25;
     }
 
     /** AIGEN
@@ -1552,7 +1875,7 @@ export default class PlayerControls {
         const m = this.player.model;
         if (!m || !m.mixer) return;
 
-        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.player.state)) { // AIMOD: + FOG_TRAVERSE, MECHANISM, GRABBED, GET_UP
+        if (this.sprintPivotTimer > 0 || [STATES.FALL, STATES.LAND, PLAYER_STATES.LAND_HARD, STATES.ROLL, STATES.BACKSTEP, STATES.ATTACK, STATES.PARRY, STATES.STAGGER, STATES.STUNNED, STATES.DEAD, "bonfire_rest", PLAYER_STATES.CRITICAL, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM, PLAYER_STATES.GRABBED, STATES.GET_UP, STATES.CLIMB].includes(this.player.state)) { // AIMOD: + FOG_TRAVERSE, MECHANISM, GRABBED, GET_UP, LAND_HARD, CLIMB
             if (this.player.state === STATES.FALL) {
                 m.play("Fall", 0.12);
             }
@@ -1881,7 +2204,8 @@ export default class PlayerControls {
             || this.player.state === STATES.ATTACK
             || this.player.state === STATES.PARRY
             || this.player.state === STATES.ROLL
-            || this.player.state === STATES.BACKSTEP;
+            || this.player.state === STATES.BACKSTEP
+            || (this.player.state === PLAYER_STATES.LAND_HARD && this.landTimer <= 0); // AIMOD: walking breaks off the end of a hard landing
         if (!canReadInput || !this.cameraController) {
             return moveDir;
         }
