@@ -14,7 +14,7 @@ Everything needed to build one area of the new map in Blender. It stands on its 
 ## 1. Where things stand
 
 - The four areas were designed and locked on December 30, 2026. Building them in Blender comes now.
-- The new map is a separate set of files in `public/models/map_v2/`. The game doesn't load them yet; that is a separate task (`.agents/plans/MAP_LOADER_PLAN.md`). The map in the game today, `public/models/map/`, stays as it is.
+- The new map is a separate set of files in `public/models/map_v2/`. The game doesn't load them yet; GavMS writes that part (`.agents/plans/MAP_LOADER_PLAN.md`). The map in the game today, `public/models/map/`, stays as it is.
 - Every builder hands in twice. The project lead audits both.
 
 | Hand-in | When | What |
@@ -26,8 +26,8 @@ Everything needed to build one area of the new map in Blender. It stands on its 
 | :--- | :--- |
 | Forest | Lead |
 | Kingdom Town and Geron's arena | Hans-Maulana |
-| Castle | FerdinandBrian |
-| Lower Kingdom | GavMS |
+| Castle | GavMS |
+| Lower Kingdom | FerdinandBrian |
 
 - **Shared pieces:** the Lower Kingdom reuses the arena wall and pillar of the town, and the vaults and stairs of the castle. Their builders make these first and share them early.
 

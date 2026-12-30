@@ -1,7 +1,8 @@
 # Map Loader Plan
 
 **Status:** DRAFT
-**Branch:** a new branch from `development`, suggested name `feat/map-loader`. The person who does this creates it.
+**Who:** GavMS, who also builds the castle.
+**Branch:** a new branch from `development`, suggested name `feat/map-loader`. GavMS creates it.
 **Written:** December 30, 2026, against `4a4687a`.
 
 | Phase | Content | Ready by | Status |
