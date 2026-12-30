@@ -143,6 +143,7 @@ export default class EnemyAI {
          * prompt: state for combos that react to a landed hit, repeat limits, held attacks and rear attacks
          */
         this._moveLanded = false; // the current move hit the player and left them staggered
+        this._moveDowned = false; // AIGEN: the current move knocked the player down
         this._comboUses = new Map(); // move id -> times used in this combo
         this._holdAction = null;
         this._holdLeft = 0;
@@ -641,6 +642,7 @@ export default class EnemyAI {
         this._endWindup(); // AIGEN
         this._endHold(); // AIGEN
         this._moveLanded = false; // AIGEN
+        this._moveDowned = false; // AIGEN
         this.enemy.setWeaponGlow?.(0); // AIGEN: a cancelled telegraphed swing stops glowing
         this._dropCarry(); // AIGEN
         this._setGuardUp(false); // AIGEN: stagger, stun, critical victim and death all cancel the attack first
@@ -903,6 +905,7 @@ export default class EnemyAI {
         if (!currentMove || !Array.isArray(currentMove.nextMoves) || currentMove.nextMoves.length === 0) {
             return null;
         }
+        if (this._moveDowned) return null; // AIGEN: prompt: no follow-up over a player lying on the ground, who can't be hurt there
         // AIGEN: a landed hit on a chainOnHit move makes the follow-up certain, whatever the stamina
         const guaranteed = Boolean(currentMove.chainOnHit && this._moveLanded);
         const chance = currentMove.comboChance ?? this.behavior.comboChance ?? 0.72;
@@ -970,6 +973,7 @@ export default class EnemyAI {
         this._endHold(); // AIGEN
         this._creepTime = 0; // AIGEN
         this._moveLanded = false; // AIGEN
+        this._moveDowned = false; // AIGEN
         // AIGEN: count uses per move for maxPerCombo; an opener starts a new combo
         if (!followup) this._comboUses.clear();
         this._comboUses.set(move.id, (this._comboUses.get(move.id) ?? 0) + 1);
@@ -2786,6 +2790,7 @@ export default class EnemyAI {
                 if (dealt > 0) this._moveHurt = true; // AIGEN: read by _sendShockwave()
                 // AIGEN: only a hit that staggered the player counts (not a dodge, parry, block or a powered-through hit)
                 if (dealt > 0 && owner.state === STATES.STAGGER) this._moveLanded = true;
+                if (dealt > 0 && owner.grab?.fling) this._moveDowned = true; // AIGEN: only a knockdown throws him right at the hit
             }
         }
     }

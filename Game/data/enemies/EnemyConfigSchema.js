@@ -238,7 +238,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         /** AIGEN
          * prompt: mark in the moveset data which moves knock the player down, and how
          * - "thrust": thrown backwards; "launch": thrown up, then down on the back; null: the usual stagger (Game/combat/knockdowns.js)
-         * - Only an unblocked hit knocks down. The player can't be hurt until they stand again, so leave it off every hit that a combo goes on after
+         * - Only an unblocked hit knocks down. The player can't be hurt until they stand again, so leave it off every hit that a combo goes on after. A combo stops when it knocks down (EnemyAI.js)
          * - A move's shockwave doesn't take it over: it has a knockdown of its own
          */
         knockdown: move.knockdown ?? null,
