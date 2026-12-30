@@ -1,5 +1,5 @@
 /** AIGEN
- * prompt: table of world ladders (id, marker, rungs, folded) placed from map markers once the new map provides them (LADDERS_PLAN.md Task 5.4)
+ * prompt: table of world ladders (id, marker, rungs, folded) placed from map markers once the new map provides them (MAP_LOADER_PLAN.md Task 2.7)
  * - Each marker gives `base` (marker.position, on the lower floor directly under the rungs) and `yaw` (direction a climber faces toward the wall).
  * - Map requirements per ladder: 2 x 2 m flat free floor at both ends, flat wall 0.30 m behind the rungs, 1.5 m clear behind the climber, and navmesh to both stand spots.
  * - Missing markers are skipped silently until the updated map is exported.

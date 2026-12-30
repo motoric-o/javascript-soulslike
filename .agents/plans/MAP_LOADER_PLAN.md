@@ -1,6 +1,6 @@
 # Map Loader Plan
 
-**Status:** DRAFT
+**Status:** APPROVED (December 30, 2026)
 **Who:** GavMS, who also builds the castle.
 **Branch:** a new branch from `development`, suggested name `feat/map-loader`. GavMS creates it.
 **Written:** December 30, 2026, against `4a4687a`.
@@ -234,7 +234,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 3. Every lever opens its gate, and the gate opens high enough to walk through. After reloading they are still open.
 4. Every one-way door opens from the right side only.
 5. Ride the lift down and up, also by calling it. The side toward the corridor is open at the top, and nobody falls into the shaft.
-6. Climb both ladders. Kick the town's ladder down from above.
+6. Kick the town's ladder down from above; from below it can't be used before that. Climb both ladders up and down, with and without an enemy following, and die once on each. After reloading, the town's ladder is still down.
 7. Pick up all four echoes. They don't come back.
 8. `goTo()` each spot: Orin stands on the floor.
 

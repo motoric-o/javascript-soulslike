@@ -1,6 +1,6 @@
 # Performance Plan
 
-**Status:** DRAFT
+**Status:** APPROVED (December 30, 2026)
 **Branch:** a new branch from `development`, suggested name `feat/performance`. The user creates it.
 **Written:** December 30, 2026, against `d79ec5b`. Feature freeze is Saturday, January 9, 2027.
 

@@ -100,7 +100,7 @@ These are the clips' own numbers. The movesets were tuned in the game afterwards
 - `GeronWarning`: the butt hits the floor at 18, and he stands upright until 28.
 - `GeronSpinSweep` 45 and `GeronTwinCleave` 45 are the pose of `GeronQuickChop` 12. Its feet stay planted from 28 to 45.
 - `GeronSpin` is two sweeps from his left to his right with a full turn between them. The game's window for it (0.8–1.5 s) covers both.
-- `GeronTearThrust` starts on `GeronSlam` 75 and is `GeronCombo1Seq1` from 14 on, so its hits, step and chain are the same frames as in that clip. `GeronSpinSweep` starts on `GeronCombo1Seq1` 29. `BOSS_COMBOS_PLAN.md` still has the older numbers of both.
+- `GeronTearThrust` starts on `GeronSlam` 75 and is `GeronCombo1Seq1` from 14 on, so its hits, step and chain are the same frames as in that clip. `GeronSpinSweep` starts on `GeronCombo1Seq1` 29.
 - `GeronTwinCleave` starts from `GeronIdle` 0 and winds up like `GeronCombo3Seq1` (coiled at 15). As a follow-up it can start inside the clip at about 10, already coiled to his left.
 - `GeronFlurry` can also be stopped at frame 21 or 31, after its first or second thrust.
 - Other clips: `GeronIdle` 60 (loop), `GeronWalk` 40 (loop), `GeronIntro` 75, `GeronPhase` 60 (butt hits the floor at 18, roar 24–42), `GeronGrabHit` 90 (squeeze at 12, slam at 60).
@@ -265,6 +265,6 @@ Three clips: `<Boss>Grab` (the reach, which also covers a miss), `<Boss>GrabHit`
 
 ## Never made
 
-- **Longer walks and runs, and the King's own clips** are in Phase 5 of `COMBAT_AND_ANIMATION_POLISH_PLAN.md`. Its `BossDefeat` became `GeronDeath` and `FirstRemnantDeath`, both in the game.
+- **Faster chase clips and others** (`GeronAdvance`, `FirstRemnantAdvance`, a longer `RemnantRun`, a `GuardBreak` for Geron, `KingIntro`, `Backstab`): left out on purpose, so both bosses chase with their walk clip. Only on the user's request. The planned `BossDefeat` became `GeronDeath` and `FirstRemnantDeath`, both in the game.
 - **Spear and tower shield elite** (optional, never approved): 2.5 m tall, makes the player come to him. Two spear thrusts over the raised shield; a run behind the shield from 4 to 6 m into a wide sweep; a shield slam that pushes close players away and leaves him open for about 1.5 s. It needs 5 attacks, a guarding idle and walk, a spear model, and code to stay guarded while attacking.
 - **Optional loops** (ask the teammate who owns the script first): `Hammering` for the Blacksmith, `Talk` for the Blacksmith and the Ghosts.
