@@ -1,0 +1,1016 @@
+{
+ "schemaVersion": 2,
+ "worldOrigin": "Connection 1",
+ "coordinateSystem": "threejs_y_up_meters",
+ "markers": {
+  "A1": [
+   {
+    "name": "CONNECTION_1",
+    "area": "A1",
+    "category": "seam",
+    "position": [
+     -19.31,
+     -39.4,
+     56.12
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "properties": {
+     "note": "Forest / Kingdom Town"
+    }
+   },
+   {
+    "name": "ECHO_DEPARTED",
+    "area": "A1",
+    "category": "item",
+    "position": [
+     -304.91,
+     -14.4,
+     21.52
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -285.6,
+     34.6,
+     25.0
+    ],
+    "properties": {
+     "gives": "Echo of the Departed",
+     "note": "On the ledge beside the top of the waterfall. Seen from the ladder foot, reached by the hidden climb in the deep forest"
+    }
+   },
+   {
+    "name": "ENEMY_ELITE_F_01",
+    "area": "A1",
+    "category": "enemy_elite",
+    "position": [
+     -543.31,
+     23.6,
+     44.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -524.0,
+     12.0,
+     63.0
+    ],
+    "properties": {
+     "type": "elite_shield",
+     "note": "First small boss, with a health bar. Never comes back",
+     "boss_bar": true,
+     "stays_dead": true
+    }
+   },
+   {
+    "name": "ENEMY_ELITE_F_02",
+    "area": "A1",
+    "category": "enemy_elite",
+    "position": [
+     -33.31,
+     -39.4,
+     56.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -14.0,
+     0.0,
+     0.0
+    ],
+    "properties": {
+     "type": "elite_greatsword",
+     "note": "Guards the gate. Comes back after resting"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_01",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -623.81,
+     23.624,
+     61.62
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     -604.5,
+     -5.5,
+     63.024
+    ],
+    "properties": {
+     "type": "bandit",
+     "note": "Back turned to Orin: teaches the backstab"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_02",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -607.68,
+     23.609,
+     50.87
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -588.37,
+     5.25,
+     63.009
+    ],
+    "properties": {
+     "type": "bandit",
+     "note": "Behind the fallen trunk, which narrows the path to 3 m"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_03",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -594.06,
+     23.605,
+     54.87
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -574.75,
+     1.25,
+     63.005
+    ],
+    "properties": {
+     "type": "bandit",
+     "note": "Guards the gap"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_04",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -457.31,
+     14.56,
+     57.62
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     -438.0,
+     -1.5,
+     53.96
+    ],
+    "properties": {
+     "type": "bandit",
+     "note": "Upper meadow"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_05",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -400.31,
+     7.262,
+     69.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -381.0,
+     -13.0,
+     46.662
+    ],
+    "properties": {
+     "type": "bandit",
+     "pack": "f_middle",
+     "note": "Middle meadow"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_06",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -390.81,
+     5.425,
+     87.62
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     -371.5,
+     -31.5,
+     44.825
+    ],
+    "properties": {
+     "type": "bandit",
+     "pack": "f_middle",
+     "note": "Hides behind the rock in the middle meadow"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_07",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -346.31,
+     -1.851,
+     93.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -327.0,
+     -37.0,
+     37.549
+    ],
+    "properties": {
+     "type": "bandit_crossbow",
+     "note": "Lower meadow, shoots along slope B"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_08",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -314.31,
+     -21.447,
+     36.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -295.0,
+     20.0,
+     17.953
+    ],
+    "properties": {
+     "type": "bandit",
+     "note": "Near the foot of the ladder"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_09",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -317.31,
+     -24.358,
+     54.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     -298.0,
+     2.0,
+     15.042
+    ],
+    "properties": {
+     "type": "bandit",
+     "pack": "f_last_slope",
+     "note": "Last slope"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_10",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -311.31,
+     -27.15,
+     70.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     -292.0,
+     -14.0,
+     12.25
+    ],
+    "properties": {
+     "type": "bandit",
+     "pack": "f_last_slope",
+     "note": "Last slope"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_11",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -299.31,
+     -30.391,
+     80.62
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     -280.0,
+     -24.5,
+     9.009
+    ],
+    "properties": {
+     "type": "bandit_crossbow",
+     "pack": "f_last_slope",
+     "note": "Bottom of the last slope"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_12",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -278.31,
+     -30.82,
+     73.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -259.0,
+     -17.0,
+     8.58
+    ],
+    "properties": {
+     "type": "bandit",
+     "pack": "f_camp",
+     "note": "Bandit camp"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_13",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -270.68,
+     -31.024,
+     80.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     -251.37,
+     -24.0,
+     8.376
+    ],
+    "properties": {
+     "type": "bandit",
+     "pack": "f_camp",
+     "note": "Bandit camp"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_14",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -264.31,
+     -28.13,
+     75.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -245.0,
+     -19.0,
+     11.27
+    ],
+    "properties": {
+     "type": "bandit_crossbow",
+     "pack": "f_camp",
+     "note": "ON TOP of the 3 m watch rock"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_15",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -245.01,
+     -34.649,
+     132.62
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -225.7,
+     -76.5,
+     4.751
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "f_lantern",
+     "note": "Carries a lantern"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_16",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -231.51,
+     -35.286,
+     129.62
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -212.2,
+     -73.5,
+     4.114
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "f_lantern",
+     "note": "Walks with him"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_17",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -194.31,
+     -39.398,
+     46.62
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -175.0,
+     9.5,
+     0.002
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Patrols the north side of the field"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_18",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -192.81,
+     -39.391,
+     66.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -173.5,
+     -10.0,
+     0.009
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Patrols the south side of the field"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_19",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -175.31,
+     -39.402,
+     64.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -156.0,
+     -8.0,
+     -0.002
+    ],
+    "properties": {
+     "type": "guard_crossbow",
+     "note": "Behind the overturned cart"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_20",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -115.31,
+     -39.4,
+     53.37
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -96.0,
+     2.75,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "f_bridge",
+     "note": "Side by side"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_21",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -115.31,
+     -39.4,
+     58.87
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -96.0,
+     -2.75,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "f_bridge",
+     "note": "Side by side"
+    }
+   },
+   {
+    "name": "ENEMY_STD_F_22",
+    "area": "A1",
+    "category": "enemy_standard",
+    "position": [
+     -61.31,
+     -39.4,
+     56.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -42.0,
+     0.0,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_crossbow",
+     "note": "Behind the barricade"
+    }
+   },
+   {
+    "name": "FOG_GATE_F_ELITE",
+    "area": "A1",
+    "category": "fog_gate",
+    "position": [
+     -535.31,
+     23.6,
+     48.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -516.0,
+     8.0,
+     63.0
+    ],
+    "properties": {
+     "width": 5,
+     "height": 5,
+     "note": "Closes the exit until the Shield Knight dies"
+    }
+   },
+   {
+    "name": "INTERACT_UPGRADE_BOOTH",
+    "area": "A1",
+    "category": "npc",
+    "position": [
+     -500.31,
+     23.6,
+     68.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     -481.0,
+     -12.0,
+     63.0
+    ],
+    "properties": {
+     "note": "Blacksmith, under the leaning wall"
+    }
+   },
+   {
+    "name": "ITEM_F_01",
+    "area": "A1",
+    "category": "item",
+    "position": [
+     -595.81,
+     23.605,
+     65.62
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -576.5,
+     -9.5,
+     63.005
+    ],
+    "properties": {
+     "gives": "Smith Shard x1",
+     "note": "In the gap behind the large rock"
+    }
+   },
+   {
+    "name": "ITEM_F_02",
+    "area": "A1",
+    "category": "item",
+    "position": [
+     -500.31,
+     23.627,
+     74.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -481.0,
+     -18.0,
+     63.027
+    ],
+    "properties": {
+     "gives": "Smith Shard x1",
+     "note": "Behind the leaning wall"
+    }
+   },
+   {
+    "name": "ITEM_F_03",
+    "area": "A1",
+    "category": "item",
+    "position": [
+     -276.31,
+     -30.885,
+     83.62
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -257.0,
+     -27.5,
+     8.515
+    ],
+    "properties": {
+     "gives": "Kite Shield (Bash)",
+     "note": "Behind the camp fire"
+    }
+   },
+   {
+    "name": "ITEM_F_04",
+    "area": "A1",
+    "category": "item",
+    "position": [
+     -235.31,
+     -37.208,
+     98.62
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -216.0,
+     -42.5,
+     2.192
+    ],
+    "properties": {
+     "gives": "Smith Shard x1",
+     "note": "Under the roots of the fallen giant tree"
+    }
+   },
+   {
+    "name": "LADDER_FOREST_CLIFF",
+    "area": "A1",
+    "category": "ladder",
+    "position": [
+     -325.01,
+     -21.4,
+     32.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -305.7,
+     24.0,
+     18.0
+    ],
+    "properties": {
+     "rungs": 24,
+     "note": "9 m ladder. The marker is on the LOWER floor, 0.30 m in front of the rock"
+    }
+   },
+   {
+    "name": "LIGHT_F_CAMPFIRE",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -274.31,
+     -30.1,
+     76.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -255.0,
+     -20.0,
+     9.3
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Bandit camp fire"
+    }
+   },
+   {
+    "name": "MEMORY_1",
+    "area": "A1",
+    "category": "memory",
+    "position": [
+     -149.31,
+     -39.394,
+     67.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -130.0,
+     -11.0,
+     0.006
+    ],
+    "properties": {
+     "note": "Readable: A Traveller's Memory"
+    }
+   },
+   {
+    "name": "NPC_SPIRIT_LEVELUP",
+    "area": "A1",
+    "category": "npc",
+    "position": [
+     -500.81,
+     23.599,
+     51.49
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -481.5,
+     4.63,
+     62.999
+    ],
+    "properties": {
+     "note": "Spirit, 5 m from the Echo"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_15_1",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -258.31,
+     -33.971,
+     130.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -239.0,
+     -74.0,
+     5.429
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_15"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_15_2",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -239.91,
+     -34.842,
+     133.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -220.6,
+     -77.0,
+     4.558
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_15"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_15_3",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -227.81,
+     -35.517,
+     126.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -208.5,
+     -70.0,
+     3.883
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_15"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_16_1",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -249.01,
+     -34.458,
+     134.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -229.7,
+     -78.0,
+     4.942
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_16"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_16_2",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -224.81,
+     -35.933,
+     117.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -205.5,
+     -61.0,
+     3.467
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_16"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_17_1",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -205.51,
+     -39.4,
+     47.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -186.2,
+     9.0,
+     0.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_17"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_17_2",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -184.31,
+     -39.405,
+     46.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -165.0,
+     10.0,
+     -0.005
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_17"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_18_1",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -203.71,
+     -39.396,
+     67.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -184.4,
+     -11.0,
+     0.004
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_18"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_F_18_2",
+    "area": "A1",
+    "category": "patrol",
+    "position": [
+     -184.31,
+     -39.396,
+     65.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -165.0,
+     -9.0,
+     0.004
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_F_18"
+    }
+   },
+   {
+    "name": "REST_BRIDGE",
+    "area": "A1",
+    "category": "rest",
+    "position": [
+     -146.31,
+     -39.398,
+     46.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -127.0,
+     10.0,
+     0.002
+    ],
+    "properties": {
+     "note": "Memory Echo at the bridge. No enemies within 25 m"
+    }
+   },
+   {
+    "name": "REST_MEMORY_ECHO_F05",
+    "area": "A1",
+    "category": "rest",
+    "position": [
+     -504.31,
+     23.599,
+     55.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     -485.0,
+     1.0,
+     62.999
+    ],
+    "properties": {
+     "note": "Memory Echo of the ruined camp"
+    }
+   },
+   {
+    "name": "SPAWN_PLAYER",
+    "area": "A1",
+    "category": "spawn",
+    "position": [
+     -650.31,
+     23.6,
+     70.12
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     -631.0,
+     -14.0,
+     63.0
+    ],
+    "properties": {
+     "note": "Orin wakes here"
+    }
+   }
+  ]
+ }
+}
