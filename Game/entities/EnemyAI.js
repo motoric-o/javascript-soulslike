@@ -12,6 +12,9 @@ import { ACT_STATES, STATES } from "./Character.js";
 import { endsOnPose } from "./clipEnds.js"; // AIGEN
 import EnemyNavigator from "./EnemyNavigator.js"; // AIGEN: navmesh path following
 import { getLedgePush, limitToGround, moveAcrossGround, slideCharacter } from "./groundChecks.js"; // AIGEN: ledge checks
+import { CLIMBER_GAP, LadderClimber, RUNG, STAND_BOTTOM, STAND_TOP } from "./ladderClimb.js"; // AIGEN: shared ladder climbing
+import { ENEMY_WAIT, REGEN_ON_LADDER } from "../data/ladderCombat.js"; // AIGEN: enemy ladder combat
+import { KNOCKDOWNS } from "../combat/knockdowns.js"; // AIGEN: enemy ladder fall landing
 import { applyLocomotionRate, getCurrentRate } from "./locomotionRate.js"; // AIGEN: feet match the ground
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 import BladeGround from "../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
@@ -36,6 +39,22 @@ const MAX_LEG_TURN = THREE.MathUtils.degToRad(75); // how far the hips and legs 
 const LEG_TURN_RATE = THREE.MathUtils.degToRad(300); // per second, or the hips snap around when he changes between backing off and circling
 const CHEST_SHARE = 0.3; // how much of that the chest turns too
 
+// AIGEN: enemy ladder navigation (Phase 3)
+const LADDER_HEIGHT_DIFF = 2.5; // metres vertical gap that triggers ladder use
+const LADDER_LEVEL_TOL = 1.5; // metres between a floor and a ladder end
+const LADDER_MAX_DIST = 15; // metres from the enemy to the ladder's near end
+const LADDER_DECIDE_INTERVAL = 0.5; // seconds between re-picking a ladder
+const LADDER_MOUNT_DIST = 0.9; // metres from stand spot to start mounting
+const LADDER_WAIT_DIST = 2.0; // metres back from the stand spot when waiting for room
+const LADDER_TOP_CLEAR = 7; // rungs the player must be below the top before an enemy mounts from above
+const RETURN_HOME_LADDER_TIMEOUT = 25; // seconds before resetting an enemy that hasn't reached home
+const RETURN_HOME_RESET_DIST = 20; // metres player must be away for the 25 s reset
+// AIGEN: enemy ladder combat (Phase 4)
+const LADDER_REACH_MIN = 1.6; // metres vertical root gap
+const LADDER_REACH_MAX = (CLIMBER_GAP + 0.2) * RUNG; // AIMOD: he comes as close as two climbers can; from one rung further away fist and boot miss
+const LADDER_REACH_SIDE = 0.6; // AIGEN: metres sideways; somebody standing further from the ladder than that can't be hit from it
+const LADDER_LANDING = 0.6; // Knockdown_Launch clip time just before back impact
+
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
     CHASE: "chase",
@@ -51,6 +70,7 @@ export const AI_STATES = Object.freeze({
     GET_UP: "get_up", // AIGEN: rising from the ground after a riposte or backstab that left it alive
     SCRIPTED: "scripted", // AIGEN: playing a boss intro or phase change
     GRABBING: "grabbing", // AIGEN: holding the player and playing the paired clip
+    CLIMBING: "climbing", // AIGEN: climbing a ladder with LadderClimber
     DEAD: "dead",
 });
 
@@ -142,6 +162,17 @@ export default class EnemyAI {
         this._player = null; // AIGEN: who the bolts are for
         this._grab = null; // AIGEN: { target, hits, next, time, duration, recovery } while holding the player
         this._playerDown = false; // AIGEN: the player is held or getting up, so nobody starts an attack
+        this.climb = null; // AIGEN: active LadderClimber while in CLIMBING
+        this._climbMode = "chase"; // AIGEN: "chase" | "home"
+        this._ladderGoal = null; // AIGEN: { ladder, end, mode } while approaching a ladder
+        this._ladderDecideTimer = 0; // AIGEN
+        this._returnHomeTimer = 0; // AIGEN: fallback timer in RETURN_HOME
+        this._ladderPoint = new THREE.Vector3(); // AIGEN
+        this._ladderWait = new THREE.Vector3(); // AIGEN
+        this._ladderAttackWait = 0; // AIGEN: cooldown between enemy ladder strikes
+        this._inLadderReach = false; // AIGEN
+        this._ladderImpacts = null; // AIGEN: bounce thuds after landing from a ladder fall
+        this._ladderLandTime = 0; // AIGEN
 
         // Debug blade wireframes live in this._blades
         this._tmpMid = new THREE.Vector3();
@@ -393,6 +424,8 @@ export default class EnemyAI {
     }
 
     reset() {
+        this._endClimb(); // AIGEN: release any ladder and restore size/weapons
+        this._ladderImpacts = null; // AIGEN
         this.dropGrab(); // AIGEN
         if (this.config.ranged) this._setWeaponMode("ranged"); // AIGEN: every fight starts with the crossbow
         this.coordinator?.releaseToken(this.enemy, 0);
@@ -426,7 +459,7 @@ export default class EnemyAI {
      * prompt: play one-shot Stagger, GuardBreak (clamped on longer stuns), and CriticalVictim/BackstabVictim clips
      */
     triggerStagger(duration = 0.45) {
-        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.GET_UP || this.aiState === AI_STATES.SCRIPTED || this.aiState === AI_STATES.GRABBING) return; // AIMOD: a rising, grabbing or scripted enemy can't be staggered
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.STUNNED || this.aiState === AI_STATES.GET_UP || this.aiState === AI_STATES.SCRIPTED || this.aiState === AI_STATES.GRABBING || this.aiState === AI_STATES.CLIMBING) return; // AIMOD: a rising, grabbing, scripted or climbing enemy can't be staggered
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 1.0);
         this.aiState = AI_STATES.STAGGER;
@@ -441,7 +474,7 @@ export default class EnemyAI {
     }
 
     triggerStunned(duration = 2.3) {
-        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.GET_UP || this.aiState === AI_STATES.SCRIPTED || this.aiState === AI_STATES.GRABBING) return; // AIMOD: nor stunned
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.GET_UP || this.aiState === AI_STATES.SCRIPTED || this.aiState === AI_STATES.GRABBING || this.aiState === AI_STATES.CLIMBING) return; // AIMOD: nor stunned on a ladder
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 1.8);
         this.aiState = AI_STATES.STUNNED;
@@ -461,7 +494,7 @@ export default class EnemyAI {
     }
 
     beginCriticalVictim(type = "riposte", duration = 1.35, alignYaw = null) {
-        if (this.enemy.state === STATES.DEAD) return;
+        if (this.enemy.state === STATES.DEAD || this.aiState === AI_STATES.CLIMBING) return; // AIMOD: no critical hits on a ladder
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 2.0);
         this.knockback.set(0, 0, 0);
@@ -500,7 +533,8 @@ export default class EnemyAI {
         if (!this._victimClipPlayed || !model?.hasAnimation(clipName)) return false;
 
         this.aiState = AI_STATES.GET_UP;
-        this.stateTimer = model.actions.get(clipName)?.getClip?.()?.duration ?? 3.0;
+        this._getUpDuration = model.actions.get(clipName)?.getClip?.()?.duration ?? 3.0; // AIGEN: also used to ease ladder scale back to 1
+        this.stateTimer = this._getUpDuration;
         this._getUpElapsed = 0;
         this.enemy.setState(STATES.GET_UP);
         this.enemy.hurtboxRig.enabled = false; // untouchable for getUpIFrames seconds
@@ -516,6 +550,7 @@ export default class EnemyAI {
     playScripted({ clip = null, duration = null, invulnerable = true, onEnd = null } = {}) {
         if (this.enemy.state === STATES.DEAD) return false;
         const model = this.enemy.model;
+        this._endClimb(); // AIGEN
         this._cancelAttack();
         this.coordinator?.releaseToken(this.enemy, 0);
         this.knockback.set(0, 0, 0);
@@ -653,6 +688,9 @@ export default class EnemyAI {
         this._victimType = null; // AIGEN: the last critical hit's type and whether its victim clip played
         this._victimClipPlayed = false;
         this._getUpElapsed = 0;
+        this._ladderGoal = null; // AIGEN
+        this._ladderDecideTimer = 0; // AIGEN
+        this._returnHomeTimer = 0; // AIGEN
         this._script = null; // AIGEN: a reset drops a running script without calling its onEnd
         this._pivotRate = 0; // AIGEN: radians per second the current PIVOT turns at
         this._closeRollTimer = 0; // AIGEN
@@ -692,6 +730,7 @@ export default class EnemyAI {
             this.winded = false;
             this.stance = "press";
         }
+        if (this.aiState === AI_STATES.CLIMBING) return; // AIGEN: ladder stamina regen runs inside _updateClimb at half rate
         if (this.aiState === AI_STATES.ATTACK) {
             this.regenDelay = this.aiCfg.staminaRegenDelay;
             return;
@@ -1144,6 +1183,7 @@ export default class EnemyAI {
         this.chargeTimer = this.aiCfg.chargeDuration;
         this.alertTimer = 0;
         this.noticeTimer = 0; // AIGEN: already fighting, so a heard sound no longer matters
+        this._returnHomeTimer = 0; // AIGEN
         this.navigator.reset();
         this.aiState = this._hasAttackToken() && !this.winded ? AI_STATES.CHASE : AI_STATES.CIRCLE_WAIT;
     }
@@ -1165,7 +1205,8 @@ export default class EnemyAI {
         this.alertTimer -= dt;
         if (this.alertTimer > 0) return false;
         this.alertTimer = 0;
-        if (dist > this.aiCfg.leashRange - 2 || Math.abs(playerPos.y - enemyPos.y) > (this.aiCfg.leashHeight ?? 8)) return false;
+        const hasLadder = this.config.climbsLadders && Boolean(this._findLadder(enemyPos, playerPos, this._player?.controls?.climb?.ladder ?? null)); // AIGEN: ignore leashHeight when a ladder connects the floors
+        if (dist > this.aiCfg.leashRange - 2 || (!hasLadder && Math.abs(playerPos.y - enemyPos.y) > (this.aiCfg.leashHeight ?? 8))) return false;
         this._engage(false);
         return true;
     }
@@ -1236,8 +1277,21 @@ export default class EnemyAI {
             return;
         }
 
+        // AIGEN: prompt: if a returning climber hasn't arrived after 25 s and the player is over 20 m away, reset it to spawn
+        this._returnHomeTimer += dt;
+        if (this.config.climbsLadders && this._returnHomeTimer > RETURN_HOME_LADDER_TIMEOUT && (!playerPos || dist > RETURN_HOME_RESET_DIST)) {
+            this.enemy.resetToSpawn();
+            return;
+        }
+
         if (this.navigator.stuckTime > 8 && dist > 35 && !this._isInView(enemyPos, player) && !this._isInView(home, player)) {
             this.enemy.resetToSpawn();
+            return;
+        }
+
+        // AIGEN: use a ladder on the way home when spawnPos is on another level
+        if (this._refreshLadderGoal(dt, enemyPos, home, "home") && this._updateLadderApproach(dt, vel, enemyPos, this.aiCfg.returnSpeed)) {
+            this._applyPhysics(dt, vel);
             return;
         }
 
@@ -1377,6 +1431,16 @@ export default class EnemyAI {
 
         // Critical victim lock + Stagger / Stunned recovery timers
         if (this.aiState === AI_STATES.CRITICAL_VICTIM || this.aiState === AI_STATES.STAGGER || this.aiState === AI_STATES.STUNNED) {
+            // AIGEN: bounce impacts when landing on its back after a ladder fall
+            if (this.aiState === AI_STATES.CRITICAL_VICTIM && this._ladderImpacts?.length) {
+                this._ladderLandTime += dt;
+                while (this._ladderImpacts.length && this._ladderLandTime >= this._ladderImpacts[0].time) {
+                    const { volume, shake } = this._ladderImpacts.shift();
+                    playSfx("bodyDrop", { at: this.enemy, volume });
+                    if (this.config?.wearsArmor ?? this.config?.hitSound === "hitMetal") playSfx("armorRattle", { at: this.enemy, volume: volume * 2 });
+                    if (shake > 0) shakeCamera(shake * 0.6, { at: this.enemy, range: 18, duration: 0.3 });
+                }
+            }
             this.stateTimer -= dt;
             if (this.stateTimer <= 0) {
                 const wasCritical = this.aiState === AI_STATES.CRITICAL_VICTIM;
@@ -1400,15 +1464,28 @@ export default class EnemyAI {
         if (this.aiState === AI_STATES.GET_UP) {
             this._getUpElapsed += dt;
             this.stateTimer -= dt;
+            // AIGEN: ease body size back from 1.8 m ladder height to full height while rising
+            if (this.enemy._climbScaleT > 0) {
+                const dur = Math.max(0.01, this._getUpDuration ?? 3.0);
+                this.enemy.setClimbScale(1 - this._getUpElapsed / dur);
+            }
             const hurtboxRig = this.enemy.hurtboxRig;
             if (this._getUpElapsed >= (this.behavior.getUpIFrames ?? 2.0) || this.stateTimer <= 0) hurtboxRig.enabled = true;
             if (this.stateTimer <= 0) {
+                this.enemy.setClimbScale(0);
+                this.enemy.setStowed(false);
                 this.aiState = AI_STATES.RECOVER;
                 this.stateTimer = 0.25;
                 this.enemy.setState(STATES.IDLE);
             }
             this._rotateToward(this.facingYaw, dt, null, 0, 0);
             this._applyPhysics(dt, vel);
+            return;
+        }
+
+        // AIGEN: climbing a ladder runs LadderClimber with gravity off, before the playerAlive check
+        if (this.aiState === AI_STATES.CLIMBING) {
+            this._updateClimb(dt, player);
             return;
         }
 
@@ -1503,6 +1580,7 @@ export default class EnemyAI {
          * prompt: in a fight, a player who got further than pivotAngle from the enemy's facing makes it pivot, because tracking is now capped
          */
         if (
+            !this._ladderGoal && // AIGEN: don't pivot toward the player while walking to a ladder
             (this.aiState === AI_STATES.CHASE || this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT || this.aiState === AI_STATES.RECOVER) &&
             Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw))) > THREE.MathUtils.degToRad(this.aiCfg.pivotAngle ?? 100)
         ) {
@@ -1531,10 +1609,14 @@ export default class EnemyAI {
         }
 
         // AIMOD: leash now sends the enemy walking home (RETURN_HOME) instead of freezing in IDLE
-        // AIMOD: also give up when the player is on another floor
+        // AIMOD: also give up when the player is on another floor, unless a ladder links them
         if (this.aiState !== AI_STATES.IDLE && this.aiState !== AI_STATES.RETURN_HOME) {
-            if (dist > this.aiCfg.leashRange || Math.abs(playerPos.y - enemyPos.y) > (this.aiCfg.leashHeight ?? 8)) {
+            this._refreshLadderGoal(dt, enemyPos, playerPos, "chase", player); // AIGEN: choose a ladder before leashHeight can give up
+            const onLadderPath = Boolean(this.climb || this._ladderGoal);
+            if (dist > this.aiCfg.leashRange || (!onLadderPath && Math.abs(playerPos.y - enemyPos.y) > (this.aiCfg.leashHeight ?? 8))) {
                 this.coordinator?.releaseToken(this.enemy, 0);
+                this._ladderGoal = null;
+                this._returnHomeTimer = 0;
                 this.aiState = AI_STATES.RETURN_HOME;
                 this.navigator.reset();
             }
@@ -1597,6 +1679,11 @@ export default class EnemyAI {
             if (this._hasAttackToken() && !this.winded) {
                 this.aiState = AI_STATES.CHASE;
             } else {
+                // AIGEN: an enemy waiting for room at a ladder stays 2 m back from its end instead of walking into the wall
+                if (this._ladderGoal && !this.winded && this._updateLadderApproach(dt, vel, enemyPos, this.aiCfg.walkSpeed, player)) {
+                    this._applyPhysics(dt, vel);
+                    return;
+                }
                 const ring = this.coordinator?.ringRadius ?? 5.4;
                 if (!this.winded && (!this.hasSight || dist > ring + 2.5)) {
                     this._walkTo(dt, vel, enemyPos, playerPos, this.aiCfg.returnSpeed, this.hasSight ? targetYaw : null);
@@ -1628,7 +1715,7 @@ export default class EnemyAI {
                     if (this.passiveTimer <= 0) this._decideStance(player);
                 }
                 const tooFar = dist > this.aiCfg.strafeRange + 2;
-                if (!this.hasSight || tooFar || (this.stance === "press" && this.attackCooldownTimer <= 0)) {
+                if (this._ladderGoal || !this.hasSight || tooFar || (this.stance === "press" && this.attackCooldownTimer <= 0)) { // AIMOD: + _ladderGoal
                     this.aiState = AI_STATES.CHASE;
                 }
             }
@@ -1641,9 +1728,312 @@ export default class EnemyAI {
         }
 
         if (this.aiState === AI_STATES.CHASE) {
-            this._updateChase(dt, vel, dist, targetYaw, enemyPos, playerPos);
+            this._updateChase(dt, vel, dist, targetYaw, enemyPos, playerPos, player); // AIMOD: + player for ladder climb
             this._applyPhysics(dt, vel);
         }
+    }
+
+    /** AIGEN
+     * prompt: enemy ladder climbing state, ladder selection, waiting 2 m back, and body scale easing (Phase 3)
+     */
+    _startClimb(ladder, end, mode = "chase") {
+        if (!ladder?.canEnemyEnter(end) || !this.enemy.model) return false;
+        this._cancelAttack();
+        this._setGuardUp(false);
+        this._dropCarry();
+        this.coordinator?.releaseToken(this.enemy, 0);
+        this.knockback.set(0, 0, 0);
+        this.moveVel.x = 0;
+        this.moveVel.z = 0;
+        this.verticalVelocity = 0;
+        this.nextOpener = null;
+        this._ladderGoal = null;
+        this._climbMode = mode;
+        this._ladderAttackWait = 0; // AIGEN
+        this._inLadderReach = false; // AIGEN
+        this.aiState = AI_STATES.CLIMBING;
+        this.enemy.setState(STATES.CLIMB);
+        this.enemy.setStowed(true);
+        this.climb = new LadderClimber(ladder, this.enemy.model, this.enemy);
+        this.climb.start(end, this.facingYaw);
+        return true;
+    }
+
+    _endClimb({ keepScale = false, keepStowed = false } = {}) {
+        if (!this.climb) return;
+        this.climb.release();
+        this.climb = null;
+        this.verticalVelocity = 0;
+        this.knockback.set(0, 0, 0);
+        this.moveVel.x = 0;
+        this.moveVel.z = 0;
+        if (!keepScale) this.enemy.setClimbScale(0);
+        if (!keepStowed) this.enemy.setStowed(false);
+        this._ladderImpacts = null; // AIGEN
+        if (this.enemy.state === STATES.CLIMB) this.enemy.setState(STATES.IDLE);
+        if (this.aiState === AI_STATES.CLIMBING) {
+            this.aiState = AI_STATES.IDLE;
+        }
+    }
+
+    _updateClimbScale(climb) {
+        if (climb.phase === "mount" && climb._action) {
+            const dur = climb._action.getClip().duration || 1;
+            this.enemy.setClimbScale(climb._action.time / dur);
+        } else if (climb.phase === "dismount" && climb._action) {
+            const dur = climb._action.getClip().duration || 1;
+            this.enemy.setClimbScale(1 - climb._action.time / dur);
+        } else if (climb.phase !== "approach") {
+            this.enemy.setClimbScale(1);
+        }
+    }
+
+    /** AIGEN
+     * prompt: after surviving a ladder fall, land on the back with Knockdown_Launch from 0.60 s, bounce, then rise via GET_UP while easing body scale back
+     */
+    beginLadderLanding() {
+        const model = this.enemy.model;
+        this._endClimb({ keepScale: true, keepStowed: true });
+        this.aiState = AI_STATES.CRITICAL_VICTIM;
+        this.enemy.setState(STATES.STUNNED);
+        this.enemy.hurtboxRig.enabled = false;
+        this._victimType = "ladder";
+        const { clip, getUp, impacts } = KNOCKDOWNS.launch;
+        this._victimClipPlayed = Boolean(model?.hasAnimation(clip));
+        if (this._victimClipPlayed) {
+            model.playOnce(clip, 0.05);
+            model.currentAction.timeScale = 1;
+            model.currentAction.time = LADDER_LANDING;
+        } else {
+            this._playIdle(0.12);
+        }
+        this.stateTimer = getUp - LADDER_LANDING;
+        this._ladderLandTime = LADDER_LANDING;
+        this._ladderImpacts = impacts.filter((i) => i.time >= LADDER_LANDING).map((i) => ({ ...i }));
+    }
+
+    _updateClimb(dt, player) {
+        const { climb, enemy } = this;
+        if (!climb) {
+            this.aiState = AI_STATES.CHASE;
+            return;
+        }
+        const playerAlive = player && player.state !== STATES.DEAD && player.model && !enemy.ignoresPlayer;
+        const ladder = climb.ladder;
+        let want = 0;
+        let attack = null;
+
+        // AIGEN: check if dead or knocked off by stamina hitting 0 on a hit (Phase 4.1 / 4.3)
+        if (climb.phase !== "fall" && (climb.canSlip || climb.phase === "attack")) {
+            const dead = enemy.health <= 0 || Boolean(enemy._pendingLadderDeath);
+            if (dead || (climb.canSlip && climb.slipPending)) {
+                climb.fall({ gravity: -25, dead });
+                enemy.hurtboxRig.enabled = false;
+                if (dead) enemy._setColliderEnabled(false);
+            }
+        }
+
+        if (climb.phase !== "fall") {
+            if (!playerAlive || this._climbMode === "home") {
+                const homeY = enemy.spawnPos.y;
+                const toBottom = Math.abs(homeY - ladder.base.y);
+                const toTop = Math.abs(homeY - (ladder.base.y + ladder.height));
+                want = toTop < toBottom ? 1 : -1;
+                this._inLadderReach = false;
+            } else {
+                const playerClimb = player.controls?.climb;
+                const pPos = player.model.getPosition();
+                const ePos = enemy.model.getPosition();
+                const sameLadder = playerClimb?.ladder === ladder;
+                const atEnd = !sameLadder && Math.hypot(pPos.x - ePos.x, pPos.z - ePos.z) <= LADDER_REACH_SIDE && climb._canStrike(player); // AIMOD: or he hangs below the top edge forever, punching at the air
+                const dy = pPos.y - ePos.y;
+                const inPunch = (sameLadder || atEnd) && dy >= LADDER_REACH_MIN && dy <= LADDER_REACH_MAX;
+                const inKick = (sameLadder || atEnd) && dy <= -LADDER_REACH_MIN && dy >= -LADDER_REACH_MAX;
+                const desired = inPunch ? "punch" : inKick ? "kick" : null;
+
+                if (desired) {
+                    if (!this._inLadderReach) {
+                        this._inLadderReach = true;
+                        this._ladderAttackWait = Math.max(this._ladderAttackWait, ENEMY_WAIT.first);
+                    }
+                    if (climb.phase !== "attack") this._ladderAttackWait = Math.max(0, this._ladderAttackWait - dt);
+                    if (climb.phase === "idle" && this._ladderAttackWait <= 0) attack = desired; // AIMOD: costs him no stamina
+                    // Hold still while waiting to strike
+                    want = 0;
+                } else {
+                    this._inLadderReach = false;
+                    if (climb.phase !== "attack") this._ladderAttackWait = Math.max(0, this._ladderAttackWait - dt);
+                    if (sameLadder) {
+                        if (playerClimb.rungHeight > climb.rungHeight + 0.1) want = 1;
+                        else if (playerClimb.rungHeight < climb.rungHeight - 0.1) want = -1;
+                    } else {
+                        const topDist = ladder.pointAt(STAND_TOP, ladder.height, this._ladderPoint).distanceTo(pPos);
+                        const botDist = ladder.pointAt(STAND_BOTTOM, 0, this._ladderWait).distanceTo(pPos);
+                        want = topDist < botDist ? 1 : -1;
+                    }
+                }
+            }
+        }
+
+        const events = climb.update(dt, { want, fast: false, slide: false, attack });
+        this._updateClimbScale(climb);
+        this.facingYaw = climb.yaw;
+        this.leanPitch = 0;
+        this.leanRoll = 0;
+        this.verticalVelocity = 0;
+        this.knockback.set(0, 0, 0);
+
+        if (events.includes("rung")) { // AIGEN: quieter rung knocks for enemies
+            playSfx("ladderRung", { at: enemy, volume: 0.6 });
+            if (this.config?.wearsArmor ?? this.config?.hitSound === "hitMetal") playSfx("armorRattle", { at: enemy, volume: 0.6 });
+        }
+        if (events.includes("slipped")) playSfx("ladderSlip", { at: enemy }); // AIGEN: losing grip on the ladder
+        if (events.includes("attack")) {
+            this._ladderAttackWait = THREE.MathUtils.randFloat(ENEMY_WAIT.min, ENEMY_WAIT.max); // AIMOD
+            // AIMOD: only the whoosh, no warning sound
+            playSfx("swingPunch", { at: enemy, delay: climb.attack.from - 0.1, file: 2 });
+        }
+        if (climb.phase === "attack") {
+            this._strikeOnLadder(climb);
+        } else if (climb.phase !== "fall") {
+            if (this.regenDelay > 0) this.regenDelay -= dt;
+            else enemy.stamina = Math.min(enemy.stats.maxStamina, enemy.stamina + (this.aiCfg.staminaRegen ?? 32) * REGEN_ON_LADDER * dt);
+        }
+
+        if (events.includes("landed") || events.includes("landedLow")) {
+            enemy.landFromLadder(climb.fallHeight, events.includes("landedLow"));
+            return;
+        }
+        if (events.includes("leftBottom") || events.includes("leftTop")) {
+            if (enemy.health <= 0 || enemy._pendingLadderDeath) {
+                enemy.landFromLadder(0, true);
+                return;
+            }
+            const goHome = !playerAlive || this._climbMode === "home";
+            this._endClimb();
+            this._ladderGoal = null;
+            this._ladderDecideTimer = LADDER_DECIDE_INTERVAL;
+            this.navigator.reset();
+            if (goHome) {
+                this.aiState = AI_STATES.RETURN_HOME;
+            } else {
+                this.aiState = AI_STATES.CHASE;
+                this.stance = "press";
+            }
+        }
+    }
+
+    /** AIGEN
+     * prompt: enemy ladder punch/kick damage query, hitting the player on the same ladder or at its ends
+     */
+    _strikeOnLadder(climb) {
+        const { attack } = climb;
+        const baseDamage = attack.damage * this.damageScale; // AIMOD: ladder attacks have their own damage
+        for (const hit of climb.findHits()) {
+            const target = hit.owner;
+            if (!target || target.model?.tags?.includes("enemy") || typeof target.takeDamage !== "function") continue;
+            hit.rig?.flashPart(hit.part, 0.25);
+            target.takeDamage(Math.round(baseDamage * (hit.damageMultiplier ?? 1)), this.enemy, {
+                part: hit.part,
+                region: hit.region,
+                boneName: hit.boneName,
+                damageMultiplier: hit.damageMultiplier,
+                poiseDamage: attack.poiseDamage, // AIMOD
+                hitPoint: hit.hitPoint,
+                hitDirection: new THREE.Vector3(0, attack.way, 0),
+                severity: 1,
+                ladderStamina: attack.takes,
+                moveId: `ladder_${attack.way > 0 ? "punch" : "kick"}`,
+            });
+        }
+    }
+
+    _findLadder(enemyPos, targetPos, playerClimbLadder = null) {
+        const ladders = game.Scene?.currentScene?.ladders;
+        if (!Array.isArray(ladders) || ladders.length === 0) return null;
+        let best = null;
+        let bestDist = Infinity;
+        for (const ladder of ladders) {
+            if (!ladder || ladder.folded) continue;
+            let end = null;
+            if (Math.abs(enemyPos.y - ladder.base.y) <= LADDER_LEVEL_TOL) end = "bottom";
+            else if (Math.abs(enemyPos.y - (ladder.base.y + ladder.height)) <= LADDER_LEVEL_TOL) end = "top";
+            if (!end) continue;
+
+            const stand = ladder.pointAt(end === "bottom" ? STAND_BOTTOM : STAND_TOP, end === "bottom" ? 0 : ladder.height, this._ladderPoint);
+            const dist = Math.hypot(stand.x - enemyPos.x, stand.z - enemyPos.z);
+            if (dist > LADDER_MAX_DIST) continue;
+
+            const farY = end === "bottom" ? ladder.base.y + ladder.height : ladder.base.y;
+            const reachesTarget = playerClimbLadder === ladder || Math.abs(targetPos.y - farY) <= LADDER_LEVEL_TOL;
+            if (!reachesTarget) continue;
+
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = { ladder, end };
+            }
+        }
+        return best;
+    }
+
+    _refreshLadderGoal(dt, enemyPos, targetPos, mode, player = null) {
+        if (!this.config.climbsLadders) {
+            this._ladderGoal = null;
+            return null;
+        }
+        const playerClimb = mode === "chase" ? player?.controls?.climb ?? null : null;
+        const needsLadder = Boolean(playerClimb) || Math.abs(targetPos.y - enemyPos.y) > LADDER_HEIGHT_DIFF;
+        if (!needsLadder) {
+            this._ladderGoal = null;
+            return null;
+        }
+        if (this._ladderGoal && (this._ladderGoal.ladder.folded || this._ladderGoal.mode !== mode)) {
+            this._ladderGoal = null;
+        }
+        this._ladderDecideTimer -= dt;
+        if (this._ladderGoal && this._ladderDecideTimer > 0) return this._ladderGoal;
+        this._ladderDecideTimer = LADDER_DECIDE_INTERVAL;
+        const found = this._findLadder(enemyPos, targetPos, playerClimb?.ladder ?? null);
+        this._ladderGoal = found ? { ...found, mode } : null;
+        return this._ladderGoal;
+    }
+
+    _updateLadderApproach(dt, vel, enemyPos, speed, player = null) {
+        const goal = this._ladderGoal;
+        if (!goal) return false;
+        const { ladder, end, mode } = goal;
+        const top = end === "top";
+        const endY = top ? ladder.height : 0;
+        const stand = ladder.pointAt(top ? STAND_TOP : STAND_BOTTOM, endY, this._ladderPoint);
+        const playerClimb = player?.controls?.climb ?? null;
+        const topBlockedByPlayer = top && playerClimb?.ladder === ladder && ladder.rungs - playerClimb.rungHeight < LADDER_TOP_CLEAR;
+        const canMount = ladder.canEnemyEnter(end) && !topBlockedByPlayer;
+
+        if (!canMount) {
+            const waitSpot = ladder.pointAt(top ? STAND_TOP - LADDER_WAIT_DIST : STAND_BOTTOM + LADDER_WAIT_DIST, endY, this._ladderWait);
+            const dWait = Math.hypot(waitSpot.x - enemyPos.x, waitSpot.z - enemyPos.z);
+            if (mode === "chase") this.aiState = AI_STATES.CIRCLE_WAIT;
+            if (dWait > 0.7) {
+                this._walkTo(dt, vel, enemyPos, waitSpot, this.aiCfg.walkSpeed ?? 2.1, null, true);
+            } else {
+                const k = Math.exp(-10 * dt);
+                this.moveVel.x *= k;
+                this.moveVel.z *= k;
+                vel.x = this.moveVel.x;
+                vel.z = this.moveVel.z;
+                this._rotateToward(Math.atan2(stand.x - enemyPos.x, stand.z - enemyPos.z), dt, null, 0, 0);
+                this.enemy.setState(STATES.IDLE);
+                this._playIdle(0.2);
+            }
+            return true;
+        }
+
+        const distToStand = Math.hypot(stand.x - enemyPos.x, stand.z - enemyPos.z);
+        if (distToStand <= LADDER_MOUNT_DIST) {
+            if (this._startClimb(ladder, end, mode)) return true;
+        }
+        this._walkTo(dt, vel, enemyPos, stand, speed);
+        return true;
     }
 
     /** AIGEN
@@ -1658,6 +2048,8 @@ export default class EnemyAI {
 
         if (this._wantsSwap(dt, dist < toMelee.distance, toMelee.time) && this._startWeaponSwap()) return;
         if (!this.hasSight || dist > maxRange) {
+            // AIGEN: a crossbowman without sight or out of range follows up/down a ladder while keeping his crossbow
+            if (this._ladderGoal && this._updateLadderApproach(dt, vel, enemyPos, this.aiCfg.returnSpeed, this._player)) return;
             this._walkTo(dt, vel, enemyPos, playerPos, this.aiCfg.returnSpeed, this.hasSight ? targetYaw : null);
             return;
         }
@@ -1793,9 +2185,14 @@ export default class EnemyAI {
      * prompt 1: charge and chase the player along the navmesh, swinging only with line of sight and when the group allows
      * prompt 2: don't swing at empty air: an opener starts only when the player is in front of the enemy, otherwise it turns on the spot first
      */
-    _updateChase(dt, vel, dist, targetYaw, enemyPos, playerPos) {
+    _updateChase(dt, vel, dist, targetYaw, enemyPos, playerPos, player = null) {
         if (!this._hasAttackToken() || this.winded) {
             this.aiState = AI_STATES.CIRCLE_WAIT;
+            return;
+        }
+
+        // AIGEN: follow the player up or down a ladder when one links their levels
+        if (this._ladderGoal && this._updateLadderApproach(dt, vel, enemyPos, this.aiCfg.chaseSpeed, player)) {
             return;
         }
 
@@ -2722,6 +3119,7 @@ export default class EnemyAI {
         /** AIGEN
          * prompt: dust as a leaping boss takes off and lands. A slam with a wave brings its own as it lands
          */
+        if (this.aiState === AI_STATES.CLIMBING) return; // AIGEN: ladder stamina regen runs inside _updateClimb at half rate
         if (this.aiState === AI_STATES.ATTACK) {
             if (lift > 0 && this._lift === 0) groundImpact(game.Scene?.currentScene, model.getPosition(), { size: 0.8 });
             else if (lift === 0 && this._lift > 0 && !this.currentMove?.shockwave) groundImpact(game.Scene?.currentScene, model.getPosition(), { size: 1.6 });

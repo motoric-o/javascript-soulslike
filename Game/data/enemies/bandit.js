@@ -31,6 +31,7 @@ export default createEnemyConfig({
     },
 
     isBoss: false,
+    climbsLadders: true, // AIGEN: climbs ladders after the player
     soulsReward: 0,
     memoriesReward: 90,
     // AIMOD: + bolts, which are limited and only come from loot

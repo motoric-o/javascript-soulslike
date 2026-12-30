@@ -26,6 +26,8 @@
  * prompt 14: give("greatsword") puts any item in the inventory, because the greatsword can't be found in the world yet; give("shard", 10) gives several
  * prompt 15: crossbow() gives the crossbow and 12 bolts
  * - Part of the id is enough; give() lists all items
+ * prompt 16: drop(9) lifts him straight up by that many metres and lets go, to test fall damage. It needs open sky above him
+ * prompt 17: ladder() puts him at the foot of the tall test ladder in the greybox, ladder(true) at its top; from another scene it loads the greybox first
  */
 import * as THREE from "three";
 import { game } from "../Game.js";
@@ -152,11 +154,44 @@ export function installDebugCommands(getPlayer, travel) {
         travel("world", { goTo: name });
         return `goTo: loading the world at ${name}`;
     };
+    // AIGEN
+    window.drop = (metres) => {
+        if (!(metres > 0)) return "drop: give a height in metres, for example drop(9)";
+        const refused = notNow("drop");
+        if (refused) return refused;
+        const player = getPlayer();
+        if (!player.canMove()) return "drop: stand still first";
+        const { x, y, z } = player.model.getPosition();
+        moveNow(player.model, x, y + metres, z);
+        player.controls.verticalVelocity = 0;
+        player.controls.resetFall();
+        return `drop: ${metres} m, ${Math.ceil(player.health)} / ${player.stats.maxHealth} HP before the landing`;
+    };
+    // AIGEN
+    window.ladder = (top = false) => {
+        const refused = notNow("ladder");
+        if (refused) return refused;
+        const { currentScene } = game.Scene;
+        if (currentScene.name !== "greybox") {
+            travel("greybox");
+            return "ladder: loading the greybox, then type it again";
+        }
+        const tall = currentScene.ladders[0];
+        const spot = tall.pointAt(top ? -1.6 : 1.6, top ? tall.height : 0);
+        placePlayer(getPlayer(), { position: spot.toArray(), yaw: tall.yaw + (top ? Math.PI : 0) });
+        return `ladder: ${top ? "top" : "bottom"}`;
+    };
     const setAll = (command, ids) => {
         const refused = notNow(command);
         if (refused) return refused;
-        const goTo = nearestSpot(getPlayer(), game.Scene.currentScene);
+        const scene = game.Scene.currentScene;
         setOpened(ids);
+        // AIMOD: reload greybox in place so openAll()/closeAll() also test the folded greybox ladder (LADDER_TEST)
+        if (scene.name === "greybox") {
+            travel("greybox");
+            return `${command}: reloading greybox`;
+        }
+        const goTo = nearestSpot(getPlayer(), scene);
         travel("world", { goTo });
         return `${command}: loading the world at ${goTo}`;
     };
@@ -347,16 +382,23 @@ function placePlayer(player, { position: [x, y, z], yaw }) {
     const { model, controls } = player;
     controls.endFogTraverse();
     controls.endMechanism();
+    controls.endClimb(); // AIGEN
     controls.verticalVelocity = 0;
     controls.knockback.set(0, 0, 0);
     controls.facingYaw = yaw;
-    model.setPosition(x, y + 0.25, z);
     model.setRotation(0, yaw, 0);
-    // The engine puts the last tick's transform back before each tick, which would undo a move made from the console
-    for (const pos of [model._prevPos, model._currPos]) pos?.copy(model.root.position);
+    moveNow(model, x, y + 0.25, z); // AIMOD: shared with drop()
+    controls.resetFall(); // AIGEN
     for (const quat of [model._prevQuat, model._currQuat]) quat?.copy(model.root.quaternion);
     controls.cameraController?.setLockTarget(null);
     controls.cameraController?.snapBehindTarget();
+}
+
+// AIGEN
+function moveNow(model, x, y, z) {
+    model.setPosition(x, y, z);
+    // The engine puts the last tick's transform back before each tick, which would undo a move made from the console
+    for (const pos of [model._prevPos, model._currPos]) pos?.copy(model.root.position);
 }
 
 // AIGEN: the spot closest to the player, or the lift from another scene

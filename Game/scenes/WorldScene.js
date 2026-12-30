@@ -31,6 +31,7 @@ import { fountainWater } from "../vfx/ShaderPresets.js"; // #AI GEN - Prompt: an
 import WorldMemories from "../vfx/WorldMemories.js"; // #AI GEN - Prompt: discoverable world Memory VFX
 import { createWorldAmbientAudio } from "./WorldAmbientAudio.js"; // #AI GEN - Prompt: positional torch and fountain ambient audio
 import { createWorldMechanisms } from "./WorldMechanisms.js"; // AIGEN: levers and shortcut gates
+import { createWorldLadders } from "./WorldLadders.js"; // AIGEN: world ladders from map markers
 import FogGate from "../entities/FogGate.js"; // AIMOD: fog gates you can push through (were bare fog walls)
 import { updateAreaReverb } from "../audio/AreaReverb.js"; // AIGEN
 import { createAreaAmbience } from "../audio/AreaAmbience.js"; // AIGEN: looping ambience per area
@@ -970,6 +971,7 @@ export async function createWorldScene() {
     });
 
     scene.mechanisms = await createWorldMechanisms(scene); // AIGEN: levers and shortcut gates
+    scene.ladders = createWorldLadders(scene); // AIGEN: ladders placed from map markers (skipped until markers exist)
 
     const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates);
 

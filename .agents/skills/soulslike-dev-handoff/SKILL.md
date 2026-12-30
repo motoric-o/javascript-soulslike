@@ -60,7 +60,8 @@ Use this skill to resume development quickly without re-discovering completed sy
   - **Combat and animation polish (`COMBAT_AND_ANIMATION_POLISH_PLAN.md`, DONE):** boss tuning, hit timing, new clips, weapon trails and hit effects, and the balance of the regular enemies and the starting kit (`references/architecture_and_gotchas.md` Section 8).
 
 - **Crossbow and hand slots (done December 30, 2026):** two equipment slots per hand, a crossbow for the player with aiming, headshots and limited bolts, and guards and bandits who use one. See "Crossbows and hand slots" in `references/architecture_and_gotchas.md`. Its sounds are placeholders.
-- **Open plans in `.agents/plans/`:** `BOSSES_AND_ENDINGS_PLAN.md` is in progress, `PERFORMANCE_PLAN.md` is a draft.
+- **Fall damage and ladders (Phases 0–5 implemented December 30, 2026):** height-based fall damage (`Game/data/fallDamage.js`: hard landing `LandHard` from 6 m, linear damage from 9 m, death at 24 m, console `drop(metres)`), climbable/slidable ladders (`entities/Ladder.js`, `entities/ladderClimb.js`, `entities/ladderClips.js`), ladder punch up / kick down (`data/ladderCombat.js`, own attacks never drop you and require stamina > 0, hit at/to 0 stamina knocks you off), climbing and ladder combat for bandits & guards (`Bandit.glb` and `Guard.glb` rebuilt with ladder + fall clips, eased body scaling to 1.8 m), kick-down folded shortcut ladders persisted in `Mechanisms.js` (`LADDER_TEST` in greybox, `WorldLadders.js` ready for new map markers), placeholder ladder sounds in `SoundFX.js`, and console `ladder(top)`. See "Ladders and fall damage" in `references/architecture_and_gotchas.md`.
+- **Open plans in `.agents/plans/`:** `LADDERS_PLAN.md` (Phase 5 in review, world placement awaits new map), `BOSSES_AND_ENDINGS_PLAN.md` is in progress, `PERFORMANCE_PLAN.md` is a draft.
 
 ---
 

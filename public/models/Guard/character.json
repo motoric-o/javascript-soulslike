@@ -26,6 +26,59 @@
       "file": "../../animations/BasicMovements.fbx",
       "action": "Land"
     },
+    "LadderUp": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderUp",
+      "startAtZero": true
+    },
+    "LadderDown": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderDown",
+      "startAtZero": true
+    },
+    "LadderIdle_R": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderIdle_R",
+      "startAtZero": true
+    },
+    "LadderIdle_L": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderIdle_L",
+      "startAtZero": true
+    },
+    "LadderMountBottom": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderMountBottom"
+    },
+    "LadderDismountBottom": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderDismountBottom"
+    },
+    "LadderDismountTop": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderDismountTop"
+    },
+    "LadderMountTop": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderMountTop"
+    },
+    "LadderKickBelow": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderKickBelow"
+    },
+    "LadderPunchAbove": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderPunchAbove"
+    },
+    "LadderFall": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderFall"
+    },
+    "LadderFallLoop": {
+      "file": "../../animations/BasicMovements.fbx",
+      "action": "LadderFallLoop",
+      "startAtZero": true
+    },
     "Stagger": {
       "file": "../../animations/Actions.fbx",
       "action": "Stagger"
@@ -53,6 +106,10 @@
     "GetUp_Front": {
       "file": "../../animations/Actions.fbx",
       "action": "GetUp_Front"
+    },
+    "Knockdown_Launch": {
+      "file": "../../animations/Actions.fbx",
+      "action": "Knockdown_Launch"
     },
     "GreatswordIdle_2H": {
       "file": "../../animations/combat/Greatsword.fbx",
