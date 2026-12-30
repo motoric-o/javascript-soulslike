@@ -1,0 +1,27 @@
+{
+  "defaultMapDir": "public/models/map",
+  "surface": {
+    "visual": "surface_visual.glb",
+    "minCopies": 3
+  },
+  "areas": {
+    "baseSpanMeters": 100,
+    "splitX": 114,
+    "westId": "forest",
+    "eastId": "town",
+    "farMaxTriangles": 8000
+  },
+  "lower": {
+    "visual": "lower_visual.glb",
+    "preserveNodes": true
+  },
+  "limits": {
+    "areaTriangles": 150000,
+    "farTriangles": 8000,
+    "treeTriangles": 1500,
+    "propTriangles": 500,
+    "landmarkTriangles": 8000,
+    "materialsPerArea": 15,
+    "maxTextureSize": 1024
+  }
+}
