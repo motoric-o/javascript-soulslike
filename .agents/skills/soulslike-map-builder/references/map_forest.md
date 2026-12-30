@@ -4,6 +4,7 @@ Part of the [soulslike-map-builder](../SKILL.md) skill. Read [map_building_guide
 
 - **Name in the commands:** `forest`
 - **Drawing:** [images/map_forest.png](./images/map_forest.png), or [in Figma](https://www.figma.com/design/E3LtJbvByf4pu1b5JGH2DZ/?node-id=274-2) if you have access
+- **The plain blocks are built (December 31, 2026), and the layout changed while building.** This sheet and `map_areas.json` describe the built version. The drawing still shows the first design. Where they differ, the sheet wins.
 - All numbers are metres. x = east, y = north. Heights count from the bridge (0 m).
 
 One way down, from the hilltop at 63 m to the castle gate at 0 m. No shortcuts. 24 enemies, 5 Smith Shards (2 of them dropped by the Shield Knight), 2 Memory Echoes, 1 Reminiscence Echo.
@@ -23,8 +24,8 @@ One way down, from the hilltop at 63 m to the castle gate at 0 m. No shortcuts. 
 1. **Hilltop trail (63 m).** Orin wakes beside an old boundary stone. A 6 m wide path leads east past three bandits. A fallen trunk narrows it to 3 m.
 2. **Elite clearing (63 m).** Round, 36 × 30 m, two old gate pillars at the entrance. The Shield Knight is the first small boss. A fog gate closes the exit.
 3. **Ruined camp (63 m).** 50 × 40 m, safe. Memory Echo, Spirit and blacksmith. From its east edge the player sees the whole journey: hillside, forest, bridge and castle.
-4. **Hillside (62 to 9 m).** Four broad meadows joined by three short, straight slopes, one ladder down, then the last slope.
-5. **Deep forest (9 to 0 m).** Tall trees and mist. The stream always leads to the bridge.
+4. **Hillside (56 to 9 m).** Broad meadows joined by three short, straight slopes, and an open hillside beside them that also leads down. One ladder down, then the last slope.
+5. **Deep forest (9 to 0 m).** A loop around a wooded ridge, with tall trees and mist. The river always leads to the bridge.
 6. **Field (0 m).** Open grass, first full view of the castle wall.
 7. **Bridge start (0 m).** Second Memory Echo, no enemies within 25 m.
 8. **Bridge (0 m).** 120 × 12 m, broken in the middle, over a ravine 40 m deep.
@@ -72,24 +73,28 @@ Today Orin can still climb slopes of 65°, and he can jump down anywhere, so **h
 - Spread 12 to 18 low stones and wall pieces. Keep a free circle of 6 m around the Memory Echo, the Spirit and the blacksmith.
 - The blacksmith works in the shelter of the leaning wall: an anvil, a small forge, a tool rack.
 - **The view:** from the low wall on the east side the player must see the hillside, the bridge and the castle. Trees below the camp stay **under 5 m** high there.
-- **Broken steps** (`F1` in the drawing) from −463, 18.5 to −451, 24: 4 m wide, going down 1 m, from 63 to 62 m. Four or five crooked stone steps, with a smooth ramp in the ground collider.
+- **Broken steps** (`F1` in the drawing) from −463, 18.5 to −451, 24: 4 m wide, going down 7 m, from 63 to 56 m. Four or five crooked stone steps, with a smooth ramp in the ground collider.
 
 ### 4. Hillside
 
 - This is a real hill, not a staircase of ledges. Meadows are 16 to 26 m wide and slope gently (7 to 9°). The three straight slopes are 10 m wide and 12° steep. All of them may be gentler where you find room for a longer way, but never steeper.
 - Every meadow has bumps, rocks, logs and high grass, but a free fighting space of about 10 m.
 - The straight slopes are packed earth with roots across the path.
+- **Open hillside:** the hill between the broad meadow and the lower meadow can be walked everywhere, so players can go around three bandits (F_05 to F_07).
+- **Meadow ledge:** a rock ledge of up to 8.8 m between the upper meadows and the hillside. Players can jump down without fall damage (it starts at 9 m) but not climb up. The way around is at its south end.
+- **Bank south of the path:** 5.5 to 7 m of steep rock, lower at its east end. Players can't climb it.
 - **Rock face:** a steep stone wall between the lower meadow and the last slope, 9 to 24 m high. Bare rock, clearly dangerous.
-- **Ladder:** the rock behind it is flat and vertical at **x = −306**, from 18 to 27 m, at least 3 m wide (y 22.5 to 25.5). No bushes in front. Flat ground of 2 × 2 m above and below. The game builds the ladder.
+- **Ladder:** three square timber platforms stand in front of the natural rock, with their floor at 27 m and their feet at 18 m. Behind the ladder is a flat wall of boards at **x = −306**. The railing is open for about 2 m (y 22.9 to 25). The game builds the ladder.
 - **Wagon ledge** (13.5 m): a small shelf of rock with a refugee wagon, 4.5 m below the ladder foot. The wagon should be visible from the ladder foot. From the ledge the player gets back to the last slope: leave an easy drop or a slope on its south side.
 
 ### 5. Deep forest
 
 - The thickest trees of the area, tall, with high trunks. Free paths of at least 4 m between them on the main route.
-- **Stream:** 3 m wide and ankle deep (0.2 to 0.3 m), from about −280, 6 in the northwest to −120, −31 in the southeast. Cut a shallow bed. The game draws the water later, so leave the bed empty and mark its middle line with an object named `GUIDE_STREAM` in the Guide collection.
+- **River:** about 7 m wide. It comes from a waterfall in the northwest and runs through the forest to the ravine at −120, −31. Its bed is cut, and its middle line is `GUIDE_STREAM` in the Guide collection.
+- **Echo ledge (25 m):** beside the top of the waterfall, with the Echo of the Departed. Players see it from the ladder foot and reach it by a hidden climb that starts at the north end of the bandit camp.
 - **Bandit camp** at −255, −20: camp fire, two bedrolls, crates. The crossbow bandit stands **on** the watch rock: its top is flat, 3 × 3 m, 3 m above the ground, and has a collider.
 - The Kite Shield lies behind the camp fire.
-- **Fallen giant tree** from −237, −23 to −228, 5: trunk 2.5 m thick. The main route goes under it: leave an opening 4 m wide and 3 m high at about y −3. A second way leads around its northern end. The roots in the south hide a Smith Shard.
+- **Fallen giant tree:** lies across the eastern arm of the loop. The path and the river go under it. A Smith Shard lies under its roots.
 
 ### 6. Field
 
@@ -139,14 +144,15 @@ You don't have to type any of this: the `start` command puts everything into you
 | Start clearing * | -638 to -622 | -21 to -7 | 16 × 14 m | 63 m | 12 m |
 | Hilltop trail * | -628.5 to -549 | -18.5 to 14.5 | 79.5 × 33 m | 63 m | 12 m |
 | Shard pocket * | -582 to -570 | -13 to 1 | 12 × 14 m | 63 m | 12 m |
-| Elite clearing * | -551 to -515 | -1 to 29 | 36 × 30 m | 63 m | 15 m |
+| Elite clearing * | -551 to -514.4 | -1 to 29 | 36.6 × 30 m | 63 m | 15 m |
 | Exit bend * | -519.5 to -503.5 | -3 to 11 | 16 × 14 m | 63 m | 12 m |
 | Ruined camp * | -509 to -457.5 | -20.5 to 20.5 | 51.5 × 41 m | 63 m | 15 m |
-| Foot of the steps * | -452.5 to -443 | 17.5 to 24 | 9.5 × 6.5 m | 62 m | 12 m |
-| Ladder ledge | -326 to -306 | 17 to 34 | 20 × 17 m | 27 m | 12 m |
-| Ladder foot * | -306.5 to -289.5 | 13 to 34.5 | 17 × 21.5 m | 18 m | 12 m |
+| Foot of the steps * | -452.5 to -443 | 17.5 to 24 | 9.5 × 6.5 m | 56 m | 12 m |
+| Ladder ledge * | -327.5 to -306 | 15.4 to 36.4 | 21.5 × 21 m | 27 m | 12 m |
+| Ladder foot * | -310.4 to -289.5 | 13 to 35.8 | 20.9 × 22.8 m | 18 m | 12 m |
 | Wagon ledge | -289.5 to -281 | 15.5 to 29 | 8.5 × 13.5 m | 13.5 m | 12 m |
-| Field * | -209 to -119 | -36.5 to 28 | 90 × 64.5 m | 0 m | 15 m |
+| Echo ledge * | -289 to -262 | 27.5 to 50.5 | 27 × 23 m | 25 m | 12 m |
+| Field * | -199 to -119 | -36.5 to 28 | 80 × 64.5 m | 0 m | 15 m |
 | Bridge deck, west | -120 to -70 | -6 to 6 | 50 × 12 m | 0 m | 15 m |
 | Bridge deck, broken middle | -70 to -52 | -6 to -1 | 18 × 5 m | 0 m | 15 m |
 | Bridge deck, east | -52 to 0 | -6 to 6 | 52 × 12 m | 0 m | 15 m |
@@ -157,14 +163,21 @@ You don't have to type any of this: the `start` command puts everything into you
 
 | Place | x | y | From | To |
 | :--- | :--- | :--- | :--- | :--- |
-| Upper meadow | -453.5 to -421.5 | -23 to 21 | 62 m | 57 m |
-| Straight slope A | -425.5 to -395 | -23 to -11 | 57 m | 51 m |
-| Middle meadow | -397 to -358 | -42 to -1 | 51 m | 45 m |
-| Straight slope B | -367 to -336 | -47 to -33.5 | 45 m | 39 m |
+| Upper meadow | -453.5 to -421.5 | -23 to 21 | 56 m | 52 m |
+| Straight slope A | -425.5 to -395 | -23 to -11 | 52 m | 48 m |
+| Broad meadow | -448.5 to -365.7 | -17.6 to 40.5 | 56 m | 46.3 m |
+| Open hillside | -401 to -322.5 | -9.8 to 42.7 | 42.3 m | 27 m |
+| Lower hillside | -359.2 to -327.4 | -27 to -9 | 36.8 m | 33.1 m |
+| Hillside bank | -353.7 to -328.6 | -40.5 to -25.5 | 40 m | 35.7 m |
+| Middle meadow | -397 to -356.1 | -42 to -1 | 48 m | 44 m |
+| Straight slope B | -367 to -336 | -47 to -31 | 44 m | 39 m |
 | Lower meadow | -336 to -310 | -48.5 to -8 | 39 m | 33 m |
-| Straight slope C | -330 to -315 | -8 to 21 | 33 m | 27 m |
+| Straight slope C | -328 to -315 | -8 to 21 | 33 m | 27 m |
 | Last slope | -305.5 to -272.5 | -32.5 to 20.5 | 18 m | 9 m |
-| Deep forest | -285.5 to -203 | -33 to 20 | 9 m | 0 m |
+| Deep forest | -286 to -237 | -63 to 21 | 9 m | 6.6 m |
+| Deep forest bend | -283 to -188.2 | -101 to -54 | 6.6 m | 3.4 m |
+| Deep forest mouth | -218 to -188.5 | -62 to 20 | 3.4 m | 0 m |
+| Echo climb | -266.6 to -240.7 | 5.2 to 47.9 | 8.3 m | 25 m |
 
 ### Openings, doors and gates
 
@@ -196,8 +209,8 @@ Their position and rough size. Shown as wire boxes in the guide.
 | Tent 1 | -490, 14 | 6 × 5 m | 63 m | 2.8 m |
 | Tent 2 | -481.5, 15 | 6 × 5 m | 63 m | 2.8 m |
 | Refugee wagon | -285.4, 21.8 | 4.5 × 3 m | 13.5 m | 2.6 m |
-| Camp fire | -255, -20 | 2.5 × 2.5 m | 6.2 m | 0.5 m |
-| Watch rock | -245, -18.7 | 6.5 × 6.5 m | 5 m | 3 m |
+| Camp fire | -255, -20 | 2.5 × 2.5 m | 8.5 m | 0.5 m |
+| Watch rock | -245, -18.7 | 6.5 × 6.5 m | 8.3 m | 3 m |
 | Overturned cart | -161.5, -6 | 5 × 3 m | 0 m | 1.6 m |
 | Barricade north | -45.5, 3 | 1 × 4 m | 0 m | 1.6 m |
 | Barricade south | -45.5, -3.3 | 1 × 3.5 m | 0 m | 1.6 m |
@@ -207,24 +220,24 @@ Their position and rough size. Shown as wire boxes in the guide.
 | Marker | Who | x, y, z | Looks | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `ENEMY_STD_F_01` | Bandit, knife | -604.5, -5.5, 63 | east | Back turned to Orin: teaches the backstab |
-| `ENEMY_STD_F_02` | Bandit, knife | -588.4, 5.3, 63 | west | Behind the fallen trunk, which narrows the path to 3 m |
-| `ENEMY_STD_F_03` | Bandit, knife | -574.8, 1.3, 63 | west | Guards the gap |
+| `ENEMY_STD_F_02` | Bandit, knife | -588.4, 5.2, 63 | west | Behind the fallen trunk, which narrows the path to 3 m |
+| `ENEMY_STD_F_03` | Bandit, knife | -574.8, 1.2, 63 | west | Guards the gap |
 | `ENEMY_ELITE_F_01` | Shield Knight | -524, 12, 63 | west | First small boss, with a health bar. Never comes back |
-| `ENEMY_STD_F_04` | Bandit, knife | -438, -1.5, 59.5 | north | Upper meadow |
-| `ENEMY_STD_F_05` | Bandit, knife | -381, -13, 49 | west | Middle meadow |
-| `ENEMY_STD_F_06` | Bandit, knife | -371.5, -31.5, 46.2 | north | Hides behind the rock in the middle meadow |
+| `ENEMY_STD_F_04` | Bandit, knife | -438, -1.5, 54 | north | Upper meadow |
+| `ENEMY_STD_F_05` | Bandit, knife | -381, -13, 46.7 | west | Middle meadow |
+| `ENEMY_STD_F_06` | Bandit, knife | -371.5, -31.5, 44.8 | north | Hides behind the rock in the middle meadow |
 | `ENEMY_STD_F_07` | Bandit, crossbow | -327, -37, 37.5 | west | Lower meadow, shoots along slope B |
 | `ENEMY_STD_F_08` | Bandit, knife | -295, 20, 18 | west | Near the foot of the ladder |
 | `ENEMY_STD_F_09` | Bandit, knife | -298, 2, 15 | north | Last slope |
-| `ENEMY_STD_F_10` | Bandit, knife | -292, -14, 12.3 | north | Last slope |
+| `ENEMY_STD_F_10` | Bandit, knife | -292, -14, 12.2 | north | Last slope |
 | `ENEMY_STD_F_11` | Bandit, crossbow | -280, -24.5, 9.7 | north | Bottom of the last slope |
-| `ENEMY_STD_F_12` | Bandit, knife | -259, -17, 6.6 | west | Bandit camp |
-| `ENEMY_STD_F_13` | Bandit, knife | -251.4, -24, 5.9 | north | Bandit camp |
-| `ENEMY_STD_F_14` | Bandit, crossbow | -245, -19, 8.1 | west | ON TOP of the 3 m watch rock |
-| `ENEMY_STD_F_15` | Guard Knight | -219, -8.6, 1.8 | west | Carries a lantern. Walks a patrol |
-| `ENEMY_STD_F_16` | Guard Knight | -211, -11.3, 0.9 | west | Walks with him. Walks a patrol |
-| `ENEMY_STD_F_17` | Guard Knight | -182, 9.5, 0 | west | Patrols the north side of the field. Walks a patrol |
-| `ENEMY_STD_F_18` | Guard Knight | -180, -10, 0 | west | Patrols the south side of the field. Walks a patrol |
+| `ENEMY_STD_F_12` | Bandit, knife | -259, -17, 8.6 | west | Bandit camp |
+| `ENEMY_STD_F_13` | Bandit, knife | -251.4, -24, 8.4 | north | Bandit camp |
+| `ENEMY_STD_F_14` | Bandit, crossbow | -245, -19, 11.3 | west | ON TOP of the 3 m watch rock |
+| `ENEMY_STD_F_15` | Guard Knight | -225.7, -76.5, 4.7 | west | Carries a lantern. Walks a patrol |
+| `ENEMY_STD_F_16` | Guard Knight | -212.2, -73.5, 4.1 | west | Walks with him. Walks a patrol |
+| `ENEMY_STD_F_17` | Guard Knight | -175, 9.5, 0 | west | Patrols the north side of the field. Walks a patrol |
+| `ENEMY_STD_F_18` | Guard Knight | -173.5, -10, 0 | west | Patrols the south side of the field. Walks a patrol |
 | `ENEMY_STD_F_19` | Guard, crossbow | -156, -8, 0 | west | Behind the overturned cart |
 | `ENEMY_STD_F_20` | Guard Knight | -96, 2.8, 0 | west | Side by side |
 | `ENEMY_STD_F_21` | Guard Knight | -96, -2.8, 0 | west | Side by side |
@@ -243,9 +256,9 @@ Their position and rough size. Shown as wire boxes in the guide.
 | `INTERACT_UPGRADE_BOOTH` | -481, -12, 63 | north | Blacksmith, under the leaning wall |
 | `ITEM_F_02` | -481, -18, 63 |  | Smith Shard x1. Behind the leaning wall |
 | `LADDER_FOREST_CLIFF` | -305.7, 24, 18 | west | 9 m ladder. The marker is on the LOWER floor, 0.30 m in front of the rock |
-| `ECHO_DEPARTED` | -285.4, 25.4, 13.5 |  | Echo of the Departed. At the refugee wagon |
-| `ITEM_F_03` | -257, -27.5, 6.7 |  | Kite Shield (Bash). Behind the camp fire |
-| `ITEM_F_04` | -231, -25, 3.6 |  | Smith Shard x1. Behind the roots of the fallen giant tree |
+| `ECHO_DEPARTED` | -285.6, 34.6, 25 |  | Echo of the Departed. On the ledge beside the top of the waterfall |
+| `ITEM_F_03` | -257, -27.5, 8.5 |  | Kite Shield (Bash). Behind the camp fire |
+| `ITEM_F_04` | -216, -42.5, 2.2 |  | Smith Shard x1. Under the roots of the fallen giant tree |
 | `MEMORY_1` | -130, -11, 0 | west | Readable: A Traveller's Memory |
 | `REST_BRIDGE` | -127, 10, 0 | west | Memory Echo at the bridge. No enemies within 25 m |
 | `CONNECTION_1` | 0, 0, 0 | east | Forest / Kingdom Town |
@@ -256,7 +269,7 @@ The light markers are in your file already. Build a lamp model at each. Add more
 
 | Marker | x, y, z | Colour | Notes |
 | :--- | :--- | :--- | :--- |
-| `LIGHT_F_CAMPFIRE` | -255, -20, 7 | fire | Bandit camp fire |
+| `LIGHT_F_CAMPFIRE` | -255, -20, 9.3 | fire | Bandit camp fire |
 
 ---
 
