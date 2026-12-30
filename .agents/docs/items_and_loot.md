@@ -57,7 +57,7 @@ Ten pickups. Each can be taken once and never comes back. "Gives" is what the ga
 | `ITEM_F05_01` | Forest Camp, north-west side | Smith Shard x1 | `(-9.3, -0.3, -21.1)` | `memory_shard` |
 | `ITEM_F05_02` | Forest, off the trail to the north, near the Outer Gate | Kite Shield (Bash) | `(99.3, -15.3, -34.1)` | `memory_shard` |
 | `ITEM_F05_03` | Forest, far off the trail to the south | Smith Shard x2 | `(57.6, -9.3, 39.2)` | `heater_shield` (not in the game) |
-| `ITEM_C02_01` | Castle Town, west end of the south street | Smith Shard x2 | `(145.7, -13.6, 21.6)` | `knight_greatsword` |
+| `ITEM_C02_01` | Castle Town, west end of the south street | Crossbow x1, Bolt x6 | `(145.7, -13.6, 21.6)` | `knight_greatsword` |
 | `ITEM_C02_02` | Castle Town, north side | Knight Greatsword | `(156.5, -13.4, -40.4)` | `memory_shard` |
 | `ITEM_C02_03` | Castle Town, south-west side | Tower Shield | `(135.3, -13.8, 35.4)` | `eucalyptus_flask` |
 | `ITEM_C02_04` | Castle Town, south-east side | Smith Shard x2, Bolt x6 | `(176.5, -13.4, 35.3)` | `memory_shard`, `bolt` |
@@ -65,7 +65,7 @@ Ten pickups. Each can be taken once and never comes back. "Gives" is what the ga
 | `ITEM_L08_01` | Passage from `L08` to `L09`, about 2 m from the Echo of the Unforgiven | Smith Shard x3 | `(242.4, -52.5, -89.5)` | `memory_shard` |
 | `ITEM_L09_01` | Archive Passage (`S4`), about 2 m from the fourth echo | Smith Shard x3 | `(212.9, -51.8, -41.4)` | `tower_shield` |
 
-**Total:** 16 Smith Shards and 3 pieces of equipment.
+**Total:** 14 Smith Shards and 4 pieces of equipment.
 
 ---
 
@@ -75,9 +75,11 @@ Ordinary enemies leave a glowing orb. They come back when Orin rests, so their l
 
 | Enemy | Where | Count | Drop | Chance | Memories each |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Bandit | Forest | 5 | Smith Shard x1, Bolt x2 | 30%, 30% | 90 |
+| Bandit | Forest | 3 | Smith Shard x1, Bolt x2 | 30%, 30% | 90 |
 | Shield Knight (elite) | Forest, before the Outer Gate | 1 | Smith Shard x2, Bolt x5 | 100%, 100% | 400 |
-| Guard Knight | Castle Town | 10 | Smith Shard x1, Bolt x3 | 30%, 40% | 195 |
+| Guard Knight | Castle Town | 7 | Smith Shard x1, Bolt x3 | 30%, 40% | 195 |
+| Guard Crossbowman | Castle Town, one in each pack | 3 | Smith Shard x1, Bolt x5 | 30%, 100% | 195 |
+| Bandit Crossbowman | Forest, the second and third groups on the trail | 2 | Smith Shard x1, Bolt x4 | 30%, 60% | 90 |
 | Veteran Guard (elite) | Castle Town, south street and north-east plaza | 2 | Smith Shard x1, Bolt x5 | 80%, 100% | 312 |
 | Remnant | Lower Kingdom | 8 | Smith Shard x1, Bolt x2 | 40%, 30% | 187 |
 | Greatsword Knight (elite) | Broken Archive | 1 | Smith Shard x2, Bolt x6 | 100%, 100% | 765 |
@@ -98,6 +100,7 @@ Attack and defense are at upgrade level +0.
 | :--- | :--- | :--- | :--- | :--- |
 | **Iron Straightsword** | *A reliable, well-balanced straight sword forged for nimble strikes.* | 42 | 3.5 | Starting item, equipped |
 | **Knight Greatsword** | *A heavy, two-handed blade favored by vanguard knights for sweeping blows.* | 74 | 8.5 | `ITEM_C02_02` in Castle Town |
+| **Crossbow** | *A guard's crossbow of steel and oak. It needs a moment to charge after every shot, and its bolts have to be found.* | 40 | 2.0 | `ITEM_C02_01` in Castle Town |
 
 ### Shields
 
@@ -125,7 +128,7 @@ Attack and defense are at upgrade level +0.
 | Smith Shards | 1 | 2 | 3 | 4 | 6 | **16** |
 | Memories | 100 | 200 | 350 | 500 | 800 | **1,950** |
 
-The 16 in the map are enough to take one weapon to +5. Counting drops, a player finds about 15 before Geron.
+The 14 in the map and a few drops take one weapon to +5. Counting drops, a player finds about 13 before Geron.
 
 ### Key items
 

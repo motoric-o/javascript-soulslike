@@ -1,6 +1,6 @@
 # Crossbow and Hand Slots Plan
 
-**Status:** IN PROGRESS (approved by the user on December 29, 2026)
+**Status:** DONE (December 30, 2026; approved by the user on December 29, 2026)
 **Branch:** `feat/combat-and-animation-polish`. Other sessions edit files in this checkout at the same time: re-read a file right before editing it, change only your own lines, and never undo a change you didn't make.
 **Written:** December 29, 2026, revised the same day against `d79ec5b`. Feature freeze is Saturday, January 9, 2027.
 
@@ -9,9 +9,9 @@
 | 1 | The crossbow animations in Blender, built into Orin, the Guard and the Bandit | Blender session, the user reviews each clip | No | DONE |
 | 2 | Two equipment slots per hand, cycled with the D-pad | Coder | No | DONE |
 | 3 | The crossbow for the player, in either hand or both, with bolts that fly | Coder, then the user judges the feel | No | DONE |
-| 4 | Aiming with LT, the crosshair, headshots | Coder, then the user judges the feel | No | IN REVIEW |
-| 5 | A guard and a bandit who switch between crossbow and blade (greybox) | Coder, then the user judges the feel | No | TODO |
-| 6 | Placement in Castle Town, the pickup, tuning, docs | Coder, then the user plays | No | TODO |
+| 4 | Aiming with LT, the crosshair, headshots | Coder, then the user judges the feel | No | DONE |
+| 5 | A guard and a bandit who switch between crossbow and blade (greybox) | Coder, then the user judges the feel | No | DONE |
+| 6 | Placement in Castle Town, the pickup, tuning, docs | Coder, then the user plays | No | DONE |
 
 **Order:** Phase 2 needs nothing from Phase 1, so it can be done while clips wait for review. Phase 3 needs both. Phases 4 and 5 both need Phase 3, but not each other.
 **If time runs short,** stop after any phase: each one leaves a complete game. After Phase 3, 6.2 to 6.4 and 6.6 are the minimum to give the player the weapon.
@@ -419,7 +419,7 @@ The user's list was six: shoot and charge for each hand, and a hold for one and 
 
 # Phase 4: Aiming and headshots
 
-**Status:** IN REVIEW
+**Status:** DONE
 
 **Also read:** `Game/scripts/camera/CameraController.js`, `Game/config/camera/config.json`, `Game/entities/Player/PlayerControls.js` (`toggleLockOn`, `updateLockOn`, `move`, `updateFacing`, `updateHeadLookAt`), `Game/ui/hud/PlayerHUD.js` (the lock reticle), `Game/combat/HurtboxRig.js` (`intersectSegment`)
 
@@ -501,18 +501,18 @@ The user's list was six: shoot and charge for each hand, and a hold for one and 
 
 # Phase 5: The crossbow enemies
 
-**Status:** TODO
+**Status:** DONE
 
 **Also read:** `Game/entities/EnemyAI.js` (`update` from ~1238, `_startAttackMove`, `_updateAttack`, `_cancelAttack`, `reset`), `Game/entities/Enemy.js` (`_attachWeapon`, `resetToSpawn`, `spawn`), `Game/entities/EnemyGroupCoordinator.js`, `Game/data/enemies/EnemyConfigSchema.js`, `guard_knight.js`, `movesets/guard.js`
 
 **The idea:** the AI gets a `weaponMode`, `"melee"` or `"ranged"`. In melee mode the guard is a normal Guard Knight, with no change to that code. Nothing in the AI, `Enemy.js` or the coordinator may name the guard: everything comes from `config.ranged`, because the bandit uses it too (5.8). In ranged mode one new function decides everything. Shooting and changing weapons are ordinary moves, so staggering, stunning and dying already interrupt them.
 
-- [ ] **5.1 New move and config fields (`EnemyConfigSchema.js`).**
+- [x] **5.1 New move and config fields (`EnemyConfigSchema.js`).**
   - Moves: `weaponMode` (default `"melee"`), `projectile` (`{ time, speed, range, radius, damage, poiseDamage, predict }` or null), `weaponSwap` (`{ time, to }` or null). Add all three to the list in `createEnemyConfig()`.
   - `scaleEnemyConfig()` scales `projectile.damage`, as it does for shockwaves. Also multiply by the AI's `damageScale` when the bolt is fired, as `_sendShockwave()` does.
   - Top level: `ranged`, null for everyone else. All new AI code checks it first, so other enemies can't change.
 
-- [ ] **5.2 The guard (`Game/data/enemies/guard_crossbow.js`, `movesets/guard.js`, `index.js`).** He drops 5 bolts at 100% (the bandit in 5.8 drops 4 at 60%), so fighting them pays the shots back.
+- [x] **5.2 The guard (`Game/data/enemies/guard_crossbow.js`, `movesets/guard.js`, `index.js`).** He drops 5 bolts at 100% (the bandit in 5.8 drops 4 at 60%), so fighting them pays the shots back.
   - "Guard Crossbowman": the Guard Knight's config with 340 health and the same sword attacks, rewards and sounds.
   - `config.weapon` stays the sword, because the blade hitboxes and sounds read it. The crossbow goes in `ranged`:
 
@@ -531,13 +531,13 @@ The user's list was six: shoot and charge for each hand, and a hold for one and 
     - `draw_crossbow`: melee mode, the same the other way.
   - He starts every fight with the crossbow.
 
-- [ ] **5.3 Two weapons on the body (`Enemy.js`).**
+- [x] **5.3 Two weapons on the body (`Enemy.js`).**
   - Load the crossbow in the same `Promise.all` as the other gear (`gearLoaded`, 83), so the shader warm-up includes it.
   - `setWeaponMode(mode)`: puts one weapon in the hand and the other in its stow place, by attaching the same two objects again. Safe to call before both have loaded: remember the mode and apply it after loading.
   - `resetToSpawn()` goes back to `"ranged"`.
   - `Enemy.spawn()`: call `registerCrossbowClips(model)` when `config.ranged` is set, beside `registerShieldClips`. Call `Bolt.prewarm` there too.
 
-- [ ] **5.4 Ranged behaviour (`EnemyAI.js`).**
+- [x] **5.4 Ranged behaviour (`EnemyAI.js`).**
   - `this.weaponMode`: `"ranged"` if `config.ranged`, else `"melee"`. Set in the constructor and in `reset()`.
   - `_pickOpenerMove()`, `_tryRearMove()`, `_tryReaction()` and `_tryHealPunish()` only consider moves of the current mode. A guard aiming his crossbow must never start a sword swing.
   - In `update()`, after `_updateSight()` and the PIVOT block and before `_tryHealPunish()`: if the mode is ranged, run `_updateRanged()`, apply physics and return. In melee mode, check there whether to draw the crossbow; only from CHASE, STRAFE or CIRCLE_WAIT, never inside a combo.
@@ -551,20 +551,20 @@ The user's list was six: shoot and charge for each hand, and a hold for one and 
   - `_settleIdle()` compares the last clip's end with the plain idle. Compare with `CrossbowIdle` in ranged mode, so `CrossbowShoot` ends without a jump.
   - He is never "winded" in ranged mode.
 
-- [ ] **5.5 The two events (`_updateAttack()`).**
+- [x] **5.5 The two events (`_updateAttack()`).**
   - Beside the shockwave block, each fires once per move: at `projectile.time` create the bolt, at `weaponSwap.time` change `weaponMode` and call `enemy.setWeaponMode()`. Reset both flags in `_startAttackMove()`. A move that is cancelled before its time does nothing, so a hit can stop him from shooting or drawing.
   - Aim from the muzzle at the player's chest plus `_playerVel × flight time × predict`. His string and bolt follow the shot as the player's do (3.4), and are back when he is ready to shoot again; he has no charge animation. He turns until 0.15 s before the shot (`trackUntil`) and then holds. The bolt may differ from his facing by at most about 10°, so a roll to the side beats it.
   - Check line of sight once more at that moment. If it is gone, he still shoots along his facing; the bolt hits the wall.
   - Warning sound at the start of `crossbow_shot`: `attackWarning`, quieter than for a telegraphed swing. No red glow.
   - Skip `playEnemySwing()` for moves with `projectile` or `weaponSwap`.
 
-- [ ] **5.6 Groups (`EnemyGroupCoordinator.js`).**
+- [x] **5.6 Groups (`EnemyGroupCoordinator.js`).**
   - A guard in ranged mode gets no attack token and no ring slot, and doesn't count in `hasWaiters()`. Otherwise he blocks a sword guard's turn from 10 m away. Drop his token when he takes the crossbow.
   - `canShoot(enemy)` and `noteShot(enemy)`: at least 1.2 s between two shots of the group, like `canSwing` and `noteSwing`.
 
-- [ ] **5.7 Greybox (`MainLoop.js` ~505).** Add one crossbow guard, alone, at a free spot at least 20 m from the other enemies, with something to hide behind nearby.
+- [x] **5.7 Greybox (`MainLoop.js` ~505).** Add one crossbow guard, alone, at a free spot at least 20 m from the other enemies, with something to hide behind nearby.
 
-- [ ] **5.8 The crossbow bandit (`Game/data/enemies/bandit_crossbow.js`, `movesets/bandit.js`, `index.js`, greybox).**
+- [x] **5.8 The crossbow bandit (`Game/data/enemies/bandit_crossbow.js`, `movesets/bandit.js`, `index.js`, greybox).**
   - Made after the guard has been checked, from the Bandit's config with the same dagger attacks, rewards and sounds. Only data; if it needs new AI code, something in 5.1 to 5.6 was too specific.
   - The same `ranged` block, with these differences: 170 health, bolt damage 16 and poise 10, `nextDelay` 1.3 s, `idealRange` 8 m, `toMelee` under 3.5 m, `toRanged` over 7 m. The dagger's stow place is at the left hip.
   - Put the shared parts of the three moves in one function that both movesets call.
@@ -592,13 +592,13 @@ The user's list was six: shoot and charge for each hand, and a hold for one and 
 
 # Phase 6: Into the world
 
-**Status:** TODO
+**Status:** DONE
 
 **Also read:** `Game/scenes/WorldEnemies.js`, `Game/scenes/WorldItems.js`, `Game/data/tutorials.js`, `Game/data/credits.js`, `.agents/docs/items_and_loot.md`
 
 The first two tasks change data that Hans-Maulana looks after. Tell the user in the phase summary, and note it in the handoff.
 
-- [ ] **6.1 Placement (`WorldEnemies.js`).** Change only the `type` to `guard_crossbow`:
+- [x] **6.1 Placement (`WorldEnemies.js`).** Change only the `type` to `guard_crossbow`:
 
   | Marker | Pack | Why |
   | :--- | :--- | :--- |
@@ -608,15 +608,15 @@ The first two tasks change data that Hans-Maulana looks after. Tell the user in 
 
   These three have patrol points; check that he patrols with the crossbow in hand. The gate pair stays as it is: two swords before Geron are enough.
 
-- [ ] **6.2 The pickup (`WorldItems.js`).** Add `crossbow` ×1 and `bolt` ×12 to `ITEM_C02_01`. Its two Smith Shards stay, so the economy doesn't change. A save that has already taken this pickup doesn't get the crossbow; the user should know this before testing.
+- [x] **6.2 The pickup (`WorldItems.js`).** Add `crossbow` ×1 and `bolt` ×12 to `ITEM_C02_01`. Its two Smith Shards stay, so the economy doesn't change. A save that has already taken this pickup doesn't get the crossbow; the user should know this before testing.
 
-- [ ] **6.3 Tutorial text (`tutorials.js`).** One message near the pickup (145.7, −13.6, 21.6): how to switch hands, how to aim, and that bolts are found on fallen enemies (they don't refill). Use the `{cycleRightHand}` form, so it follows the player's keys.
+- [x] **6.3 Tutorial text (`tutorials.js`).** One message near the pickup (145.7, −13.6, 21.6): how to switch hands, how to aim, and that bolts are found on fallen enemies (they don't refill). Use the `{cycleRightHand}` form, so it follows the player's keys.
 
-- [ ] **6.4 Credits (`credits.js`).** "Medieval Crossbow" by iedalton, https://sketchfab.com/3d-models/medieval-crossbow-cc36ed347db340d59bd2ec7b06ae0d63, CC BY 4.0. This comes from the model file itself. Do the same for any new sound file.
+- [x] **6.4 Credits (`credits.js`).** "Medieval Crossbow" by iedalton, https://sketchfab.com/3d-models/medieval-crossbow-cc36ed347db340d59bd2ec7b06ae0d63, CC BY 4.0. This comes from the model file itself. Do the same for any new sound file.
 
-- [ ] **6.5 Tuning with the user.** Read the values from the fight report first. Change one at a time: the bolts' damage, the headshot factors, reload time, the guard's `nextDelay`, his prediction, the distances for switching. The target: a crossbow guard makes his group harder but never hits the player without a warning.
+- [x] **6.5 Tuning with the user.** Read the values from the fight report first. Change one at a time: the bolts' damage, the headshot factors, reload time, the guard's `nextDelay`, his prediction, the distances for switching. The target: a crossbow guard makes his group harder but never hits the player without a warning.
 
-- [ ] **6.6 Documents.** Add the crossbow, the bolts, the pickup and the new enemies to `.agents/docs/items_and_loot.md`. In the handoff: that the crossbow bandit is ready but not placed, the snapshot in `SKILL.md`, and in `architecture_and_gotchas.md` how hand slots, items for either hand, aiming, `scene.bolts` and `weaponMode` work, the new clips, the placeholder sounds and the changed placements.
+- [x] **6.6 Documents.** Add the crossbow, the bolts, the pickup and the new enemies to `.agents/docs/items_and_loot.md`. In the handoff: that the crossbow bandit is ready but not placed, the snapshot in `SKILL.md`, and in `architecture_and_gotchas.md` how hand slots, items for either hand, aiming, `scene.bolts` and `weaponMode` work, the new clips, the placeholder sounds and the changed placements.
 
 ### Checks
 
@@ -669,6 +669,9 @@ The first two tasks change data that Hans-Maulana looks after. Tell the user in 
 
 - **December 30, 2026 (user), aiming view:** the camera sits in Orin's head instead of over his shoulder, and he is invisible while aiming. The crosshair has no dot, doesn't react to enemies, and never moves or changes shape. This replaces 4.2's `distance` and `shoulder`, and 4.4's dot and flash.
 
+- **December 30, 2026 (user):** Phases 5 and 6 are done together, with one review at the end.
+- **December 30, 2026 (user), after playing:** the crosshair doesn't turn gold on a headshot. Guards and bandits play the reload animation. Some bandits in the world have a crossbow. Then: the crossbow's pickup gives only the crossbow and a few bolts (6), no shards; crossbow enemies shoot less often (6.5). Final: one shot every 4.5 s for both (`nextDelay` 2.4 s). With that the user called the plan done.
+
 ## Deviations
 
 - **1.1:** the stock rests on top of the fist instead of running through it, because the first guess hid it inside the hand. The proposed scale is 0.5 instead of 0.4: the crossbow looked too small beside Orin's thick arms.
@@ -700,3 +703,13 @@ The first two tasks change data that Hans-Maulana looks after. Tell the user in 
 - **4.2, after the user's review:** the camera is at the middle of his collision capsule, 1.6 m up, so it needs no wall checks. `SeeThrough.js` hides him with his weapons and keeps his shadow.
 - **4.4, after the user's review:** the crosshair is dim only while unloaded or out of bolts, and turns gold for 0.45 s on a headshot.
 - **After that change, checked in the greybox:** all three grips, he is invisible while aiming and back afterwards, head 70 and chest 40 at 1 and 12 m. Not checked again: walls, the interruptions, and the static crosshair on screen.
+- **5.2 and 5.8:** the Guard Crossbowman has 170 health and the bandit 110, because the Guard Knight and the Bandit were lowered to 200 and 140 after this plan was written.
+- **5.2 and 5.8:** the shared moves and the crossbow's fit are in `Game/data/enemies/movesets/crossbow.js`. `swordStow` is called `bladeStow`, `draw_sword` is `draw_blade`.
+- **5.4:** he stops and turns to the player before he aims, because he walks a little sideways to them. He doesn't start a shot while he is about to draw the blade. When he gives up in melee mode, he takes the crossbow before he walks home.
+- **5.5:** no attack shout for the shot or the weapon change. After a shot he can't shoot again until the reload time is over, even if a stagger cut the move short.
+- **5.6:** he also doesn't count in `getEngagedCount()`, or sword guards would hold back more because of him.
+- **5.7:** two walls to hide behind were added to `GreyboxScene.js`.
+- **6.3:** the message lies at (147.7, 21.6), 2 m from the pickup, which goes first.
+- **Phases 5 and 6, checked on December 30, 2026** in a hidden browser pane: both enemies' looks in both modes; a shot every 3.9 s (guard) and 3.4 s (bandit); standing, walking, rolling, blocking, parrying; staggers while aiming and drawing; cover; going home; crits and death (guard); a mixed pair in the greybox; town patrols, pickup and message; hiding around corners in town; a guard shot from 18.5 m comes; a Remnant hit from 18 m goes home and heals. Not checked: the sounds, playing the whole town by hand, the backstab and riposte in melee mode, the frame rate, reinforcing, an ending with the crossbow, and whether Knight, Veteran and Bandit feel unchanged.
+- **After the user's review of Phases 5 and 6:** no gold crosshair any more; the headshot's sound and damage stay. The enemies' charge is now real: `CrossbowReload` was added to the Guard's and Bandit's `character.json` and both models were built again (every other clip kept its length). The charge takes 1.7 s (guard) and 1.35 s (bandit) and replaces the long `nextDelay`, so they shoot about as often as before. `ENEMY_STD_F05_4` and `_5` are `bandit_crossbow`; the first two bandits keep their daggers, because they are the first enemies in the game.
+- **Checked after that, December 30, 2026:** the charge while standing and walking, for both; broken off by a stagger and by drawing the blade, then started over; both forest groups; backstab and riposte with the blade drawn, for both; a kill with the blade drawn (bandit); Knight, Veteran and Bandit fight with their usual combos; reinforcing (40 to 46); a headshot (81 instead of 46) with a white crosshair; the Ashen ending; one crossbow guard in the market costs 10 draw calls and no measurable time. A guard shot from 17 to 19 m comes; his mates come only if the player is within their own leash range minus 2 m, a rule that was there before. Still for the user: the sounds, and playing the town by hand.

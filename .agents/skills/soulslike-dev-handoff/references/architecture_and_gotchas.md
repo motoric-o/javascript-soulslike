@@ -291,3 +291,15 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
 - **Characters stick to flat box colliders:** Rapier can't move a capsule that rests a hair closer to the floor than the controller's 0.02 offset. `Lift._keepFootGap()` keeps 0.0205, but a leaning body (locked on) still tilts into that range, and flat parts of the map do it too. `moveAcrossGround()` in `groundChecks.js` tries a lost step again with a 2 mm lift. The player and the enemies both move through it, so use it for any new character.
 - **A collider exists only after its scene is entered.** Keep the wanted state and apply it in `update()`, as the lift's railings do.
 - **Open door panels aren't solid:** Orin walks through the opened wings of S2 and the L08 door.
+
+## Crossbows and hand slots
+
+- **Hand slots:** each hand has two. D-pad right and left (`cycleRightHand`, `cycleLeftHand`) switch them. All four items count toward the equip load; standby items aren't shown on the body. An item with `slots` fits either hand.
+- **Aiming:** holding `parry` with a crossbow puts the camera in Orin's head and hides him (`CameraController.setAim()`, `SeeThrough.js`). Every way out must go through `endAim()` or `dropAim()`.
+- **Bolts:** `Game/combat/Bolt.js`, in `scene.bolts`. The player's hit every enemy, an enemy's only the player. Bolts are loot only and never refill.
+- **Clips:** `Game/combat/crossbowClips.js` cuts up the baked `Crossbow*` clips. Orin, the Guard and the Bandit have them.
+- **Enemies with a crossbow:** `config.ranged` and the moves from `movesets/crossbow.js`. `EnemyAI.weaponMode` is `"ranged"` or `"melee"`, and only moves of the current mode are used. In ranged mode he needs no attack token. The AI never checks who he is.
+- **An enemy's charge:** after a shot `EnemyAI._loaded` is false, and the next idle or walk starts `CrossbowReload_Arms` (`_startReload()`) over a clip without arms. A stagger or a weapon change breaks it off, and it starts over. `ranged.reloadTime` sets how long it takes.
+- **Sounds:** the crossbow's sounds are placeholders from existing files (`crossbow*` and `bolt*` in `SOUND_BANK`).
+- **Placement, for Hans-Maulana:** `ENEMY_STD_C02_02`, `_06` and `_10` are now `guard_crossbow`, and `ITEM_C02_01` gives the crossbow and 6 bolts instead of two shards. `ENEMY_STD_F05_4` and `_5` in the Forest are now `bandit_crossbow`.
+- **Testing:** `setPosition()` or `resetToSpawn()` from the console, outside a tick, is overwritten by the smoothing between ticks. Also copy the root into `_prevPos` and `_currPos`.
