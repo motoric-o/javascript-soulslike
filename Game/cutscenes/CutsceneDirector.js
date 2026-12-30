@@ -397,6 +397,7 @@ function settlePlayer(player) {
     controls.dropAim(); // AIGEN: the cutscene remembers the camera's field of view, so the zoom must be gone already
     controls.endFogTraverse();
     controls.endMechanism(); // AIGEN: a lever pull ends too
+    controls.endClimb(); // AIGEN
     controls.endConsume(); // AIGEN
     controls.endReload(); // AIGEN
     player.setActState(ACT_STATES.IDLE);

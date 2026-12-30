@@ -315,6 +315,7 @@ export default class Lift {
                 );
                 player.controls.verticalVelocity = 0;
                 player.controls.airborneTime = 0;
+                player.controls.resetFall(); // AIGEN: riding down is no fall
             }
         }
         this.platform.setPosition(root.position.x, y, root.position.z);

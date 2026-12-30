@@ -15,6 +15,8 @@ import { setSkinnedBounds } from "../skinnedBounds.js"; // AIGEN
 import CharacterController from "../../../Engine/GameObjects/Physics/CharacterController.js";
 import { R15_MASKS, makePoseClip } from "../../../Engine/Util/AnimationBuilder.js";
 import { registerShieldClips } from "../../combat/shieldClips.js"; // AIMOD: shared masked shield clips
+import { registerLadderClips } from "../ladderClips.js"; // AIGEN
+import { registerLandHardClip } from "../landHardClip.js"; // AIGEN
 import { registerGetUpClips } from "../../combat/getUpClips.js"; // AIGEN: stand-in get-up clips, for rising after a grab
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { applyGroundOffset } from "../../../Engine/Util/ThreeHelpers.js";
@@ -25,6 +27,8 @@ import { blockSparks, bloodSpurt, bloodDirection, parryRing } from "../../vfx/Pa
 import DeathDissolve from "../../vfx/DeathDissolve.js"; // AIGEN: the enemies' death dissolve, for the player too
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN: released echoes lower max HP
 import { KNOCKDOWNS } from "../../combat/knockdowns.js"; // AIGEN
+import { fallDamageShare } from "../../data/fallDamage.js"; // AIGEN
+import { OTHER_HIT_TAKES } from "../../data/ladderCombat.js"; // AIGEN
 import { hitsWithHeavyBlade, playGetUp, playPlayerDeath, playPlayerHurt, playSfx, playWeaponHit } from "../../audio/SoundFX.js"; // AIGEN: combat sounds
 import EchoRelease, { CONSUME, PRAY, findNearbyReminiscence } from "./EchoRelease.js"; // AIGEN
 import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
@@ -42,6 +46,7 @@ const _turn = new THREE.Quaternion();
 const _aim = new THREE.Quaternion();
 const _handQuat = new THREE.Quaternion();
 
+const LADDER_LANDING = 0.6; // AIGEN: clip time of Knockdown_Launch just before the back hits the floor
 const GET_UP_START = 0.7; // AIGEN: seconds skipped at the start of GetUp_Back, so the player lies still only briefly
 
 // USER
@@ -53,6 +58,7 @@ export const PLAYER_STATES = Object.freeze({
     FOG_TRAVERSE: "fog_traverse", // AIGEN: pushing through a fog gate
     MECHANISM: "mechanism", // AIGEN: pulling a lever or opening a door
     GRABBED: "grabbed", // AIGEN: held by an enemy's grab; GET_UP from STATES follows it
+    LAND_HARD: "land_hard", // AIGEN: locked for a moment after a fall from 6 m or more
 });
 
 export default class Player extends Character {
@@ -324,8 +330,9 @@ export default class Player extends Character {
          * prompt: praying, pushing through fog and two-handing put the shield on his back; praying and pushing
          * through fog sheathe the sword (straight sword at the left hip, greatsword on the back)
          */
-        const handsFree = [PLAYER_STATES.BONFIRE_REST, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM].includes(this.state) // AIMOD: + MECHANISM
-            || this.actState === ACT_STATES.CONSUMING; // AIMOD: and while he consumes an echo
+        const handsFree = [PLAYER_STATES.BONFIRE_REST, PLAYER_STATES.FOG_TRAVERSE, PLAYER_STATES.MECHANISM, STATES.CLIMB].includes(this.state) // AIMOD: + MECHANISM, CLIMB
+            || this.actState === ACT_STATES.CONSUMING // AIMOD: and while he consumes an echo
+            || Boolean(this.grab?.stowed); // AIGEN: lying below a ladder he fell from
         const shieldItem = this.inventory?.getEquipped?.("leftHand");
         // AIGEN: prompt: a shield or sword cuts through the bow while he charges it, so the other hand's item is away meanwhile
         const reload = this.actState === ACT_STATES.RELOADING ? this.controls?.reload : null;
@@ -518,6 +525,8 @@ export default class Player extends Character {
         }
 
         registerCrossbowClips(m); // AIGEN
+        registerLadderClips(m); // AIGEN
+        registerLandHardClip(m); // AIGEN
 
         const fallbacks = [];
         if (!m.hasAnimation("Block_Upper")) {
@@ -996,6 +1005,7 @@ export default class Player extends Character {
         if (this.controls) this.controls.drink = null; // AIGEN: a drink in progress is lost
         this.controls?.endFogTraverse?.(); // AIGEN: and a fog traverse stops
         this.controls?.endMechanism?.(); // AIGEN: and a lever pull
+        this.controls?.endClimb(); // AIGEN: and he lets go of a ladder
         this.controls?.inputBuffer?.clear(); // AIGEN: and so are queued presses
         this.setActState(ACT_STATES.IDLE); // must run before DEAD, which locks both states
         this.setState(STATES.DEAD);
@@ -1036,8 +1046,20 @@ export default class Player extends Character {
         if (this.state === STATES.DEAD) return;
         this.controls?.endFogTraverse?.(); // AIGEN: a scripted death ends a fog traverse
         this.controls?.endMechanism?.(); // AIGEN: and a lever pull
+        this.controls?.endClimb(); // AIGEN
         this.health = 0;
         this._enterDeath();
+    }
+
+    /** AIGEN
+     * prompt: a fall costs a share of max health; rolling, blocking, parrying and Vitality don't reduce it
+     * Not through takeDamage(), which ignores hits during a roll, so rolling off a cliff would be free.
+     */
+    takeFallDamage(share) {
+        if (share <= 0 || [STATES.DEAD, PLAYER_STATES.GRABBED].includes(this.state) || game.Scene?.currentScene?.cutscenes?.active) return;
+        this._loseHealth(Math.ceil(this.stats.maxHealth * share), null, { moveId: "fall" });
+        if (this.health <= 0) this._enterDeath();
+        else playPlayerHurt(true);
     }
 
     /** AIGEN
@@ -1045,7 +1067,7 @@ export default class Player extends Character {
      * GRABBED lasts as long as the victim clip, then GET_UP, then IDLE. PlayerControls.update() ticks both with updateGrab().
      */
     canBeGrabbed() {
-        return !this.invulnerable && ![STATES.DEAD, PLAYER_STATES.GRABBED, STATES.GET_UP].includes(this.state);
+        return !this.invulnerable && ![STATES.DEAD, PLAYER_STATES.GRABBED, STATES.GET_UP, STATES.CLIMB].includes(this.state); // AIMOD: + CLIMB
     }
 
     beginGrabbed({ clip = null, duration = null, yaw = null, attacker = null, keepShield = false } = {}) { // AIMOD: + keepShield, a grab can leave the shield on the arm
@@ -1237,6 +1259,8 @@ export default class Player extends Character {
             return 0;
         }
 
+        if (this.controls?.climb) return this._takeHitOnLadder(amount, attacker, hitInfo); // AIGEN
+
         // Frontal arc check (~150 deg front hemisphere) for parry & shield block
         let isFrontal = true;
         if (attacker?.model && this.model) {
@@ -1359,13 +1383,7 @@ export default class Player extends Character {
         playWeaponHit("hit", attacker); // AIMOD: lower for a greatsword
         shakeCamera(hitsWithHeavyBlade(attacker) ? 0.55 : 0.28, { duration: 0.35 }); // AIGEN: prompt: shake the camera where it fits: hits taken
 
-        // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
-        {
-            const scene = game.Scene?.currentScene;
-            const chest = this.model?.root?.getObjectByName?.("UpperTorso");
-            const point = hitInfo.hitPoint?.clone?.() ?? (chest ? chest.getWorldPosition(new THREE.Vector3()) : null);
-            if (scene && point) bloodSpurt(scene, point, bloodDirection(hitInfo.hitDirection, this.model.getPosition(), attacker?.model?.getPosition?.()));
-        }
+        this._bleed(attacker, hitInfo); // AIGEN
 
         // AIGEN: a hit that knocks down moves the whole body, so the small recoil on top of it is left out
         if (this.health > 0 && hitInfo.knockdown && this.beginKnockdown(hitInfo.knockdown, getPushDir(), attacker)) {
@@ -1403,6 +1421,61 @@ export default class Player extends Character {
         return amount;
     }
 
+    // AIGEN: an unblocked hit draws blood, at the blade's hit point or the chest
+    _bleed(attacker, hitInfo) {
+        const scene = game.Scene?.currentScene;
+        const chest = this.model?.root?.getObjectByName?.("UpperTorso");
+        const point = hitInfo.hitPoint?.clone?.() ?? (chest ? chest.getWorldPosition(new THREE.Vector3()) : null);
+        if (scene && point) bloodSpurt(scene, point, bloodDirection(hitInfo.hitDirection, this.model.getPosition(), attacker?.model?.getPosition?.()));
+    }
+
+    /** AIGEN
+     * prompt: a hit on a ladder costs health and stamina, but no stagger, knockback, knockdown or block; without either he loses his grip
+     * PlayerControls._updateClimb() makes him fall in its next tick.
+     */
+    _takeHitOnLadder(amount, attacker, hitInfo) {
+        if (this.health <= 0) return 0; // dead already, and still getting on or off
+        amount = this._absorb(amount);
+        this._loseHealth(amount, attacker, { moveId: hitInfo.moveId ?? attacker?.ai?.currentMove?.id ?? null }); // AIMOD: pass ladder_punch / ladder_kick moveId to fight report
+        playWeaponHit("hit", attacker);
+        shakeCamera(hitsWithHeavyBlade(attacker) ? 0.55 : 0.28, { duration: 0.35 });
+        this._bleed(attacker, hitInfo);
+        this.hurtAnimator?.triggerHit({
+            region: hitInfo.region ?? "upperTorso",
+            hitDirection: hitInfo.hitDirection ?? null,
+            severity: (hitInfo.severity ?? 1) * 0.7, // his hands should stay near the rungs
+        });
+        const climb = this.controls.climb;
+        if (this.actState === ACT_STATES.HEALING) this.setActState(ACT_STATES.IDLE); // AIGEN: a hit stops the drink, as on the ground
+        if (climb.shake()) {
+            this.consumeStamina(this.stats.maxStamina * (hitInfo.ladderStamina ?? OTHER_HIT_TAKES));
+            if (this.stamina <= 0) climb.slipPending = true; // AIMOD: only a hit at/to 0 stamina knocks him off
+        }
+        if (this.health > 0) playPlayerHurt(amount >= this.stats.maxHealth * STRONG_HIT);
+        return amount;
+    }
+
+    /** AIGEN
+     * prompt: after falling off a ladder he lands on his back, bounces and gets up like after a knockdown, or stays lying if he is dead
+     * endGrab() does either, as at the end of every knockdown.
+     */
+    landFromLadder(height) {
+        this.controls.endClimb();
+        const { clip, getUp, impacts } = KNOCKDOWNS.launch;
+        this._lockIntoClip({ clip, duration: getUp, yaw: this.controls.facingYaw, keepShield: true, fade: 0.05 });
+        if (this.model.hasAnimation(clip)) this.model.currentAction.time = LADDER_LANDING;
+        this.grab.time = LADDER_LANDING;
+        this.grab.impacts = impacts.filter(({ time }) => time >= LADDER_LANDING);
+        this.grab.stowed = true; // sword and shield stay on his back until he gets up
+        this.syncHandProps();
+        // Not takeFallDamage(): it does nothing while he is locked, and would play Death over this
+        const share = fallDamageShare(height);
+        if (share <= 0 || this.health <= 0) return;
+        this._loseHealth(Math.ceil(this.stats.maxHealth * share), null, { moveId: "fall" });
+        if (this.health > 0) playPlayerHurt(true);
+    }
+
+
     /** AIGEN
      * prompt: Vitality absorbs a share of the damage of every hit; a hit that hurts still costs at least 1 HP
      */
@@ -1426,6 +1499,7 @@ export default class Player extends Character {
         if (this.controls) this.controls.drink = null; // AIGEN: no drink carries over a respawn
         this.controls?.endFogTraverse?.(); // AIGEN: nor a fog traverse
         this.controls?.endMechanism?.(); // AIGEN: nor a lever pull
+        this.controls?.endClimb(); // AIGEN: nor a climb
         this._deathDissolve?.destroy(); // AIGEN: whole and visible again after a dissolve death
         this._deathDissolve = null;
         DeathDissolve.reset(this);
@@ -1494,6 +1568,7 @@ export default class Player extends Character {
 
         setSkinnedBounds(root, height); // AIGEN: prompt: a hand went missing in the middle of an animation
         const model = new ModelObject(root);
+        model.tags.push("player_body"); // AIGEN: enemies falling off a ladder above him look for the floor below him; not "player", which some NPCs' blacklists already use
         model.setColliderShape("capsule", {
             halfHeight: Math.max(height / 2 - colliderRadius, 0.05),
             radius: colliderRadius,
