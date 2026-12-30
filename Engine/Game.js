@@ -11,7 +11,7 @@ import SaveManager from "./Core/SaveManager.js";
 // AIMOD: register AssetManager
 import AssetManager from "./Core/AssetManager.js";
 import AudioManager from "./Core/AudioManager.js";
-import CutsceneManager from "./Core/CutsceneManager.js";
+import CutsceneManager from "./Core/CutSceneManager.js"; // AIMOD: the file's real spelling, so it also builds on Linux
 /** AIMOD
  * prompt: wire RenderManager into Game.js
  */
