@@ -10,6 +10,7 @@
  * prompt 8: lock the cursor to the game again, after Escape or another window freed it
  */
 import { applySettings, clearSavedData, game, returnToTitle, saveGameSettings, settings } from "../../scripts/Game.js";
+import { DETAIL_LEVELS, SHADOW_LEVELS } from "../../scripts/core/GraphicsQuality.js"; // AIGEN: shadow and detail distance setting values
 import { canChooseOutput, listOutputDevices, unlockDevices } from "../../audio/outputDevice.js"; // AIGEN
 import CategoryTabs from "./CategoryTabs.js";
 import { showConfirm } from "./ConfirmPrompt.js";
@@ -143,6 +144,50 @@ export default class SettingsPanel {
             });
             this.addDeviceRow(addRow, items.length); // AIGEN
         } else {
+            // AIGEN: prompt: add Resolution (50%-100% in steps of 10) and Shadows (High/Medium/Low/Off) to Graphics settings; Detail Distance stays hidden until Phase 3
+            const stepResolution = (delta) => {
+                const cur = settings.graphics.resolution ?? 1.0;
+                const next = Math.max(0.5, Math.min(1.0, Math.round((cur + delta) * 10) / 10));
+                applySettings({ ...settings, graphics: { ...settings.graphics, resolution: next } });
+            };
+            addRow("Resolution", () => `${Math.round((settings.graphics.resolution ?? 1.0) * 100)}%`, {
+                onLeft: () => stepResolution(-0.1),
+                onRight: () => stepResolution(0.1),
+            });
+
+            const stepShadows = (delta) => {
+                const cur = settings.graphics.shadows ?? "high";
+                const idx = Math.max(0, SHADOW_LEVELS.indexOf(cur));
+                const next = SHADOW_LEVELS[(idx + delta + SHADOW_LEVELS.length) % SHADOW_LEVELS.length];
+                applySettings({ ...settings, graphics: { ...settings.graphics, shadows: next } });
+            };
+            const shadowLabel = () => {
+                const val = settings.graphics.shadows ?? "high";
+                return val.charAt(0).toUpperCase() + val.slice(1);
+            };
+            addRow("Shadows", shadowLabel, {
+                onLeft: () => stepShadows(-1),
+                onRight: () => stepShadows(1),
+                onConfirm: () => stepShadows(1),
+            });
+
+            // AIGEN: prompt: expose Detail Distance (High/Medium/Low) in Graphics settings now that Phase 3 LOD is wired
+            const stepDetail = (delta) => {
+                const cur = settings.graphics.detail ?? "high";
+                const idx = Math.max(0, DETAIL_LEVELS.indexOf(cur));
+                const next = DETAIL_LEVELS[(idx + delta + DETAIL_LEVELS.length) % DETAIL_LEVELS.length];
+                applySettings({ ...settings, graphics: { ...settings.graphics, detail: next } });
+            };
+            const detailLabel = () => {
+                const val = settings.graphics.detail ?? "high";
+                return val.charAt(0).toUpperCase() + val.slice(1);
+            };
+            addRow("Detail Distance", detailLabel, {
+                onLeft: () => stepDetail(-1),
+                onRight: () => stepDetail(1),
+                onConfirm: () => stepDetail(1),
+            });
+
             const toggleBloom = () => {
                 applySettings({ ...settings, graphics: { ...settings.graphics, bloom: !settings.graphics.bloom } });
             };

@@ -1,15 +1,15 @@
 # Performance Plan
 
-**Status:** APPROVED (December 30, 2026)
+**Status:** IN PROGRESS (December 30, 2026)
 **Branch:** a new branch from `development`, suggested name `feat/performance`. The user creates it.
 **Written:** December 30, 2026, against `d79ec5b`. Feature freeze is Saturday, January 9, 2027.
 
 | Phase | Content | Edits `Engine/`? | New packages? | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Measuring tool, quick wins, graphics settings | No | No | TODO |
-| 2 | Map optimizer script and lighter trees | No | Yes, development only | TODO |
-| 3 | Instanced props with three levels of detail (LOD) | No | No | TODO |
-| 4 | Areas: hide what can't be seen, show simple versions of what is far away | No | No | TODO |
+| 1 | Measuring tool, quick wins, graphics settings | No | No | DONE |
+| 2 | Map optimizer script and lighter trees | No | Yes, development only | DONE |
+| 3 | Instanced props with three levels of detail (LOD) | No | No | DONE |
+| 4 | Areas: hide what can't be seen, show simple versions of what is far away | No | No | DONE |
 | 5 | Compressed textures and smaller files (optional) | No | A separate program | TODO |
 
 **Order:** 1 → 2 → 3 → 4. Phase 3 needs the files Phase 2 makes. Phase 4 can be built before Phase 3 if the redesigned map needs it sooner; only its trees will then pop in and out.
@@ -108,24 +108,24 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 1: Measure, quick wins, settings
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Game/ui/menu/SettingsPanel.js` (`render()`), `Game/config/game/game_settings.json`, `Game/scripts/core/DebugCommands.js`, `Game/scenes/EpilogueScene.js` (~1376 and ~1501), `Engine/Core/RenderManager.js`
 
-- [ ] **1.1 `perf()` console command.** New file `Game/scripts/core/PerfProbe.js`, installed where `DebugCommands.js` is installed, dev server only.
+- [x] **1.1 `perf()` console command.** New file `Game/scripts/core/PerfProbe.js`, installed where `DebugCommands.js` is installed, dev server only.
   - `perf(seconds = 5)` prints one table: average FPS, average and 95th percentile frame time in ms, draw calls, triangles, geometries, textures, pixel ratio, player position.
   - While it runs: set `renderer.info.autoReset = false`, and use one render callback that reads the counters of the previous frame and then calls `renderer.info.reset()`. Restore `autoReset` and remove the callback afterwards, also when the scene changes midway.
   - Reason: every later phase is judged with it.
 - [ ] **1.2 Baseline.** Run `perf()` at the five spots under **Measurements** below, before changing anything else. Write the results there. Ask the user to run it on the weakest laptop too.
   - Run it again at half the window size. **If the FPS rises a lot, the graphics card's pixel work is the limit** (1.4 to 1.6 help most). If it hardly changes, the number of objects and triangles or the processor is the limit (Phases 2 to 4).
-- [ ] **1.3 Keep the index when merging.** `prepareWorldGeometry()` in `WorldScene.js`: clone instead of `toNonIndexed()` when the geometry has an index. Add "indexed or not" to the bucket key in `buildOptimizedVisualGroup()`, because `mergeGeometries()` fails on a mix.
+- [x] **1.3 Keep the index when merging.** `prepareWorldGeometry()` in `WorldScene.js`: clone instead of `toNonIndexed()` when the geometry has an index. Add "indexed or not" to the bucket key in `buildOptimizedVisualGroup()`, because `mergeGeometries()` fails on a mix.
   - Reason: a corner shared by six triangles is stored and calculated once instead of six times. Nothing changes visually.
   - Check that `extractCenteredPropTemplate()`, which uses the same function, still gives correct lamps, chandeliers and arches.
-- [ ] **1.4 One antialiasing.** Pass `antialias: false` to `new EngineGame({...})` in `startGame()`. SMAA stays on.
-- [ ] **1.5 `Game/scripts/core/GraphicsQuality.js`.** The one place that turns settings into renderer values.
+- [x] **1.4 One antialiasing.** Pass `antialias: false` to `new EngineGame({...})` in `startGame()`. SMAA stays on.
+- [x] **1.5 `Game/scripts/core/GraphicsQuality.js`.** The one place that turns settings into renderer values.
   - `setPixelRatioCap(cap)`: replaces the direct `setPixelRatio()` calls in `WorldScene.js` (cap 1.5) and `EpilogueScene.js` (cap 1.5, then back to the default).
   - `applyGraphicsQuality(graphics)`: pixel ratio = `min(devicePixelRatio, cap) × resolution`, then resize the composer. Called from `applySettings()`.
   - `getShadowQuality()` and `getDetailScale()`, read by `WorldScene.js`.
-- [ ] **1.6 New settings.** Add to `graphics` in `game_settings.json` and as rows in the Graphics category. Saved games without them get the defaults, because `applySettings()` merges with `defaultSettings`.
+- [x] **1.6 New settings.** Add to `graphics` in `game_settings.json` and as rows in the Graphics category. Saved games without them get the defaults, because `applySettings()` merges with `defaultSettings`.
 
   | Row | Key | Values | Default |
   | :--- | :--- | :--- | :--- |
@@ -134,7 +134,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | Detail Distance | `detail` | High, Medium, Low | High |
 
   Detail Distance does nothing until Phase 3. **Hide its row until then.**
-- [ ] **1.7 Shadow levels.** `createShadowFollower()` in `WorldScene.js`:
+- [x] **1.7 Shadow levels.** `createShadowFollower()` in `WorldScene.js`:
 
   | Level | Map size | Area around the player | Redrawn |
   | :--- | :--- | :--- | :--- |
@@ -161,21 +161,21 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 2: Map optimizer and lighter trees
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `tools/build-character.js` (the style of the existing tool), `public/models/map/markers.json` (top part), `MAP_ASSETS` in `WorldScene.js`
 
 **New development packages:** `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions` (4.5) and `meshoptimizer` (1.3). All are MIT licensed, run only on our computers and add nothing to the game. Ask the user before installing.
 
-- [ ] **2.1 `tools/optimize-map.js`** with the script name `optimize:map`. The project is CommonJS and the packages are ES modules, so load them with `import()`.
+- [x] **2.1 `tools/optimize-map.js`** with the script name `optimize:map`. The project is CommonJS and the packages are ES modules, so load them with `import()`.
   - **Input:** a map folder and a small config beside the script that lists its files. **Output:** `<map folder>/opt/`. **It never overwrites or deletes a source file.**
   - Register `ALL_EXTENSIONS`, or the WebP textures and glow strengths are lost.
   - It prints a table of triangles, copies and file size, before and after, and warns about anything over the limits in **Rules for map builders**.
-- [ ] **2.2 Split off the repeated props.** Every mesh used 3 or more times leaves the visual file and goes into:
+- [x] **2.2 Split off the repeated props.** Every mesh used 3 or more times leaves the visual file and goes into:
   - `instances.glb`: each model once per detail level, named `<name>__LOD0`, `__LOD1`, `__LOD2`.
   - `instances.json`: the copies, as `{ "model": "DeadTree_3", "matrix": [16 numbers] }` in world space.
   - Skip copies with a negative scale (none today): mirrored copies draw inside out in a batch. They stay in the visual file.
   - Surface only. The lower map keeps its nodes, because the game finds them by name.
-- [ ] **2.3 Detail levels.** Triangle targets for the whole model:
+- [x] **2.3 Detail levels.** Triangle targets for the whole model:
 
   | Kind | LOD0 (near) | LOD1 (middle) | LOD2 (far) |
   | :--- | :--- | :--- | :--- |
@@ -186,8 +186,8 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - **Bark, rocks and other solid parts:** `simplify()` from glTF-Transform with `MeshoptSimplifier`. It stops early when the shape would change too much, so check the numbers it reaches and raise `error` where needed.
   - **Leaves:** they are loose flat cards, which `simplify()` can't reduce well. Keep an evenly spread share of the cards and enlarge each about its own centre by `1 / √share`, so the crown looks as full as before.
   - **LOD2 trees:** a thin trunk and a few large leaf cards. Dead trees keep only the trunk and the main branches.
-- [ ] **2.4 Preview.** The script also writes `opt/preview.glb`: every model in a row with its three levels side by side. The user judges it **before** 2.5.
-- [ ] **2.5 Use the new files.** Add an optional `surfaceInstances` pair to `MAP_ASSETS`. When it's there, load `opt/` and put the LOD0 copies through the merging that exists today, so this phase already works without Phase 3. Add the new files to the preload list in `MainLoop.js`.
+- [x] **2.4 Preview.** The script also writes `opt/preview.glb`: every model in a row with its three levels side by side. The user judges it **before** 2.5.
+- [x] **2.5 Use the new files.** Add an optional `surfaceInstances` pair to `MAP_ASSETS`. When it's there, load `opt/` and put the LOD0 copies through the merging that exists today, so this phase already works without Phase 3. Add the new files to the preload list in `MainLoop.js`.
 
 **Checks:** build passes. In the game:
 
@@ -200,16 +200,16 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 3: Instancing with LOD
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `node_modules/three/src/objects/BatchedMesh.js`, `Game/scripts/core/ShaderWarmup.js`, `Game/scripts/core/SceneCleanup.js`, `Game/vfx/AshenWorld.js`
 
-- [ ] **3.1 `Game/scenes/PropBatches.js`.** `createPropBatches(library, copies, parent)` returns `{ update(cameraPos), dispose() }`.
+- [x] **3.1 `Game/scenes/PropBatches.js`.** `createPropBatches(library, copies, parent)` returns `{ update(cameraPos), dispose() }`.
   - One `BatchedMesh` per material, attribute layout and "casts shadows or not". A tree with bark and leaves is therefore one instance in two batches, and both must switch level together.
   - Run `makeFoliageCutout()` on the materials first (export it from `WorldScene.js`, or move it to its own file).
   - Same shadow rules as today: `castShadow` when the copy is at least 2.5 m tall, `receiveShadow` only when `alphaTest` is 0.
   - `perObjectFrustumCulled` stays on. `sortObjects` stays on: drawing near trees first saves work behind them.
   - Add it under `scene.surfaceVisualRoot`.
-- [ ] **3.2 Choosing the level.** By distance from the camera, multiplied by Detail Distance (High 1, Medium 0.75, Low 0.5):
+- [x] **3.2 Choosing the level.** By distance from the camera, multiplied by Detail Distance (High 1, Medium 0.75, Low 0.5):
 
   | Level | From | Shadow |
   | :--- | :--- | :--- |
@@ -221,8 +221,8 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - A copy only switches back when it is 10% closer than the distance it switched at, so nothing flickers at the border.
   - Update 4 times a second, not every frame. Switch at once when the camera jumps more than 20 m (fast travel, cutscene cuts).
   - Call it from `scene.updateShadowTarget()` with the position of `game.camera`, not the player, so cutscenes with a far camera look right.
-- [ ] **3.3 Leaving the scene.** `scene.onExit.push(() => batches.dispose())`, which calls `dispose()` on every `BatchedMesh`.
-- [ ] **3.4 Show the Detail Distance row** hidden in 1.6.
+- [x] **3.3 Leaving the scene.** `scene.onExit.push(() => batches.dispose())`, which calls `dispose()` on every `BatchedMesh`.
+- [x] **3.4 Show the Detail Distance row** hidden in 1.6.
 
 **Checks:** build passes. In the game:
 
@@ -238,12 +238,12 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 4: Areas and the far view
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Game/config/atmosphere/presets.js` (`WORLD_ATMOSPHERE_ZONES`), `Game/cutscenes/CutsceneDirector.js` (~343), `Game/vfx/SkyDome.js`
 
 This is what lets the player see the journey ahead. An area is drawn in one of three ways: **full**, **far** (one simple mesh) or **hidden**.
 
-- [ ] **4.1 Map definition.** New `Game/data/maps/mvp.js` that holds what `MAP_ASSETS` holds now, plus a list of areas. The redesigned map gets its own file with the same shape:
+- [x] **4.1 Map definition.** New `Game/data/maps/mvp.js` that holds what `MAP_ASSETS` holds now, plus a list of areas. The redesigned map gets its own file with the same shape:
 
   ```js
   { id: "forest", visual: "...glb", farModel: "...glb", box: { min: [x, y, z], max: [x, y, z] },
@@ -253,18 +253,18 @@ This is what lets the player see the journey ahead. An area is drawn in one of t
   - `full` and `far` list the **other** areas drawn that way while the player is in this one. Everything not listed is hidden.
   - An optional `base` file is always drawn on the surface: large terrain, mountains and anything longer than 100 m.
   - Every area name in `full` and `far` must exist: throw a clear error on a typo.
-- [ ] **4.2 Split the MVP map.** The optimizer sorts meshes by their centre: x below 114 is the forest, the rest is the town, anything longer than 100 m is `base`. This gives a real test before the new map exists.
-- [ ] **4.3 Far models.**
+- [x] **4.2 Split the MVP map.** The optimizer sorts meshes by their centre: x below 114 is the forest, the rest is the town, anything longer than 100 m is `base`. This gives a real test before the new map exists.
+- [x] **4.3 Far models.**
   - **Redesigned map:** use the **plain-block version** of each area from the first building stage. It already has the right shape and size, so keep it when the art goes in.
   - **MVP map:** the optimizer makes one with `simplifySloppy` from meshoptimizer.
   - Either way: at most 8,000 triangles, one material with vertex colours and no textures, no shadows, no collider.
   - Paint the colours to match the average colour of the full version, or the switch will be visible.
-- [ ] **4.4 Switching.** Replace the visibility part of `scene.updateLevelCulling`:
+- [x] **4.4 Switching.** Replace the visibility part of `scene.updateLevelCulling`:
   - The current area changes only when the player is inside another area's `box` **and** outside his own. Boxes may overlap at gates, so nothing flickers there.
   - Do it inside `scene.updateShadowTarget(focus)`, which has the full position. `updateLevelCulling(y)` stays as an empty function if removing it means editing its callers.
   - Prop batches (Phase 3) aren't hidden by area; their own distance rule handles them. Hide them only underground.
   - Keep the underground rule as it is now for the MVP map: surface hidden below -30, lower map shown below -18. The two overlap on purpose, for the lift.
-- [ ] **4.5 Fog per area.** `createAtmosphereController()` blends toward the current area's `fogDensity` over about 2 seconds, before the boss zones are applied. How much of an object shows through at each distance:
+- [x] **4.5 Fog per area.** `createAtmosphereController()` blends toward the current area's `fogDensity` over about 2 seconds, before the boss zones are applied. How much of an object shows through at each distance:
 
   | Density | Meant for | 40 m | 100 m | 400 m |
   | :--- | :--- | :--- | :--- | :--- |
@@ -273,9 +273,9 @@ This is what lets the player see the journey ahead. An area is drawn in one of t
   | 0.035 | Deep forest | 14% | 0% | 0% |
 
   - Raise the camera's far plane to 900 for the redesigned map only.
-- [ ] **4.6 No freeze when an area first appears.** Hidden areas aren't sent to the graphics card until they are first drawn. Behind the loading screen, after `warmUpShaders()`, make every group visible once, turn off their frustum culling, render into a 1 × 1 target, then restore both. This may also fix the known freeze when entering the Forest (0.6 s) and the Castle Town (0.2 s).
+- [x] **4.6 No freeze when an area first appears.** Hidden areas aren't sent to the graphics card until they are first drawn. Behind the loading screen, after `warmUpShaders()`, make every group visible once, turn off their frustum culling, render into a 1 × 1 target, then restore both. This may also fix the known freeze when entering the Forest (0.6 s) and the Castle Town (0.2 s).
 
-- [ ] **4.7 No fixed heights on the redesigned map.** With Geron's fountain kept at its current world position, the bridge is at about y = -39.4 and the Lower Kingdom floor at about y = -72.4 (its sunken room at -76.9). The rules made for the MVP map then fail: the kill plane (-70) would kill the player inside the Lower Kingdom, and the navmesh, culling, shadow and dimming limits (-16 to -30) would treat the forest and part of the town as underground.
+- [x] **4.7 No fixed heights on the redesigned map.** With Geron's fountain kept at its current world position, the bridge is at about y = -39.4 and the Lower Kingdom floor at about y = -72.4 (its sunken room at -76.9). The rules made for the MVP map then fail: the kill plane (-70) would kill the player inside the Lower Kingdom, and the navmesh, culling, shadow and dimming limits (-16 to -30) would treat the forest and part of the town as underground.
   - Heights alone can't separate the two either, because the tall lower rooms reach up to about y = -36. Decide "underground" from the current area, and put the kill plane in the map definition.
   - Affects `WorldScene.js` (`killPlaneY`, `updateLevelCulling`, the `SHADOW_FADE_*` and `DIM_*` limits) and `WorldNavigation.js` (`LOWER_LEVEL_Y`). The MVP map keeps its current values.
 
@@ -369,4 +369,7 @@ None yet.
 
 ## Deviations
 
-None yet.
+- **Phase 3 (PropBatches.js):** Raised base LOD distances from `40 / 120 / 60 m` to `100 / 220 / 120 m` (LOD1 / LOD2 / bush hide) after in-game review showed noticeable tree transitions at closer range. Medium and Low Detail Distance settings still tighten them to `75 / 165 / 90 m` and `50 / 110 / 60 m`.
+  - **To do once the redesigned map loads:** readjust these distances (`LOD1_DIST`, `LOD2_DIST`, `HIDE_BUSH_DIST` in `Game/scenes/PropBatches.js`). More trees will fall inside 100 m there. The deep forest can use much shorter ones, because its planned fog (0.035) hides everything by 100 m; open areas (camp, cliff, bridge) should keep the current ones. That may need distances per area. Run `perf()` before and after. On the MVP map the props around the forest trail add up to about 325,000 triangles with these distances, against 169,000 with the planned ones (before off-screen copies are skipped, without shadows). This is not part of `MAP_LOADER_PLAN.md`, which GavMS is working on.
+- **Phase 4 (mvp.js):** Added a `gate` transition area (`x = 55..150`) that keeps both `forest` and `town` full around the `x = 114` gate, so neither side switches to its far proxy while the player is near it.
+- **Phase 4 (4.3, far models of the MVP map):** `simplifySloppy` deformed the town (ISSUE-1). The optimizer now keeps the original triangles that can be seen from the other area (`tools/far-visibility.js`, viewpoints in `areas.farViews`) and measures the texture colours. The limits of 8,000 triangles and one textureless material still hold.

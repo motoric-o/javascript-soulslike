@@ -29,6 +29,7 @@ export async function warmUpShaders(scene, player) {
     const before = renderer.getRenderTarget();
     // the shaders also depend on what they draw to: with post-processing the scene goes to a buffer first, not to the screen
     const buffer = Render.hasActiveEffects() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
+    const uploadTarget = buffer ?? new THREE.WebGLRenderTarget(1, 1); // AIGEN: 1x1 target for pre-uploading hidden area geometry/textures
     let ready;
     try {
         renderer.setRenderTarget(buffer);
@@ -45,7 +46,41 @@ export async function warmUpShaders(scene, player) {
     } finally {
         for (const model of spare) model.removeFromParent(); // AIGEN
         renderer.setRenderTarget(before);
-        buffer?.dispose();
     }
     await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, GIVE_UP))]);
+
+    // AIGEN: prompt: pre-upload hidden area groups and meshes to the GPU behind the loading screen so entering an area never freezes
+    const uploadRoots = [scene.surfaceVisualRoot, scene.lowerVisualRoot, ...(scene.areaGroups ?? [])].filter(Boolean);
+    if (uploadRoots.length > 0 && scene.camera?.root) {
+        const saved = [];
+        const seen = new Set();
+        for (const root of uploadRoots) {
+            if (!seen.has(root)) {
+                seen.add(root);
+                saved.push({ obj: root, visible: root.visible, frustumCulled: root.frustumCulled });
+                root.visible = true;
+            }
+            root.traverse((child) => {
+                if (seen.has(child)) return;
+                seen.add(child);
+                saved.push({ obj: child, visible: child.visible, frustumCulled: child.frustumCulled });
+                if (child.isMesh) child.frustumCulled = false;
+            });
+        }
+        try {
+            renderer.setRenderTarget(uploadTarget);
+            renderer.render(scene.root, scene.camera.root);
+        } catch (err) {
+            console.warn("[ShaderWarmup] pre-upload pass failed:", err);
+        } finally {
+            for (const entry of saved) {
+                entry.obj.visible = entry.visible;
+                entry.obj.frustumCulled = entry.frustumCulled;
+            }
+            renderer.setRenderTarget(before);
+        }
+    }
+
+    if (uploadTarget !== buffer) uploadTarget.dispose();
+    buffer?.dispose();
 }

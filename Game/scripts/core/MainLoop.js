@@ -35,6 +35,7 @@ import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
+import { getMapPreloadUrls } from "../../data/maps/mvp.js"; // AIGEN: preload base, area visuals, far models, and instances library
 import { createEpilogueScene, EPILOGUE_ASSETS } from "../../scenes/EpilogueScene.js"; // #AI GEN - Prompt: Verdant ending E01 epilogue diorama scene
 import { spawnWorldItems } from "../../scenes/WorldItems.js";
 import { spawnWorldEnemies, WORLD_ENEMY_MODELS } from "../../scenes/WorldEnemies.js"; // AIGEN
@@ -55,7 +56,8 @@ import { updateSeeThrough } from "../../vfx/SeeThrough.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { setOpened } from "./Mechanisms.js"; // AIGEN: opened shortcut gates and doors
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN: goTo()
-import { installDebugCommands } from "./DebugCommands.js"; // AIGEN: kill(), damage() and god() in the browser console
+import { installDebugCommands, isNoAggro } from "./DebugCommands.js"; // AIGEN: kill(), damage(), god(), and noAggro() in the browser console
+import { installPerfProbe } from "./PerfProbe.js"; // AIGEN: perf() frame and render counter probe in the browser console
 import { watchFights } from "./FightReport.js"; // AIGEN: a report in the console after each boss fight
 import { installBossMusic, stopBossMusic } from "../../audio/BossMusic.js"; // AIGEN: boss fight music
 import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: blood, sparks and death dust made mid-game
@@ -143,7 +145,10 @@ MemoryEcho.onSceneTravel = (targetSceneName, targetEchoId) => {
     startMainLoop(targetSceneName, { targetEchoId });
 };
 
-if (import.meta.env.DEV) installDebugCommands(() => player, startMainLoop); // AIGEN: dev server only
+if (import.meta.env.DEV) {
+    installDebugCommands(() => player, startMainLoop); // AIGEN: dev server only
+    installPerfProbe(() => player); // AIGEN: dev server only
+}
 
 /** AIGEN
  * prompt: save by itself every few seconds, and when the page closes or the player returns to the title
@@ -254,10 +259,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const preloadUrls = [playerConfig.model.url];
     if (sceneName === "world") {
         preloadUrls.push(
-            MAP_ASSETS.surfaceVisual,
-            MAP_ASSETS.surfaceCollider,
-            MAP_ASSETS.lowerVisual,
-            MAP_ASSETS.lowerCollider,
+            ...getMapPreloadUrls(MAP_ASSETS), // AIMOD: preload area-split visuals, far proxies, instances, and colliders
             ...WORLD_ENEMY_MODELS
         );
     }
@@ -712,8 +714,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          * prompt: enemies that chased the player back off and forget him when he enters a boss arena, or they would still be after him when the fog gate fades
          */
         const inBossArena = Boolean(scene.bossEncounters?.some((encounter) => encounter.holds(player)));
+        const peaceful = isNoAggro(); // AIGEN: dev-only noAggro() toggle
         for (const enemy of scene.enemies ?? []) {
-            enemy.ignoresPlayer = inBossArena && !enemy.encounter;
+            enemy.ignoresPlayer = peaceful || (inBossArena && !enemy.encounter);
             enemy.update(dt, player);
             if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
                 // no attacker: no reward; returns at next rest or player death

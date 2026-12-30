@@ -13,6 +13,9 @@
     "outputDeviceName": ""
   },
   "graphics": {
+    "resolution": 1.0,
+    "shadows": "high",
+    "detail": "high",
     "bloom": true,
     "vignette": true,
     "debug": false

@@ -16,7 +16,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build:character": "node tools/build-character.js"
+    "build:character": "node tools/build-character.js",
+    "optimize:map": "node tools/optimize-map.js"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -27,6 +28,10 @@
     "three-pathfinding": "^1.3.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
     "vite": "^8.3.8"
   }
 }
