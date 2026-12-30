@@ -90,16 +90,17 @@ let _canvasClickBound = false;
 let _canSave = false; // AIGEN: only while a scene is fully loaded
 let _loopGeneration = 0;
 
+// AIMOD: prompt: fast travel names without the codes of the map; the echoes below take their names from here
 export const MEMORY_ECHO_DESTINATIONS = [
     { id: "greybox_echo", name: "Training Grounds (Greybox)", sceneName: "greybox", activated: false },
     // AIGEN: the greybox boss platforms, open from the start on the dev server
     { id: "greybox_geron", name: "Boss Test: Geron", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "greybox_final_boss", name: "Boss Test: The King", sceneName: "greybox", activated: import.meta.env.DEV },
-    { id: "rest_f05", name: "Forest Main Rest (F05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
-    { id: "rest_s2", name: "Castle Postern Rest (S2)", sceneName: "world", activated: false }, // AIGEN: outside the shortcut door from the forest to the town
-    { id: "rest_c05", name: "City Rest (C05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
-    { id: "rest_l05", name: "Guard Hall Rest (L05)", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
-    { id: "rest_t02", name: "Main Chamber Rest (T02)", sceneName: "world", activated: false }, // AIGEN: in the final arena
+    { id: "rest_f05", name: "Forest Camp", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
+    { id: "rest_s2", name: "Castle Postern", sceneName: "world", activated: false }, // AIGEN: outside the shortcut door from the forest to the town
+    { id: "rest_c05", name: "Geron's Court", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
+    { id: "rest_l05", name: "Guard Hall", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
+    { id: "rest_t02", name: "Main Chamber", sceneName: "world", activated: false }, // AIGEN: in the final arena
 ];
 
 /** AIGEN
@@ -296,33 +297,33 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             scene,
             markerPos("REST_MEMORY_ECHO_F05", Vector3(3.125, 0.0759, -8.75)),
             screenBanner,
-            { id: "rest_f05", name: "Forest Main Rest (F05)", interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: null } // AIMOD: smaller so it doesn't overlap the Spirit's prompt; nobody else stands here, because the level-up Spirit is this echo's person
+            { id: "rest_f05", name: echoEntry("rest_f05").name, interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: null } // AIMOD: smaller so it doesn't overlap the Spirit's prompt; nobody else stands here, because the level-up Spirit is this echo's person
         );
         // AIGEN: outside the shortcut door
         await MemoryEcho.spawn(
             scene,
             POSTERN_ECHO_POSITION,
             screenBanner,
-            { id: "rest_s2", name: "Castle Postern Rest (S2)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_s2")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
+            { id: "rest_s2", name: echoEntry("rest_s2").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_s2")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
         );
         await MemoryEcho.spawn(
             scene,
             markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
             screenBanner,
-            { id: "rest_c05", name: "City Rest (C05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Geron/Geron.glb", modelHeight: 3, appearsAfter: "geron", leavesAfter: "reminiscence_geron" } // AIMOD: only there once Geron is beaten; Geron stands here, as tall as in his fight, until his echo is released
+            { id: "rest_c05", name: echoEntry("rest_c05").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Geron/Geron.glb", modelHeight: 3, appearsAfter: "geron", leavesAfter: "reminiscence_geron" } // AIMOD: only there once Geron is beaten; Geron stands here, as tall as in his fight, until his echo is released
         );
         await MemoryEcho.spawn(
             scene,
             markerPos("REST_MEMORY_ECHO_L05", Vector3(235.69, -52.005, 8.17)),
             screenBanner,
-            { id: "rest_l05", name: "Guard Hall Rest (L05)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
+            { id: "rest_l05", name: echoEntry("rest_l05").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
         );
         // AIGEN: prompt: a Memory Echo without a person in the final arena, once the First Remnant is dead
         await MemoryEcho.spawn(
             scene,
             ARENA_ECHO_POSITION,
             screenBanner,
-            { id: "rest_t02", name: "Main Chamber Rest (T02)", interactRadius: 2.5, activated: Boolean(echoEntry("rest_t02")?.activated), modelUrl: null, appearsAfter: "final_boss" }
+            { id: "rest_t02", name: echoEntry("rest_t02").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_t02")?.activated), modelUrl: null, appearsAfter: "final_boss" }
         );
         blacksmithNpc = await BlacksmithNPC.spawn(
             scene,
@@ -386,7 +387,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         player.applyLevels(prevSnapshot.levels); // AIGEN
         player.health = player.stats.maxHealth; // AIGEN: fast travel still arrives at full HP
         if (prevSnapshot.isTwoHanding) player.setTwoHanding(true);
-    } else if (sceneName === "greybox") player.grantTestKit(); // AIGEN: a new player only; New Game also starts here, so the kit comes along to the world until defaultScene changes
+    } else if (sceneName === "greybox") player.grantTestKit(); // AIGEN: a new player only // AIMOD: New Game starts in the world, so only a game started in the greybox gets it
     const primaryEcho = arrivalEcho ?? scene.memoryEchoes?.[0] ?? null;
     player.respawnPoint = primaryEcho ? primaryEcho.restPoint.clone() : spawnPos.clone();
 

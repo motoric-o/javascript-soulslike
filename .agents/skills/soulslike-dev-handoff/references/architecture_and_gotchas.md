@@ -126,7 +126,7 @@ Read this before modifying rendering, animations, camera collision, input contex
   - Bandits stagger on every hit. Normal hits never break the posture of Bandits and Guard Knights; a parry stuns them whatever their posture is.
   - Three or four heavy attacks break an elite's posture. Remnants are fragile on purpose: their posture breaks around the fourth hit.
   - The greatsword's poise damage (22) stays close to the straight sword's (18). It wins on damage.
-- **Starting kit:** a new player has the straight sword, the parry shield and 5 flasks. A new game in the greybox adds `Player.grantTestKit()`. New Game still opens the greybox (`defaultScene` in `config.json`), so that kit reaches the world until it changes.
+- **Starting kit:** a new player has the straight sword, the parry shield and 5 flasks. A new game in the greybox adds `Player.grantTestKit()`. New Game opens the forest (`defaultScene` in `config.json` is `world`). For a new game in the greybox with the kit, set it to `greybox` locally, and don't commit that.
 - Enemy configs are shared objects, so never edit one in place. `createEnemyConfig()` copies attack fields one by one: a new attack field must be added to that mapping or it is dropped. Top-level fields survive.
 - `game.Assets.instantiate()` shares materials between copies. Clone them before changing one (as `Enemy._prepareWeaponGlow()` does). Enemies' materials are also replaced on death, so read `mesh.material` each time.
 - The telegraph glow and the shield guard must be turned off by anything that interrupts an attack. `EnemyAI._cancelAttack()` does both, so always go through it.
