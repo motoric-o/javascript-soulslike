@@ -390,8 +390,8 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const primaryEcho = arrivalEcho ?? scene.memoryEchoes?.[0] ?? null;
     player.respawnPoint = primaryEcho ? primaryEcho.restPoint.clone() : spawnPos.clone();
 
-    const dummyPos = sceneName === "world" ? Vector3(-3.5, 0.2, -7.0) : Vector3(-2.8, 0.2, -4.5);
-    const targetDummy = await createTargetDummy(scene, dummyPos);
+    // AIMOD: prompt: no training dummy in the forest camp, only in the greybox
+    const targetDummy = sceneName !== "world" ? await createTargetDummy(scene, Vector3(-2.8, 0.2, -4.5)) : null;
     // AIGEN: Guard Knight ("Remnant") dummy, same model/height/groundOffset as the Remnant Knight enemy, for testing
     let remnantDummy = null;
     if (sceneName !== "world") {
