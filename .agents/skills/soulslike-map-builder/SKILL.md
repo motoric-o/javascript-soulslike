@@ -54,7 +54,7 @@ Read the guide first, then **only the sheet of your area**.
 ## 3. The rules that matter most
 
 1. Never change `public/models/map/`, `Game/`, `Engine/`, `map_area.py` or `map_areas.json`.
-2. Positions, sizes and marker names are fixed. The look is the builder's.
+2. Positions, sizes and marker names are fixed. The look is the builder's, within one style: **semi-realistic dark fantasy, about the level of Dark Souls 3**. Realistic, worn textures and muted colours; no cartoony or flat-coloured low-poly look (guide, Section 8).
 3. Never move the area to the origin. All four areas share 0, 0, 0.
 4. Colliders are plain, closed, thick boxes. Repeated models are copied with `Alt+D`.
 5. Export only with the script, never with Blender's export menu.

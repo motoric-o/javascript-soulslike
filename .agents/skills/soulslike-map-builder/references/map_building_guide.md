@@ -42,7 +42,7 @@ Part of the [soulslike-map-builder](../SKILL.md) skill. For everyone who builds 
 
 **Yours to design:**
 
-- The look of walls, ceilings, roofs, windows, arches, trims and floors
+- The look of walls, ceilings, roofs, windows, arches, trims and floors, within the style in Section 8
 - Which props stand where, as long as the routes stay free (Section 6)
 - Everything behind walls and out of reach
 - The exact shape of rocks, tree groups and ruins in the forest
@@ -66,8 +66,8 @@ Part of the [soulslike-map-builder](../SKILL.md) skill. For everyone who builds 
 | Tool | Needed? | Cost | Key |
 | :--- | :--- | :--- | :--- |
 | **Blender 5.3.1**, the same version for everyone | Yes | Free | None |
-| **Poly Haven** (textures) | Optional | Free, CC0 | None |
-| **Poly Pizza** (low-poly models) | Optional | Free | Only when you use it through an add-on or an agent |
+| **Poly Haven** (realistic textures, the best source for our style) | Optional | Free, CC0 | None |
+| **Poly Pizza** (low-poly models, most of them too cartoony, see Section 8) | Optional | Free | Only when you use it through an add-on or an agent |
 | **Blender MCP** (lets an AI agent work in your Blender) | Optional | Free, some extras cost money | Your own, only for the extras you turn on |
 
 **Blender version:** a file saved in a newer Blender may not open in an older one. Check yours under **Help > About Blender**.
@@ -94,7 +94,8 @@ You don't need a key to download models by hand from the website.
 
 - Use only **CC0** or **CC-BY** models. Nothing "non-commercial", nothing taken from other games.
 - For every CC-BY model, write its name, author and link in your hand-in note. We must credit them.
-- Look in Section 13 first. A model we already have costs nothing and fits the style.
+- Look in Section 13 first. A model we already have costs nothing.
+- It must fit the style in Section 8. If the shape is good but the look is cartoony, give it our textured materials.
 - Paid generators are not needed. Don't spend money on this.
 
 ---
@@ -185,7 +186,7 @@ Make the pieces you will repeat, once, and well: one wall, one wall with a windo
 
 ### Step 7: Replace the blocks
 
-Go room by room in the order Orin walks. Replace blocks with finished pieces. The colliders stay as they are.
+Go room by room in the order Orin walks. Replace blocks with finished pieces, in the style of Section 8. The colliders stay as they are.
 
 ### Step 8: Props and light
 
@@ -287,7 +288,21 @@ The game builds the ladder itself: 0.9 m wide, 24 rungs, 9 m. You leave the room
 
 ### Style
 
-Look at the current game: simple shapes, clean edges, muted colours, large readable forms. Tired and abandoned, not gory. Few large details beat many small ones. No modern objects and no real writing or logos.
+**Semi-realistic dark fantasy, about the level of Dark Souls 3.** The world should look believable, old and heavy. It doesn't have to look like a photo, and it must not look like a cartoon or a low-poly game.
+
+| | Do | Don't |
+| :--- | :--- | :--- |
+| **Shapes** | Real proportions. Slightly uneven stones, chipped corners, sagging beams | Toy-like, chubby or exaggerated shapes. Perfectly straight, clean boxes |
+| **Surfaces** | Realistic textures: stone, plaster, wood, metal and cloth with dirt, cracks, moss and wear | One flat colour on a large surface. Painted cartoon outlines or gradients |
+| **Colours** | Muted and natural: greys, browns, dark greens, faded cloth | Bright or strongly saturated colours, except fire, lamps and magic |
+| **Rock and cliffs** | Craggy, with hard broken edges and a rough rock texture | Smooth, melted-looking rock. Square, block-like ledges |
+| **Grass and soil** | Soft, rounded ground | Visible triangles |
+| **Shine** | Mostly rough. Only wet stone and metal shine a little | Plastic-looking surfaces |
+
+- Tired and abandoned, not gory. No modern objects and no real writing or logos.
+- Few large details beat many small ones. **Let the textures carry the small detail** (cracks, joints, wood grain), not extra triangles. All limits in Section 12 stay the same.
+- The first hand-in stays plain blocks. The style counts for the second one.
+- Not sure? Look at a screenshot of a similar place in Dark Souls 3 for the mood. Never copy its models or textures.
 
 ### Modelling rules
 
@@ -306,7 +321,10 @@ Look at the current game: simple shapes, clean edges, muted colours, large reada
 - Only the **Principled BSDF** with these inputs: Base Color, Roughness, Metallic, Normal, Emission, and Alpha for leaves. A Color Attribute node (vertex colours) into Base Color also works. Procedural nodes such as Noise, ColorRamp or Mix **don't export**.
 - Image textures: at most 1024 × 1024. They need a UV map. Repeat textures by scaling the UVs, not with a Mapping node.
 - At most **15 materials** in your area. When you paste or import models, Blender makes copies such as `Stone.001`. Merge them: select one object with each, then pick the original in the material list.
-- Use the materials from the current map (Section 13), so that all areas match.
+- Every large surface (walls, floors, roofs, rock, wood) needs a **colour texture**. Add a **normal** and a **roughness** texture where Orin comes close. Plain colours are only fine for small or dark parts such as nails, chains and window holes.
+- Good textures: [Poly Haven](https://polyhaven.com/textures), 1K size. Take colour, normal (the **GL** version) and roughness. Leave out displacement, because the game doesn't use it.
+- Keep the size of stones and planks believable next to Orin (about 1.8 m tall), and the same in every room.
+- Reuse the materials from the current map (Section 13), so that all areas match. Some of them have no texture yet; the list there says which.
 - No transparent glass. Use a dark or glowing solid material for windows. Leaves use a picture with hard cut-out edges.
 
 ---
@@ -449,6 +467,10 @@ Import them with **File > Import > glTF 2.0**. It brings in a whole file at once
 
 **Materials worth keeping**
 
+These have a texture and can be used as they are: `Old town · weathered masonry`, `Royal courses · dressed ashlar`, `Road · worn cobblestone`, both roofs, `A03_Brick_Wall`, `Rocks`, `Bark_…`, `Leaves_…`, and every `MI_…` material (`MI_UnevenBrick`, `MI_RockTrim`, `MI_Plaster`, `MI_WoodTrim`, `MI_Trim_Metal` and so on, most of them with normal and roughness textures too).
+
+**All others in this table are one plain colour.** Use them as the colour guide, and give them a realistic texture in the same tone before you put them on a large surface.
+
 | Use | Names |
 | :--- | :--- |
 | Town walls and plaster | `Old town · weathered masonry`, `Limewash · ash / bone / clay / lichen` |
@@ -485,6 +507,7 @@ It runs the check first, then writes these files into `public/models/map_v2/`. Y
 - [ ] Every opening has the size on the sheet, and nothing stands in it.
 - [ ] Every item, lever and Memory Echo can be reached, with 1.5 m free around it.
 - [ ] Face Orientation shows only blue where Orin can look.
+- [ ] Second hand-in: every large surface has a realistic texture, and nothing looks cartoony or plain (Section 8, Style).
 - [ ] My sheet's self-check is done.
 
 ### What to send

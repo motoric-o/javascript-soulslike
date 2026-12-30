@@ -17,6 +17,7 @@ Use this skill to resume development quickly without re-discovering completed sy
 
 - **Stack:** Vanilla ES Modules, Three.js, Rapier3D physics (`Engine/Core/Physics.js`), Vite (`npx vite build`).
 - **Environment:** Windows PowerShell 5.1 (`;` instead of `&&`; `Select-String` instead of `rg`).
+- **Art style:** semi-realistic dark fantasy, about the level of Dark Souls 3: realistic, worn textures, muted colours and believable proportions. Not cartoony or flat-coloured low-poly, and not photo-realistic. Counts for new models, textures and effects. Details for the map: Section 8 of `.agents/skills/soulslike-map-builder/references/map_building_guide.md`.
 - **Entrypoint:** `index.js` → `Game/scripts/core/MainMenu.js` (title screen) → `Game/scripts/core/MainLoop.js`.
 - **Completed Core Systems:**
   - **Core Mechanics Polish:** ledge and steep-slope handling, swing-timed hits with a close-range hitbox, full-body blocking, empty-hand punches (no i-frames), enemies walking home when the player dies.
