@@ -2,7 +2,7 @@
  * prompt 2: DS2-style top left: a rhombus crest with the released-echo count, and a dark limiter covering the
  *           max HP lost to released echoes (the bar keeps its length), its edge marked by a slit of light
  * prompt 3: two pips per hand show which of its two slots is in use, and the slot lights up when its item changes
- * prompt 4: a crosshair in the middle while aiming the crossbow: four lines without a dot, dim while the crossbow isn't loaded, and gold for a moment on a headshot. It never moves or changes its shape
+ * prompt 4: a crosshair in the middle while aiming the crossbow: four lines without a dot, dim while the crossbow isn't loaded. It never moves, changes its shape or lights up on a hit
  * prompt: create Dark Souls 1-inspired PlayerHUD (Released Souls crest, Health/Stamina bars with delayed trails, and Bottom-Left 3-slot quick preview)
  */
 import * as THREE from "three";
@@ -151,15 +151,6 @@ export default class PlayerHUD {
             this._memPulseTimer = 0.6;
             this.refs.memoriesBox?.classList.add("ds-souls-pulse");
         };
-
-        // AIGEN
-        this._crosshairFlash = 0;
-        this._onBoltHit = ({ headshot }) => {
-            if (!headshot) return;
-            this._crosshairFlash = 0.45;
-            this.refs.crosshair.classList.add("ds-crosshair-head");
-        };
-        game.Event?.on("player:boltHit", this._onBoltHit);
 
         game.Event?.on("inventory:equipmentChanged", this._onGearOrInvChanged);
         game.Event?.on("inventory:changed", this._onGearOrInvChanged);
@@ -353,17 +344,13 @@ export default class PlayerHUD {
         }
 
         this._updateLockOnReticle();
-        this._updateCrosshair(dt); // AIGEN
+        this._updateCrosshair(); // AIGEN
     }
 
     // AIGEN
-    _updateCrosshair(dt) {
+    _updateCrosshair() {
         const { controls, inventory } = this.player;
         const { crosshair } = this.refs;
-        if (this._crosshairFlash > 0) {
-            this._crosshairFlash -= dt;
-            if (this._crosshairFlash <= 0) crosshair.classList.remove("ds-crosshair-head");
-        }
         const item = controls?.aiming ? controls.combat.getActiveCrossbow()?.item : null;
         crosshair.hidden = !item;
         if (!item) return;
@@ -425,7 +412,6 @@ export default class PlayerHUD {
     destroy() {
         game?.Event?.off("inventory:equipmentChanged", this._onGearOrInvChanged);
         game?.Event?.off("inventory:changed", this._onGearOrInvChanged);
-        game?.Event?.off("player:boltHit", this._onBoltHit); // AIGEN
         game?.Event?.off("player:echoesChanged", this._onSoulsChanged); // AIMOD
         game?.Event?.off("player:memoriesChanged", this._onMemoriesChanged); // AIGEN: was never removed
         game?.UIManager?.removeElement(this.rootEl);

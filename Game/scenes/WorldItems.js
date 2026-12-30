@@ -17,7 +17,7 @@ const WORLD_ITEM_SPAWNS = [
     { id: "ITEM_F05_03", marker: "ITEM_F05_03", offset: [-2.2, 0, -1.2], drops: [{ itemId: "memory_shard", qty: 2 }], color: LOOT_COLOR },
 
     // A2 — Castle Town (C02)
-    { id: "ITEM_C02_01", marker: "ITEM_C02_01", drops: [{ itemId: "memory_shard", qty: 2 }], color: LOOT_COLOR },
+    { id: "ITEM_C02_01", marker: "ITEM_C02_01", drops: [{ itemId: "crossbow", qty: 1 }, { itemId: "bolt", qty: 6 }], color: EQUIPMENT_COLOR }, // AIMOD: only the crossbow and a few bolts; it was two shards
     { id: "ITEM_C02_02", marker: "ITEM_C02_02", drops: [{ itemId: "knight_greatsword", qty: 1 }], color: EQUIPMENT_COLOR },
     { id: "ITEM_C02_03", marker: "ITEM_C02_03", drops: [{ itemId: "tower_shield", qty: 1 }], color: EQUIPMENT_COLOR },
     { id: "ITEM_C02_04", marker: "ITEM_C02_04", drops: [{ itemId: "memory_shard", qty: 2 }, { itemId: "bolt", qty: 6 }], color: LOOT_COLOR }, // AIMOD: + bolts, which are limited

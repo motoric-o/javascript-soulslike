@@ -1095,6 +1095,7 @@ const ELITE_VOICE = { attack: "eliteAttack", heavy: "eliteAttackHeavy", hurt: "e
 const ENEMY_VOICES = {
     guard_knight: GUARD_VOICE,
     guard_veteran: GUARD_VOICE,
+    guard_crossbow: GUARD_VOICE, // AIGEN
     hollow_knight: GUARD_VOICE,
     elite_greatsword: ELITE_VOICE,
     elite_shield: { ...ELITE_VOICE, rate: 1.1 },

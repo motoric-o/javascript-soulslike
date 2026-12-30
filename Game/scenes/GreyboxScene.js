@@ -84,6 +84,18 @@ export function createGreyboxScene() {
     rampMesh.receiveShadow = true;
     scene.addStaticObject(new PhysicalObject(rampMesh));
 
+    /** AIGEN
+     * prompt: something to hide behind near the two crossbow enemies
+     */
+    for (const x of [16, -16]) {
+        const cover = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 0.6), rampMat);
+        cover.position.set(x, 1.3, 15);
+        cover.rotation.y = x > 0 ? Math.PI / 4 : -Math.PI / 4;
+        cover.castShadow = true;
+        cover.receiveShadow = true;
+        scene.addStaticObject(new PhysicalObject(cover));
+    }
+
     scene.killPlaneY = -15; // AIGEN: falling off the greybox floor kills
 
     // AIGEN: a free-standing fog gate for testing the push-through (stored like the world's, so cleanup removes it)

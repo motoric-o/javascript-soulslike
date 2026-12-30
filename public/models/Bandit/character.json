@@ -36,6 +36,7 @@
     "BanditCombo3Seq2": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo3Seq2" },
     "CrossbowIdle": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowIdle", "startAtZero": true },
     "CrossbowShoot": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowShoot" },
+    "CrossbowReload": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowReload" },
     "CrossbowSwap": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowSwap" }
   },
   "height": 1.8,

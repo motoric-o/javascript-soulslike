@@ -2,6 +2,8 @@
  * prompt 1: place Bandits in the Forest (F05) and Guard Knights and Veteran Guards in Castle Town (C02) at the enemy and patrol markers from markers.json, with pack groups and area scaling
  * prompt 2: place Bandits + Elite in the Forest (A1) and Remnants + Elite in the Lower Kingdom (A3), keeping enemies taller than 2.2 m out of the low L07-L08 passage (near x 260, z -39)
  * prompt 3: merge both placement branches into one list for all three areas
+ * prompt 4: one guard with a crossbow in each of Castle Town's three packs
+ * prompt 5: two of the Forest's bandits have a crossbow. The first two on the trail keep their daggers, because they are the first enemies in the game
  */
 import { Vector3 } from "../../Engine/Util/Math.js";
 import Enemy from "../entities/Enemy.js";
@@ -11,8 +13,8 @@ const SPAWN_Y_OFFSET = 0.35;
 
 /**
  * Every enemy in the world, by area:
- * - Forest (F05): 5 Bandits + 1 Shield Knight at the Castle Town approach (forest scaling)
- * - Castle Town (C02): 10 Guard Knights + 2 Veteran Guards (town scaling)
+ * - Forest (F05): 3 Bandits + 2 Bandit Crossbowmen + 1 Shield Knight at the Castle Town approach (forest scaling)
+ * - Castle Town (C02): 7 Guard Knights + 3 Guard Crossbowmen + 2 Veteran Guards (town scaling)
  * - Lower Kingdom (L06-L09): 8 Remnants + 1 Greatsword Knight (lower scaling)
  * Patrol waypoints come from markers.json by themselves (category "patrol", properties.owner).
  */
@@ -21,26 +23,26 @@ export const WORLD_ENEMY_PLACEMENTS = Object.freeze([
     { marker: "ENEMY_STD_F05_1", type: "bandit", area: "forest", pack: "f05_zone_1", yaw: -1.77 },
     { marker: "ENEMY_STD_F05_2", type: "bandit", area: "forest", pack: "f05_zone_1", yaw: -1.74 },
     { marker: "ENEMY_STD_F05_3", type: "bandit", area: "forest", pack: "f05_zone_2", yaw: -0.95 },
-    { marker: "ENEMY_STD_F05_4", type: "bandit", area: "forest", pack: "f05_zone_2", yaw: -1.52 },
-    { marker: "ENEMY_STD_F05_5", type: "bandit", area: "forest", pack: "f05_zone_3", yaw: -1.77 },
+    { marker: "ENEMY_STD_F05_4", type: "bandit_crossbow", area: "forest", pack: "f05_zone_2", yaw: -1.52 },
+    { marker: "ENEMY_STD_F05_5", type: "bandit_crossbow", area: "forest", pack: "f05_zone_3", yaw: -1.77 },
     { marker: "ENEMY_ELITE_F05_1", type: "elite_shield", area: "forest", pack: "f05_zone_3", yaw: -1.71 },
 
     // --- Area A2: Castle Town (C02) — Guard Knight & Veteran Guard garrison ---
     // HORDE_ZONE_C02_1 (outer gate entrance)
     { marker: "ENEMY_STD_C02_01", type: "guard_knight", area: "town", pack: "c02_zone_1", yaw: -1.57 },
-    { marker: "ENEMY_STD_C02_02", type: "guard_knight", area: "town", pack: "c02_zone_1", yaw: -1.57 },
+    { marker: "ENEMY_STD_C02_02", type: "guard_crossbow", area: "town", pack: "c02_zone_1", yaw: -1.57 },
     // Main street solo patroller
     { marker: "ENEMY_STD_C02_03", type: "guard_knight", area: "town", pack: null, yaw: -1.57 },
     // HORDE_ZONE_C02_2 (Market Plaza)
     { marker: "ENEMY_STD_C02_04", type: "guard_knight", area: "town", pack: "c02_zone_2", yaw: -1.45 },
     { marker: "ENEMY_STD_C02_05", type: "guard_knight", area: "town", pack: "c02_zone_2", yaw: -1.72 },
-    { marker: "ENEMY_STD_C02_06", type: "guard_knight", area: "town", pack: "c02_zone_2", yaw: -1.57 },
+    { marker: "ENEMY_STD_C02_06", type: "guard_crossbow", area: "town", pack: "c02_zone_2", yaw: -1.57 },
     // Approach to C05 / Geron fog gate
     { marker: "ENEMY_STD_C02_07", type: "guard_knight", area: "town", pack: "c02_gate_pair", yaw: -1.57 },
     { marker: "ENEMY_STD_C02_08", type: "guard_knight", area: "town", pack: "c02_gate_pair", yaw: -1.57 },
     // HORDE_ZONE_C02_3 (NE Plaza)
     { marker: "ENEMY_STD_C02_09", type: "guard_knight", area: "town", pack: "c02_zone_3", yaw: -0.25 },
-    { marker: "ENEMY_STD_C02_10", type: "guard_knight", area: "town", pack: "c02_zone_3", yaw: -0.35 },
+    { marker: "ENEMY_STD_C02_10", type: "guard_crossbow", area: "town", pack: "c02_zone_3", yaw: -0.35 },
     { marker: "ENEMY_ELITE_C02_02", type: "guard_veteran", area: "town", pack: "c02_zone_3", yaw: 0 },
     // South Street Elite (solo)
     { marker: "ENEMY_ELITE_C02_01", type: "guard_veteran", area: "town", pack: null, yaw: -1.85 },

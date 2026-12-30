@@ -127,6 +127,10 @@
       "file": "../../animations/combat/Crossbow.fbx",
       "action": "CrossbowShoot"
     },
+    "CrossbowReload": {
+      "file": "../../animations/combat/Crossbow.fbx",
+      "action": "CrossbowReload"
+    },
     "CrossbowSwap": {
       "file": "../../animations/combat/Crossbow.fbx",
       "action": "CrossbowSwap"

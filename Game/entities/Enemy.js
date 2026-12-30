@@ -16,6 +16,7 @@ import Character, { STATES } from "./Character.js";
 import EnemyAI, { AI_STATES } from "./EnemyAI.js"; // AIGEN: AI_STATES, only idle enemies sleep
 import { applyGroundOffset } from "../../Engine/Util/ThreeHelpers.js";
 import { stretchAlongY } from "../items/Item.js"; // AIMOD: blade stretch shared with the player's items
+import { registerCrossbowClips, setBoltVisible, setStringDraw } from "../combat/crossbowClips.js"; // AIGEN
 import { registerShieldClips } from "../combat/shieldClips.js"; // AIGEN: masked shield-arm clips for guarding enemies
 import { registerGetUpClips } from "../combat/getUpClips.js"; // AIGEN: temporary get-up clips after a critical hit
 import { removeClipYaw } from "../combat/stunClips.js"; // AIGEN: a parried enemy no longer turns away
@@ -81,7 +82,8 @@ export default class Enemy extends Character {
         this.ai = new EnemyAI(this, normalized);
         if (normalized.phases?.length) this.setPhase(0); // AIGEN
 
-        this.gearLoaded = Promise.all([this._attachWeapon(), this._attachShield()]); // AIMOD: warmUpShaders() waits for the weapon and shield
+        this._weaponMode = this.ai.weaponMode; // AIGEN: which weapon is in his hand, for an enemy with two
+        this.gearLoaded = Promise.all([this._attachWeapon(), this._attachShield(), this._attachRangedWeapon()]); // AIMOD: warmUpShaders() waits for the weapon and shield
     }
 
     /** AIMOD
@@ -105,6 +107,8 @@ export default class Enemy extends Character {
                         rotation: cfg.rotation ?? [0, 0, 0],
                         scale: cfg.scale ?? 1,
                     });
+                    this._weaponRoot = meshRoot; // AIGEN
+                    this._placeWeapons(); // AIGEN
                 } else {
                     if (wb.scale) meshRoot.scale.setScalar(wb.scale);
                     if (Array.isArray(wb.offset)) meshRoot.position.set(...wb.offset);
@@ -149,6 +153,53 @@ export default class Enemy extends Character {
         group.add(blade, guard);
         this._prepareWeaponGlow(group);
         this.model.attachToBone(boneName, group);
+    }
+
+    /** AIGEN
+     * prompt: some guards and bandits carry a crossbow as well as their blade
+     */
+    _attachRangedWeapon() {
+        const weapon = this.config.ranged?.weapon;
+        if (!weapon || !this.model) return;
+        return game.Assets.instantiate(weapon.modelUrl).then((meshRoot) => {
+            if (!meshRoot || !this.model) return;
+            this._rangedRoot = meshRoot;
+            this.setStringDraw(1);
+            this._placeWeapons();
+        }).catch((err) => {
+            console.warn(`[Enemy] Failed to load weapon model ${weapon.modelUrl}:`, err);
+        });
+    }
+
+    /** AIGEN
+     * prompt: one weapon is in his hand, the other at his hip or on his back
+     * Can be called before both have loaded; each goes to its place as it arrives.
+     * @param {"melee" | "ranged"} mode
+     */
+    setWeaponMode(mode) {
+        if (this._weaponMode === mode) return;
+        this._weaponMode = mode;
+        this._placeWeapons();
+    }
+
+    _placeWeapons() {
+        const { ranged, weapon } = this.config;
+        if (!ranged) return;
+        const shooting = this._weaponMode === "ranged";
+        const place = (root, { bone, position, rotation }, scale) => root && this.model.attachToBone(bone, root, { position, rotation, scale });
+        place(this._rangedRoot, shooting ? ranged.weapon.attachConfig : ranged.weapon.stowConfig, ranged.weapon.attachConfig.scale);
+        place(this._weaponRoot, shooting ? ranged.bladeStow : { bone: "RightHand", ...weapon.attachConfig }, weapon.attachConfig?.scale ?? 1);
+    }
+
+    /** AIGEN
+     * prompt: his string and bolt follow the shot and the charge
+     * @param {number} draw 0 just after the shot, 1 at the lock
+     * @param {boolean} [bolt] whether a bolt lies on it
+     */
+    setStringDraw(draw, bolt = draw >= 1) {
+        if (!this._rangedRoot) return;
+        setStringDraw(this._rangedRoot, draw);
+        setBoltVisible(this._rangedRoot, bolt);
     }
 
     /** AIGEN
@@ -861,6 +912,7 @@ export default class Enemy extends Character {
         });
         model.setAnimations(await game.Assets.getAnimations(url));
         if (config.guard) registerShieldClips(model); // AIGEN: Jog/Walk/Idle_NoLeftArm and Block_Upper
+        if (config.ranged) registerCrossbowClips(model); // AIGEN: CrossbowIdle_RightArm, CrossbowReload_Arms and what goes under them
         registerGetUpClips(model); // AIGEN: GetUp_Back and GetUp_Front, unless the model has the real ones
         const stunClip = config.animations?.stunned;
         if (stunClip) removeClipYaw(model, stunClip); // AIGEN: the stun clip bends but no longer turns the body sideways

@@ -45,6 +45,9 @@ export default class EnemyGroupCoordinator {
         this.swingGap = options.swingGap ?? 0.55; // seconds between swings of two different enemies
         this.swingTimer = 0;
         this.lastSwinger = null;
+        // AIGEN: prompt: crossbows of one group don't all shoot at once
+        this.shotGap = options.shotGap ?? 1.2; // seconds between two shots
+        this.shotTimer = 0;
     }
 
     register(enemy) {
@@ -105,6 +108,7 @@ export default class EnemyGroupCoordinator {
     getEngagedCount(enemy) {
         let count = 0;
         for (const other of this.enemies) {
+            if (other.ai?.weaponMode === "ranged") continue; // AIGEN: he doesn't make the others hold back
             if (other !== enemy && !other.isDead && AGGRO_STATES.has(other.ai?.aiState)) count++;
         }
         return count;
@@ -113,6 +117,7 @@ export default class EnemyGroupCoordinator {
     hasWaiters(enemy) {
         for (const other of this.enemies) {
             if (other === enemy || other.isDead || this.activeTokens.has(other)) continue;
+            if (other.ai?.weaponMode === "ranged") continue; // AIGEN: he shoots without a token
             if (AGGRO_STATES.has(other.ai?.aiState) && !other.ai._needsStaminaRecovery()) return true;
         }
         return false;
@@ -142,6 +147,17 @@ export default class EnemyGroupCoordinator {
         this.swingTimer = this.swingGap;
     }
 
+    /** AIGEN
+     * prompt: leave a moment between two shots of a group
+     */
+    canShoot() {
+        return this.shotTimer <= 0;
+    }
+
+    noteShot() {
+        this.shotTimer = this.shotGap;
+    }
+
     getSeparationVector(enemy) {
         const out = { x: 0, z: 0 };
         if (!enemy?.model || enemy.isDead) return out;
@@ -167,6 +183,7 @@ export default class EnemyGroupCoordinator {
 
     update(dt, player) {
         this.swingTimer = Math.max(0, this.swingTimer - dt); // AIGEN: tick the shared swing gap
+        this.shotTimer = Math.max(0, this.shotTimer - dt); // AIGEN
         if (this.globalTransferCooldown > 0) {
             this.globalTransferCooldown = Math.max(0, this.globalTransferCooldown - dt);
         }
@@ -193,7 +210,8 @@ export default class EnemyGroupCoordinator {
                 enemy.isDead ||
                 enemy.state === STATES.DEAD ||
                 !AGGRO_STATES.has(aiState) ||
-                INCAPACITATED_STATES.has(aiState)
+                INCAPACITATED_STATES.has(aiState) ||
+                enemy.ai.weaponMode === "ranged" // AIGEN: prompt: a shooting guard never takes a sword guard's turn, nor a place in the ring
             ) {
                 this.activeTokens.delete(enemy);
             }
@@ -203,6 +221,7 @@ export default class EnemyGroupCoordinator {
         const aggroList = [];
         for (const enemy of this.enemies) {
             if (enemy.isDead || enemy.state === STATES.DEAD || !enemy.model || !enemy.ai) continue;
+            if (enemy.ai.weaponMode === "ranged") continue; // AIGEN
             const aiState = enemy.ai.aiState;
             if (!AGGRO_STATES.has(aiState) || INCAPACITATED_STATES.has(aiState)) continue;
             const pos = enemy.model.getPosition();

@@ -516,6 +516,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
         /** AIGEN
+         * prompt: one guard and one bandit with a crossbow in the greybox, each alone, with a wall to hide behind
+         */
+        const guardCrossbow = await Enemy.spawn(scene, Vector3(25, 0.2, 23), ENEMY_CONFIGS.guard_crossbow, { yaw: -2.3 });
+        enemyCoordinator.register(guardCrossbow);
+        const banditCrossbow = await Enemy.spawn(scene, Vector3(-25, 0.2, 23), ENEMY_CONFIGS.bandit_crossbow, { yaw: 2.3 });
+        enemyCoordinator.register(banditCrossbow);
+        /** AIGEN
          * prompt 1: spawn Geron and the final boss in the greybox for testing; training_boss.js stays in the project, not spawned
          * prompt 2: give each boss its own walled platform with a Memory Echo, so testing one never wakes or resets another
          */

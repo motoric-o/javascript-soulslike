@@ -708,11 +708,6 @@
     opacity: 0.4;
 }
 
-.ds-crosshair-head {
-    opacity: 1;
-    color: #ffc94d;
-}
-
 /* AIGEN: World-space Enemy HP & Posture Bar */
 .ds-enemy-hp-layer {
     position: fixed;

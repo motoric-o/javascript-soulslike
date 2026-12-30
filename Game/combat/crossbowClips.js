@@ -47,7 +47,7 @@ export function registerCrossbowClips(m) {
     mask(m, "CrossbowAim_2H", "CrossbowAim_2H_Upper", R15_MASKS.UPPER_BODY);
 
     // what is under them: the same clips without the arms that the crossbow holds
-    for (const source of ["Walk", "Jog", "Sprint", "Idle"]) {
+    for (const source of ["Walk", "Jog", "Sprint", "Idle", "CrossbowIdle"]) { // CrossbowIdle: an enemy charging while he stands
         mask(m, source, `${source}_NoRightArm`, R15_MASKS.RIGHT_ARM, true);
         mask(m, source, `${source}_NoLeftArm`, R15_MASKS.LEFT_ARM, true);
         mask(m, source, `${source}_NoArms`, BOTH_ARMS, true);

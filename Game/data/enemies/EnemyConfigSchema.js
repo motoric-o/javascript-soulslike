@@ -140,6 +140,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     },
 
     weapon: null,
+    ranged: null, // AIGEN: prompt: guards and bandits who switch between a crossbow and their blade; see movesets/crossbow.js. null: no second weapon
     hurtboxes: null,
     attacks: [],
 });
@@ -344,6 +345,15 @@ export function createEnemyConfig(data = {}, moveset = null) {
         reactsAfter: move.reactsAfter ?? null,
         nextDelay: move.nextDelay ?? null,
         /** AIGEN
+         * prompt: guards and bandits shoot with a crossbow and switch between it and their blade; both are ordinary moves, so a stagger stops them
+         * - weaponMode "melee" | "ranged": the move is only used while the enemy holds that weapon
+         * - projectile { time, speed, range, radius, damage, poiseDamage, predict }: a bolt leaves at this time; predict: how much of the player's walking it leads, 0 to 1
+         * - weaponSwap { time, to }: the other weapon is in the hand from this time on
+         */
+        weaponMode: move.weaponMode ?? "melee",
+        projectile: move.projectile ? { ...move.projectile } : null,
+        weaponSwap: move.weaponSwap ? { ...move.weaponSwap } : null,
+        /** AIGEN
          * prompt: a move can grab the player: the move's own clip is the reach and its hitbox the grabbing hand; on a catch both play a paired clip and the hits land at set times (seconds into hitClip)
          * prompt 2: the shield vanished while the player was run through: keepShield leaves it on the arm during a grab that doesn't need both of their hands
          */
@@ -387,6 +397,7 @@ export function scaleEnemyConfig(config, { health = 1, damage = 1, memories = 1 
         attacks: normalized.attacks.map((move) => ({
             ...move,
             damage: Math.round(move.damage * damage),
+            projectile: move.projectile ? { ...move.projectile, damage: Math.round(move.projectile.damage * damage) } : null, // AIGEN
             shockwave: move.shockwave ? { ...move.shockwave, damage: Math.round(move.shockwave.damage * damage) } : null, // AIGEN
             grab: move.grab ? { ...move.grab, hits: move.grab.hits.map((hit) => ({ ...hit, damage: Math.round(hit.damage * damage) })) } : null, // AIGEN
         })),

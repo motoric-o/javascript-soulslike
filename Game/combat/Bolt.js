@@ -228,9 +228,7 @@ export default class Bolt {
         });
         if (combat) {
             combat.boltHits = false;
-            const landed = dealt !== 0; // 0: his shield took it
-            if (landed && headshot) playSfx("boltHeadshot");
-            if (landed) game.Event?.fire("player:boltHit", { headshot }); // the crosshair turns gold on a headshot
+            if (headshot && dealt !== 0) playSfx("boltHeadshot"); // 0: his shield took it
         }
         this.remove();
     }
