@@ -9,7 +9,7 @@
 | 1 | Measuring tool, quick wins, graphics settings | No | No | DONE |
 | 2 | Map optimizer script and lighter trees | No | Yes, development only | DONE |
 | 3 | Instanced props with three levels of detail (LOD) | No | No | DONE |
-| 4 | Areas: hide what can't be seen, show simple versions of what is far away | No | No | IN REVIEW |
+| 4 | Areas: hide what can't be seen, show simple versions of what is far away | No | No | DONE |
 | 5 | Compressed textures and smaller files (optional) | No | A separate program | TODO |
 
 **Order:** 1 → 2 → 3 → 4. Phase 3 needs the files Phase 2 makes. Phase 4 can be built before Phase 3 if the redesigned map needs it sooner; only its trees will then pop in and out.
@@ -238,7 +238,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 4: Areas and the far view
 
-**Status:** IN REVIEW
+**Status:** DONE
 **Also read:** `Game/config/atmosphere/presets.js` (`WORLD_ATMOSPHERE_ZONES`), `Game/cutscenes/CutsceneDirector.js` (~343), `Game/vfx/SkyDome.js`
 
 This is what lets the player see the journey ahead. An area is drawn in one of three ways: **full**, **far** (one simple mesh) or **hidden**.
@@ -370,4 +370,6 @@ None yet.
 ## Deviations
 
 - **Phase 3 (PropBatches.js):** Raised base LOD distances from `40 / 120 / 60 m` to `100 / 220 / 120 m` (LOD1 / LOD2 / bush hide) after in-game review showed noticeable tree transitions at closer range. Medium and Low Detail Distance settings still tighten them to `75 / 165 / 90 m` and `50 / 110 / 60 m`.
+  - **To do once the redesigned map loads:** readjust these distances (`LOD1_DIST`, `LOD2_DIST`, `HIDE_BUSH_DIST` in `Game/scenes/PropBatches.js`). More trees will fall inside 100 m there. The deep forest can use much shorter ones, because its planned fog (0.035) hides everything by 100 m; open areas (camp, cliff, bridge) should keep the current ones. That may need distances per area. Run `perf()` before and after. On the MVP map the props around the forest trail add up to about 325,000 triangles with these distances, against 169,000 with the planned ones (before off-screen copies are skipped, without shadows). This is not part of `MAP_LOADER_PLAN.md`, which GavMS is working on.
 - **Phase 4 (mvp.js):** Added a `gate` transition area (`x = 55..150`) that keeps both `forest` and `town` full around the `x = 114` gate, so neither side switches to its far proxy while the player is near it.
+- **Phase 4 (4.3, far models of the MVP map):** `simplifySloppy` deformed the town (ISSUE-1). The optimizer now keeps the original triangles that can be seen from the other area (`tools/far-visibility.js`, viewpoints in `areas.farViews`) and measures the texture colours. The limits of 8,000 triangles and one textureless material still hold.

@@ -1,7 +1,7 @@
 # Performance Plan Issues
 
 ## ISSUE-1: Far proxy models (`town_far.glb` / `forest_far.glb`) look deformed from the forest trail
-- **Status:** OPEN
+- **Status:** FIXED (confirmed by the user in the game, December 30, 2026)
 - **Plan task:** 4.3 Far models (MVP map)
 - **Expected / actual:**
   - *Expected:* From the forest trail (`x < 65`), `town_far.glb` should have the right architectural silhouette and size of the town gatehouse and castle towers, matching the full version's colour when it switches.
@@ -26,3 +26,9 @@
   - Note: On the redesigned map (per 4.3), far models will use hand-built plain-block versions from Blender rather than `simplifySloppy`, so this deformation is specific to the auto-generated MVP far proxies.
 - **Unknowns:**
   - Whether filtering out small interior/clutter meshes (e.g. props < 2–3 m) before `simplifySloppy` or using `simplify()` with higher error instead of `simplifySloppy()` on large buildings would preserve the gatehouse/tower silhouette cleanly for the MVP map, or whether the MVP map should simply keep `town` full / use a Blender plain-block proxy.
+- **Resolution:**
+  - *Cause:* `simplifySloppy` had to squeeze all 168,299 town triangles into 8,000, so it merged corners metres apart. Most of those triangles can't be seen from the forest: only about 8,500 ever cover 2 or more pixels from the trail.
+  - *Fix:* `buildFarProxyDocument()` in `tools/optimize-map.js` no longer simplifies. The new `tools/far-visibility.js` draws the area into a depth buffer from about 150 viewpoints (`areas.farViews` in `tools/optimize-map.config.json`), with the base walls and terrain in front. The original triangles that cover at least 2 pixels are kept unchanged, up to the 8,000 limit, smallest dropped first.
+  - *Colours:* `averageMaterialColor()` measures the real average colour of each texture. It replaces the guessed colours and the 0.45 darkening from attempt 1.
+  - *Result:* `town_far.glb` has 8,000 triangles (659 KB) and `forest_far.glb` 3,624 (207 KB). From 30 random positions off the viewpoint grid, 0.45% of the town's pixels are at a wrong depth (more than 0.5 m), against 46.6% before. The forest has 0.87%.
+  - *Limits:* the far model has no brick texture, so the two gate towers look plain beside the textured walls. It is only correct from the places in `farViews`: if an area's `box` in `mvp.js` changes, change the viewpoints too and run `npm run optimize:map`.
