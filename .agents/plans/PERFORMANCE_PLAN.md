@@ -15,6 +15,8 @@
 **Order:** 1 → 2 → 3 → 4. Phase 3 needs the files Phase 2 makes. Phase 4 can be built before Phase 3 if the redesigned map needs it sooner; only its trees will then pop in and out.
 **If time runs short,** stop after any phase: each one leaves a complete game. Phases 1 and 2 give the most for the least risk. Phase 5 is only worth it if Phase 1 shows a memory or loading problem.
 
+**New map:** areas and fixed heights on the redesigned map (4.4 to 4.7) are done in `MAP_LOADER_PLAN.md`. Don't do them twice.
+
 **Before starting:** on December 30 another session had uncommitted changes in `SettingsPanel.js`, `MainLoop.js`, `DebugCommands.js` and `ShaderWarmup.js`. Wait until that work is merged, or the two will collide.
 
 ---
