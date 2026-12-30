@@ -48,7 +48,7 @@ The player will notice that:
 2. **The choice can be closed without choosing.** The player may still go into the inventory and release the echoes they carry. The count is read when they confirm, not when the boss dies.
 3. **The final echo never enters `releasedEchoes` or `consumedEchoes`.** It gives no Memories, costs no HP and doesn't change the HUD counter.
 4. **"All 5" means the five known ids**, not a list length of 5.
-5. **Only the King starts at the gate.** Geron keeps his 16 m trigger, because the Lead's note was only about the Remnant fight. One flag changes that later.
+5. **Only the King starts at the gate.** Geron keeps his 16 m trigger, because the Lead's note was only about the Remnant fight. One flag changes that later. (Changed on 2026-12-29 at the user's request: Geron starts at the gate too.)
 6. **The King's retries start at the gate too**, with the short intro.
 7. **Gate G1 uses the `gate_g3` model, stretched.** No existing gate model is wide enough. A proper model can replace it by changing one table row.
 

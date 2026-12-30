@@ -36,9 +36,11 @@ const GROUPS = [
             { label: "Light Attack", action: "lightAttack" },
             { label: "Heavy Attack", action: "heavyAttack" },
             { label: "Block", action: "block" },
-            { label: "Parry / Shield Bash", action: "parry" },
+            { label: "Parry / Shield Bash / Aim Crossbow", action: "parry" },
             { label: "Lock On", action: "lockOn" },
             { label: "Two-Hand Weapon", action: "toggleTwoHand" },
+            { label: "Switch Right Hand", action: "cycleRightHand" }, // AIGEN
+            { label: "Switch Left Hand", action: "cycleLeftHand" }, // AIGEN
         ],
     },
     {

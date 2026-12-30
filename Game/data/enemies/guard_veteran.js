@@ -16,10 +16,10 @@ export default createEnemyConfig({
     tint: { multiply: 0.6, hueShift: 0.01, saturationShift: -0.08, lightnessShift: -0.05 },
 
     stats: {
-        maxHealth: 560,
+        maxHealth: 300, // AIMOD: was 560; 7 light hits with the +0 straight sword
         maxStamina: 320, // AIMOD: doubled so combos aren't cut short by stamina,
         maxPoise: 45,
-        maxPosture: 120,
+        maxPosture: 110, // AIMOD: was 120; three quick heavy attacks break it with the sword the player has in town, light hits only near the end
         postureRegenRate: 10,
         postureRegenDelay: 3.5,
         poiseRegenDelay: 2.5,
@@ -34,6 +34,7 @@ export default createEnemyConfig({
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 240,
-    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.8 }],
+    // AIMOD: + bolts, which are limited and only come from loot
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.8 }, { itemId: "bolt", qty: 5, chance: 1.0 }],
     respawnDelay: 0,
 }, GUARD_MOVESET);

@@ -14,7 +14,9 @@ import { PLAYER_STATES } from "./Player.js";
 import CloseRangeHitbox from "../../combat/closeRange.js"; // AIGEN: point-blank hits
 import { UNARMED_ATTACKS } from "../../data/unarmed.js"; // AIGEN: punch steps
 import BladeGround from "../../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
-import { hitsWithHeavyBlade, playPlayerSwing } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
+import Bolt, { THROUGH } from "../../combat/Bolt.js"; // AIGEN
+import { hitsWithHeavyBlade, playPlayerSwing, playSfx, playerSwingLead } from "../../audio/SoundFX.js"; // AIGEN: swing sounds
+import WeaponTrail from "../../vfx/WeaponTrail.js"; // AIGEN
 import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
 
 const DEFAULT_BLADE_HITBOX = {
@@ -42,6 +44,7 @@ export default class PlayerCombat {
         this.hitTargets = new Set();
         this._attackToken = 0;
         this._bladeGround = new BladeGround(); // AIGEN
+        this._trail = new WeaponTrail(); // AIGEN
 
         // Swept blade state
         this._hasPrevBlade = false;
@@ -88,9 +91,74 @@ export default class PlayerCombat {
     }
 
     getLeftShield() {
-        return this.player.inventory?.getEquipped?.("leftHand")
+        const item = this.player.inventory?.getEquipped?.("leftHand")
             ?? this.player.inventory?.equipment?.leftHand
             ?? null;
+        return item?.ranged ? null : item; // AIMOD: a crossbow is no shield
+    }
+
+    // AIGEN: nothing in the left hand, so it can punch
+    _isLeftHandFree() {
+        return !this.player.isTwoHanding && !this.player.inventory?.getEquipped?.("leftHand");
+    }
+
+    /** AIGEN
+     * prompt: a crossbow in either hand or both; in the left hand it is on his back while both hands hold the other weapon
+     * @returns {{ item: object, hand: "rightHand" | "leftHand" } | null} the crossbow he can shoot now
+     */
+    getActiveCrossbow() {
+        const { inventory, isTwoHanding } = this.player;
+        const right = inventory?.getEquipped?.("rightHand");
+        if (right?.ranged) return { item: right, hand: "rightHand" };
+        const left = inventory?.getEquipped?.("leftHand");
+        return left?.ranged && !isTwoHanding ? { item: left, hand: "leftHand" } : null;
+    }
+
+    /** AIGEN
+     * prompt: shoot the crossbow; an empty one is charged first, and without bolts there is only a dry sound
+     * No critical hits, combos or punches. A press during an attack waits in the InputBuffer.
+     */
+    requestShot(crossbow = this.getActiveCrossbow()) {
+        if (!crossbow || this.isCritical || this.isParrying) return false;
+        if (this.isAttacking) {
+            // he is only lowering the crossbow: the press starts the charge early
+            const step = this.currentStep;
+            if (!step?.ranged || this.stateTimer < step.moveCancelStart) return false;
+            this.endAttack();
+            return "stored";
+        }
+        const { item, hand } = crossbow;
+        const { ammoId, clips, shot } = item.ranged;
+        if (this.player.inventory.getQuantity(ammoId) <= 0) {
+            playSfx("flaskEmpty");
+            return false;
+        }
+        if (!item.loaded) {
+            this.controls.startReload();
+            return false;
+        }
+        this.comboIndex = 0;
+        const clip = clips[this.player.isTwoHanding ? "bothHands" : hand];
+        if (!this.startStep({ ...shot, clip, ranged: item.ranged, item, hand }, false)) return false;
+        if (this.controls.aiming) {
+            // AIGEN: prompt: while aiming, the bolt leaves at once
+            this.stateTimer = shot.aimedStart;
+            const action = this.player.model.currentAction;
+            if (action) action.time = shot.aimedStart;
+        }
+        return "started";
+    }
+
+    // AIGEN: prompt: the sword or a punch may cut the end of a left-hand shot short
+    _cutShot() {
+        if (this.isAttacking && this.currentStep?.ranged && this.canRollCancel()) this.cancelAttack();
+    }
+
+    // AIGEN: after a shot that he let end or walked out of, he charges again by himself. Asked for once, by PlayerControls
+    takeReloadWish() {
+        const wish = this._wantsReload;
+        this._wantsReload = false;
+        return wish;
     }
 
     /** AIMOD
@@ -108,6 +176,8 @@ export default class PlayerCombat {
             return false;
         }
         const weapon = this.getRightWeapon();
+        if (weapon?.ranged || this.controls.aiming) return this.requestShot(); // AIGEN: also a crossbow in the left hand, while he aims it
+        this._cutShot(); // AIGEN
         const combo = weapon?.getCombo?.(this.player.isTwoHanding) ?? weapon?.combo;
         if (!weapon || !Array.isArray(combo) || combo.length === 0) {
             return this._requestUnarmed("light"); // AIMOD: empty right hand punches
@@ -138,7 +208,10 @@ export default class PlayerCombat {
             return false;
         }
         const weapon = this.getRightWeapon();
+        if (this.controls.aiming) return this.requestShot(); // AIGEN
         if (!weapon) return this._requestUnarmed("heavy"); // AIGEN: heavy punch
+        if (weapon.ranged) return this.requestShot(); // AIGEN
+        this._cutShot(); // AIGEN
         const heavy = weapon.getHeavyAttack?.(this.player.isTwoHanding) ?? weapon.heavyAttack;
         if (!heavy) return false;
 
@@ -151,7 +224,7 @@ export default class PlayerCombat {
         const weapon = this.getRightWeapon();
         const pModel = this.player.model;
         const scene = game.Scene?.currentScene;
-        if (!weapon || !pModel || !scene) return null;
+        if (!weapon || weapon.ranged || !pModel || !scene) return null; // AIMOD: + ranged, no critical hits with a crossbow
 
         const candidates = [];
         const seen = new Set();
@@ -329,6 +402,7 @@ export default class PlayerCombat {
 
     _requestUnarmed(input) {
         if (this.isCritical || this.isParrying) return false;
+        this._cutShot(); // AIGEN
         if (this.isAttacking) return this._bufferInput(input);
         return this._startUnarmed(input) ? "started" : false; // AIMOD: request result
     }
@@ -337,7 +411,7 @@ export default class PlayerCombat {
     _startUnarmed(input) {
         let step = UNARMED_ATTACKS.right;
         if (input === "heavy") step = UNARMED_ATTACKS.heavy;
-        else if (input === "left" || (!this.getLeftShield() && this.currentStep?.punch === "right")) step = UNARMED_ATTACKS.left;
+        else if (input === "left" || (this._isLeftHandFree() && this.currentStep?.punch === "right")) step = UNARMED_ATTACKS.left;
         return this.startStep(step, input === "heavy");
     }
 
@@ -346,6 +420,7 @@ export default class PlayerCombat {
      * prompt 2: input buffering; say "stored" only when the combo buffer took the press, else false so it is retried
      */
     _bufferInput(input) {
+        if (this.currentStep?.ranged) return false; // AIGEN: a shot has no combo; the press waits until it can be cut short
         const comboStart = this.currentStep?.comboWindowStart ?? 1.0;
         const bufferStart = this.currentStep?.bufferWindowStart ?? (comboStart * 0.72);
         if (this.stateTimer >= bufferStart) {
@@ -466,6 +541,7 @@ export default class PlayerCombat {
 
     cancelAttack() {
         this._endWindup(); // AIGEN
+        this._wantsReload = false; // AIGEN
         this.isAttacking = false;
         this.isHeavy = false;
         this.currentStep = null;
@@ -484,6 +560,7 @@ export default class PlayerCombat {
 
     endAttack() {
         this._endWindup(); // AIGEN
+        this._wantsReload = Boolean(this.currentStep?.ranged); // AIGEN
         this.isAttacking = false;
         this.isHeavy = false;
         this.currentStep = null;
@@ -625,10 +702,19 @@ export default class PlayerCombat {
                 const t = lockTarget.getPosition();
                 const targetYaw = Math.atan2(t.x - p.x, t.z - p.z);
                 this.controls.rotateToward(targetYaw, dt, 18);
+            } else if (step.ranged) { // AIGEN: a shot goes where the camera looks
+                const ahead = this._getCameraDirection();
+                this.controls.rotateToward(Math.atan2(ahead.x, ahead.z), dt, 18);
             } else if (moveDir && (moveDir.x !== 0 || moveDir.z !== 0)) {
                 const targetYaw = Math.atan2(moveDir.x, moveDir.z);
                 this.controls.rotateToward(targetYaw, dt, 14);
             }
+        }
+
+        // AIGEN: a shot has no blade, no step forward and no i-frames
+        if (step.ranged) {
+            this._updateShot(step, moveDir);
+            return vel;
         }
 
         /** AIMOD
@@ -679,10 +765,15 @@ export default class PlayerCombat {
             this.stateTimer <= activeEnd;
 
         
-        // AIGEN: one whoosh per attack, as the blade's active window opens
-        if (isActive && this._swingSoundToken !== this._attackToken) {
+        /** AIMOD
+         * prompt 1: one whoosh per attack
+         * prompt 2: it started when the blade was already in front of the player, so it came late; it now starts early enough to be loudest as the blade passes
+         */
+        const untilSwing = activeStart + (activeEnd - activeStart) / 3 - this.stateTimer;
+        const swing = [step, this.getRightWeapon(), this.isHeavy, this.player.isTwoHanding];
+        if (this._swingSoundToken !== this._attackToken && untilSwing <= playerSwingLead(...swing)) {
             this._swingSoundToken = this._attackToken;
-            playPlayerSwing(step, this.getRightWeapon(), this.isHeavy, this.player.isTwoHanding);
+            playPlayerSwing(...swing, Math.max(0, untilSwing));
         }
 
         if (isActive) {
@@ -700,6 +791,7 @@ export default class PlayerCombat {
         // AIGEN: punches and shield bashes don't use the blade
         const bladed = this.getRightWeapon();
         if (bladed && !step.punch && !step.bash && !step.hitbox) {
+            if (isActive) this._trail.sample(this.player.model, bladed.hitbox); // AIGEN: prompt: weapon trails
             this._bladeGround.update(this.player.model, { ...bladed.hitbox, weight: bladed.weight }, { activeStart, activeEnd }, this.stateTimer, dt);
         }
 
@@ -715,7 +807,7 @@ export default class PlayerCombat {
             const combo = weapon?.getCombo?.(this.player.isTwoHanding) ?? weapon?.combo;
             if (input === "left" || !weapon) {
                 // AIGEN: buffered punches
-                const leftBusy = input === "left" && (this.player.isTwoHanding || this.getLeftShield());
+                const leftBusy = input === "left" && !this._isLeftHandFree(); // AIMOD: a crossbow keeps it busy too
                 if (!leftBusy && this._startUnarmed(input)) {
                     return vel;
                 }
@@ -756,6 +848,115 @@ export default class PlayerCombat {
         }
 
         return vel;
+    }
+
+    // AIGEN: level, along the camera's view
+    _getCameraDirection() {
+        const yaw = this.controls.facingYaw;
+        return this.controls.cameraController?.getForward?.() ?? new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    }
+
+    /** AIGEN
+     * prompt: the bolt flies to the point under the crosshair
+     * @returns {THREE.Vector3} the nearest wall or body straight ahead of his eyes, or the point at the end of the range
+     */
+    getAimPoint(range) {
+        const { cameraController } = this.controls;
+        const direction = cameraController.getAimDirection();
+        const start = cameraController.getAimPosition();
+        const end = start.clone().addScaledVector(direction, range);
+        const wall = game.Physics?.raycast(start, direction, range, this.player.model, THROUGH) ?? null;
+        let nearest = wall ? wall.distance : range;
+        for (const rig of HurtboxRegistry.rigs) {
+            if (!rig.enabled || rig.owner === this.player || rig.owner?.isDead || rig.owner?.state === STATES.DEAD) continue;
+            const { position } = rig.model.root;
+            const along = THREE.MathUtils.clamp(position.clone().sub(start).dot(direction), 0, range);
+            if (position.distanceToSquared(start.clone().addScaledVector(direction, along)) > 36) continue;
+            const body = rig.intersectFirst(start, end);
+            if (!body || body.along >= nearest) continue;
+            nearest = body.along;
+        }
+        return start.addScaledVector(direction, nearest);
+    }
+
+    /** AIGEN
+     * prompt: the bolt leaves once, when the string lets go; afterwards moving on or the end of the clip ends the shot
+     */
+    _updateShot(step, moveDir) {
+        this.player.invulnerable = false;
+        if (this._shotToken !== this._attackToken && this.stateTimer >= step.activeStart) {
+            this._shotToken = this._attackToken;
+            this._fireBolt(step);
+        }
+        const moving = moveDir && (moveDir.x !== 0 || moveDir.z !== 0);
+        // while aiming the arms stay up, so he charges again as soon as the kick is over
+        if (((moving || this.controls.aiming) && this.stateTimer >= step.moveCancelStart) || this.stateTimer >= step.stateDuration) this.endAttack();
+    }
+
+    /** AIGEN
+     * prompt 1: the bolt flies from the muzzle to the locked-on enemy's chest, or level where the camera looks
+     * prompt 2: while aiming, to the point under the crosshair
+     * It also checks the way from Orin's chest to the muzzle, so he can't shoot through a thin wall or past an enemy right in front of him.
+     */
+    _fireBolt({ item, hand, ranged }) {
+        const { inventory, model, stats } = this.player;
+        const scene = game.Scene?.currentScene;
+        if (!scene || this.getActiveCrossbow()?.item !== item) return; // put away in the menu meanwhile
+        if (this.controls.aiming) this.controls.updateAimPose(0); // the arms point at the crosshair only once a frame has been drawn
+        model.root.updateMatrixWorld(true);
+        const bone = model.getBone(hand === "leftHand" ? "LeftHand" : "RightHand");
+        const muzzle = new THREE.Vector3(...(hand === "leftHand" ? ranged.leftMuzzle : ranged.muzzle)).applyMatrix4(bone.matrixWorld);
+        const chest = model.getBone("UpperTorso").getWorldPosition(new THREE.Vector3());
+        chest.y += 0.25;
+
+        let start = muzzle;
+        let from = chest;
+        let direction = this._getCameraDirection();
+        const target = this.controls.cameraController?.lockTarget;
+        if (this.controls.aiming) {
+            const { cameraController } = this.controls;
+            const eyes = cameraController.getAimPosition();
+            const ahead = cameraController.getAimDirection();
+            const point = this.getAimPoint(ranged.range);
+            if (point.distanceTo(eyes) < muzzle.clone().sub(eyes).dot(ahead) + 0.3) {
+                // AIGEN: closer than the tip of the crossbow: the bolt goes straight along the crosshair, or it would hit the chest below it
+                start = eyes;
+                from = null;
+                direction = ahead;
+            } else {
+                direction = point.sub(muzzle);
+            }
+        } else if (target && !target.destroyed && !target.isDead) {
+            // the point the lock-on reticle marks
+            const aim = target.getBone?.("UpperTorso")?.getWorldPosition(new THREE.Vector3());
+            const point = aim ? aim.setY(aim.y + 0.25) : target.getPosition().clone().setY(target.getPosition().y + (target.lockHeightOffset ?? 1.15));
+            if (point.distanceTo(chest) < muzzle.distanceTo(chest) + 0.3) start = chest; // the muzzle is already in or behind him
+            direction = point.sub(start);
+        }
+
+        inventory.removeItem(ranged.ammoId, 1);
+        item.loaded = false;
+        const { damage, poiseDamage } = this._getBaseHit(item.ranged.shot, item);
+        new Bolt(scene, start, direction, {
+            speed: ranged.speed, range: ranged.range, radius: ranged.radius, damage, poiseDamage, team: "player", owner: this.player, from,
+            headshotMultiplier: ranged.headshotMultiplier, bossHeadshotMultiplier: ranged.bossHeadshotMultiplier,
+        });
+        playSfx("crossbowShoot");
+        shakeCamera(0.12, { duration: 0.2 });
+        game.Event?.fire("inventory:changed", { itemId: item.id }); // the HUD dims the bolts
+    }
+
+    /** AIMOD
+     * prompt: one damage formula for blades and bolts: the weapon, the Strength / Dexterity bonus and the move
+     */
+    _getBaseHit(step, weapon) {
+        const base = (step.baseDamage ?? (weapon ? weapon.getAttack() : 14))
+            + (step.flatDamage ? 0 : this.player.inventory.getAttackBonus(this.player.stats.levels, weapon)); // AIMOD: flat bash damage
+        const poise = step.basePoiseDamage ?? (weapon ? weapon.getPoiseDamage() : 8);
+        return {
+            damage: base * (step.damageMultiplier ?? 1.0),
+            poiseDamage: Math.round(poise * (step.poiseDamageMultiplier ?? 1.0)),
+        };
     }
 
     _checkBladeHitbox(step) {
@@ -821,17 +1022,14 @@ export default class PlayerCombat {
      * prompt: share one damage path between the blade and close-range queries so a target is hit once per swing
      */
     _applyHits(hits, step, weapon) {
-        // AIMOD: swings include the Strength / Dexterity bonus
-        const baseDmg = (step.baseDamage ?? (weapon ? weapon.getAttack() : 14))
-            + (step.flatDamage ? 0 : this.player.inventory.getAttackBonus(this.player.stats.levels)); // AIMOD: flat bash damage
-        const basePoiseDmg = step.basePoiseDamage ?? (weapon ? weapon.getPoiseDamage() : 8);
+        const base = this._getBaseHit(step, weapon); // AIMOD: shared with the crossbow
         for (const hit of hits) {
             const owner = hit.owner;
             if (!owner || this.hitTargets.has(owner)) continue;
             if (typeof owner.takeDamage === "function") {
                 this.hitTargets.add(owner);
-                const damage = Math.round(baseDmg * (step.damageMultiplier ?? 1.0) * (hit.damageMultiplier ?? 1.0));
-                const poiseDamage = Math.round(basePoiseDmg * (step.poiseDamageMultiplier ?? 1.0));
+                const damage = Math.round(base.damage * (hit.damageMultiplier ?? 1.0)); // AIMOD
+                const { poiseDamage } = base; // AIMOD
                 hit.rig?.flashPart(hit.part, 0.25);
                 owner.takeDamage(damage, this.player, {
                     part: hit.part,

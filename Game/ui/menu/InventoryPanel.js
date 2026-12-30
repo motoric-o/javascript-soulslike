@@ -1,10 +1,12 @@
 /** AIGEN
  * prompt 1: create InventoryPanel with category tabs, item list, detail pane, and Use/Equip action modal
  * prompt 2: switch categories with the left and right bumpers instead of left and right
+ * prompt 3: no Cancel button, because Q / B already closes the choices
  */
 import CategoryTabs from "./CategoryTabs.js";
 import MenuNavigator from "./MenuNavigator.js";
 import { showConfirm } from "./ConfirmPrompt.js"; // AIGEN: echo choices ask first
+import { actionPrompt } from "../inputLabels.js"; // AIGEN
 
 const CATEGORIES = [
     { id: "all", label: "All" },
@@ -97,8 +99,8 @@ export default class InventoryPanel {
 
         const actions = [];
         /** AIGEN
-         * prompt: a Reminiscence Echo offers Consume and Release from the inventory, each behind a Yes/Cancel confirm
-         * Items with getUseActions() list those instead of "Use". Cancel returns to this modal.
+         * prompt: a Reminiscence Echo offers Consume and Release from the inventory, each behind a confirm
+         * Items with getUseActions() list those instead of "Use". Going back returns to this modal.
          */
         const choices = item.canUse(this.player) ? item.getUseActions?.(this.player) : null;
         if (choices?.length) {
@@ -120,24 +122,40 @@ export default class InventoryPanel {
             });
         }
         if (item.isEquipable()) {
-            const equipped = this.player.inventory.getEquipped(item.slot)?.id === item.id;
-            actions.push({
-                label: equipped ? "Unequip" : "Equip",
+            /** AIMOD
+             * prompt 1: two equipment slots per hand, so a hand item offers both of them, or Unequip when it is in either
+             * prompt 2: an item for either hand offers all four
+             */
+            const { inventory } = this.player;
+            const add = (label, change) => actions.push({
+                label,
                 run: () => {
-                    if (equipped) this.player.inventory.unequip(item.slot);
-                    else this.player.inventory.equip(item.slot, item.id);
+                    change();
                     this.closeModal();
                     this.render();
                     return "uiEquip"; // AIGEN
                 },
             });
+            if (inventory.isEquipped(item.id)) {
+                const held = inventory.findHandSlot(item.id); // AIMOD: the hand it is in
+                add("Unequip", () => inventory.unequip(held?.slot ?? item.slot, held?.index));
+            } else if (inventory.hands[item.slot]) {
+                const hands = ["rightHand", "leftHand"].filter((hand) => item.fitsSlot(hand)); // AIGEN
+                for (const hand of hands) {
+                    const name = hands.length > 1 ? `${hand === "leftHand" ? "Left" : "Right"} hand` : "Equip in slot";
+                    for (const index of [0, 1]) add(`${name} ${index + 1}`, () => inventory.equip(hand, item.id, index));
+                }
+            } else {
+                add("Equip", () => inventory.equip(item.slot, item.id));
+            }
         }
-        actions.push({ label: "Cancel", run: () => { this.closeModal(); return "uiBack"; } }); // AIGEN
+        if (!actions.length) return false; // AIGEN: nothing to do with it (materials, keys): refused sound
 
         backdrop.innerHTML = `
             <div class="ds-panel ds-modal">
                 <div style="font-size:15px;letter-spacing:0.06em;">${item.name}</div>
                 <div class="ds-modal-actions" data-ref="actions"></div>
+                <div class="ds-level-back">${actionPrompt("uiBack")} Cancel</div>
             </div>
         `;
         const actionsEl = backdrop.querySelector('[data-ref="actions"]');
@@ -156,7 +174,7 @@ export default class InventoryPanel {
         this._modalItems = navItems; // AIGEN: restored when a confirm is cancelled
     }
 
-    // AIGEN: ask before running an echo choice; Yes runs it and closes the modal, Cancel goes back to the choices
+    // AIGEN: ask before running an echo choice; Yes runs it and closes the modal, Back goes back to the choices
     _confirmChoice(choice) {
         const panel = this.modalEl?.querySelector(".ds-modal");
         if (!panel || !this.modalNav) return;

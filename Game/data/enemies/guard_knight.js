@@ -16,10 +16,10 @@ export default createEnemyConfig({
     tint: { multiply: 1, hueShift: 0, saturationShift: 0, lightnessShift: 0 },
 
     stats: {
-        maxHealth: 400,
+        maxHealth: 200, // AIMOD: was 400; 5 light hits with the +0 straight sword, 4 with both hands
         maxStamina: 320, // AIMOD: doubled so combos aren't cut short by stamina,
         maxPoise: 32,
-        maxPosture: 95,
+        maxPosture: 220, // AIMOD: was 95; normal hits kill him first, only a parry breaks it
         postureRegenRate: 10,
         postureRegenDelay: 3.5,
         poiseRegenDelay: 2.5,
@@ -36,6 +36,7 @@ export default createEnemyConfig({
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 150,
-    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.5 }],
+    // AIMOD: + bolts, which are limited and only come from loot
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.3 }, { itemId: "bolt", qty: 3, chance: 0.4 }], // AIMOD: was 0.5; the player finds about 15 shards before Geron
     respawnDelay: 0,
 }, GUARD_MOVESET);

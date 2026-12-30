@@ -1322,7 +1322,7 @@ function buildRestingOrinRig(orinRoot, poseClips, swordRoot, shieldRoot) {
         console.warn(`[EpilogueScene] Orin.glb has no "${ORIN_POSE_CLIP}" clip.`);
     }
 
-    // 3. Attach Iron Shortsword at ending_verdant's exact final planted rightHand transform
+    // 3. Attach Iron Straightsword at ending_verdant's exact final planted rightHand transform
     if (swordRoot) {
         const swordHand = new THREE.Group();
         swordHand.name = "EpilogueSwordHand";

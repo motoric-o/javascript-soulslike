@@ -1,6 +1,8 @@
 /** AIGEN
  * prompt 2: DS2-style top left: a rhombus crest with the released-echo count, and a dark limiter covering the
  *           max HP lost to released echoes (the bar keeps its length), its edge marked by a slit of light
+ * prompt 3: two pips per hand show which of its two slots is in use, and the slot lights up when its item changes
+ * prompt 4: a crosshair in the middle while aiming the crossbow: four lines without a dot, dim while the crossbow isn't loaded. It never moves, changes its shape or lights up on a hit
  * prompt: create Dark Souls 1-inspired PlayerHUD (Released Souls crest, Health/Stamina bars with delayed trails, and Bottom-Left 3-slot quick preview)
  */
 import * as THREE from "three";
@@ -30,6 +32,8 @@ export default class PlayerHUD {
         this._memoriesRollDelay = 0;
         this._pulseTimer = 0;
         this._memPulseTimer = 0;
+        this._slotPulse = { rh: 0, lh: 0 }; // AIGEN: seconds left
+        this._shownInHand = {}; // AIGEN
         this._lockPos = new THREE.Vector3();
         this._lockVisible = false;
 
@@ -68,23 +72,25 @@ export default class PlayerHUD {
             <div class="ds-hud-bottom-left">
                 <div class="ds-diamond-grid">
                     <div class="ds-diamond-spacer"></div>
-                    <div class="ds-diamond-slot">
+                    <div class="ds-diamond-slot" data-ref="rhSlot">
                         <div class="ds-diamond-inner">
-                            <span class="ds-slot-tag">R-Hand</span>
-                            <span class="ds-slot-code" data-ref="rhCode">---</span>
+                            <span class="ds-slot-code" data-ref="rhCode"></span>
                             <span class="ds-slot-sub" data-ref="rhName">Empty</span>
+                            <span class="ds-slot-count" data-ref="rhCount" hidden></span>
+                            <span class="ds-slot-pips" data-ref="rhPips" hidden><i></i><i></i></span>
                         </div>
                     </div>
-                    <div class="ds-diamond-slot">
+                    <div class="ds-diamond-slot" data-ref="lhSlot">
                         <div class="ds-diamond-inner">
-                            <span class="ds-slot-tag">L-Hand</span>
-                            <span class="ds-slot-code" data-ref="lhCode">---</span>
+                            <span class="ds-slot-code" data-ref="lhCode"></span>
                             <span class="ds-slot-sub" data-ref="lhName">Empty</span>
+                            <span class="ds-slot-count" data-ref="lhCount" hidden></span>
+                            <span class="ds-slot-pips" data-ref="lhPips" hidden><i></i><i></i></span>
                         </div>
                     </div>
                     <div class="ds-diamond-slot">
                         <div class="ds-diamond-inner">
-                            <span class="ds-slot-code" data-ref="flaskCode">FLK</span>
+                            <span class="ds-slot-code" data-ref="flaskCode"></span>
                             <span class="ds-slot-sub" data-ref="flaskName">Flask</span>
                             <span class="ds-slot-count" data-ref="flaskCount">0</span>
                         </div>
@@ -100,6 +106,7 @@ export default class PlayerHUD {
             <div class="ds-lock-reticle" data-ref="lockReticle" style="display: none;">
                 <div class="ds-lock-dot"></div>
             </div>
+            <div class="ds-crosshair" data-ref="crosshair" hidden><i></i><i></i><i></i><i></i></div>
         `);
 
         const el = this.rootEl.getElement();
@@ -115,8 +122,15 @@ export default class PlayerHUD {
             staminaFill: el.querySelector('[data-ref="staminaFill"]'),
             lhCode: el.querySelector('[data-ref="lhCode"]'),
             lhName: el.querySelector('[data-ref="lhName"]'),
+            lhSlot: el.querySelector('[data-ref="lhSlot"]'), // AIGEN
+            lhPips: el.querySelector('[data-ref="lhPips"]'), // AIGEN
+            lhCount: el.querySelector('[data-ref="lhCount"]'), // AIGEN: for a weapon with ammunition
             rhCode: el.querySelector('[data-ref="rhCode"]'),
             rhName: el.querySelector('[data-ref="rhName"]'),
+            rhSlot: el.querySelector('[data-ref="rhSlot"]'), // AIGEN
+            rhPips: el.querySelector('[data-ref="rhPips"]'), // AIGEN
+            rhCount: el.querySelector('[data-ref="rhCount"]'), // AIGEN: for a weapon with ammunition
+            crosshair: el.querySelector('[data-ref="crosshair"]'), // AIGEN
             lockReticle: el.querySelector('[data-ref="lockReticle"]'),
             flaskCode: el.querySelector('[data-ref="flaskCode"]'),
             flaskName: el.querySelector('[data-ref="flaskName"]'),
@@ -156,13 +170,36 @@ export default class PlayerHUD {
         const flaskQty = flask ? inv.getQuantity(flask.id) : 0;
 
         const is2H = Boolean(this.player.isTwoHanding);
-        this.refs.lhCode.textContent = lh?.shortLabel ?? "---";
+        // AIMOD: prompt: no "---" in the slots; an empty code is hidden (ui.css)
+        const code = (item) => (item && item.shortLabel !== "---" ? item.shortLabel : "");
+        this.refs.lhCode.textContent = code(lh);
         this.refs.lhName.textContent = is2H && lh ? `${lh.getDisplayName()} (Stowed)` : (lh?.getDisplayName?.() ?? "Empty");
 
-        this.refs.rhCode.textContent = rh?.shortLabel ?? "---";
+        this.refs.rhCode.textContent = code(rh);
         this.refs.rhName.textContent = is2H && rh ? `${rh.getDisplayName()} [2H]` : (rh?.getDisplayName?.() ?? "Empty");
 
-        this.refs.flaskCode.textContent = flask?.shortLabel ?? "---";
+        /** AIGEN
+         * prompt: show which slot of each hand is in use, only while the other one holds something, and light up a changed slot
+         */
+        for (const [key, hand] of [["rh", "rightHand"], ["lh", "leftHand"]]) {
+            const { slots, active } = inv.getHandSlots(hand);
+            this.refs[`${key}Pips`].hidden = !slots[1 - active];
+            [...this.refs[`${key}Pips`].children].forEach((pip, i) => pip.classList.toggle("ds-pip-on", i === active));
+            const id = slots[active]?.id ?? null;
+            if (this._shownInHand[hand] !== undefined && this._shownInHand[hand] !== id) {
+                this._slotPulse[key] = 0.35;
+                this.refs[`${key}Slot`].classList.add("ds-slot-pulse");
+            }
+            this._shownInHand[hand] = id;
+            // AIGEN: prompt: a crossbow shows its bolts, dimmed until it is charged
+            const { ranged, loaded } = slots[active] ?? {};
+            const count = this.refs[`${key}Count`];
+            count.hidden = !ranged;
+            count.textContent = ranged ? String(inv.getQuantity(ranged.ammoId)) : "";
+            count.classList.toggle("ds-unloaded", Boolean(ranged) && !loaded);
+        }
+
+        this.refs.flaskCode.textContent = code(flask);
         this.refs.flaskName.textContent = flask?.getDisplayName?.() ?? "Empty";
         this.refs.flaskCount.textContent = String(flaskQty);
     }
@@ -244,6 +281,13 @@ export default class PlayerHUD {
             }
         }
 
+        // AIGEN
+        for (const key of ["rh", "lh"]) {
+            if (this._slotPulse[key] <= 0) continue;
+            this._slotPulse[key] -= dt;
+            if (this._slotPulse[key] <= 0) this.refs[`${key}Slot`].classList.remove("ds-slot-pulse");
+        }
+
         const memories = this.player.memories ?? 0;
         if (memories !== this._lastMemories) {
             const diff = memories - this._lastMemories;
@@ -300,6 +344,18 @@ export default class PlayerHUD {
         }
 
         this._updateLockOnReticle();
+        this._updateCrosshair(); // AIGEN
+    }
+
+    // AIGEN
+    _updateCrosshair() {
+        const { controls, inventory } = this.player;
+        const { crosshair } = this.refs;
+        const item = controls?.aiming ? controls.combat.getActiveCrossbow()?.item : null;
+        crosshair.hidden = !item;
+        if (!item) return;
+        const ready = item.loaded && inventory.getQuantity(item.ranged.ammoId) > 0;
+        crosshair.classList.toggle("ds-crosshair-dim", !ready);
     }
 
     _updateLockOnReticle() {

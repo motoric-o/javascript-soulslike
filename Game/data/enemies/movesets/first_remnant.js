@@ -66,6 +66,7 @@ export const REMNANT_GREATSWORD = {
     bladeBase: [0, GRIP_Y, -0.25], // just past the fist
     bladeTip: [0, GRIP_Y, -2.11],
     radius: 0.2,
+    trail: { color: 0x6e0f0c, alpha: 0.42 }, // AIGEN: prompt: a dark red trail for the First Remnant
 };
 
 // the near part of the blade only: the clip needs the player 2.5 m away, so one caught at the tip would slide along it
@@ -128,7 +129,7 @@ export const FIRST_REMNANT_ATTACKS = [
         lungeDuration: span(18, 25),
         lungeSpeed: 0, // lungeHome does it all, so it never flies over a close player
         lungeHome: { standoff: 2.6, max: 28 },
-        activeStart: 0.917, // the blade reaches the player here, and he aims for this moment
+        activeStart: 0.87, // the blade is just above the player's head. AIMOD: was 0.917, when it was already on the floor for a player 2.7 m away, between their legs, and hit nothing
         activeEnd: at(29),
         hitboxDelay: 0,
         recovery: 1.2,
@@ -633,7 +634,7 @@ const DOUBLE_SPIN = {
     trackUntil: at(33), // keeps turning toward the player between the spins
     hitWindows: [
         { start: at(28.8), end: at(31.8) }, // across his front at 1.05 s
-        { start: at(34.8), end: at(37.8), whoosh: true }, // and at 1.24 s
+        { start: at(34.8), end: at(37.8) }, // and at 1.24 s
     ],
     hitboxDelay: 0,
     comboWindowStart: at(39), // AIMOD: was 42

@@ -12,7 +12,7 @@ export default () => new EquipableItem({
     baseAttack: 74,
     baseDefense: 18,
     damageReduction: 0.5,
-    basePoiseDamage: 38,
+    basePoiseDamage: 22, // AIMOD: was 38, which broke any posture too easily; close to the straight sword (18), its advantage is damage
     criticalMultiplier: 2.4,
     stability: 32,
     maxLevel: 5,

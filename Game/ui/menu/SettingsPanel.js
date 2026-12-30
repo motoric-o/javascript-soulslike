@@ -6,6 +6,8 @@
  * prompt 5: Quit Game becomes Return to Title, without reloading the page
  * prompt 6: add Clear Data on the title screen, which empties the local storage
  * prompt 7: choose the audio device the game plays on
+ * prompt 9: Yes and No when returning to the title
+ * prompt 8: lock the cursor to the game again, after Escape or another window freed it
  */
 import { applySettings, clearSavedData, game, returnToTitle, saveGameSettings, settings } from "../../scripts/Game.js";
 import { canChooseOutput, listOutputDevices, unlockDevices } from "../../audio/outputDevice.js"; // AIGEN
@@ -111,6 +113,8 @@ export default class SettingsPanel {
                 onConfirm: () => this.openKeybinds(),
             });
 
+            this.addCursorRow(addRow); // AIGEN
+
             const stepSens = (delta) => {
                 if (!this.cameraController?.config?.gameplay) return;
                 const cur = this.cameraController.config.gameplay.sensitivity;
@@ -192,6 +196,26 @@ export default class SettingsPanel {
         }
 
         this.navigator.setItems(items, focusIndex);
+    }
+
+    /** AIGEN
+     * prompt: a setting to relock the cursor
+     * A click on the game locks it too, but the menu lies over the game. Browsers refuse for about a second after Escape.
+     */
+    addCursorRow(addRow) {
+        const refresh = addRow("Relock Cursor", () => (game.Input.isPointerLocked() ? "LOCKED" : "FREE"), {
+            onConfirm: () => {
+                if (!game.Input.isPointerLocked()) game.Input.lockPointer();
+            },
+        });
+        const refused = () => this.showToast("The browser refused. Wait a second and try again");
+        this._stopWatching?.();
+        document.addEventListener("pointerlockchange", refresh);
+        document.addEventListener("pointerlockerror", refused);
+        this._stopWatching = () => {
+            document.removeEventListener("pointerlockchange", refresh);
+            document.removeEventListener("pointerlockerror", refused);
+        };
     }
 
     /** AIGEN
@@ -284,21 +308,21 @@ export default class SettingsPanel {
                 <div style="font-size:16px;letter-spacing:0.08em;text-transform:uppercase;">Return to Title Screen?</div>
                 <div class="ds-stat-label" style="margin-top:10px;">Your progress is saved. You will continue at your last Memory Echo.</div>
                 <div class="ds-modal-actions">
-                    <button class="ds-btn ui" data-ref="confirm">Confirm</button>
-                    <button class="ds-btn ui" data-ref="cancel">Cancel</button>
+                    <button class="ds-btn ui" data-ref="yes">Yes</button>
+                    <button class="ds-btn ui" data-ref="no">No</button>
                 </div>
             </div>
         `;
         this.root.appendChild(backdrop);
         this.modalEl = backdrop;
 
-        const confirmBtn = backdrop.querySelector('[data-ref="confirm"]');
-        const cancelBtn = backdrop.querySelector('[data-ref="cancel"]');
+        const yesBtn = backdrop.querySelector('[data-ref="yes"]');
+        const noBtn = backdrop.querySelector('[data-ref="no"]');
 
         this.modalNav = new MenuNavigator({ cols: 2, onBack: () => this.closeQuitModal() });
         this.modalNav.setItems([
-            { el: confirmBtn, onConfirm: () => { returnToTitle(); } }, // AIGEN: braces, because a promise is not a sound
-            { el: cancelBtn, onConfirm: () => { this.closeQuitModal(); return "uiBack"; } }, // AIGEN
+            { el: yesBtn, onConfirm: () => { returnToTitle(); } }, // AIGEN: braces, because a promise is not a sound
+            { el: noBtn, onConfirm: () => { this.closeQuitModal(); return "uiBack"; } }, // AIGEN
         ], 1);
     }
 

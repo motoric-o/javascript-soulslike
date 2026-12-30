@@ -1,6 +1,7 @@
 /** AIGEN
  * Full-width Souls-like status banner ("YOU DIED" / "BONFIRE RESTED"),
  * screen fade overlay, and bottom-center interaction prompt.
+ * prompt: no Leave and Back buttons at a Memory Echo, because Q / B already does that
  */
 import UIElement from "../../../Engine/GameObjects/UI/UIElement.js";
 import { game, INPUT_CONTEXTS, popInputContext, pushInputContext } from "../../scripts/Game.js";
@@ -70,9 +71,9 @@ export default class ScreenBanner {
                 <div class="ds-rest-menu-title" data-ref="restTitle">Memory Echo</div>
                 <div class="ds-rest-menu-options" data-ref="restOptions">
                     <button type="button" class="ds-rest-option" data-ref="fastTravelBtn">Fast Travel</button>
-                    <button type="button" class="ds-rest-option" data-ref="leaveBtn">Leave</button>
                 </div>
                 <div class="ds-rest-menu-status" data-ref="restStatus"></div>
+                <div class="ds-level-back" data-ref="restBack"></div>
             </div>
         `);
         const menuEl = this.restMenuEl.getElement();
@@ -80,6 +81,7 @@ export default class ScreenBanner {
             restTitle: menuEl.querySelector('[data-ref="restTitle"]'),
             restOptions: menuEl.querySelector('[data-ref="restOptions"]'),
             restStatus: menuEl.querySelector('[data-ref="restStatus"]'),
+            restBack: menuEl.querySelector('[data-ref="restBack"]'), // AIGEN
         };
         this._restMenuConfig = null;
         this._inTravelSubmenu = false;
@@ -199,12 +201,8 @@ export default class ScreenBanner {
         travelBtn.className = "ds-rest-option";
         travelBtn.textContent = "Fast Travel";
 
-        const leaveBtn = document.createElement("button");
-        leaveBtn.type = "button";
-        leaveBtn.className = "ds-rest-option";
-        leaveBtn.textContent = "Leave";
-
-        this.restRefs.restOptions.append(travelBtn, leaveBtn);
+        this.restRefs.restOptions.append(travelBtn);
+        this.restRefs.restBack.textContent = `${actionPrompt("uiBack")} Leave`; // AIGEN
         this._restNavigator.setItems([
             {
                 el: travelBtn,
@@ -219,13 +217,6 @@ export default class ScreenBanner {
                         return false; // AIGEN: refused sound
                     }
                     this._renderTravelDestinations(dests);
-                },
-            },
-            {
-                el: leaveBtn,
-                onConfirm: () => {
-                    this._leaveRestMenu();
-                    return "uiBack"; // AIGEN
                 },
             },
         ], 0);
@@ -254,19 +245,7 @@ export default class ScreenBanner {
             };
         });
 
-        const backBtn = document.createElement("button");
-        backBtn.type = "button";
-        backBtn.className = "ds-rest-option";
-        backBtn.textContent = "Back";
-        this.restRefs.restOptions.appendChild(backBtn);
-        navItems.push({
-            el: backBtn,
-            onConfirm: () => {
-                this._renderMainRestOptions();
-                return "uiBack"; // AIGEN
-            },
-        });
-
+        this.restRefs.restBack.textContent = `${actionPrompt("uiBack")} Back`; // AIGEN
         this._restNavigator.setItems(navItems, 0);
     }
 

@@ -6,6 +6,7 @@
  * - The default export is his fight, for BossEncounter.spawn(); GERON_FORM is his enemy config
  * - Not in ENEMY_CONFIGS on purpose: he is a boss, placed once by his encounter, not a type to spawn around the map
  * prompt 6: his own death: one knee, held up by his halberd, then he falls forwards (GeronDeath, 4 s); the fade, the victory text and his last words wait for it
+ * prompt 7: his fight starts as soon as the player is through the fog
  * prompt 4: he died in 60 s and hit too softly: more health, and 10% more damage. More would let one combo kill a level 7 player from full health
  * - Health and damage are tuned with testLoadout("geron"); the other numbers are first guesses
  */
@@ -80,7 +81,7 @@ export default {
     id: "geron",
     name: "Geron, the Gatekeeper",
     forms: [GERON_FORM],
-    intro: { clip: "GeronIntro", cutscene: "geron_intro", triggerRadius: 16 }, // starts a few steps inside the fog gate, before he can be reached
+    intro: { clip: "GeronIntro", cutscene: "geron_intro", triggerRadius: 16, startAtGate: true }, // AIMOD: prompt: his fight starts right after the fog gate, like the King's; the radius is for scenes without one
     autoStart: true,
     // AIGEN
     victoryAt: 4.55, // seconds after the killing blow, as he starts to fade; the words follow the text

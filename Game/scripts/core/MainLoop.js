@@ -19,6 +19,7 @@ import finalBoss from "../../data/bosses/final_boss.js"; // AIGEN: greybox final
 import BossEncounter from "../../entities/BossEncounter.js"; // AIGEN
 import { createTargetDummy } from "../../entities/TargetDummy.js";
 import { HurtboxRegistry } from "../../combat/HurtboxRig.js";
+import Bolt from "../../combat/Bolt.js"; // AIGEN
 import PlayerHUD from "../../ui/hud/PlayerHUD.js";
 import EnemyHPBar from "../../ui/hud/EnemyHPBar.js";
 import BossHPBar from "../../ui/hud/BossHPBar.js"; // AIGEN
@@ -50,6 +51,7 @@ import { findNearestInteractable } from "./InteractionTarget.js"; // AIGEN
 import { SafeSpotTracker, clearLostMemories, loseMemories, placeLostMemories } from "./LostMemories.js"; // AIGEN
 import { setCollectedPickups, spawnWorldPickup } from "./WorldPickups.js"; // AIGEN: Reminiscence Echoes placed in the world
 import { setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
+import { updateSeeThrough } from "../../vfx/SeeThrough.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { setOpened } from "./Mechanisms.js"; // AIGEN: opened shortcut gates and doors
 import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN: goTo()
@@ -171,6 +173,7 @@ function cleanupActiveLoop() {
         if (idx !== -1) game.renderCallbacks.splice(idx, 1);
         _activeRenderCallback = null;
     }
+    Bolt.clearAll(activeScene); // AIGEN
     if (player?.hurtboxRig) HurtboxRegistry.unregister(player.hurtboxRig);
     if (activeScene?.targetDummy?.hurtboxRig) HurtboxRegistry.unregister(activeScene.targetDummy.hurtboxRig);
     for (const enemy of activeScene?.enemies ?? []) {
@@ -381,7 +384,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         player.applyLevels(prevSnapshot.levels); // AIGEN
         player.health = player.stats.maxHealth; // AIGEN: fast travel still arrives at full HP
         if (prevSnapshot.isTwoHanding) player.setTwoHanding(true);
-    }
+    } else if (sceneName === "greybox") player.grantTestKit(); // AIGEN: a new player only; New Game also starts here, so the kit comes along to the world until defaultScene changes
     const primaryEcho = arrivalEcho ?? scene.memoryEchoes?.[0] ?? null;
     player.respawnPoint = primaryEcho ? primaryEcho.restPoint.clone() : spawnPos.clone();
 
@@ -513,6 +516,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         const bandit = await Enemy.spawn(scene, Vector3(-26, 0.2, -4), ENEMY_CONFIGS.bandit, { yaw: 0 });
         enemyCoordinator.register(bandit);
         /** AIGEN
+         * prompt: one guard and one bandit with a crossbow in the greybox, each alone, with a wall to hide behind
+         */
+        const guardCrossbow = await Enemy.spawn(scene, Vector3(25, 0.2, 23), ENEMY_CONFIGS.guard_crossbow, { yaw: -2.3 });
+        enemyCoordinator.register(guardCrossbow);
+        const banditCrossbow = await Enemy.spawn(scene, Vector3(-25, 0.2, 23), ENEMY_CONFIGS.bandit_crossbow, { yaw: 2.3 });
+        enemyCoordinator.register(banditCrossbow);
+        /** AIGEN
          * prompt 1: spawn Geron and the final boss in the greybox for testing; training_boss.js stays in the project, not spawned
          * prompt 2: give each boss its own walled platform with a Memory Echo, so testing one never wakes or resets another
          */
@@ -541,6 +551,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     // prompt: put the water back into the final arena's pool, and let any part of the game play a cutscene in this scene
     const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49))) : null;
     scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos)); // AIGEN: for the footstep sounds
+    scene.arenaPool = arenaPool; // AIGEN: blades and leaps splash in it
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
     scene.cutscenes = cutscenes;
 
@@ -624,11 +635,14 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
          * prompt: normal controls during dialogue, the item popup and the system menu's tabs
          * They leave the player his controls, so their keys are shared out here, one press for one thing: menu, popup, dialogue, then the world.
          * As it was at the start of the tick, so the press that closes one doesn't reach the next.
+         * prompt 2: left and right on the menu's tabs must not also switch the item in a hand
          */
         const menuWasOpen = Boolean(systemMenu?.isOpen);
         const popupWasOpen = Boolean(screenBanner?.isLootPopupOpen);
         const interactWasTaken = menuWasOpen || popupWasOpen || Boolean(npcDialogue?.isOpen);
-        player.controls.menuTookPress = menuWasOpen && ["uiBack", "uiConfirm"].some((action) => game.Input.isActionPressed(action, INPUT_CONTEXTS.GAMEPLAY));
+        player.controls.menuTookPress = menuWasOpen && ["uiBack", "uiConfirm", "uiLeft", "uiRight"].some((action) => game.Input.isActionPressed(action, INPUT_CONTEXTS.GAMEPLAY));
+
+        player.controls.aimBlocked = menuWasOpen || Boolean(npcDialogue?.isOpen); // AIGEN: no aiming with the crossbow then
 
         screenBanner?.update(dt, { canClosePopup: !menuWasOpen }); // AIMOD
         systemMenu?.update(dt);
@@ -701,6 +715,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         scene.mechanisms?.carryEnemies(dt); // AIGEN: after the enemies moved, so those on the lift ride along
         for (const wave of [...(scene.shockwaves ?? [])]) wave.update(dt, player); // AIGEN: rings from ground slams
+        for (const bolt of [...(scene.bolts ?? [])]) bolt.update(dt, player); // AIGEN
         // AIGEN: boss fights, after the enemies so a boss that just died ends its fight in the same tick
         for (const encounter of scene.bossEncounters ?? []) encounter.update(dt, player);
         spokenLines?.update(dt, player); // AIGEN
@@ -775,6 +790,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
                     const respawnEcho = (scene.memoryEchoes ?? []).find((echo) => echo.restPoint.distanceTo(player.respawnPoint) < 0.5);
                     if (respawnEcho) showLoadingScreen();
                     player.respawn();
+                    Bolt.clearAll(scene); // AIGEN
                     placeLostMemories(scene, screenBanner); // AIGEN
                     if (Array.isArray(scene.enemies)) {
                         for (const enemy of scene.enemies) {
@@ -807,10 +823,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     _activeRenderCallback = (dt) => {
         if (cutscenes.active) { // AIGEN: a cutscene poses the characters and the camera itself
+            if (player.seeThrough) player.seeThrough.value = 1;
             cutscenes.render(dt);
             updateAuras(dt);
             return;
         }
+        player.controls.undoAimPose(); // AIGEN: before the flinch and the head, which turn the same bones
         player.hurtAnimator?.update(dt);
         targetDummy?.hurtAnimator?.update(dt);
         remnantDummy?.hurtAnimator?.update(dt);
@@ -820,6 +838,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             if (enemy.posed || enemy.sleeping || !enemy.present) continue; // AIGEN: a cutscene pose holds it, or it is far away or hidden
             enemy.ai?.undoHeadLookAt(); // AIGEN: before the flinch, which turns the same bone
             enemy.hurtAnimator?.update(dt);
+            enemy.ai?.updateLegTurn(dt); // AIGEN: his legs walk where he goes when he strafes
             enemy.ai?.updateHeadLookAt(dt, player);
             enemy.keepWeaponOffFloor?.(); // AIGEN: a planted halberd slides through the hand instead of sinking into the floor
         }
@@ -831,6 +850,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         blacksmithNpc?.updateHeadLookAt(dt, player);
         spiritNpc?.updateHeadLookAt(dt, player); // AIGEN
         player.controls.updateHeadLookAt(dt);
+        player.controls.updateAimPose(dt); // AIGEN
         player.updateFlaskPose(); // AIGEN
         player.updateEchoRelease(dt); // AIGEN
         HurtboxRegistry.updateDebug(dt);
@@ -843,6 +863,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         }
         arenaPool?.follow([player.model, ...(BossEncounter.find(scene, finalBoss.id)?.forms ?? []).filter((form) => form.present).map((form) => form.model)]); // AIGEN: ripples under their feet
         cameraController.update(dt);
+        if (player.seeThrough) updateSeeThrough(player, scene.camera, dt); // AIGEN: prompt: the player gets see-through when he is close to a wall
         playerHUD?.update(dt);
         enemyHPBar?.update(dt);
         bossHPBar?.update(dt); // AIGEN

@@ -1,6 +1,6 @@
 # Combat and Animation Polish Plan
 
-**Status:** IN PROGRESS (approved December 25, 2026)
+**Status:** DONE (approved December 25, 2026, closed by the user on December 30, 2026)
 **Branch:** `feat/combat-and-animation-polish` (from `development` at `41c96e5`)
 **Written:** December 25, 2026. Feature freeze is Saturday, January 9, 2027.
 
@@ -48,7 +48,7 @@ The user can work on Phase 5 in Blender while Phases 1 to 4 are being coded. Pha
 
 ### Numbers this plan is based on
 
-**Measured in the running greybox.** Orin did nothing but walk up and press light attack, with the +0 Iron Shortsword unless noted. He couldn't die, so "HP lost" can be above 100. Each enemy was fought alone, with its world health and damage.
+**Measured in the running greybox.** Orin did nothing but walk up and press light attack, with the +0 Iron Straightsword unless noted. He couldn't die, so "HP lost" can be above 100. Each enemy was fought alone, with its world health and damage.
 
 | Enemy | Fights | Seconds to kill | Average HP lost |
 | :--- | :--- | :--- | :--- |
@@ -209,20 +209,38 @@ Geron can't go higher without one combo killing from full health.
 
 # Phase 3: Starting kit, economy and regular enemies
 
-**Status:** TODO
+**Status:** DONE (closed by the user on December 30, 2026)
 **Also read:** the `Player` constructor (starter items), `startMainLoop()` in `MainLoop.js` (`prevSnapshot`), `Game/scenes/WorldItems.js`, `AREA_SCALING` in `Game/data/enemies/index.js`.
 
 **Why:** 20 shards can be collected before Geron on average, and a +5 sword needs 16. Orin also starts with every weapon and shield, so three of the world's pick-ups are duplicates.
 
-- [ ] **3.1 Real starting kit (`Player.js`).** Iron Shortsword, Kite Shield (parry), 5 flasks, 0 shards and 0 memories. The Knight Greatsword, the bash shield and the tower shield come from their pick-ups.
-- [ ] **3.2 Test kit for the greybox.** Move what 3.1 removes into a `grantTestKit()` method on the player: both other shields, the greatsword, 3 shards and 250 memories. Call it in `startMainLoop()` only when the scene is the greybox **and** there is no `prevSnapshot`.
+- [x] **3.1 Real starting kit (`Player.js`).** Iron Straightsword, Kite Shield (parry), 5 flasks, 0 shards and 0 memories. The Knight Greatsword, the bash shield and the tower shield come from their pick-ups.
+- [x] **3.2 Test kit for the greybox.** Move what 3.1 removes into a `grantTestKit()` method on the player: both other shields, the greatsword, 3 shards and 250 memories. Call it in `startMainLoop()` only when the scene is the greybox **and** there is no `prevSnapshot`.
   - New Game still opens the greybox, so travelling from there to the world keeps the test kit until GavMS changes the starting scene. That's expected.
-- [ ] **3.3 Shards.** Lower the Guard Knight's drop chance from 0.5 to 0.3. With 3.1, a player finds about 15 before Geron, which is enough for +4 and nearly +5. The Lower Kingdom then finishes the first weapon and starts a second.
-- [ ] **3.4 Bandit.** Raise `maxPoise` from 18 to 20 in `bandit.js`. The +0 sword does 18, so the first hit no longer staggers him and he gets to swing back. He stays the easiest enemy on purpose.
-- [ ] **3.5 Remnant (user plays first).** Play the pair at L06 with `testLoadout("final")`.
+- [x] **3.3 Shards.** Lower the Guard Knight's drop chance from 0.5 to 0.3. With 3.1, a player finds about 15 before Geron, which is enough for +4 and nearly +5. The Lower Kingdom then finishes the first weapon and starts a second.
+- [x] **3.4 Bandit.** Raise `maxPoise` from 18 to 20 in `bandit.js`. The +0 sword does 18, so the first hit no longer staggers him and he gets to swing back. He stays the easiest enemy on purpose.
+- [x] **3.5 Remnant (user plays first).** Play the pair at L06 with `testLoadout("final")`.
   - If the pair dies without landing a hit in most tries, raise `AREA_SCALING.lower.health` from 1.45 to 1.9 and try again.
   - If they still can't, raise his `ai.pressChance` or lower `attackCooldown` next, because more health and poise barely helped in the tests. Don't raise his speed: he already outruns a sprint.
-- [ ] **3.6 Fix the outdated comment** above `AREA_SCALING`. `WorldEnemies.js` uses all three areas.
+- [x] **3.6 Fix the outdated comment** above `AREA_SCALING`. `WorldEnemies.js` uses all three areas.
+
+- [x] **3.7 Health and posture of the regular enemies (added by the user on December 30, 2026).** Weak enemies die in 3 to 4 light hits of the +0 straight sword, guards in 4 to 5, elites in 7 to 8. Guards and Bandits get so much posture that normal hits never break it; a parry still does. Remnants stay as they were: they survive long enough for their posture to matter.
+
+| Enemy | Health | Posture | One-handed / two-handed hits at +0 | Where he stands, with the expected sword |
+| :--- | :--- | :--- | :--- | :--- |
+| Bandit | 140 (was 220) | 150 (was 60) | 4 / 3, and every hit staggers him | the same |
+| Guard Knight | 200 (was 400) | 220 (was 95) | 5 / 4 | Town: 5 at +2, 4 at +3 (6 at +0) |
+| Veteran Guard | 300 (was 560) | 110 (was 120) | 7 / 6 | Town: 7 at +2, 6 at +3 (9 at +0) |
+| Shield Knight | 300 (was 650) | 90 (was 130) | 7 / 6, plus the hits he blocks | the same |
+| Greatsword Knight | 350 (was 850) | 135 (was 170) | 8 / 7 | Lower Kingdom: 7 at +5 |
+| Remnant | 300 | 70 | 7 / 6, posture breaks at hit 4 / 3 | Lower Kingdom: 6 at +5, posture breaks at hit 3 |
+
+- [x] **3.8 Changes after the review (December 30, 2026).**
+  - **Bandit (replaces 3.4):** the user wants him easy to stagger. `maxPoise` 12 and `staggerDuration` 0.7 s (default 0.45), longer than the 0.65 s between two light swings.
+  - **Elites weak to heavy attacks:** three quick heavies with the expected sword break the posture of the Shield Knight, the Veteran Guard and the Greatsword Knight. A pause of more than 3.5 s costs a fourth.
+  - **Greatsword:** `basePoiseDamage` 38 → 22, close to the straight sword's 18. This also counts against bosses. Its advantage is damage (74 against 42).
+  - **Memories stay as they are**, even though enemies die faster.
+  - **Result of 3.5:** a simulated player with `testLoadout("final")` who only mashed light attacks died to the L06 pair in all 4 valid tries, after 10 or 11 hits. The Remnants needed no change.
 
 ### Checks
 
@@ -272,7 +290,7 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 | 12 | Guards, `combo2_seq2` (rising slash) | Follows up to 4.8 m away, but reaches about 3.5 m | Low | No: the range was raised on purpose. User decides |
 | 13 | Remnant, `combo1_seq1` to `combo1_seq2` | 0.28 s apart. This plan says 0.33 to 0.37 | Low | No: fast on purpose. User decides |
 
-**Measured and fine:** the shortsword, the shield bash, both two-handed greatsword lights, the hollow knight and shield elite, and every attack of Geron, the King and the First Remnant. `Roll_Heavy`: the feet are planted when the move ends, and the blend has no jump. Attack, block and get-up blends are about as smooth as jogging. The normal roll ends mid-tumble, so its feet still move fast in the blend, but slower than in the roll itself. The second hand stays within 8 cm of the handle, except for 0.07 s at the start of the greatsword's light 1 (17 cm). `Stagger` on all three bosses, and `GuardBreak` on the King and the First Remnant, keep the weapon clear of the body and floor.
+**Measured and fine:** the straightsword, the shield bash, both two-handed greatsword lights, the hollow knight and shield elite, and every attack of Geron, the King and the First Remnant. `Roll_Heavy`: the feet are planted when the move ends, and the blend has no jump. Attack, block and get-up blends are about as smooth as jogging. The normal roll ends mid-tumble, so its feet still move fast in the blend, but slower than in the roll itself. The second hand stays within 8 cm of the handle, except for 0.07 s at the start of the greatsword's light 1 (17 cm). `Stagger` on all three bosses, and `GuardBreak` on the King and the First Remnant, keep the weapon clear of the body and floor.
 
 ### Fixing (coder)
 
@@ -337,7 +355,7 @@ Press `]` to show the hitboxes, and `god()` to stay alive.
 
 # Phase 6: Combat sounds and effects
 
-**Status:** IN PROGRESS. The combat effects (6.8 to 6.13) were added on December 29, 2026; the user still has to approve that list
+**Status:** DONE (closed by the user on December 30, 2026). 6.5 and 6.6 were not needed: the user listened to the sounds and they are good so far. The user will report any problem found later
 **Also read:** `SOUND_BANK`, `playSfx()`, `playEnemySwing()` and `updateEnemySounds()` in `Game/audio/SoundFX.js`; the "Sounds" bullets in `references/architecture_and_gotchas.md` of the handoff.
 
 Stops: the coder does 6.1 to 6.4 and 6.7 and stops, the user fills in the tables, then the coder does 6.5 and 6.6. The effects (6.8 to 6.13) are a part of their own with their own stop, and can come first.
@@ -346,18 +364,18 @@ Stops: the coder does 6.1 to 6.4 and 6.7 and stops, the user fills in the tables
 
 ### Tools and fixes (coder)
 
-- [ ] **6.1 Listening commands (`DebugCommands.js`, dev server only).** Most sounds pick a random file, so by ear alone you can't tell which file was the bad one.
+- [x] **6.1 Listening commands (`DebugCommands.js`, dev server only).** Most sounds pick a random file, so by ear alone you can't tell which file was the bad one.
   - `soundLog()` switches a log on or off. Each combat sound then prints its name, file, volume and pitch as it starts, and a layered sound prints its own line. Leave out footsteps, armor rattle and `ui` sounds. `playSfx()` needs a small exported switch for this.
   - `sound("hit")` plays the next file of that entry on every call and prints its number and name. `sound("hit", 2)` plays the second file. It plays at the locked-on enemy if there is one, because sounds in the world are quieter than the player's own. `playSfx()` needs an option to choose the file.
   - `tuneSound("hit", { volume: 0.7, pitch: [0.8, 0.95] })` changes the entry until the page reloads and prints the result, so the user can find the right value while fighting.
-- [ ] **6.2 Critical hit files (`SOUND_BANK`).** `criticalRipOut` still lists `Rip Out/eminyildirim_ripout_slam_1.ogg`, which is no longer there. Every second rip-out is completely silent and prints a warning, because a missing file also skips the `hitThud` layer.
+- [x] **6.2 Critical hit files (`SOUND_BANK`).** `criticalRipOut` still lists `Rip Out/eminyildirim_ripout_slam_1.ogg`, which is no longer there. Every second rip-out is completely silent and prints a warning, because a missing file also skips the `hitThud` layer.
   - Remove that path, so `criticalRipOut` has only `ripout_crunch_1`.
   - Add `Impale/eminyildirim_ripout_slam_1.ogg` to `criticalImpale` as an item with its own `offset` of 0.05. The entry's 0.3 belongs to the other file and would skip this one's hit.
   - **See Question 1 under Clarifications first.** The file in `Impale` isn't the one that was in `Rip Out`.
-- [ ] **6.3 Geron's `flurry` (`EnemyAI._updateAttack()`).** It has three thrusts but only one swing sound, because `_swingSoundPlayed` allows one per move. For a move with `hitWindows`, play the swing once as each window reaches its `start`. The voice has its own cooldown, so it won't repeat three times.
-- [ ] **6.4 Remnants noticing the player (`updateEnemySounds()`).** They use the human `enemyAggro` voice, while every other sound they make is a growl. Play `remnantGrowl` for them, with the same `REMNANT` check as `playEnemyHurt()`.
+- [x] **6.3 Geron's `flurry` (`EnemyAI._updateAttack()`).** It has three thrusts but only one swing sound, because `_swingSoundPlayed` allows one per move. For a move with `hitWindows`, play the swing once as each window reaches its `start`. The voice has its own cooldown, so it won't repeat three times.
+- [x] **6.4 Remnants noticing the player (`updateEnemySounds()`).** They use the human `enemyAggro` voice, while every other sound they make is a growl. Play `remnantGrowl` for them, with the same `REMNANT` check as `playEnemyHurt()`.
 
-- [ ] **6.7 Sounds that aren't in time with their move.** The user hears that some are off.
+- [x] **6.7 Sounds that aren't in time with their move.** The user hears that some are off.
   - **Likely cause (not checked):** `EnemyAI._updateAttack()` starts the swing sound at `activeStart`, when the weapon is already in front of the player. A whoosh needs about 0.05 to 0.15 s to get loud, so it peaks late. Slowed wind-ups and moves with `hitWindows` can make it worse.
   - **Measure first:** for every boss move, compare the loudest moment of its swing sound with the moment the weapon passes the player, and list every move that is off by more than 0.05 s.
   - **Fix:** start the sound earlier by the time it needs to peak, in real seconds, so that `windupSpeed` and `creep` count. Do it once in `EnemyAI`, not per move. An exception gets its own field in the moveset. Include 6.3 here.
@@ -375,13 +393,13 @@ Stops: the coder does 6.1 to 6.4 and 6.7 and stops, the user fills in the tables
 
 **Rules:** never add a light, because three.js then rebuilds every material. Effects run on game time, so hitstop freezes them (`bloodSpurt()` removes itself with `setTimeout`; use `fadeAndRemove()` instead). No edits in `Engine/`.
 
-- [ ] **6.8 Block (`Player.takeDamage()` and `Enemy._blockHit()`).** A short spray of orange sparks at `hitInfo.hitPoint`, or at the shield when there is none, thrown back toward the attacker. More of them for a heavy blade, and a bigger burst when the guard breaks. New `blockSparks()` next to `hitSparks()`.
-- [ ] **6.9 Parry (`Player.takeDamage()`, the parry branch).** Clearly different from a block: brighter, pale gold sparks in a ring from the shield, for about 0.25 s. When posture runs out (`Enemy._breakPosture()`), a smaller burst at the chest, so the riposte chance can be seen.
-- [ ] **6.10 Weapon trails (new `Game/vfx/WeaponTrail.js`).** A thin ribbon between `bladeBase` and `bladeTip`, sampled each drawn frame, that fades out within about 0.15 s. It only draws around the damage window. Enemies have the points in `EnemyAI._blades`, the player in `PlayerCombat`. Faint gray-white for steel, dark red for the First Remnant. One mesh per weapon, made once and reused. `trail: false` in a weapon or move turns it off.
+- [x] **6.8 Block (`Player.takeDamage()` and `Enemy._blockHit()`).** A short spray of orange sparks at `hitInfo.hitPoint`, or at the shield when there is none, thrown back toward the attacker. More of them for a heavy blade, and a bigger burst when the guard breaks. New `blockSparks()` next to `hitSparks()`.
+- [x] **6.9 Parry (`Player.takeDamage()`, the parry branch).** Clearly different from a block: brighter, pale gold sparks in a ring from the shield, for about 0.25 s. When posture runs out (`Enemy._breakPosture()`), a smaller burst at the chest, so the riposte chance can be seen.
+- [x] **6.10 Weapon trails (new `Game/vfx/WeaponTrail.js`).** A thin ribbon between `bladeBase` and `bladeTip`, sampled each drawn frame, that fades out within about 0.15 s. It only draws around the damage window. Enemies have the points in `EnemyAI._blades`, the player in `PlayerCombat`. Faint gray-white for steel, dark red for the First Remnant. One mesh per weapon, made once and reused. `trail: false` in a weapon or move turns it off.
   - **Gotcha:** during a long blend the weapon turns fast without hitting. Tie the trail to the damage window (or each `hitWindows` entry), not to speed.
-- [ ] **6.11 Heavy blade on the ground (`BladeGround`, where the landing is found).** Dust and a few stone chips where the blade lands, for weapons at `HEAVY_BLADE` or above. Skip it for a slam that already sends out a wave, and make it a splash in the pool (`ArenaPool.splash()`).
-- [ ] **6.12 Leaps (`EnemyAI`, `move.leap`).** A low puff of dust as he takes off and a larger one as he lands. In the pool: a splash.
-- [ ] **6.13 Grab strike (`strikeShake`).** A short streak of wind along the First Remnant's thrust, to go with the camera shake.
+- [x] **6.11 Heavy blade on the ground (`BladeGround`, where the landing is found).** Dust and a few stone chips where the blade lands, for weapons at `HEAVY_BLADE` or above. Skip it for a slam that already sends out a wave, and make it a splash in the pool (`ArenaPool.splash()`).
+- [x] **6.12 Leaps (`EnemyAI`, `move.leap`).** A low puff of dust as he takes off and a larger one as he lands. In the pool: a splash.
+- [x] **6.13 Grab strike (`strikeShake`).** A short streak of wind along the First Remnant's thrust, to go with the camera shake.
 
 **Order if time is short:** 6.8, 6.9, 6.10, 6.11, then the rest.
 
@@ -393,7 +411,7 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 
 | # | Sound | How to hear it | Worth checking | Verdict and note |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | `swingSword` (4 files) | Attack with the shortsword | About -11 dB. Compare the others to this one | |
+| 1 | `swingSword` (4 files) | Attack with the straightsword | About -11 dB. Compare the others to this one | |
 | 2 | `swingHeavy` (1 file) | Attack with the greatsword; Geron and the final boss | -3 dB, the loudest sound in combat. One file for every heavy weapon, so it repeats | |
 | 3 | `swingPunch` (2) | Unequip the sword and attack; a Bandit's shove | | |
 | 4 | `remnantClaw` (3) | Remnant attacks | The third file is 2.6 s long, twice the others | |
@@ -493,6 +511,11 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 
 - **Extra, December 29, 2026 (user's requests, outside the phases):** the Remnant could not be outrun. Chase 4.8 m/s (was 7.0), charge 6.0 for 2 s (was 8.5 for 4 s), homing step at most 5.5 m/s (was 7.5), slower turns in attacks, gives up at 16 m (was 22). Enemies also forget a player who pushes through a boss's fog gate (`BossEncounter.holds()`, `enemy.ignoresPlayer`).
 - **Extra, December 29, 2026 (Remnant's sliding feet):** the homing step now only runs during the clip's own step, at most 3.5 m/s (was the whole wind-up, 5.5 m/s). He is 2.5 m tall (was 2.2) with a claw radius of 0.3 m, and his swings start from further away, so the claws still reach. His collider stays 2.2 m high (`colliderHeight`, new, in `Enemy.spawn`): with a 2.5 m one he got stuck in the L07 doorways, which are 2.33 m high.
+- **6.2 and 6.4** were already in the code: the slam file plays on the stab (its own entry, not an extra file), and Remnants roar with `remnantAggro`.
+- **6.7:** the whoosh started at `activeStart`, but the blade is fastest a third into the damage window, and the files need 0.07 to 0.24 s to get loud. `soundLead()` in `SoundFX.js` measures each file and `playSfx({ peakIn })` starts it early enough, for enemies and the player. Attack shouts still start at `activeStart`. No move needed its own exception; the grab's whoosh is still about 0.08 s late. `whoosh` in `hitWindows` is gone, because every window has its sound now.
+- **6.10:** the King's trail is gray (`trail: null` in `final_boss.js`), only the First Remnant's is red. Trails and particles share `stepRuntimeEmitters()`.
+- **6.11, 6.12:** dust made of particles instead of `DustPuffs`, so nothing is compiled in a fight. A splash in the pool was not tested.
+- **Added during the Phase 6 review:** `give()` in the console; the First Remnant's combo leap slams hit from 0.87 s, because a player 2.7 m away was missed; no blend into the twin cleave of Geron's signature; the first two thrusts of his flurry aim less well than the third; strafing enemies turn their hips and chest toward where they walk (`EnemyAI.updateLegTurn()`).
 
 ## Clarifications
 
@@ -503,7 +526,7 @@ The numbers were measured from the files, not heard. dB is the loudest moment wi
 - **December 25, 2026 (extra):** the flask heals 45% of max health instead of 45 HP (`healPercent`), because nothing in the game raises a fixed amount.
 - **December 25, 2026 (extra):** the parry window lasts 0.13 s, from 0.133 to 0.266 s after the press, on every shield that parries. It ended at 0.467, 0.355 and 0.3 before.
 - **December 25, 2026 (Phase 2):** the new combos have their own plan, `BOSS_COMBOS_PLAN.md`. Its last phase also does the one confirming fight per boss that is still open here, because fighting the old combos again would tell us nothing.
-- **Open, decide in Phase 3:** should attributes be worth more? A Dexterity point adds 2 attack to the Iron Shortsword and a Strength point 1, while one reinforcement adds about 6. Judge it after the confirming fights, because longer fights already make attributes count for more.
+- **Open, decide in Phase 3:** should attributes be worth more? A Dexterity point adds 2 attack to the Iron Straightsword and a Strength point 1, while one reinforcement adds about 6. Judge it after the confirming fights, because longer fights already make attributes count for more.
 - **December 25, 2026 (Phase 2, before the boss fights of 2.6):** the user wants fewer i-frames while attacking, only in the middle of the swing. They now cover the middle half of the damage window (`combat.swingIFrameShare` in the player's `config.json`), instead of running from its start until 0.08 s before the combo window. The shield bash keeps its own i-frames, and punches still have none. The "Average HP lost" numbers under Context were measured before this, so expect somewhat more damage taken.
 - **December 25, 2026 (Phase 1):** the user found 1.5x way too fast, so `MAX_RATE` in `locomotionRate.js` is 1.0. This replaces the 1.5x in the Phase 1 decision and its checks 2 and 5: forward movement looks as before, and the feet slide until Phase 5. Slower legs at low speed and backwards steps stay.
 - **December 25, 2026:** the user approved the plan, including the new starting kit (one sword, one shield, 5 flasks, 0 shards, 0 memories).

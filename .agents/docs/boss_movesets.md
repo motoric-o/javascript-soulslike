@@ -131,7 +131,7 @@ First form of the final boss. 3300 health, and he changes into the First Remnant
 | **B2** | `drillslam_thrust` | Drill thrust → sweep → slam with a ring | 37, 44, 57 | about 1.1, 2.4 | 0 to 4 |
 | **C3** | `lowslam_sweep` | Low sweep → sweep → slam with a ring | 42, 44, 57 | 0.77, 2.4 | 1.5 to 3.7 |
 | **D** | `breaker_slam` | Slam → tearing thrust → spinning sweep → quick chop | 42, 29, 29, 42 | 1.15, 1.15, 1.18 | 2 to 4.2 |
-| **Flurry** | `flurry` | Three thrusts; the third knocks the player backwards | 26, 26, 34 | 0.35, 0.78 | 0 to 4.2 |
+| **Flurry** | `flurry` | Three thrusts; the first two hit a player who walks but can just miss one who jogs sideways, and the third is accurate, which knocks the player backwards | 26, 26, 34 | 0.35, 0.78 | 0 to 4.2 |
 
 | Single move | Id | Damage | Distance | Notes |
 | :--- | :--- | :--- | :--- | :--- |

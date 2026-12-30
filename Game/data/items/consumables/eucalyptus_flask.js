@@ -4,6 +4,7 @@ import ConsumableItem from "../../../items/ConsumableItem.js";
 export default () => new ConsumableItem({
     id: "eucalyptus_flask",
     name: "Eucalyptus Flask",
+    shortLabel: "EF", // AIGEN: prompt: a short name in the HUD like the other items
     description: "A soothing draught of distilled eucalyptus that restores vitality. Replenishes at Memory Echoes.", // AIMOD: was "bonfires"; the resting points are called Memory Echoes
     qty: 3,
     maxCharges: 5,

@@ -33,7 +33,11 @@
     "BanditCombo2Seq1": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo2Seq1" },
     "BanditCombo2Seq2": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo2Seq2" },
     "BanditCombo3Seq1": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo3Seq1" },
-    "BanditCombo3Seq2": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo3Seq2" }
+    "BanditCombo3Seq2": { "file": "../../animations/enemies/Bandit_Movesets.fbx", "action": "BanditCombo3Seq2" },
+    "CrossbowIdle": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowIdle", "startAtZero": true },
+    "CrossbowShoot": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowShoot" },
+    "CrossbowReload": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowReload" },
+    "CrossbowSwap": { "file": "../../animations/combat/Crossbow.fbx", "action": "CrossbowSwap" }
   },
   "height": 1.8,
   "idle": null,

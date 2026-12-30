@@ -57,6 +57,7 @@ export const CREDITS = [
         heading: "3D Models & Environments",
         entries: [
             { by: "BytesCrafter", title: "Medieval Ruin Entrance", note: "sketchfab.com · CC-BY 4.0" },
+            { by: "iedalton", title: "Medieval Crossbow", note: "sketchfab.com/3d-models/medieval-crossbow-cc36ed347db340d59bd2ec7b06ae0d63 · CC-BY 4.0" }, // AIGEN
             { by: "mcsteegs", title: "Lowpoly Boxes and Barrels Pack", note: "sketchfab.com · Sketchfab Standard" },
             { by: "Kasugay", title: "PSX - Cabin of Woods", note: "sketchfab.com · Sketchfab Standard" },
             { by: "TheCatsizerLab", title: "Tri Spells: Stone Construction and Arena", note: "Royalty-Free" },
@@ -106,6 +107,11 @@ export const CREDITS = [
     {
         heading: "Built With",
         entries: ["three.js", "Rapier", "three-pathfinding", "GSAP", "postprocessing", "Vite"],
+    },
+    // AIGEN: prompt: an AI disclosure: some assets are AI generated, and so is the code
+    {
+        heading: "AI Disclosure",
+        entries: ["Some assets and code in this game were generated with AI"],
     },
 ];
 

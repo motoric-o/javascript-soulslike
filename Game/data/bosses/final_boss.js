@@ -25,7 +25,7 @@ export const KING_FORM = createBossConfig({
     id: "king",
     name: "The King",
     modelUrl: "./models/King/King.glb",
-    weapon: { glow: 0 }, // the same sword, not lit yet
+    weapon: { glow: 0, trail: null }, // the same sword, not lit yet. AIMOD: + trail, so his is gray like steel and only the First Remnant's is red
     aura: CLOUDS,
     eyes: KING_EYES,
     height: 3.0,

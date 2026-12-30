@@ -17,19 +17,24 @@ export default createEnemyConfig({
     tint: { multiply: 1, hueShift: 0, saturationShift: 0, lightnessShift: 0 },
 
     stats: {
-        maxHealth: 220,
+        maxHealth: 140, // AIMOD: was 220; 4 light hits with the +0 straight sword, 3 with both hands
         maxStamina: 240, // the plan's 120, doubled like every other enemy's
-        maxPoise: 18,
-        maxPosture: 60,
+        maxPoise: 12, // AIMOD: was 18; every hit staggers him, even a weak one
+        maxPosture: 150, // AIMOD: was 60; normal hits kill him first, only a parry breaks it
         postureRegenRate: 10,
         postureRegenDelay: 3.5,
         poiseRegenDelay: 2.5,
     },
 
+    behavior: {
+        staggerDuration: 0.7, // AIGEN: default 0.45; longer than the gap between two light swings, so he can't swing back in the middle of a combo
+    },
+
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 90,
-    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.3 }],
+    // AIMOD: + bolts, which are limited and only come from loot
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.3 }, { itemId: "bolt", qty: 2, chance: 0.3 }],
     respawnDelay: 0,
 
     ai: {

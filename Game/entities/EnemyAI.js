@@ -15,13 +15,26 @@ import { getLedgePush, limitToGround, moveAcrossGround, slideCharacter } from ".
 import { applyLocomotionRate, getCurrentRate } from "./locomotionRate.js"; // AIGEN: feet match the ground
 import CloseRangeHitbox from "../combat/closeRange.js"; // AIGEN: point-blank hits
 import BladeGround from "../combat/BladeGround.js"; // AIGEN: a blade hitting the ground
+import Bolt from "../combat/Bolt.js"; // AIGEN
+import { getReloadDraw, RELOAD_TIMES } from "../combat/crossbowClips.js"; // AIGEN
 import Shockwave from "../combat/Shockwave.js"; // AIGEN: rings sent out by slams
-import { darkBlast } from "../vfx/ParticlePresets.js"; // AIGEN
+import { darkBlast, groundImpact } from "../vfx/ParticlePresets.js"; // AIGEN
+import WeaponTrail from "../vfx/WeaponTrail.js"; // AIGEN
 import { shakeCamera } from "../scripts/camera/CameraShake.js"; // AIGEN
 import { grabSlam } from "../combat/grabSlam.js"; // AIGEN
-import { isDodge, playEnemyDodge, playEnemyGrab, playEnemySwing, playGetUp, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
+import { isDodge, enemySwingLead, playAttackVoice, playEnemyDodge, playEnemyGrab, playEnemySwing, playGetUp, playSfx } from "../audio/SoundFX.js"; // AIGEN: swing, grab and warning sounds
 
 const GRAB_FX = Object.freeze({ darkBlast }); // AIGEN: effects a grab hit can name in its fx field
+
+// AIGEN: enemies with a crossbow
+const AIM_READY = THREE.MathUtils.degToRad(10); // he starts to shoot once the player is this close to straight ahead
+const AIM_SPREAD = THREE.MathUtils.degToRad(10); // how far the bolt may leave from where he faces, so a roll to the side beats it
+const RELOAD_CLIP = "CrossbowReload_Arms";
+
+// AIGEN: see EnemyAI.updateLegTurn()
+const MAX_LEG_TURN = THREE.MathUtils.degToRad(75); // how far the hips and legs turn away from where he faces
+const LEG_TURN_RATE = THREE.MathUtils.degToRad(300); // per second, or the hips snap around when he changes between backing off and circling
+const CHEST_SHARE = 0.3; // how much of that the chest turns too
 
 export const AI_STATES = Object.freeze({
     IDLE: "idle",
@@ -44,6 +57,7 @@ export const AI_STATES = Object.freeze({
 export default class EnemyAI {
     constructor(enemy, config) {
         this.enemy = enemy;
+        this.weaponMode = config.ranged ? "ranged" : "melee"; // AIGEN: which weapon he holds; everyone without a second one is always "melee"
         this.applyConfig(config); // AIMOD: shared with health phases
 
         this.aiState = AI_STATES.IDLE;
@@ -60,6 +74,7 @@ export default class EnemyAI {
         this.leanPitch = 0;
         this.leanRoll = 0;
         this.headYawOffset = 0;
+        this._legTurn = { target: 0, yaw: 0, chest: 0, backwards: false, bones: null, applied: false }; // AIGEN: see updateLegTurn()
         this._headBone = null;
         this._headQuat = new THREE.Quaternion();
         this._lastBaseHeadQuat = new THREE.Quaternion();
@@ -100,6 +115,8 @@ export default class EnemyAI {
          * prompt: a move can have several hitboxes (both hands), each with its own previous position and debug wireframe
          */
         this._bladeGround = new BladeGround(); // AIGEN
+        this._trail = new WeaponTrail(); // AIGEN
+        this._wind = new WeaponTrail(); // AIGEN: the streak of a grab's strike
         this._blades = []; // one { prevBase, prevTip, currBase, currTip, mesh } per hitbox slot
         this._swingDir = new THREE.Vector3();
         /** AIGEN
@@ -122,6 +139,7 @@ export default class EnemyAI {
         this._playerPos = { x: 0, z: 0 }; // AIGEN: the player's position and smoothed velocity, so a follow-up can aim a little ahead
         this._playerVel = { x: 0, z: 0 };
         this._hasPlayerPos = false;
+        this._player = null; // AIGEN: who the bolts are for
         this._grab = null; // AIGEN: { target, hits, next, time, duration, recovery } while holding the player
         this._playerDown = false; // AIGEN: the player is held or getting up, so nobody starts an attack
 
@@ -129,6 +147,7 @@ export default class EnemyAI {
         this._tmpMid = new THREE.Vector3();
         this._tmpDir = new THREE.Vector3();
         this._tmpQuat = new THREE.Quaternion();
+        this._legQuat = new THREE.Quaternion(); // AIGEN
         this._yAxis = new THREE.Vector3(0, 1, 0);
     }
 
@@ -227,6 +246,52 @@ export default class EnemyAI {
         return masked;
     }
 
+    /** AIGEN
+     * prompt 1: guards and bandits hold the crossbow up with the right arm while they stand, walk, patrol and jog
+     * prompt 2: they charge it with both arms after a shot, over the same legs
+     */
+    _carriedMove(baseClip) {
+        const model = this.enemy.model;
+        if (this._startReload(`${baseClip}_NoArms`)) return `${baseClip}_NoArms`;
+        const masked = `${baseClip}_NoRightArm`;
+        const arm = `${this.config.ranged?.idleClip}_RightArm`;
+        if (this.weaponMode !== "ranged" || !model?.hasAnimation(masked) || !model.hasAnimation(arm)) return this._guardedMove(baseClip);
+        if (model.overlays.get("upper")?.name !== arm) model.playOverlay("upper", arm, { fadeTime: 0.15, loop: true });
+        return masked;
+    }
+
+    /** AIGEN: the arm belongs to the clip that starts now. It breaks off a charge, too */
+    _dropCarry(fadeTime = 0.1) {
+        if (!this.config.ranged) return;
+        this._reload = null;
+        this.enemy.model?.stopOverlay?.("upper", fadeTime);
+    }
+
+    /** AIGEN
+     * prompt: guards and bandits play the player's reload animation after a shot, standing or walking
+     * It starts together with the clip under it, or both would move the arms. Broken off before the bolt is in, it starts over.
+     * @param {string} under the clip without arms that has to play under it
+     * @returns {boolean} true while he charges, so that clip has to play
+     */
+    _startReload(under) {
+        if (this._reload) return true;
+        const free = this.aiState !== AI_STATES.ATTACK && this.aiState !== AI_STATES.STAGGER && this.aiState !== AI_STATES.STUNNED && this.aiState !== AI_STATES.CRITICAL_VICTIM && this.aiState !== AI_STATES.DEAD;
+        const model = this.enemy.model;
+        if (this.weaponMode !== "ranged" || this._loaded || !free || !model?.hasAnimation(RELOAD_CLIP) || !model.hasAnimation(under)) return false;
+        model.playOverlay("upper", RELOAD_CLIP, { fadeTime: 0.2, loop: false });
+        const { action } = model.overlays.get("upper");
+        const length = action.getClip().duration;
+        this._reload = { time: 0, length, rate: length / this.config.ranged.reloadTime };
+        action.timeScale = this._reload.rate;
+        return true;
+    }
+
+    /** AIGEN: the idle of the weapon he holds. */
+    _idleClip() {
+        const { ranged } = this.config;
+        return this.weaponMode === "ranged" && this.enemy.model?.hasAnimation(ranged.idleClip) ? ranged.idleClip : this.anims.idle ?? "Idle";
+    }
+
     _playIdle(fadeIn = 0.18) {
         const model = this.enemy.model;
         if (this.guardUp && model?.hasAnimation("ShieldBlock")) {
@@ -234,7 +299,14 @@ export default class EnemyAI {
             model.play("ShieldBlock", fadeIn);
             return;
         }
-        this._playAnim(this.anims.idle ?? "Idle", fadeIn);
+        // AIGEN: charging the crossbow. The arms need the same blend as the clip under them
+        const under = `${this._idleClip()}_NoArms`;
+        if (this._startReload(under)) {
+            this._playAnim(under, Math.max(fadeIn, 0.2));
+            return;
+        }
+        this._dropCarry(fadeIn); // AIGEN
+        this._playAnim(this._idleClip(), fadeIn); // AIMOD: + the crossbow's
     }
 
     /** AIGEN
@@ -246,7 +318,7 @@ export default class EnemyAI {
     _settleIdle(fadeIn = 0.2) {
         const model = this.enemy.model;
         const last = model?.currentAction;
-        const idle = model?.actions.get(this.anims.idle ?? "Idle");
+        const idle = model?.actions.get(this._idleClip()); // AIMOD
         if (this.guardUp || !last || !idle || last === idle || !last.clampWhenFinished || !endsOnPose(last.getClip(), idle.getClip())) {
             this._playIdle(fadeIn);
             return false;
@@ -260,8 +332,8 @@ export default class EnemyAI {
         const walkClip = this.anims.walk ?? "Walk";
         const jogClip = this.anims.jog ?? "Jog";
         const previousRate = getCurrentRate(model); // AIGEN
-        if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
-        else if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
+        if (model?.hasAnimation(walkClip)) model.play(this._carriedMove(walkClip), fadeIn); // AIMOD: was _guardedMove
+        else if (model?.hasAnimation(jogClip)) model.play(this._carriedMove(jogClip), fadeIn); // AIMOD
         else this._playIdle(fadeIn);
         this._matchLegSpeed(previousRate); // AIGEN
     }
@@ -277,8 +349,8 @@ export default class EnemyAI {
         const jogClip = this.anims.jog ?? "Jog";
         const walkClip = this.anims.walk ?? "Walk";
         const previousRate = getCurrentRate(model); // AIGEN
-        if (model?.hasAnimation(jogClip)) model.play(this._guardedMove(jogClip), fadeIn);
-        else if (model?.hasAnimation(walkClip)) model.play(this._guardedMove(walkClip), fadeIn);
+        if (model?.hasAnimation(jogClip)) model.play(this._carriedMove(jogClip), fadeIn); // AIMOD: was _guardedMove
+        else if (model?.hasAnimation(walkClip)) model.play(this._carriedMove(walkClip), fadeIn); // AIMOD
         else this._playIdle(fadeIn);
         this._matchLegSpeed(previousRate); // AIGEN
     }
@@ -290,11 +362,22 @@ export default class EnemyAI {
     _matchLegSpeed(previousRate) {
         const { x, z } = this.moveVel;
         const speed = Math.hypot(x, z);
-        const forward = x * Math.sin(this.facingYaw) + z * Math.cos(this.facingYaw);
+        /** AIGEN
+         * prompt: enemies strafe left and right without turning their bodies, which looks awkward
+         * The legs turn to where he walks. Further back than sideways they turn the other way and walk backwards; the gap between the two limits keeps them from flipping.
+         */
+        const turn = this._legTurn;
+        if (speed > 0.1) {
+            const travel = Math.atan2(x, z) - this.facingYaw;
+            const angle = Math.atan2(Math.sin(travel), Math.cos(travel));
+            turn.backwards = Math.abs(angle) > (turn.backwards ? 85 : 105) * THREE.MathUtils.DEG2RAD;
+            const legs = turn.backwards ? angle - Math.sign(angle) * Math.PI : angle;
+            turn.target = Math.max(-MAX_LEG_TURN, Math.min(MAX_LEG_TURN, legs));
+        } else turn.backwards = false;
         applyLocomotionRate(this.enemy.model, previousRate, {
             height: this.config.height ?? 2.2,
             speed,
-            backwards: speed > 0.1 && forward < -0.5 * speed, // more than 120 degrees away from where it looks
+            backwards: turn.backwards, // AIMOD: the same choice as the legs' turn
             dt: this._tickDt,
         });
     }
@@ -311,6 +394,7 @@ export default class EnemyAI {
 
     reset() {
         this.dropGrab(); // AIGEN
+        if (this.config.ranged) this._setWeaponMode("ranged"); // AIGEN: every fight starts with the crossbow
         this.coordinator?.releaseToken(this.enemy, 0);
         this.aiState = AI_STATES.IDLE;
         this.facingYaw = this.idleYaw; // AIMOD: face the set direction instead of +z
@@ -523,6 +607,7 @@ export default class EnemyAI {
         this._endHold(); // AIGEN
         this._moveLanded = false; // AIGEN
         this.enemy.setWeaponGlow?.(0); // AIGEN: a cancelled telegraphed swing stops glowing
+        this._dropCarry(); // AIGEN
         this._setGuardUp(false); // AIGEN: stagger, stun, critical victim and death all cancel the attack first
         this._setDodging(false); // AIGEN
         this.currentMove = null;
@@ -541,6 +626,10 @@ export default class EnemyAI {
     _resetBehaviour() {
         this.winded = false;
         this.regenDelay = 0;
+        this._swapFor = 0; // AIGEN: seconds the player has been at a distance for the other weapon
+        this._swapCooldown = 0; // AIGEN
+        this._loaded = true; // AIGEN: a bolt is on his crossbow
+        this._reload = null; // AIGEN: { time, length, rate } while he charges it
         this.stance = "press";
         this.passiveTimer = 0;
         this.chargeTimer = 0;
@@ -586,6 +675,13 @@ export default class EnemyAI {
     _updateStamina(dt) {
         const enemy = this.enemy;
         const max = enemy.stats.maxStamina;
+        // AIGEN: shooting costs him nothing, so with the crossbow he only gets his breath back
+        if (this.weaponMode === "ranged") {
+            enemy.stamina = Math.min(max, enemy.stamina + this.aiCfg.staminaRegen * dt);
+            enemy.staminaExhausted = false;
+            this.winded = false;
+            return;
+        }
         /** AIGEN
          * prompt: being out of breath can take up to 5 seconds (windedMax), and a roll in that time doesn't drag it out
          */
@@ -739,6 +835,13 @@ export default class EnemyAI {
         }
     }
 
+    /** AIGEN
+     * prompt: a guard aiming his crossbow must never start a sword swing, and the other way around
+     */
+    _fitsWeapon(move) {
+        return move.weaponMode === this.weaponMode;
+    }
+
     /** AIMOD
      * prompt: choose between long and short range openers by weight, not by whichever range the player crosses first
      */
@@ -746,6 +849,7 @@ export default class EnemyAI {
         if (this.attacks.length === 0) return null;
         const openers = this.attacks.filter((m) =>
             m.isOpener &&
+            this._fitsWeapon(m) && // AIGEN
             m.rearAngle == null && // AIGEN: rear moves are only picked by _tryRearMove()
             !this._onCooldown(m) && // AIGEN
             !m.closeOnly && // AIGEN: close-only moves are only picked by the chance roll in _updateChase()
@@ -795,10 +899,12 @@ export default class EnemyAI {
         this.enemy.setState(STATES.ATTACK);
         this.currentMoveIndex = this.attacks.indexOf(move);
         this.currentMove = move;
-        this._swingSoundPlayed = false; // AIGEN: one swing sound per move
+        this._voicePlayed = false; // AIMOD: one shout per move
+        this._swingsHeard = 0; // AIGEN: how many of the move's swings have had their sound
         this._strikeShaken = false; // AIGEN
         this._bladeGround.reset(); // AIGEN
         if (move.telegraph && !this.enemy.config?.isBoss) playSfx("attackWarning", { at: this.enemy }); // AIGEN: as the weapon starts to glow; bosses get their own sounds
+        if (move.projectile) playSfx("attackWarning", { at: this.enemy, volume: 0.6 }); // AIGEN: prompt: the shot has a warning, quieter than a glowing swing
         if (isDodge(move)) playEnemyDodge(this.enemy, move); // AIGEN
         this.attackTimer = move.clipStart ?? 0; // AIMOD: a chained move can start partway into its clip
         this.attackTrail.x = 0;
@@ -808,6 +914,8 @@ export default class EnemyAI {
         this._hitWindow = null; // AIGEN
         this._comboChecked = false;
         this._shockwavesSent = 0; // AIMOD: a move can send several rings
+        this._boltShot = false; // AIGEN
+        this._weaponSwapped = false; // AIGEN
         this._setDodging(false); // AIGEN
         this._openFor = 0; // AIGEN
         this._faceYaw = this._pickFaceYaw(move); // AIGEN
@@ -828,6 +936,7 @@ export default class EnemyAI {
         this._comboUses.set(move.id, (this._comboUses.get(move.id) ?? 0) + 1);
         this.enemy.setWeaponGlow?.(0); // AIGEN: a combo follow-up never inherits the last move's glow
         this._setGuardUp(false); // AIGEN
+        this._dropCarry(); // AIGEN
 
         if (this.enemy.model?.hasAnimation(move.clip)) {
             this.enemy.model.playOnce(move.clip, move.fadeIn ?? 0.14);
@@ -858,7 +967,7 @@ export default class EnemyAI {
      */
     _tryRearMove(dist, targetYaw) {
         if (this._playerDown) return false; // AIGEN
-        const rearMoves = this.attacks.filter((m) => m.rearAngle != null);
+        const rearMoves = this.attacks.filter((m) => m.rearAngle != null && this._fitsWeapon(m)); // AIMOD
         if (rearMoves.length === 0) return false;
         const off = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
         const candidates = rearMoves.filter((m) =>
@@ -902,6 +1011,7 @@ export default class EnemyAI {
         const free = this.aiState === AI_STATES.CHASE || this.aiState === AI_STATES.STRAFE || this.aiState === AI_STATES.CIRCLE_WAIT || this.aiState === AI_STATES.PIVOT;
         if (!free && !opening) return false;
         for (const move of this.attacks) {
+            if (!this._fitsWeapon(move)) continue; // AIGEN
             if (!move.reactsTo || (move.reactsTo === "heavy" && !combat.isHeavy)) continue;
             if (!free && (move.reactsAfter === null || this._openFor < move.reactsAfter)) continue;
             if (this._onCooldown(move) || dist < move.minRange || dist > move.maxRange) continue;
@@ -1114,6 +1224,12 @@ export default class EnemyAI {
             return;
         }
 
+        // AIGEN: prompt: he walks home and stands at his post with the crossbow
+        if (this.config.ranged && this.weaponMode === "melee" && this._startWeaponSwap()) {
+            this._applyPhysics(dt, vel);
+            return;
+        }
+
         if (Math.hypot(home.x - enemyPos.x, home.z - enemyPos.z) <= 0.6 && Math.abs(home.y - enemyPos.y) < 2.5) {
             this._arriveHome();
             this._applyPhysics(dt, vel);
@@ -1240,6 +1356,7 @@ export default class EnemyAI {
         const cc = this.enemy.cc;
         if (!model || !cc?.controller || !model.collider) return;
         this._tickDt = dt; // AIGEN
+        this._legTurn.target = 0; // AIGEN: set again below while he walks
 
         if (this.enemy.state === STATES.DEAD) {
             this.aiState = AI_STATES.DEAD;
@@ -1252,6 +1369,7 @@ export default class EnemyAI {
         }
 
         this._tickMoveCooldowns(dt); // AIGEN
+        if (this.config.ranged) this._tickCrossbow(dt); // AIGEN
         this._updateStamina(dt);
         this._updateGuard(); // AIGEN
 
@@ -1355,6 +1473,7 @@ export default class EnemyAI {
         this._playerPos.x = playerPos.x;
         this._playerPos.z = playerPos.z;
         this._hasPlayerPos = true;
+        this._player = player; // AIGEN
 
         // AIGEN: a boss crossing a health line changes phase, even in the middle of a swing
         if (this._tryPhaseChange()) {
@@ -1454,6 +1573,20 @@ export default class EnemyAI {
             return;
         }
 
+        // AIGEN: an enemy with a crossbow
+        if (this.config.ranged) {
+            if (this.weaponMode === "ranged") {
+                this._updateRanged(dt, vel, dist, targetYaw, enemyPos, playerPos);
+                this._applyPhysics(dt, vel);
+                return;
+            }
+            if (this._wantsSwap(dt, this.hasSight && dist > this.config.ranged.toRanged.distance, this.config.ranged.toRanged.time)) {
+                this._startWeaponSwap();
+                this._applyPhysics(dt, vel);
+                return;
+            }
+        }
+
         if (this._tryHealPunish(player, dist, targetYaw)) { // AIGEN
             this._applyPhysics(dt, vel);
             return;
@@ -1514,6 +1647,116 @@ export default class EnemyAI {
     }
 
     /** AIGEN
+     * prompt: a guard with a crossbow stays at a distance, comes after a player he can't see, stops to aim and shoots
+     * It only uses CIRCLE_WAIT, so the leash, the group alert and going home work as for everyone else.
+     */
+    _updateRanged(dt, vel, dist, targetYaw, enemyPos, playerPos) {
+        const { toMelee, maxRange, idealRange } = this.config.ranged;
+        this.aiState = AI_STATES.CIRCLE_WAIT;
+        this.nextOpener = null;
+        this.chargeTimer = 0;
+
+        if (this._wantsSwap(dt, dist < toMelee.distance, toMelee.time) && this._startWeaponSwap()) return;
+        if (!this.hasSight || dist > maxRange) {
+            this._walkTo(dt, vel, enemyPos, playerPos, this.aiCfg.returnSpeed, this.hasSight ? targetYaw : null);
+            return;
+        }
+        const drawing = dist < toMelee.distance && this._swapCooldown <= 0; // about to draw the blade, so he doesn't start to aim
+        const ready = !drawing && this._loaded && !this._reload && this.attackCooldownTimer <= 0 && !this._playerDown && (this.coordinator?.canShoot() ?? true);
+        if (!ready) {
+            this._updateStrafeDir(dt);
+            this._holdDistance(dt, vel, playerPos.x - enemyPos.x, playerPos.z - enemyPos.z, dist, idealRange, this.aiCfg.walkSpeed);
+            return;
+        }
+        // he walks a little sideways to the player, so he stops and turns to them first
+        const off = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
+        const shot = off <= AIM_READY ? this.attacks.find((m) => m.projectile && this._fitsWeapon(m)) : null;
+        if (shot && this._startAttackMove(shot)) {
+            this.coordinator?.noteShot();
+            return;
+        }
+        const k = Math.exp(-10 * dt);
+        this.moveVel.x *= k;
+        this.moveVel.z *= k;
+        vel.x = this.moveVel.x;
+        vel.z = this.moveVel.z;
+        this._rotateToward(targetYaw, dt, null, 0, 0);
+        this.enemy.setState(STATES.IDLE);
+        this._playIdle(0.2);
+    }
+
+    /** AIGEN
+     * prompt: he doesn't switch back and forth: the player has to stay near or far for a moment, and there is a pause between two changes
+     */
+    _wantsSwap(dt, wanted, seconds) {
+        this._swapFor = wanted ? this._swapFor + dt : 0;
+        return this._swapFor >= seconds && this._swapCooldown <= 0;
+    }
+
+    _startWeaponSwap() {
+        const move = this.attacks.find((m) => m.weaponSwap && this._fitsWeapon(m));
+        return Boolean(move) && this._startAttackMove(move);
+    }
+
+    _setWeaponMode(mode) {
+        this.weaponMode = mode;
+        this._swapFor = 0;
+        this._swapCooldown = this.config.ranged.swapCooldown;
+        this.nextOpener = null;
+        this.enemy.setWeaponMode(mode);
+        if (mode === "ranged") this.coordinator?.releaseToken(this.enemy, 0);
+    }
+
+    _tickCrossbow(dt) {
+        this._swapCooldown = Math.max(0, this._swapCooldown - dt);
+        const reload = this._reload;
+        if (reload) {
+            const before = reload.time;
+            reload.time += dt * reload.rate;
+            const passed = (at) => before < at && reload.time >= at;
+            if (passed(RELOAD_TIMES.lock)) playSfx("crossbowReload", { at: this.enemy });
+            if (passed(RELOAD_TIMES.loaded)) this._loaded = true;
+            if (reload.time >= reload.length) this._reload = null; // the next idle or walk takes the left arm back
+        }
+        this.enemy.setStringDraw(reload ? getReloadDraw(reload.time) : Number(this._loaded), reload ? reload.time >= RELOAD_TIMES.bolt : this._loaded);
+    }
+
+    /** AIGEN
+     * prompt: the bolt flies from the muzzle to the player's chest and leads them a little, but hardly leaves the way he faces
+     * Without sight he shoots straight ahead, into whatever hides the player.
+     */
+    _shootBolt(move) {
+        const scene = game.Scene?.currentScene;
+        const model = this.enemy.model;
+        const hand = model.getBone("RightHand");
+        const player = this._player;
+        if (!scene?.root || !hand || !player?.model) return;
+        const { speed, range, radius, damage, poiseDamage, predict = 0 } = move.projectile;
+        model.root.updateMatrixWorld(true);
+        const muzzle = new THREE.Vector3(...this.config.ranged.weapon.muzzle).applyMatrix4(hand.matrixWorld);
+        const from = model.getBone("UpperTorso")?.getWorldPosition(new THREE.Vector3()) ?? null;
+        const direction = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
+
+        const playerPos = player.model.getPosition();
+        if (this._hasLineOfSight(model.getPosition(), playerPos, player.model)) {
+            const chest = player.hurtboxRig?.parts?.find((part) => part.region === "upperTorso")?.boneObj?.getWorldPosition(new THREE.Vector3())
+                ?? playerPos.clone().setY(playerPos.y + 1.3);
+            const lead = (muzzle.distanceTo(chest) / speed) * predict;
+            const to = chest.sub(muzzle);
+            to.x += this._playerVel.x * lead;
+            to.z += this._playerVel.z * lead;
+            const wanted = Math.atan2(to.x, to.z) - this.facingYaw;
+            const yaw = this.facingYaw + THREE.MathUtils.clamp(Math.atan2(Math.sin(wanted), Math.cos(wanted)), -AIM_SPREAD, AIM_SPREAD);
+            const flat = Math.max(0.5, Math.hypot(to.x, to.z));
+            direction.set(Math.sin(yaw) * flat, to.y, Math.cos(yaw) * flat);
+        }
+
+        new Bolt(scene, muzzle, direction, { speed, range, radius, damage: Math.round(damage * this.damageScale), poiseDamage, team: "enemy", owner: this.enemy, moveId: move.id, from });
+        playSfx("crossbowShoot", { at: this.enemy });
+        this._loaded = false; // he charges it as soon as he stands or walks again
+    }
+
+    /** AIGEN
      * prompt: the far leap slam punishes a player who heals
      * Rolled once per drink, for moves with a healChance. It doesn't wait for the pause between attacks, only for the move's own cooldown.
      */
@@ -1524,7 +1767,7 @@ export default class EnemyAI {
         if (!started || !this.hasSight || this.winded || !this._hasAttackToken() || !(this.coordinator?.canSwing(this.enemy) ?? true)) return false;
         const off = Math.abs(Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw)));
         if (off > THREE.MathUtils.degToRad(this.aiCfg.attackFacing ?? 60)) return false;
-        const move = this.attacks.find((m) => m.healChance > 0 && !this._onCooldown(m) && dist >= m.healRange[0] && dist <= m.healRange[1] && this.enemy.stamina >= m.staminaCost);
+        const move = this.attacks.find((m) => m.healChance > 0 && this._fitsWeapon(m) && !this._onCooldown(m) && dist >= m.healRange[0] && dist <= m.healRange[1] && this.enemy.stamina >= m.staminaCost);
         if (!move || Math.random() >= move.healChance || !this._startAttack(move)) return false;
         this.nextOpener = null;
         this.chargeTimer = 0;
@@ -1711,7 +1954,7 @@ export default class EnemyAI {
             const plainYaw = Math.atan2(px, pz); // where a normal lock-on looks
             let aimYaw = plainYaw;
             if (Math.hypot(px, pz) > 0.5) {
-                const predict = move.predict ?? (isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0)); // AIMOD: a move can set its own
+                const predict = reAim?.predict ?? move.predict ?? (isFollowup ? (this.aiCfg.chainPredict ?? 1.0) : (this.aiCfg.openerPredict ?? 1.0)); // AIMOD: a move can set its own
                 const aS = move.activeStart ?? 0.34;
                 const hitStart = reAim?.hit ?? aS + ((move.activeEnd ?? 0.60) - aS) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3); // AIMOD: + reAim
                 const speedNow = this._clipSpeed || 1;
@@ -1756,9 +1999,24 @@ export default class EnemyAI {
         const activeStart = move.activeStart ?? 0.34;
         const activeEnd = move.activeEnd ?? 0.60;
         const hitStart = activeStart + (activeEnd - activeStart) * (move.hitboxDelay ?? this.aiCfg.hitboxDelay ?? 1 / 3);
-        if (!this._swingSoundPlayed && this.attackTimer >= activeStart) { // AIGEN: whoosh as the active window opens
-            this._swingSoundPlayed = true;
-            playEnemySwing(this.enemy, move);
+        const silent = Boolean(move.projectile || move.weaponSwap); // AIGEN: no shout and no whoosh: nothing is swung
+        if (!silent && !this._voicePlayed && this.attackTimer >= activeStart) { // AIMOD: the shout as the active window opens
+            this._voicePlayed = true;
+            playAttackVoice(this.enemy, move);
+        }
+        /** AIGEN
+         * prompt: some sounds aren't in time with their moves
+         * The whoosh started when the weapon was already in front of the player and got loud after that. It now starts early enough to be loudest as the weapon passes, in real seconds, so a slowed wind-up counts too.
+         * Every hit window has its own, so the three thrusts of the flurry are heard three times.
+         */
+        const swings = move.hitWindows ?? [{ start: hitStart, end: activeEnd }];
+        const nextSwing = swings[this._swingsHeard];
+        if (nextSwing && !silent) { // AIMOD: + silent
+            const left = this._realTimeUntil(move, move.hitWindows ? nextSwing.start + (nextSwing.end - nextSwing.start) / 3 : hitStart); // when the blade is fastest
+            if (left <= enemySwingLead(this.enemy, move)) {
+                this._swingsHeard++;
+                playEnemySwing(this.enemy, move, left);
+            }
         }
         /** AIGEN
          * prompt: shake the camera when the grab strikes, as if the strike were so fast that it makes a huge wind
@@ -1843,8 +2101,18 @@ export default class EnemyAI {
         const swingFrom = move.creep?.to ?? move.swing?.at; // AIGEN: + creep
         const blendingIn = this._isFollowup && move.clipStart && swingFrom && this.attackTimer < swingFrom; // AIMOD
         if (this.config.weapon && !move.harmless && !move.punch && !blendingIn) { // AIMOD: + blendingIn
-            this._bladeGround.update(this.enemy.model, this.config.weapon, { activeStart, activeEnd }, this.attackTimer, dt, this.enemy);
+            this._bladeGround.update(this.enemy.model, this.config.weapon, { activeStart, activeEnd, wave: Boolean(move.shockwave?.damage) }, this.attackTimer, dt, this.enemy); // AIMOD: + wave
         }
+
+        /** AIGEN
+         * prompt: weapon trails, only around the damage window: a blend can turn the weapon fast without hitting
+         */
+        const cutting = move.hitWindows ? move.hitWindows.some((w) => this.attackTimer >= w.start && this.attackTimer <= w.end) : this.attackTimer >= activeStart && this.attackTimer <= activeEnd;
+        if (cutting && this.config.weapon && !move.harmless && !move.punch && move.trail !== false && !move.hitboxes && (!move.hitbox || move.grab)) {
+            this._trail.sample(this.enemy.model, this.config.weapon);
+        }
+        // AIGEN: prompt: a streak of wind along the grab's strike, to go with the camera shake
+        if (move.strikeShake && this.attackTimer >= move.strikeShake.time && this.attackTimer <= activeEnd) this._sampleWind();
 
         // AIGEN: a roll's i-frames
         if (move.iFrames) this._setDodging(this.attackTimer >= move.iFrames.from && this.attackTimer <= move.iFrames.to);
@@ -1868,6 +2136,18 @@ export default class EnemyAI {
         if (wave && this._shockwavesSent < wave.count && this.attackTimer >= wave.time + this._shockwavesSent * wave.interval) {
             this._sendShockwave(wave, this._shockwavesSent === 0);
             this._shockwavesSent += 1;
+        }
+
+        /** AIGEN
+         * prompt: the bolt leaves, or the other weapon is in his hand, once per move at its time; a move that is cancelled before that does neither
+         */
+        if (move.projectile && !this._boltShot && this.attackTimer >= move.projectile.time) {
+            this._boltShot = true;
+            this._shootBolt(move);
+        }
+        if (move.weaponSwap && !this._weaponSwapped && this.attackTimer >= move.weaponSwap.time) {
+            this._weaponSwapped = true;
+            this._setWeaponMode(move.weaponSwap.to);
         }
 
         // Optional branching combo chain if player is still in range and stamina suffices
@@ -1926,6 +2206,20 @@ export default class EnemyAI {
     }
 
     /** AIGEN
+     * prompt: a short streak of wind along the First Remnant's grab strike
+     * A flat ribbon that the tip of his sword draws through the air.
+     */
+    _sampleWind() {
+        const weapon = this.config.weapon;
+        const bone = weapon?.bladeTip && this.enemy.model.root.getObjectByName(weapon.bone ?? "RightHand");
+        if (!bone) return;
+        bone.updateWorldMatrix(true, false);
+        const tip = new THREE.Vector3(...weapon.bladeTip).applyMatrix4(bone.matrixWorld);
+        const side = new THREE.Vector3(Math.cos(this.facingYaw), 0, -Math.sin(this.facingYaw)).multiplyScalar(0.35);
+        this._wind.samplePoints(tip.clone().sub(side), tip.add(side), { color: 0x9a9fa8, alpha: 0.3, life: 0.35 });
+    }
+
+    /** AIGEN
      * prompt: start a slam's ring in front of the enemy; a player the blade already hurt isn't hit again by the ring of the same swing
      */
     _sendShockwave(wave, first = true) {
@@ -1968,6 +2262,7 @@ export default class EnemyAI {
             until: start - (this.aiCfg.chainTrackLead ?? 0.04),
             hit: (start + end) / 2, // the blade crosses his front in the middle of the window
             step: move.hitWindows[next].step,
+            predict: move.hitWindows[next].predict, // AIGEN: how far this hit leads a moving player, if not like the rest of the move
         };
     }
 
@@ -1982,7 +2277,6 @@ export default class EnemyAI {
         if (open && open !== this._hitWindow) {
             this.hitTargets.clear();
             this._hasPrevBlade = false;
-            if (open.whoosh) playEnemySwing(this.enemy, move); // AIGEN: a later swing of the same move that is heard on its own
         }
         this._hitWindow = open;
         return open;
@@ -2260,9 +2554,50 @@ export default class EnemyAI {
      * (the mixer doesn't rewrite a bone whose track never changes, like the head in GeronWalk, so nothing else resets it)
      */
     undoHeadLookAt() {
+        this._undoLegTurn(); // AIGEN: same reason
         if (!this._hasHeadQuatHistory || !this._headBone) return;
         if (this._headBone.quaternion.equals(this._lastOutputHeadQuat)) this._headBone.quaternion.copy(this._lastBaseHeadQuat);
         this._hasHeadQuatHistory = false;
+    }
+
+    /** AIGEN
+     * prompt: enemies strafe left and right without turning their bodies, which looks awkward
+     * There is no clip for walking sideways, so the hips and legs turn to where he walks (target, from _matchLegSpeed), the chest turns only
+     * a part of the way with them, and the head keeps looking at the player. facingYaw stays as it is, so his aim, guard and attacks don't change.
+     * Runs after the flinch and before the head. undoHeadLookAt() takes it off again before the next frame.
+     */
+    updateLegTurn(dt) {
+        const turn = this._legTurn;
+        const root = this.enemy.model?.root;
+        if (!root) return;
+        const walking = getCurrentRate(this.enemy.model) !== null && !this.enemy.isDead;
+        const target = walking ? turn.target : 0;
+        const step = (target - turn.yaw) * (1 - Math.exp(-(walking ? 8 : 14) * dt)); // quicker out of it, so it is gone before an attack hits
+        const limit = walking ? LEG_TURN_RATE * dt : Infinity;
+        turn.yaw += Math.max(-limit, Math.min(limit, step));
+        turn.chest = turn.yaw * CHEST_SHARE;
+        if (Math.abs(turn.yaw) < 0.002) return;
+
+        turn.bones ??= ["LowerTorso", "UpperTorso"].map((name) => ({ bone: root.getObjectByName(name), base: new THREE.Quaternion(), output: new THREE.Quaternion() }));
+        const [hips, chest] = turn.bones;
+        if (!hips.bone || !chest.bone) return;
+        hips.base.copy(hips.bone.quaternion);
+        chest.base.copy(chest.bone.quaternion);
+        hips.bone.quaternion.premultiply(this._tmpQuat.setFromAxisAngle(this._yAxis, turn.yaw));
+        // the chest hangs on the hips, so turn it back around the same upright axis, seen from the hips
+        this._tmpDir.copy(this._yAxis).applyQuaternion(this._legQuat.copy(hips.base).invert());
+        chest.bone.quaternion.premultiply(this._tmpQuat.setFromAxisAngle(this._tmpDir, turn.chest - turn.yaw));
+        for (const part of turn.bones) part.output.copy(part.bone.quaternion);
+        turn.applied = true;
+    }
+
+    /** AIGEN: only bones that nothing has written since; the mixer already reset the others. */
+    _undoLegTurn() {
+        if (!this._legTurn.applied) return;
+        this._legTurn.applied = false;
+        for (const { bone, base, output } of this._legTurn.bones) {
+            if (bone.quaternion.equals(output)) bone.quaternion.copy(base);
+        }
     }
 
     /** AIGEN: 240Hz-safe Head bone tracking toward the player during STRAFE (called post-mixer in renderCallbacks) */
@@ -2296,7 +2631,7 @@ export default class EnemyAI {
             const lockYaw = Math.atan2(t.x - p.x, t.z - p.z);
             const rel = Math.atan2(Math.sin(lockYaw - this.facingYaw), Math.cos(lockYaw - this.facingYaw));
             const maxHeadTurn = Math.PI * 0.42;
-            desiredYaw = Math.max(-maxHeadTurn, Math.min(maxHeadTurn, rel));
+            desiredYaw = Math.max(-maxHeadTurn, Math.min(maxHeadTurn, rel - this._legTurn.chest)); // AIMOD: the chest already turned a little
         }
 
         const alpha = 1 - Math.exp(-12 * dt);
@@ -2384,6 +2719,13 @@ export default class EnemyAI {
         const lift = this._leapHeight(); // AIGEN
         const climb = lift - this._lift; // AIGEN: metres up (or down) this tick
         const leaping = this.aiState === AI_STATES.ATTACK && (lift > 0 || this._lift > 0); // AIGEN: a cancelled leap just falls
+        /** AIGEN
+         * prompt: dust as a leaping boss takes off and lands. A slam with a wave brings its own as it lands
+         */
+        if (this.aiState === AI_STATES.ATTACK) {
+            if (lift > 0 && this._lift === 0) groundImpact(game.Scene?.currentScene, model.getPosition(), { size: 0.8 });
+            else if (lift === 0 && this._lift > 0 && !this.currentMove?.shockwave) groundImpact(game.Scene?.currentScene, model.getPosition(), { size: 1.6 });
+        }
         this._lift = lift;
         model.lockLift = lift; // AIGEN: the locked-on camera looks up at it
         const own = limitToGround(model, wanted, dt, lift); // AIMOD

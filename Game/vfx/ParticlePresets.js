@@ -168,6 +168,14 @@ export function createEmitter(scene, presetName, position, overrides = {}) {
 const runtimeEmitters = new Set(); // AIGEN
 
 /** AIGEN
+ * prompt: weapon trails are stepped with the particles made mid-game, so hitstop freezes both
+ * @param {{ update(dt: number): void, destroyed: boolean }} effect dropped once it is destroyed
+ */
+export function addRuntimeEffect(effect) {
+    runtimeEmitters.add(effect);
+}
+
+/** AIGEN
  * prompt: emitters created after the scene was entered never moved; step them from the game's main loop
  * Called once per tick by MainLoop (after hitstop, so they freeze with the hit like everything else).
  */
@@ -426,6 +434,116 @@ function fadeAndRemove(emitter, life) {
         material.opacity = opacity * Math.max(0, 1 - (age / life) ** 2);
         if (age >= life) removeEmitter(emitter);
     };
+}
+
+/** AIGEN
+ * prompt: add combat effects: a block throws a short spray of orange sparks back toward the attacker, more for a heavy blade and most when the guard breaks
+ * @param {number} strength 1 for a light hit, up to about 2.5 for a broken guard
+ */
+export function blockSparks(scene, position, direction, strength = 1) {
+    if (!scene || !position) return;
+    const sparks = createEmitter(scene, "hitSparks", position, {
+        maxParticles: 90,
+        persistent: true,
+        lifetimeMin: 0.12,
+        lifetimeMax: 0.32,
+        speedMin: 2.5,
+        speedMax: 5.5 + 1.5 * strength,
+        spread: 0.55,
+        direction: toVec3(direction),
+        gravity: new THREE.Vector3(0, -15, 0),
+        startColor: 0xffa040,
+        endColor: 0x3a0a00,
+        spawnRadius: 0.04,
+        size: 0.055,
+    });
+    sparks.burst(Math.round(22 * strength));
+    fadeAndRemove(sparks, 0.32);
+}
+
+/** AIGEN
+ * prompt: add combat effects: a parry must look clearly different from a block: a ring of brighter, pale gold sparks
+ * The ring faces the attacker. A small one at the chest shows that an enemy's posture ran out.
+ * @param {number} strength 1 for a parry
+ */
+export function parryRing(scene, position, facing, strength = 1) {
+    if (!scene || !position) return;
+    const forward = toVec3(facing).setY(0);
+    if (forward.lengthSq() < 1e-6) forward.set(0, 0, 1);
+    forward.normalize();
+    const side = new THREE.Vector3(forward.z, 0, -forward.x);
+    const count = Math.round(56 * strength);
+    const ring = createEmitter(scene, "hitSparks", position, {
+        maxParticles: count,
+        persistent: true,
+        lifetimeMin: 0.18,
+        lifetimeMax: 0.27,
+        gravity: new THREE.Vector3(0, -3, 0),
+        startColor: 0xffedb0,
+        endColor: 0x6b4a10,
+        spawnRadius: 0.03,
+        size: 0.075,
+    });
+    ring.burst(count);
+    ring.particles.forEach((p, i) => {
+        const angle = (i / count) * Math.PI * 2;
+        const speed = (4.2 + Math.random() * 1.2) * Math.sqrt(strength);
+        const velocity = side.clone().multiplyScalar(Math.cos(angle) * speed).addScaledVector(forward, 0.8);
+        [p.vx, p.vy, p.vz] = [velocity.x, Math.sin(angle) * speed, velocity.z];
+    });
+    fadeAndRemove(ring, 0.27);
+}
+
+/** AIGEN
+ * prompt: add combat effects: dust and a few stone chips where a heavy blade lands or a boss takes off and lands; in the final arena's pool it splashes instead
+ * @param {{ size?: number, chips?: number }} options size: about how far the dust spreads, in metres
+ */
+export function groundImpact(scene, position, { size = 1, chips = 0 } = {}) {
+    if (!scene || !position) return;
+    if (scene.isInPool?.(position) && scene.arenaPool) {
+        scene.arenaPool.splash(toVec3(position), size);
+        return;
+    }
+    const at = toVec3(position);
+    at.y += 0.08;
+    const common = { persistent: true, blending: THREE.NormalBlending };
+    const count = Math.round(26 * size);
+    const dust = createEmitter(scene, "hitSparks", at, {
+        ...common,
+        maxParticles: count,
+        lifetimeMin: 0.45,
+        lifetimeMax: 0.9,
+        speedMin: 1.2,
+        speedMax: 3 * size,
+        spread: 1,
+        direction: new THREE.Vector3(0, 0.35, 0),
+        gravity: new THREE.Vector3(0, 0.25, 0),
+        startColor: 0x4a4239,
+        endColor: 0x26221f,
+        spawnRadius: 0.3 * size,
+        size: 0.55 * Math.sqrt(size),
+        opacity: 0.32,
+    });
+    dust.burst(count);
+    for (const p of dust.particles) p.vy = Math.abs(p.vy) * 0.35; // it rolls outward, low over the floor
+    fadeAndRemove(dust, 0.9);
+    if (!chips) return;
+    const stones = createEmitter(scene, "hitSparks", at, {
+        ...common,
+        maxParticles: chips,
+        lifetimeMin: 0.3,
+        lifetimeMax: 0.55,
+        speedMin: 2,
+        speedMax: 4.5,
+        spread: 0.7,
+        gravity: new THREE.Vector3(0, -16, 0),
+        startColor: 0x5f5850,
+        endColor: 0x3a342e,
+        spawnRadius: 0.06,
+        size: 0.07,
+    });
+    stones.burst(chips);
+    fadeAndRemove(stones, 0.55);
 }
 
 /** #AI GEN - Prompt: Four cardinal water jet streams and surface splash mist emitters for C05 Fountain of the four springs */

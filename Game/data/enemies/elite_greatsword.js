@@ -1,5 +1,5 @@
 /** AIGEN
- * prompt 1: add the greatsword elite, a tall slow bruiser with 850 HP, a glowing unparryable overhead and guaranteed shards
+ * prompt 1: add the greatsword elite, a tall slow bruiser, a glowing unparryable overhead and guaranteed shards
  * prompt 2: move the elite to the Guard model at 2.5 m with its own moveset: held attacks, a charge, the executioner combo and a hilt strike
  * Elite Greatsword enemy archetype config:
  * - Guard model at 2.5 m with a darker, slightly red tint
@@ -18,10 +18,10 @@ export default createEnemyConfig({
     tint: { multiply: 0.42, hueShift: -0.02, saturationShift: 0.05, lightnessShift: -0.08 },
 
     stats: {
-        maxHealth: 850,
+        maxHealth: 350, // AIMOD: was 850; 8 light hits with the +0 straight sword
         maxStamina: 340, // AIMOD: doubled so combos aren't cut short by stamina,
         maxPoise: 75,
-        maxPosture: 170,
+        maxPosture: 135, // AIMOD: was 170; three quick heavy attacks break it with a +5 sword, light hits only near the end
         postureRegenRate: 10,
         postureRegenDelay: 3.5,
         poiseRegenDelay: 2.5,
@@ -43,6 +43,7 @@ export default createEnemyConfig({
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 450,
-    drops: [{ itemId: "memory_shard", qty: 2, chance: 1.0 }],
+    // AIMOD: + bolts, which are limited and only come from loot
+    drops: [{ itemId: "memory_shard", qty: 2, chance: 1.0 }, { itemId: "bolt", qty: 6, chance: 1.0 }],
     respawnDelay: 0,
 }, GREATSWORD_ELITE_MOVESET);

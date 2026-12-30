@@ -17,10 +17,10 @@ export default createEnemyConfig({
     tint: { multiply: 0.48, hueShift: 0.02, saturationShift: -0.15, lightnessShift: -0.06 },
 
     stats: {
-        maxHealth: 450,
+        maxHealth: 200, // AIMOD: was 450; as tough as the Guard Knight
         maxStamina: 280, // AIMOD: doubled so combos aren't cut short by stamina
         maxPoise: 32,
-        maxPosture: 95,
+        maxPosture: 220, // AIMOD: was 95; normal hits kill him first, only a parry breaks it
         postureRegenRate: 10,
         postureRegenDelay: 3.5,
         poiseRegenDelay: 2.5,
@@ -35,7 +35,8 @@ export default createEnemyConfig({
     isBoss: false,
     soulsReward: 0,
     memoriesReward: 150,
-    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.4 }], // AIMOD: a weapon needs 16 shards for +5, so not every enemy drops one,
+    // AIMOD: + bolts, which are limited and only come from loot
+    drops: [{ itemId: "memory_shard", qty: 1, chance: 0.4 }, { itemId: "bolt", qty: 2, chance: 0.3 }], // AIMOD: a weapon needs 16 shards for +5, so not every enemy drops one,
     respawnDelay: 0,
 
     // AIGEN: AI tuning now comes from DEFAULT_ENEMY_CONFIG

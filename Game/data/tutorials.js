@@ -12,4 +12,6 @@ export const TUTORIAL_MESSAGES = [
     { id: "lockon", position: [30.5, -3.4, -3], text: "Press {lockOn} to lock on to a foe.\nRoll with {roll} to slip through its attacks." },
     { id: "heal", position: [55, -6.2, -11], text: "Press {heal} to drink from your flask.\nIt refills when you rest at a Memory Echo." },
     { id: "elite", position: [86, -10.6, -6.5], text: "A stronger foe lies ahead.\nWatch its attacks, roll, and strike while it recovers." },
+    // AIGEN: prompt: by the crossbow in Castle Town: switching hands, aiming, and that bolts are limited
+    { id: "crossbow", position: [147.7, -13.6, 21.6], text: "{cycleRightHand} and {cycleLeftHand} switch what each hand holds.\nHold {parry} to aim a crossbow, {lightAttack} to shoot. Bolts are found on fallen foes. Resting doesn't refill them." },
 ];

@@ -15,7 +15,7 @@ Read this reference on-demand before shifting attack timings, dodge windows, or 
 
 ## 1. Combat Attack Timings (Blender Frames @ 30 FPS)
 
-### Iron Shortsword (`Game/data/items/weapons/iron_shortsword.js`)
+### Iron Straightsword (`Game/data/items/weapons/iron_straightsword.js`)
 | Clip | Lunge Frames | **Active Hitbox** | Roll / Move Cancel | Combo Window | State End |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `SwordSeq1` | `f6–f14` | **`f7–f12`** (`0.20–0.36s`) | `f21` / `f30` | `f20–f48` | `f60` (`1.97s`) |
@@ -80,7 +80,7 @@ From `Game/config/player/config.json` (`model.height = 1.8 m`) and `Game/entitie
 Cross-check these files in the workspace if any gameplay timing or speed has been tuned:
 * Player speeds, rolls, backstep, heal: `Game/config/player/config.json`
 * Locomotion playback rate & measured clip speeds: `Game/entities/locomotionRate.js`
-* Shortsword combos & heavy attacks: `Game/data/items/weapons/iron_shortsword.js`
+* Straightsword combos & heavy attacks: `Game/data/items/weapons/iron_straightsword.js`
 * Greatsword combos & heavy attacks: `Game/data/items/weapons/knight_greatsword.js`
 * Unarmed punches: `Game/data/unarmed.js`
 * Shield parries & shield bash: `Game/data/items/shields/kite_shield.js`

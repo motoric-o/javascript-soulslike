@@ -140,6 +140,7 @@ export const DEFAULT_ENEMY_CONFIG = Object.freeze({
     },
 
     weapon: null,
+    ranged: null, // AIGEN: prompt: guards and bandits who switch between a crossbow and their blade; see movesets/crossbow.js. null: no second weapon
     hurtboxes: null,
     attacks: [],
 });
@@ -227,7 +228,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         /** AIGEN
          * prompt: let one move hit several times (Geron's flurry): [{ start, end, damage }] in clip time, in order, where damage is a multiplier; null keeps the single activeStart..activeEnd window
          */
-        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1, knockdown: w.knockdown ?? null, severity: w.severity ?? null, whoosh: w.whoosh ?? false, reAim: w.reAim ?? false, step: w.step ? { standoff: w.step.standoff ?? 2.5, max: w.step.max ?? 6, from: w.step.from ?? null, until: w.step.until ?? null, speed: w.step.speed ?? 0 } : null, dodgeGrace: w.dodgeGrace ?? 0 })) : null, // AIMOD: + knockdown, for one window only; + reAim: the enemy aims at the player again between the window before and this one, and step { standoff, max, from, until, speed }: it also closes in on them, like lungeHome (from: clip time it starts, null: right after the window before; until: clip time it ends, null: at the hit; speed: at least this many m/s); + severity: this hit's own push instead of the move's; + whoosh: it plays the swing sound again; + dodgeGrace: seconds after the i-frames of a roll or backstep in which it still counts as dodged
+        hitWindows: move.hitWindows?.length ? move.hitWindows.map((w) => ({ start: w.start, end: w.end, damage: w.damage ?? 1, knockdown: w.knockdown ?? null, severity: w.severity ?? null, reAim: w.reAim ?? false, predict: w.predict, step: w.step ? { standoff: w.step.standoff ?? 2.5, max: w.step.max ?? 6, from: w.step.from ?? null, until: w.step.until ?? null, speed: w.step.speed ?? 0 } : null, dodgeGrace: w.dodgeGrace ?? 0 })) : null, // AIMOD: + knockdown, for one window only; + reAim: the enemy aims at the player again between the window before and this one, and step { standoff, max, from, until, speed }: it also closes in on them, like lungeHome (from: clip time it starts, null: right after the window before; until: clip time it ends, null: at the hit; speed: at least this many m/s); + severity: this hit's own push instead of the move's; + predict: how far the reAim leads a moving player, instead of the move's own; + dodgeGrace: seconds after the i-frames of a roll or backstep in which it still counts as dodged
         windup: move.windup ? { ...move.windup } : null, // AIGEN: slowed start of the clip
         telegraph: move.telegraph ?? false, // AIGEN: the weapon glows red until the active frames
         comboWindowStart: move.comboWindowStart ?? (move.stateDuration ?? 1.0) * 0.78,
@@ -254,6 +255,7 @@ export function createEnemyConfig(data = {}, moveset = null) {
         lungeAngle: move.lungeAngle ?? 0, // degrees, positive to its right
         lungeHome: move.lungeHome ? { standoff: move.lungeHome.standoff ?? 0.8, max: move.lungeHome.max ?? 9, from: move.lungeHome.from ?? null } : null, // AIGEN: a step that speeds up to be at standoff metres when the hitbox starts; from: clip time it starts closing (null: lungeStart)
         anyDirection: move.anyDirection ?? false, // AIGEN: prompt: the signature can start in any direction: the player doesn't have to be in front of him
+        trail: move.trail ?? true, // AIGEN: false: the weapon leaves no trail in this move
         strikeShake: move.strikeShake ? { time: move.strikeShake.time, strength: move.strikeShake.strength ?? 0.6, duration: move.strikeShake.duration ?? 0.5 } : null, // AIGEN: prompt: the grab's strike shakes the camera, hit or miss, like a huge wind: at this clip time
         lungeCreep: move.lungeCreep ? { from: move.lungeCreep.from, speed: move.lungeCreep.speed ?? 4 } : null, // AIGEN: prompt: he moves forward slowly just before he strikes, and gets faster: from this clip time until lungeStart, up to speed in m/s
         lungeAngleEnd: move.lungeAngleEnd ?? null, // AIGEN: degrees the step has curved to by its end (null: it keeps lungeAngle)
@@ -343,6 +345,15 @@ export function createEnemyConfig(data = {}, moveset = null) {
         reactsAfter: move.reactsAfter ?? null,
         nextDelay: move.nextDelay ?? null,
         /** AIGEN
+         * prompt: guards and bandits shoot with a crossbow and switch between it and their blade; both are ordinary moves, so a stagger stops them
+         * - weaponMode "melee" | "ranged": the move is only used while the enemy holds that weapon
+         * - projectile { time, speed, range, radius, damage, poiseDamage, predict }: a bolt leaves at this time; predict: how much of the player's walking it leads, 0 to 1
+         * - weaponSwap { time, to }: the other weapon is in the hand from this time on
+         */
+        weaponMode: move.weaponMode ?? "melee",
+        projectile: move.projectile ? { ...move.projectile } : null,
+        weaponSwap: move.weaponSwap ? { ...move.weaponSwap } : null,
+        /** AIGEN
          * prompt: a move can grab the player: the move's own clip is the reach and its hitbox the grabbing hand; on a catch both play a paired clip and the hits land at set times (seconds into hitClip)
          * prompt 2: the shield vanished while the player was run through: keepShield leaves it on the arm during a grab that doesn't need both of their hands
          */
@@ -386,6 +397,7 @@ export function scaleEnemyConfig(config, { health = 1, damage = 1, memories = 1 
         attacks: normalized.attacks.map((move) => ({
             ...move,
             damage: Math.round(move.damage * damage),
+            projectile: move.projectile ? { ...move.projectile, damage: Math.round(move.projectile.damage * damage) } : null, // AIGEN
             shockwave: move.shockwave ? { ...move.shockwave, damage: Math.round(move.shockwave.damage * damage) } : null, // AIGEN
             grab: move.grab ? { ...move.grab, hits: move.grab.hits.map((hit) => ({ ...hit, damage: Math.round(hit.damage * damage) })) } : null, // AIGEN
         })),

@@ -71,6 +71,39 @@ function closestPointSegmentCylinder(p0, p1, cylRadius, cylLength, outPt) {
     return bestDistSq;
 }
 
+/** AIGEN
+ * prompt: a bolt hits the part it touches first on its way, so a shot at the upper chest isn't a headshot
+ * How far along p0 -> p1 (0 to 1) the segment first comes within `radius` of the cylinder, or -1. The point on the cylinder goes to outPt.
+ */
+function firstTouchSegmentCylinder(p0, p1, cylRadius, cylLength, radius, outPt) {
+    _segDir.subVectors(p1, p0);
+    const lengthSq = _segDir.lengthSq();
+    if (lengthSq < 1e-10) return -1;
+    // only the stretch near the cylinder is looked at closely
+    const middle = -p0.dot(_segDir) / lengthSq;
+    const reach = Math.hypot(cylRadius, cylLength * 0.5) + radius;
+    const missSq = p0.lengthSq() - middle * middle * lengthSq;
+    if (missSq > reach * reach) return -1;
+    const half = Math.sqrt((reach * reach - missSq) / lengthSq);
+    const from = Math.max(0, middle - half);
+    const to = Math.min(1, middle + half);
+    if (from > to) return -1;
+    const steps = 48;
+    for (let i = 0; i <= steps; i++) {
+        const t = from + ((to - from) * i) / steps;
+        const x = p0.x + _segDir.x * t;
+        const y = p0.y + _segDir.y * t;
+        const z = p0.z + _segDir.z * t;
+        const flat = Math.hypot(x, z);
+        const cy = Math.max(-cylLength * 0.5, Math.min(cylLength * 0.5, y));
+        if (Math.hypot(Math.max(0, flat - cylRadius), y - cy) > radius) continue;
+        const k = flat > cylRadius ? cylRadius / flat : 1;
+        outPt.set(x * k, cy, z * k);
+        return t;
+    }
+    return -1;
+}
+
 export class HurtboxRig {
     constructor(owner, model, parts = ORIN_HURTBOX_PARTS) {
         this.owner = owner;
@@ -140,6 +173,40 @@ export class HurtboxRig {
         }
 
         return bestHit;
+    }
+
+    /** AIGEN
+     * prompt: a bolt hits the part it touches first on its way, so a shot at the upper chest isn't a headshot
+     * For bolts and the crosshair. Blades use intersectSegment(), which prefers the head.
+     * @returns the hit as from intersectSegment(), with `along` in metres from p0, or null
+     */
+    intersectFirst(p0, p1, radius = 0) {
+        if (!this.enabled || !this.model?.root) return null;
+        this.model.root.updateMatrixWorld(true);
+        const length = p0.distanceTo(p1);
+        let first = null;
+        for (const p of this.parts) {
+            _localMat.makeTranslation(p.offsetVec.x, p.offsetVec.y, p.offsetVec.z);
+            _worldMat.multiplyMatrices(p.boneObj.matrixWorld, _localMat);
+            _worldMat.decompose(_pos, _quat, _scale);
+            const avgScale = (Math.abs(_scale.x) + Math.abs(_scale.y) + Math.abs(_scale.z)) / 3 || 1;
+            _invMat.copy(_worldMat).invert();
+            _lp0.copy(p0).applyMatrix4(_invMat);
+            _lp1.copy(p1).applyMatrix4(_invMat);
+            const t = firstTouchSegmentCylinder(_lp0, _lp1, p.radius, p.length, radius / avgScale, _bestLocalPt);
+            if (t < 0 || (first && t * length >= first.along)) continue;
+            first = {
+                owner: this.owner,
+                rig: this,
+                part: p.part,
+                region: p.region,
+                boneName: p.bone,
+                damageMultiplier: p.multiplier,
+                hitPoint: _bestLocalPt.clone().applyMatrix4(_worldMat),
+                along: t * length,
+            };
+        }
+        return first;
     }
 
     updateDebug(dt = 0) {

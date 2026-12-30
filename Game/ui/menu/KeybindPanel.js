@@ -32,8 +32,10 @@ const SECTIONS = [
             { label: "Light Attack", actions: ["lightAttack"] },
             { label: "Heavy Attack", actions: ["heavyAttack"] },
             { label: "Block", actions: ["block"] },
-            { label: "Parry", actions: ["parry"] },
+            { label: "Parry / Aim", actions: ["parry"] },
             { label: "Two-Hand Weapon", actions: ["toggleTwoHand"] },
+            { label: "Switch Right Hand", actions: ["cycleRightHand"] }, // AIGEN
+            { label: "Switch Left Hand", actions: ["cycleLeftHand"] }, // AIGEN
             { label: "Lock On", actions: ["lockOn"] },
         ],
     },

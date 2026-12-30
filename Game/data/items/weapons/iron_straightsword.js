@@ -2,10 +2,10 @@
 import EquipableItem from "../../../items/EquipableItem.js";
 
 export default () => new EquipableItem({
-    id: "iron_shortsword",
-    name: "Iron Shortsword",
+    id: "iron_straightsword",
+    name: "Iron Straightsword",
     category: "weapon",
-    shortLabel: "SHS",
+    shortLabel: "STS", // AIMOD: was SHS; the Shortsword was renamed to Straightsword
     weight: 3.5,
     description: "A reliable, well-balanced straight sword forged for nimble strikes.",
     slot: "rightHand",

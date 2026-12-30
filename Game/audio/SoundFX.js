@@ -708,6 +708,14 @@ export const SOUND_BANK = {
     guardLower: { files: ["Player/Guard/kenney_cloth4.ogg"], volume: 0.5, pitch: [0.92, 1.05], cooldown: 0.4 },
     // AIMOD: prompt: no clutter or rustling when switching between one and two hands, only the leather of the grip
     gripSwitch: { files: ["Player/Equip/kenney_handleSmallLeather.ogg", "Player/Equip/kenney_handleSmallLeather2.ogg"], volume: 0.5, pitch: [0.9, 1] },
+    /** AIGEN
+     * prompt: first sounds for the crossbow, from files that are already here; to be adjusted by ear
+     */
+    crossbowShoot: { files: ["Combat/Swings/General/fast_whoosh_03.ogg"], volume: 1, pitch: [1.25, 1.4], layer: "crossbowLatch" },
+    crossbowLatch: { files: ["Player/Equip/kenney_metalLatch.ogg"], volume: 0.9, pitch: [0.8, 0.9] },
+    crossbowReload: { files: ["Player/Equip/kenney_metalLatch.ogg"], volume: 0.7, pitch: [1.05, 1.15] },
+    boltHitWall: { files: ["Combat/Shield/Block Hit/shield_block_01.ogg", "Combat/Shield/Block Hit/shield_block_02.ogg"], volume: 0.5, pitch: [1.4, 1.6] },
+    boltHeadshot: { files: ["Combat/Hits/Flesh/qubodup_slash_impact.ogg"], volume: 1, pitch: [1.2, 1.3] },
     flaskEmpty: { files: ["Player/Flask/Empty/kenney_beltHandle1.ogg", "Player/Flask/Empty/kenney_beltHandle2.ogg"], volume: 0.5, pitch: [1, 1.1], cooldown: 0.3 },
     // AIMOD: prompt: a low boom for the area name
     areaName: { files: ["World/Castle Collapse/baradari_you_died_boom_02.ogg"], volume: 0.45, pitch: [0.9, 0.9] },
@@ -729,6 +737,40 @@ function isInterfaceSound(name) {
 }
 
 const buffers = new Map();
+
+/** AIGEN
+ * prompt: some sounds aren't in time with their moves
+ * Seconds from the start of a sound to its loudest moment, at normal speed. Measured once per file, in steps of 10 ms over the first 0.7 s.
+ */
+const peaks = new WeakMap(); // buffer -> { offset: seconds }
+function peakTime(buffer, offset = 0) {
+    const known = peaks.get(buffer) ?? peaks.set(buffer, {}).get(buffer);
+    if (known[offset] !== undefined) return known[offset];
+    const samples = buffer.getChannelData(0);
+    const block = Math.round(buffer.sampleRate * 0.01);
+    const from = Math.round(offset * buffer.sampleRate);
+    let loudest = 0;
+    let at = 0;
+    for (let i = 0; i < 70 && from + (i + 1) * block <= samples.length; i++) {
+        let power = 0;
+        for (let n = from + i * block; n < from + (i + 1) * block; n++) power += samples[n] ** 2;
+        if (power > loudest) [loudest, at] = [power, i];
+    }
+    return (known[offset] = (at + 0.5) * 0.01);
+}
+
+const MAX_LEAD = 0.35; // seconds; a sound that builds up for longer than that is a little late
+/** How long before its loudest moment a sound has to start, for the slowest of its files and layers. */
+function soundLead(name, pitch = null, layered = true) {
+    const entry = SOUND_BANK[name];
+    let lead = 0;
+    for (const item of entry.files) {
+        const buffer = buffers.get(bufferKey(item, entry));
+        if (buffer) lead = Math.max(lead, peakTime(buffer, item.offset ?? entry.offset ?? 0) / (pitch ?? item.pitch ?? entry.pitch ?? [1])[0]);
+    }
+    if (entry.layer && layered) lead = Math.max(lead, soundLead(entry.layer));
+    return Math.min(MAX_LEAD, lead);
+}
 const lastPick = new Map();
 const lastPlayed = new Map(); // AIGEN: for cooldowns
 const voices = new Set();
@@ -898,10 +940,12 @@ function placePanner(sound) {
  * - `delay` is in seconds, for a sound that belongs to a later moment of an animation
  * - `fadeIn` in an entry is the seconds it takes to reach its full volume
  * - `fadeOut` in an entry is the seconds until it has died away, for a file with a long tail; set `duration` too, so it doesn't play on in silence
+ * - `peakIn` starts the sound so that it is loudest that many seconds from now, each layer on its own
+ * - `file` plays that file of the entry, counted from 1, instead of a random one
  * - `rate` multiplies the pitch, of its layers too
  * - `layered: false` leaves out the entry's `layer`
  */
-export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false, delay = 0, layered = true, rate = 1 } = {}) { // AIMOD: + rate
+export function playSfx(name, { at = null, volume = 1, pitch = null, loop = false, delay = 0, layered = true, rate = 1, peakIn = null, file = null } = {}) { // AIMOD: + rate, peakIn, file
     const entry = SOUND_BANK[name];
     const audio = game?.Audio;
     if (!entry || !audio) return null;
@@ -917,7 +961,7 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     const now = audio.listener.context.currentTime;
     if (entry.cooldown && now - (lastPlayed.get(name) ?? -Infinity) < entry.cooldown) return null;
 
-    const item = pickFile(name, entry.files);
+    const item = file ? entry.files[(file - 1) % entry.files.length] : pickFile(name, entry.files); // AIMOD: + file
     const buffer = buffers.get(bufferKey(item, entry)); // AIMOD
     if (!buffer) {
         loadFile(item, entry);
@@ -934,7 +978,10 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
 
     sound.setBuffer(buffer);
     const [lo, hi] = pitch ?? item.pitch ?? entry.pitch ?? [1, 1];
-    sound.setPlaybackRate((lo + Math.random() * (hi - lo)) * rate);
+    const speed = (lo + Math.random() * (hi - lo)) * rate; // AIMOD
+    sound.setPlaybackRate(speed);
+    if (peakIn !== null) delay = Math.max(0, peakIn - peakTime(buffer, item.offset ?? entry.offset ?? 0) / speed); // AIGEN
+    if (soundLogOn && !UNLOGGED.test(name)) console.log(`[sound] ${name}: ${(item.file ?? item).split("/").pop()}, volume ${(level * (item.volume ?? 1)).toFixed(2)}, pitch ${speed.toFixed(2)}`); // AIGEN
     const finalLevel = level * (item.volume ?? 1) * (sound.panner ? POSITIONAL_LEVEL : 1); // AIGEN: level is worked out above
     sound.setVolume(finalLevel);
     sound.userData.sfxLevel = finalLevel / audio.getChannelVolume("sfx"); // AIGEN: so a long sound follows the SFX slider
@@ -971,9 +1018,16 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
     }
     if (entry.fadeOut) sound.gain.gain.setTargetAtTime(0, now + delay + Math.max(0.08, entry.fadeIn ?? 0), entry.fadeOut / 4); // AIGEN: the first hit stays at full volume
 
-    if (entry.layer && layered) playSfx(entry.layer, { at, volume, delay, rate });
+    if (entry.layer && layered) playSfx(entry.layer, { at, volume, delay, rate, peakIn }); // AIMOD: + peakIn
     return sound;
 }
+
+/** AIGEN
+ * prompt: tools to find the bad files by ear, for the console commands soundLog(), sound() and tuneSound()
+ */
+const UNLOGGED = /^(ui|step|armorRattle)/;
+let soundLogOn = false;
+export const toggleSoundLog = () => (soundLogOn = !soundLogOn);
 
 /** AIGEN
  * prompt: the start sound of Continue plays on while the saved scene loads
@@ -989,13 +1043,28 @@ export function stopAllSfx({ keepUi = false } = {}) {
 
 const HEAVY_WEAPON = /great|halberd|hammer|axe|claymore/i;
 
-export function playPlayerSwing(step, weapon, isHeavy = false, isTwoHanding = false) {
-    if (step?.punch) return playSfx("swingPunch");
-    if (step?.bash) return playSfx("shieldBash");
+/** AIMOD
+ * prompt: the swing sound has to be loudest as the blade passes, so it is chosen first and started early (playerSwingLead)
+ * @returns {[string, object]} the name and options for playSfx()
+ */
+function playerSwingSound(step, weapon, isHeavy, isTwoHanding) {
+    if (step?.punch) return ["swingPunch", {}];
+    if (step?.bash) return ["shieldBash", {}];
     const heavyWeapon = HEAVY_WEAPON.test(weapon?.id ?? weapon?.name ?? "");
     // AIMOD: prompt: Orin's strong attacks have no voice, only the sounds of the weapon
-    if (heavyWeapon || (isHeavy && isTwoHanding)) return playSfx("swingHeavy", { layered: heavyWeapon }); // AIMOD: the low whoosh is only for heavy weapons
-    return playSfx("swingSword", { pitch: isHeavy ? [0.84, 0.94] : null });
+    if (heavyWeapon || (isHeavy && isTwoHanding)) return ["swingHeavy", { layered: heavyWeapon }]; // AIMOD: the low whoosh is only for heavy weapons
+    return ["swingSword", { pitch: isHeavy ? [0.84, 0.94] : null }];
+}
+
+// AIGEN: seconds before the blade passes at which its sound has to start
+export function playerSwingLead(step, weapon, isHeavy = false, isTwoHanding = false) {
+    const [name, { pitch, layered }] = playerSwingSound(step, weapon, isHeavy, isTwoHanding);
+    return soundLead(name, pitch, layered);
+}
+
+export function playPlayerSwing(step, weapon, isHeavy = false, isTwoHanding = false, peakIn = 0) { // AIMOD: + peakIn
+    const [name, options] = playerSwingSound(step, weapon, isHeavy, isTwoHanding);
+    return playSfx(name, { ...options, peakIn });
 }
 
 /** AIGEN
@@ -1026,6 +1095,7 @@ const ELITE_VOICE = { attack: "eliteAttack", heavy: "eliteAttackHeavy", hurt: "e
 const ENEMY_VOICES = {
     guard_knight: GUARD_VOICE,
     guard_veteran: GUARD_VOICE,
+    guard_crossbow: GUARD_VOICE, // AIGEN
     hollow_knight: GUARD_VOICE,
     elite_greatsword: ELITE_VOICE,
     elite_shield: { ...ELITE_VOICE, rate: 1.1 },
@@ -1046,7 +1116,8 @@ const HEAVY_BLOW = 42; // AIGEN: damage from which a boss shouts louder
 /** AIGEN: prompt: use the different attack recordings creatively: the big shouts belong to the big blows */
 const isHeavyBlow = (move) => Boolean(move?.grab || move?.knockdown || move?.shockwave?.damage) || (move?.damage ?? 0) >= HEAVY_BLOW;
 
-function playAttackVoice(enemy, move) {
+export function playAttackVoice(enemy, move) { // AIMOD: exported, because the shout doesn't start early like the whoosh
+    if (isDodge(move)) return; // AIGEN
     const id = enemy?.config?.id ?? "";
     const boss = BOSS_VOICES[id];
     if (boss && !boss.attack) return; // AIGEN: prompt: remove the attack sounds of the King and the First Remnant
@@ -1180,6 +1251,7 @@ export function hitsWithHeavyBlade(attacker) { // AIMOD: exported for the camera
     const combat = attacker?.controls?.combat; // the player
     if (combat) {
         const step = combat.currentStep;
+        if (combat.boltHits) return false; // AIGEN: a bolt, whatever his other hand holds
         return !step?.punch && !step?.bash && combat.getRightWeapon()?.weight >= HEAVY_BLADE;
     }
     const move = attacker?.ai?.currentMove;
@@ -1277,16 +1349,30 @@ export function playRestStand() {
     playSfx("armorRattle", { delay: 0.15 });
 }
 
-export function playEnemySwing(enemy, move) {
-    if (isDodge(move)) return null; // AIGEN: playEnemyDodge() already played as the move began
+/** AIMOD
+ * prompt: the swing sound has to be loudest as the weapon passes the player, so it is chosen first and started early (enemySwingLead)
+ * @returns {[string, object]} the name and options for playSfx()
+ */
+function enemySwingSound(enemy, move) {
     const weapon = enemy?.config?.weapon;
     const weaponName = `${weapon?.id ?? ""} ${weapon?.modelUrl ?? ""} ${move?.id ?? ""} ${move?.name ?? ""}`;
-    playAttackVoice(enemy, move);
-    if (REMNANT.test(enemy?.config?.id ?? "") && !weapon) return playSfx("remnantClaw", { at: enemy });
-    if (move?.punch || isBladeless(enemy, move)) return playSfx("swingPunch", { at: enemy }); // AIGEN
+    if (REMNANT.test(enemy?.config?.id ?? "") && !weapon) return ["remnantClaw", {}];
+    if (move?.punch || isBladeless(enemy, move)) return ["swingPunch", {}]; // AIGEN
     const heavyWeapon = HEAVY_WEAPON.test(weaponName);
-    if (heavyWeapon || move?.heavy) return playSfx("swingHeavy", { at: enemy, layered: heavyWeapon }); // AIMOD
-    return playSfx("swingSword", { at: enemy });
+    if (heavyWeapon || move?.heavy) return ["swingHeavy", { layered: heavyWeapon }]; // AIMOD
+    return ["swingSword", {}];
+}
+
+// AIGEN: seconds before the weapon passes at which its sound has to start
+export function enemySwingLead(enemy, move) {
+    const [name, { layered }] = enemySwingSound(enemy, move);
+    return soundLead(name, null, layered);
+}
+
+export function playEnemySwing(enemy, move, peakIn = 0) { // AIMOD: + peakIn
+    if (isDodge(move)) return null; // AIGEN: playEnemyDodge() already played as the move began
+    const [name, options] = enemySwingSound(enemy, move);
+    return playSfx(name, { ...options, at: enemy, peakIn });
 }
 
 /** AIGEN
@@ -1351,7 +1437,7 @@ const PLAYER_GRASS = 0.37; // AIMOD: was 0.55; his grass steps were too loud; th
  */
 const PLAYER_STEPS = 0.6;
 
-function isOnGrass(pos) {
+export function isOnGrass(pos) { // AIMOD: exported for the stone chips
     return Boolean(game.Scene?.currentScene?.isOnSoil?.(pos));
 }
 

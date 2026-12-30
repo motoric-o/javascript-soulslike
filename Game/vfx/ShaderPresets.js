@@ -10,6 +10,7 @@ import { gsap } from "gsap";
 import ShaderLibrary from "../../Engine/Rendering/ShaderLibrary.js";
 import { game } from "../scripts/Game.js";
 import { fogMist, removeEmitter } from "./ParticlePresets.js";
+import { SEE_THROUGH_GLSL } from "./SeeThrough.js"; // AIGEN
 
 /** AIGEN
  * prompt: shared 3D value noise used by the dissolve and fog wall shaders
@@ -51,9 +52,11 @@ const COMBAT_FRAGMENT = `
     uniform vec3 uEdgeColor;
     uniform float uEdgeWidth;
     uniform float uNoiseScale;
+    uniform float uSeeThrough;
     varying vec3 vVfxLocalPos;
     ${NOISE_GLSL}
     void main() {
+        ${SEE_THROUGH_GLSL}
         if (uProgress > 0.0) {
             // AIMOD: two octaves, gently stretched, so pieces vanish at all different times. Clamping hard put
             // the last chunk of the body on one value, so it lit up together and vanished at once.
@@ -103,6 +106,7 @@ function rootOf(target) {
 /** AIGEN
  * prompt 1: swap an enemy's materials once for a flash + dissolve shader material that keeps the original textures, with shared uniforms driving every mesh
  * prompt 2: white dissolve edge; can run again to convert meshes attached later (weapons), skipping ones already converted
+ * prompt 3: the player stays see-through near a wall with this material too
  */
 export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor = 0xf2f4f8, edgeWidth = 0.06 } = {}) {
     const holder = target?.model ? target : rootOf(target);
@@ -112,6 +116,7 @@ export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor 
         uProgress: { value: 0 },
         uEdgeColor: { value: new THREE.Color(edgeColor) },
         uEdgeWidth: { value: edgeWidth },
+        uSeeThrough: holder.seeThrough ?? { value: 1 }, // only the player has one
     };
 
     rootOf(target)?.traverse((child) => {
