@@ -14,6 +14,7 @@ import { playSfx } from "../../audio/SoundFX.js"; // AIGEN
 
 const STYLE_ID = "mk-tutorial-style";
 const RADIUS = 2.6; // metres from the sigil in which its message can be read
+const UP = new THREE.Vector3(0, 1, 0); // AIGEN
 const HEIGHT = 3; // and at most this far above or below it
 const STYLE = `
 .mk-tutorial { position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%); z-index: 35; pointer-events: none;
@@ -110,16 +111,23 @@ export default class TutorialMessages {
         const down = new THREE.Vector3(0, -1, 0);
         this.messages = messages.map((msg) => {
             const pos = new THREE.Vector3(...msg.position);
+            const normal = UP.clone(); // AIGEN
             if (ground.length) {
                 ray.set(new THREE.Vector3(pos.x, pos.y + 4, pos.z), down);
                 ray.far = 12;
                 // the floor is the hit nearest the height given in the data, so a branch or roof above doesn't count
                 const hits = ray.intersectObjects(ground, true);
                 const hit = hits.reduce((best, h) => (!best || Math.abs(h.point.y - pos.y) < Math.abs(best.point.y - pos.y) ? h : best), null);
-                if (hit && Math.abs(hit.point.y - pos.y) < 3) pos.y = hit.point.y;
+                if (hit && Math.abs(hit.point.y - pos.y) < 3) {
+                    pos.y = hit.point.y;
+                    // AIGEN: prompt: the sigils lie along the slope, or their uphill half sinks into the ground
+                    if (hit.face) normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+                    if (normal.y < 0.5) normal.copy(UP);
+                }
             }
             const mesh = new THREE.Mesh(this.geometry, this.material);
-            mesh.position.set(pos.x, pos.y + 0.04, pos.z);
+            mesh.position.copy(pos).addScaledVector(normal, 0.04); // AIMOD: off the ground along its slope
+            mesh.quaternion.setFromUnitVectors(UP, normal); // AIGEN
             mesh.renderOrder = 2;
             scene.root?.add(mesh);
             return { ...msg, pos, mesh };
