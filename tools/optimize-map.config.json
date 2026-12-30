@@ -9,7 +9,11 @@
     "splitX": 114,
     "westId": "forest",
     "eastId": "town",
-    "farMaxTriangles": 8000
+    "farMaxTriangles": 8000,
+    "farViews": {
+      "town": { "x": [-20, -5, 10, 25, 35, 45, 55, 62, 68], "z": [-45, -30, -20, -10, -3, 5, 15, 30, 45], "up": [1.6, 4], "maxGroundY": 5 },
+      "forest": { "x": [136, 142, 150, 165, 180, 200, 220, 240, 265], "z": [-55, -40, -25, -12, -3, 5, 20, 40, 55], "up": [1.6, 4], "maxGroundY": 5 }
+    }
   },
   "lower": {
     "visual": "lower_visual.glb",

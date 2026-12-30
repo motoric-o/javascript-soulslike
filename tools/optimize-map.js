@@ -9,6 +9,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { buildViewpoints, triangleVisibility } = require("./far-visibility.js"); // AIGEN
 
 const ROOT = path.resolve(__dirname, "..");
 const CONFIG_PATH = path.join(__dirname, "optimize-map.config.json");
@@ -112,31 +113,47 @@ function getNodeWorldBounds(node) {
     };
 }
 
-/**
- * Estimate a linear RGB average color for a material when baking a textureless far model.
- * Far models have no textures or self-shadowing, so values are darkened slightly to match
- * the shadowed, weathered appearance of the full town/forest in the night lighting.
+/** AIGEN
+ * prompt 1: estimate the average linear colour of a material for the textureless far models
+ * prompt 2: measure the real average of the texture, because guessed colours didn't match the full version
  */
-function estimateMaterialLinearColor(mat) {
-    const SHADE = 0.45; // compensate for lack of texture mortar/AO and self-shadowing on far proxies
-    if (!mat) return [0.06, 0.06, 0.07];
-    const bcf = mat.getBaseColorFactor();
-    const hasTex = Boolean(mat.getBaseColorTexture());
-    if (!hasTex) return [bcf[0] * SHADE, bcf[1] * SHADE, bcf[2] * SHADE];
+const averageColors = new Map();
+async function averageMaterialColor(mat) {
+    if (!mat) return [0.2, 0.2, 0.2];
+    if (averageColors.has(mat)) return averageColors.get(mat);
+    let color = mat.getBaseColorFactor().slice(0, 3);
+    const image = mat.getBaseColorTexture()?.getImage();
+    if (image) {
+        const sharp = require("sharp"); // comes with @gltf-transform/functions
+        const { data } = await sharp(Buffer.from(image)).resize(64, 64, { fit: "fill" }).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const sum = [0, 0, 0];
+        let weight = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            const alpha = data[i + 3] / 255;
+            weight += alpha;
+            for (let k = 0; k < 3; k++) {
+                const c = data[i + k] / 255;
+                sum[k] += alpha * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+            }
+        }
+        color = color.map((factor, k) => factor * sum[k] / Math.max(weight, 1e-6));
+    }
+    averageColors.set(mat, color);
+    return color;
+}
 
-    const label = `${mat.getName() || ""} ${mat.getBaseColorTexture()?.getName() || ""}`.toLowerCase();
-    let base = [0.06, 0.06, 0.065];
-    if (/madder|oxblood|roof.*red/.test(label)) base = [0.07, 0.025, 0.02];
-    else if (/slate/.test(label)) base = [0.035, 0.04, 0.05];
-    else if (/plaster|limewash/.test(label)) base = [0.09, 0.08, 0.07];
-    else if (/wood|bark|tree|timber|furniture/.test(label)) base = [0.045, 0.03, 0.02];
-    else if (/leaf|leaves|grass|vine|moss|bush/.test(label)) base = [0.035, 0.055, 0.02];
-    else if (/flower/.test(label)) base = [0.08, 0.06, 0.08];
-    else if (/cloth|banner/.test(label)) base = [0.08, 0.06, 0.04];
-    else if (/metal|iron/.test(label)) base = [0.035, 0.04, 0.045];
-    else if (/masonry|greywacke|ashlar|brick|rock|cobble|stone/.test(label)) base = [0.055, 0.06, 0.068];
-
-    return [base[0] * bcf[0], base[1] * bcf[1], base[2] * bcf[2]];
+/** AIGEN: world-space triangles of some nodes, 9 numbers each */
+function collectTriangles(nodes) {
+    const out = [];
+    for (const node of nodes) {
+        const wm = node.getWorldMatrix();
+        for (const prim of node.getMesh().listPrimitives()) {
+            const pos = prim.getAttribute("POSITION")?.getArray();
+            if (!pos) continue;
+            for (const v of getOrBuildIndices(prim)) out.push(...transformPoint(wm, pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]));
+        }
+    }
+    return Float32Array.from(out);
 }
 
 /**
@@ -165,10 +182,11 @@ function buildAreaDocument(Document, nodes, sceneName, KHRMaterialsEmissiveStren
     return doc;
 }
 
-/**
- * Build a single textureless vertex-colored far proxy mesh (<= maxTriangles) using simplifySloppy.
+/** AIGEN
+ * prompt 1: build a single textureless vertex-colored far proxy mesh (<= maxTriangles) using simplifySloppy
+ * prompt 2: keep the original triangles that can be seen from the other areas instead, because simplifying deformed the towers and the gatehouse (ISSUE-1)
  */
-function buildFarProxyDocument(Document, nodes, areaName, maxTriangles, MeshoptSimplifier) {
+async function buildFarProxyDocument(Document, nodes, areaName, maxTriangles, { occluderNodes, views: viewSpec }) {
     const positions = [];
     const normals = [];
     const colors = [];
@@ -184,7 +202,7 @@ function buildFarProxyDocument(Document, nodes, areaName, maxTriangles, MeshoptS
             if (!posAcc) continue;
             const normAcc = prim.getAttribute("NORMAL");
             const colAcc = prim.getAttribute("COLOR_0");
-            const matCol = estimateMaterialLinearColor(prim.getMaterial());
+            const matCol = await averageMaterialColor(prim.getMaterial());
             const posArr = posAcc.getArray();
             const normArr = normAcc ? normAcc.getArray() : null;
             const colArr = colAcc ? colAcc.getArray() : null;
@@ -225,12 +243,19 @@ function buildFarProxyDocument(Document, nodes, areaName, maxTriangles, MeshoptS
     const colF32 = new Float32Array(colors);
     let idxU32 = new Uint32Array(indices);
 
-    const targetIndices = Math.min(idxU32.length, Math.max(12, Math.floor(maxTriangles) * 3));
-    if (idxU32.length > targetIndices) {
-        const welded = weldIndicesByPosition(idxU32, posF32, 200);
-        const [sloppy] = MeshoptSimplifier.simplifySloppy(welded, posF32, 3, null, targetIndices, 1.0);
-        if (sloppy.length >= 12) idxU32 = sloppy;
+    const occluders = collectTriangles(occluderNodes);
+    const views = buildViewpoints(viewSpec, occluders);
+    const pixels = await triangleVisibility(collectTriangles(nodes), occluders, views, viewSpec.x[0] < posF32[0] ? 1 : -1);
+    const seen = [];
+    for (let i = 0; i < pixels.length; i++) if (pixels[i] >= (viewSpec.minPixels ?? 2)) seen.push(i);
+    const seenCount = seen.length;
+    if (seenCount > maxTriangles) {
+        seen.sort((a, b) => pixels[b] - pixels[a]); // over the limit: the smallest ones go
+        seen.length = maxTriangles;
     }
+    const seenIdx = new Uint32Array(seen.length * 3);
+    seen.forEach((tri, i) => seenIdx.set(idxU32.subarray(tri * 3, tri * 3 + 3), i * 3));
+    idxU32 = seenIdx;
 
     // Compact referenced vertices
     const remap = new Map();
@@ -281,7 +306,7 @@ function buildFarProxyDocument(Document, nodes, areaName, maxTriangles, MeshoptS
     const mesh = doc.createMesh(`${areaName}_far`).addPrimitive(prim);
     const node = doc.createNode(`${areaName}_far`).setMesh(mesh);
     doc.createScene(`${areaName}_far`).addChild(node);
-    return { doc, triangles: Math.floor(compactIdx.length / 3) };
+    return { doc, triangles: Math.floor(compactIdx.length / 3), seen: seenCount, views: views.length };
 }
 
 function getMeshBounds(mesh) {
@@ -895,7 +920,7 @@ async function run() {
     // Phase 4 (4.2 & 4.3): Split remaining surface meshes into base + areas, plus textureless far models
     const areaReport = [];
     if (config.areas) {
-        const { baseSpanMeters = 100, splitX = 114, westId = "forest", eastId = "town", farMaxTriangles = 8000 } = config.areas;
+        const { baseSpanMeters = 100, splitX = 114, westId = "forest", eastId = "town", farMaxTriangles = 8000, farViews } = config.areas;
         const groups = { base: [], [westId]: [], [eastId]: [] };
         for (const node of root.listNodes()) {
             if (!node.getMesh()) continue;
@@ -913,12 +938,12 @@ async function run() {
             const tris = nodes.reduce((s, n) => s + meshTriCount(n.getMesh()), 0);
             let farInfo = "-";
             if (id !== "base") {
-                const { doc: farDoc, triangles: farTris } = buildFarProxyDocument(
-                    Document, nodes, id, farMaxTriangles, MeshoptSimplifier
+                const { doc: farDoc, triangles: farTris, seen, views } = await buildFarProxyDocument(
+                    Document, nodes, id, farMaxTriangles, { occluderNodes: groups.base, views: farViews[id] }
                 );
                 const farPath = path.join(outDir, `${id}_far.glb`);
                 await io.write(farPath, farDoc);
-                farInfo = `${farTris.toLocaleString()} tris (${(fs.statSync(farPath).size / 1024).toFixed(1)} KB)`;
+                farInfo = `${farTris.toLocaleString()} tris (${(fs.statSync(farPath).size / 1024).toFixed(1)} KB), ${seen.toLocaleString()} seen from ${views} viewpoints`;
             }
             areaReport.push({
                 Area: id,
