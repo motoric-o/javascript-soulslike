@@ -119,6 +119,15 @@ const v2 = Object.freeze({
         air: 0.0055, // strength of the volumetric light, which shows in every direction
     }),
     sunOffset: Object.freeze([72, 66, 4]),
+    rim: 0.7, // AIGEN: prompt: strength of the moonlit edge on the player and the enemies
+    mist: Object.freeze({ color: 0x5f7899, flies: 5 }), // AIGEN: prompt: low mist and fireflies near the water; flies: how many over each patch
+    // AIGEN: prompt: a slight colour tint for every area. dark and light multiply the dark and the light parts; 1 changes nothing
+    looks: Object.freeze({
+        forest: Object.freeze({ dark: [0.9, 1.0, 1.1], light: [0.97, 1.0, 1.03], saturation: 1.06 }),
+        town: Object.freeze({ dark: [0.98, 0.98, 1.06], light: [1.06, 1.0, 0.92], saturation: 1.04 }),
+        castle: Object.freeze({ dark: [0.96, 0.97, 1.08], light: [1.03, 1.0, 0.97], saturation: 0.9 }),
+        lower: Object.freeze({ dark: [0.86, 0.98, 1.16], light: [0.94, 1.0, 1.06], saturation: 0.92 }),
+    }),
     cameraFar: 1400, // AIMOD: the castle is about 800 m from the camp
     forestTownX: -19.3,
     underground: Object.freeze({

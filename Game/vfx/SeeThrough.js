@@ -5,6 +5,8 @@
  * - His materials are copied once, because enemies with the same weapon share them. The dissolve material reads the same uniform (ShaderPresets.js)
  */
 import * as THREE from "three";
+import { MAP } from "../maps/index.js"; // AIGEN
+import { applyRim } from "./RimLight.js"; // AIGEN
 
 const NEAR = 0.7; // metres from the camera to his middle line: as see-through as it gets
 const FAR = 1.7; // metres: solid from here on
@@ -31,6 +33,7 @@ export function prepareSeeThrough(player) {
             shader.uniforms.uSeeThrough = player.seeThrough;
             shader.fragmentShader = `uniform float uSeeThrough;\n${shader.fragmentShader}`
                 .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${SEE_THROUGH_GLSL}`);
+            if (MAP.moon) applyRim(shader); // AIGEN: prompt: a thin moonlit edge on the player
         };
         material.customProgramCacheKey = () => "seeThrough";
         patched.add(material);

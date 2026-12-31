@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: moon rays for the new map's night, instead of brighter light everywhere
  * prompt 2: rays in real time that come from a moon that shines in the sky, instead of fixed shafts beside the trees
+ * prompt 3: looking at the moon from the dense forest was far too bright: less of a boost behind trees, and a limit
  * - Every frame: where the sky around the moon is visible on screen is light, everything in front of it is dark.
  *   That small picture is smeared away from the moon, so trees, cliffs and enemies cut the light into rays
  * - Works at a low resolution (270 lines), then goes over the full picture before the tone mapping
@@ -85,9 +86,11 @@ const fragmentShader = /* glsl */`
     uniform float uStrength;
     void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
         float air = 0.12 + 0.88 * (1.0 - exp(getViewZ(depth) / 45.0));
-        float gain = mix(2.6, 0.08, smoothstep(0.25, 0.9, texture2D(uOpen, vec2(0.5)).r));
+        float gain = mix(1.1, 0.08, smoothstep(0.25, 0.9, texture2D(uOpen, vec2(0.5)).r));
         gain *= depth > 0.999999 ? 0.4 : 1.0; // the sky is light enough
-        outputColor = vec4(inputColor.rgb + uColor * (texture2D(uRays, uv).r * air * gain * uStrength), inputColor.a);
+        float glow = texture2D(uRays, uv).r * air * gain * uStrength;
+        glow /= 1.0 + glow * 5.0; // never a white wall
+        outputColor = vec4(inputColor.rgb + uColor * glow, inputColor.a);
     }
 `;
 

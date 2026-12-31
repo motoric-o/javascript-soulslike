@@ -11,6 +11,7 @@ import ShaderLibrary from "../../Engine/Rendering/ShaderLibrary.js";
 import { game } from "../scripts/Game.js";
 import { fogMist, removeEmitter } from "./ParticlePresets.js";
 import { SEE_THROUGH_GLSL } from "./SeeThrough.js"; // AIGEN
+import { RIM_HEAD, rim } from "./RimLight.js"; // AIGEN
 
 /** AIGEN
  * prompt: shared 3D value noise used by the dissolve and fog wall shaders
@@ -55,8 +56,12 @@ const COMBAT_FRAGMENT = `
     uniform float uSeeThrough;
     varying vec3 vVfxLocalPos;
     ${NOISE_GLSL}
+    ${RIM_HEAD}
     void main() {
         ${SEE_THROUGH_GLSL}
+        #ifndef FLAT_SHADED
+            csm_Emissive += rimLight(normalize(vNormal), normalize(vViewPosition)); // AIGEN: prompt: a thin moonlit edge on the enemies
+        #endif
         if (uProgress > 0.0) {
             // AIMOD: two octaves, gently stretched, so pieces vanish at all different times. Clamping hard put
             // the last chunk of the body on one value, so it lit up together and vanished at once.
@@ -117,6 +122,7 @@ export function ensureCombatMaterial(target, { flashColor = 0xffffff, edgeColor 
         uEdgeColor: { value: new THREE.Color(edgeColor) },
         uEdgeWidth: { value: edgeWidth },
         uSeeThrough: holder.seeThrough ?? { value: 1 }, // only the player has one
+        ...rim, // AIGEN: the same values for everybody
     };
 
     rootOf(target)?.traverse((child) => {

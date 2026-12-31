@@ -42,6 +42,14 @@ import { game } from "../scripts/Game.js";
 import { getShadowQuality, setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: resolution cap and shadow quality presets
 import MoonRays from "../vfx/MoonRays.js"; // AIGEN
 import VolumetricLight from "../vfx/VolumetricLight.js"; // AIGEN
+import { fadeShadowEdge } from "../vfx/ShadowFade.js"; // AIGEN
+import ContactShadows from "../vfx/ContactShadows.js"; // AIGEN
+import AreaGrading from "../vfx/AreaGrading.js"; // AIGEN
+import WaterMist from "../vfx/WaterMist.js"; // AIGEN
+import WaterSplashes from "../vfx/WaterSplashes.js"; // AIGEN
+import { isWater, makeWaterFlow } from "../vfx/Water.js"; // AIGEN
+import { WIND_HEAD, WIND_MOVE, addSway } from "../vfx/Wind.js"; // AIGEN
+import { rim } from "../vfx/RimLight.js"; // AIGEN
 import { createPropBatches } from "./PropBatches.js"; // AIGEN: BatchedMesh instancing and distance LOD for repeated surface props
 import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
 import { validateMapDefinition } from "../data/maps/mvp.js"; // AIGEN: area-based map definition validation
@@ -107,15 +115,22 @@ function prepareWorldGeometry(rawGeom, matrixWorld) {
 
 const FOLIAGE_ALPHA_TEST = 0.5; // AIGEN: alpha cutoff for foliage cutouts
 
+const SWAYS = /plants|meadow|fir/i; // AIGEN: names of the materials the wind moves
+
 /** AIGEN
- * prompt: with the low moon behind them the leaves got a pale shine, as if they were covered in frost. Leaves have no shine now
+ * prompt 1: with the low moon behind them the leaves got a pale shine, as if they were covered in frost. Leaves have no shine now
+ * prompt 2: they also sway in the wind
  */
 function dullLeaves(material) {
     if (!MAP.moon || !(material.alphaTest > 0) || !material.isMeshStandardMaterial) return;
+    const sways = SWAYS.test(material.name);
     material.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n    reflectedLight.directSpecular = vec3( 0.0 );");
+        if (!sways) return;
+        shader.uniforms.uTime = game.Render?.uniforms.uTime ?? { value: 0 };
+        shader.vertexShader = `${WIND_HEAD}${shader.vertexShader}`.replace("#include <begin_vertex>", WIND_MOVE);
     };
-    material.customProgramCacheKey = () => "dullLeaves";
+    material.customProgramCacheKey = () => (sways ? "dullLeavesWind" : "dullLeaves");
 }
 
 /** AIGEN
@@ -217,6 +232,7 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
         const cz = Math.floor(center.z / CHUNK_SIZE);
         const castShadow = size.y >= SHADOW_CAST_MIN_HEIGHT;
         const baked = prepareWorldGeometry(child.geometry, child.matrixWorld);
+        if (MAP.moon && child.material.alphaTest > 0 && SWAYS.test(child.material.name)) addSway(baked); // AIGEN: prompt: wind in the grass and the leaves
         const attrSig = Object.keys(baked.attributes)
             .sort()
             .map((name) => `${name}:${baked.attributes[name].itemSize}`)
@@ -480,6 +496,8 @@ const SUN_OFFSET = new THREE.Vector3(...(MAP.sunOffset ?? [45, 80, 35])); // AIM
 const MOON_TOWARD = MAP.moon ? new THREE.Vector3(...MAP.moon.toward) : SUN_OFFSET; // AIGEN: where the moon is in the sky
 const NIGHT_SKY = MAP.sky ?? Object.freeze({ tint: 0x77859a, contrast: 1.5, horizon: [0.02, 0.34] }); // AIGEN: moonlit clouds, dark and blue like the fog // AIMOD: a map can bring its own
 const SURFACE_NIGHT = Object.freeze({ ...WORLD_ATMOSPHERE_ZONES.surface, ...MAP.night }); // AIGEN: prompt: the new map gets a brighter, bluer night than the old one
+if (MAP.moon) fadeShadowEdge(); // AIGEN: prompt: shadows fade out at the end of the shadow area instead of a hard line
+const SHADOW_AHEAD = MAP.moon ? 0.5 : 0; // AIGEN: prompt: shadows reach farther where the camera looks; share of the area's half size
 const SHADOW_EXTENT = 70;
 const SHADOW_MAP_SIZE = 2048;
 const SHADOW_FADE_TOP = -16;
@@ -503,6 +521,7 @@ function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = nu
     const right = new THREE.Vector3().setFromMatrixColumn(basis, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(basis, 1);
     const center = new THREE.Vector3();
+    const ahead = new THREE.Vector3();
     const fadeTop = undergroundCfg.shadowFadeTop ?? SHADOW_FADE_TOP;
     const fadeBottom = undergroundCfg.shadowFadeBottom ?? SHADOW_FADE_BOTTOM;
 
@@ -584,6 +603,11 @@ function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = nu
         if (!shouldRedraw) return;
 
         center.copy(playerPos);
+        // AIGEN: prompt: shadows reach farther where the camera looks, because nobody sees the ones behind it
+        if (SHADOW_AHEAD && game?.camera?.root) {
+            game.camera.root.getWorldDirection(ahead).setY(0);
+            center.addScaledVector(ahead, preset.extent * SHADOW_AHEAD);
+        }
         const r = center.dot(right);
         const u = center.dot(up);
         center.addScaledVector(right, Math.round(r / texel) * texel - r);
@@ -1237,6 +1261,11 @@ export async function createWorldScene(mapDef = MAP) {
     scene.onExit.push(() => setPixelRatioCap()); // AIGEN: restore default pixel ratio cap when leaving the world scene
     scene.markers = markersData;
     scene.getMarker = (name) => findMapMarker(markersData, name);
+    // AIGEN: prompt: contact shadows. Before the light effects, which would be darkened too
+    if (MAP.moon) {
+        scene.contactShadows = new ContactShadows();
+        scene.onExit.push(() => scene.contactShadows.dispose());
+    }
     // AIGEN: prompt: a skybox for the world, with the moon where the light comes from
     scene.sky = await SkyDome.load(SKIES.night, { ...NIGHT_SKY, toward: MOON_TOWARD, fog: env.fog.color, moon: MAP.moon?.color, moonSize: MAP.moon?.size });
     if (scene.sky) {
@@ -1268,6 +1297,23 @@ export async function createWorldScene(mapDef = MAP) {
             if (!readySet.has(bundle.id)) continue;
             const parent = bundle.group === "lower" ? scene.lowerVisualRoot : scene.surfaceVisualRoot;
             await addMapBundle(scene, bundle.id, bundle.visual, bundle.collider, { parent });
+        }
+        // AIGEN: prompt: moving water, mist and fireflies over it, a tint for every area, and a moonlit edge on characters
+        if (MAP.moon) {
+            const waters = [];
+            scene.surfaceVisualRoot.traverse((child) => { if (child.isMesh && isWater(child)) waters.push(child); });
+            for (const water of waters) makeWaterFlow(water, env.fog.color);
+            const mist = scene.waterMist = new WaterMist(scene.surfaceVisualRoot, { parent: scene.surfaceVisualRoot, ...MAP.mist });
+            scene.waterSplashes = new WaterSplashes(waters, { parent: scene.surfaceVisualRoot }); // AIGEN: prompt: steps in the shallow river and the ponds splash
+            scene.areaGrading = new AreaGrading({ looks: MAP.looks, areaAt: MAP.areaAt });
+            rim.uRimToward.value.copy(SUN_OFFSET);
+            scene.onExit.push(() => {
+                mist.dispose();
+                scene.waterSplashes.dispose();
+                scene.areaGrading.dispose();
+                for (const water of waters) water.material.dispose();
+                rim.uRimAmount.value = 0;
+            });
         }
         scene.isOnSoil = createSoilCheck(scene.root.getObjectByName(SOIL_COLLIDER)?.parent);
     } else {
@@ -1356,6 +1402,12 @@ export async function createWorldScene(mapDef = MAP) {
         areaController?.updateAreas(playerPos);
         followShadows(playerPos);
         scene.volumetricLight?.update(); // AIGEN
+        // AIGEN: prompt: contact shadows, area tints and the moonlit edge, which needs the sky
+        if (MAP.moon) {
+            scene.contactShadows.update();
+            scene.areaGrading?.update(playerPos);
+            rim.uRimAmount.value = MAP.areaAt(playerPos) === "lower" ? 0 : MAP.rim;
+        }
         if (propBatches) {
             const cam = game?.camera?.root ?? scene.camera?.root;
             if (cam) {

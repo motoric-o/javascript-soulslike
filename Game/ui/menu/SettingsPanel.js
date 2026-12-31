@@ -10,7 +10,7 @@
  * prompt 8: lock the cursor to the game again, after Escape or another window freed it
  */
 import { applySettings, clearSavedData, game, returnToTitle, saveGameSettings, settings } from "../../scripts/Game.js";
-import { DETAIL_LEVELS, FPS_LIMITS, SHADOW_LEVELS, VOLUMETRIC_LEVELS } from "../../scripts/core/GraphicsQuality.js"; // AIGEN: shadow and detail distance setting values
+import { CONTACT_SHADOW_LEVELS, DETAIL_LEVELS, FPS_LIMITS, SHADOW_LEVELS, VOLUMETRIC_LEVELS } from "../../scripts/core/GraphicsQuality.js"; // AIGEN: shadow and detail distance setting values
 import { canChooseOutput, listOutputDevices, unlockDevices } from "../../audio/outputDevice.js"; // AIGEN
 import CategoryTabs from "./CategoryTabs.js";
 import { showConfirm } from "./ConfirmPrompt.js";
@@ -207,6 +207,22 @@ export default class SettingsPanel {
                 onConfirm: () => stepVolumetric(1),
             });
             afterShadows = refreshVolumetric;
+
+            // AIGEN: prompt: contact shadows with their own setting
+            const stepContact = (delta) => {
+                const idx = Math.max(0, CONTACT_SHADOW_LEVELS.indexOf(settings.graphics.contactShadows ?? "high"));
+                const next = CONTACT_SHADOW_LEVELS[(idx + delta + CONTACT_SHADOW_LEVELS.length) % CONTACT_SHADOW_LEVELS.length];
+                applySettings({ ...settings, graphics: { ...settings.graphics, contactShadows: next } });
+            };
+            const contactLabel = () => {
+                const val = settings.graphics.contactShadows ?? "high";
+                return val.charAt(0).toUpperCase() + val.slice(1);
+            };
+            addRow("Contact Shadows", contactLabel, {
+                onLeft: () => stepContact(-1),
+                onRight: () => stepContact(1),
+                onConfirm: () => stepContact(1),
+            });
 
             // AIGEN: prompt: an FPS limiter so the frame rate stays steady at a value like 60
             const stepFps = (delta) => {

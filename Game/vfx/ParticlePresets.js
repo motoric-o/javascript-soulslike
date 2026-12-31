@@ -500,6 +500,11 @@ export function parryRing(scene, position, facing, strength = 1) {
  */
 export function groundImpact(scene, position, { size = 1, chips = 0 } = {}) {
     if (!scene || !position) return;
+    // AIGEN: prompt: the river and the ponds splash too
+    if (scene.waterSplashes?.isStandingIn(position)) {
+        scene.waterSplashes.splashAt(position, 1.5 * size);
+        return;
+    }
     if (scene.isInPool?.(position) && scene.arenaPool) {
         scene.arenaPool.splash(toVec3(position), size);
         return;

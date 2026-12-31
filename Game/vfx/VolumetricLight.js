@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: real volumetric moonlight that shows in every direction, not only when the moon is in the picture, with its own graphics setting
+ * prompt 1: real volumetric moonlight that shows in every direction, not only when the moon is in the picture, with its own graphics setting
+ * prompt 2: it was far too bright in the dense forest: less of a boost under trees, and a limit to how much light the air can add
  * - For every pixel it walks from the camera into the world and asks the moon's shadow map at each step whether that air is lit.
  *   Lit air glows a little, so shafts of light stand between trees and beside cliffs
  * - Under trees the light is stronger, in the open it is faint, or it would be an even fog
@@ -16,7 +17,7 @@ const QUALITY = Object.freeze({
     low: Object.freeze({ lines: 216, steps: 16 }),
 });
 
-const vertexShader = /* glsl */`
+export const vertexShader = /* glsl */`
     varying vec2 vUv;
     void main() {
         vUv = uv;
@@ -80,7 +81,7 @@ const openShader = /* glsl */`
 `;
 
 // The grain repeats about every four pixels, so an average over four by four takes it out
-const smoothShader = /* glsl */`
+export const smoothShader = /* glsl */`
     uniform sampler2D uFrom;
     varying vec2 vUv;
     void main() {
@@ -109,8 +110,10 @@ const fragmentShader = /* glsl */`
             vec2 there = texture2D(uLight, uv + (vec2(i & 1, i >> 1) - 0.5) * pixel).rg;
             sum += vec2(there.r, 1.0) / (0.05 + abs(there.g - own) / (own + 0.1));
         }
-        float gain = mix(3.2, 0.2, smoothstep(0.45, 0.92, texture2D(uOpen, vec2(0.5)).r));
-        outputColor = vec4(inputColor.rgb + uColor * (sum.x / sum.y * gain * uStrength), inputColor.a);
+        float gain = mix(2.1, 0.2, smoothstep(0.45, 0.92, texture2D(uOpen, vec2(0.5)).r));
+        float glow = sum.x / sum.y * gain * uStrength;
+        glow /= 1.0 + glow * 6.0; // long lit ways would turn the air into white fog
+        outputColor = vec4(inputColor.rgb + uColor * glow, inputColor.a);
     }
 `;
 

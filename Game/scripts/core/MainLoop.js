@@ -583,7 +583,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     // AIGEN
     // prompt: put the water back into the final arena's pool, and let any part of the game play a cutscene in this scene
     const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49))) : null;
-    scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos)); // AIGEN: for the footstep sounds
+    scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos) || scene.waterSplashes?.isStandingIn(pos)); // AIGEN: for the footstep sounds // AIMOD: + the river and the ponds
     scene.arenaPool = arenaPool; // AIGEN: blades and leaps splash in it
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
     scene.cutscenes = cutscenes;
@@ -908,6 +908,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             game.Debug.setStatus(status, Boolean(player.invulnerable || parryActive));
         }
         arenaPool?.follow([player.model, ...(BossEncounter.find(scene, finalBoss.id)?.forms ?? []).filter((form) => form.present).map((form) => form.model)]); // AIGEN: ripples under their feet
+        scene.waterSplashes?.update(player, scene.enemies, dt); // AIGEN: prompt: steps in the shallow river and the ponds splash
         cameraController.update(dt);
         if (player.seeThrough) updateSeeThrough(player, scene.camera, dt); // AIGEN: prompt: the player gets see-through when he is close to a wall
         playerHUD?.update(dt);

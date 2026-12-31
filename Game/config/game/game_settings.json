@@ -17,6 +17,7 @@
     "shadows": "high",
     "detail": "high",
     "volumetric": "high",
+    "contactShadows": "high",
     "fpsLimit": 60,
     "bloom": true,
     "vignette": true,

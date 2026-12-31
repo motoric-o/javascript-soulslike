@@ -413,6 +413,12 @@ export const SOUND_BANK = {
         pitch: [0.92, 1.1],
         fadeIn: 0.04,
     },
+    /** AIGEN: prompt: the river's steps sounded like concrete, because stepWater fades in and its splash came after the thud */
+    stepRiver: {
+        files: ["Player/Footsteps/Water/blender_water_step_l.ogg", "Player/Footsteps/Water/blender_water_step_r.ogg"],
+        volume: 0.45,
+        pitch: [0.92, 1.1],
+    },
     splash: {
         files: ["World/Water/rubberduck_splash_02.ogg", "World/Water/rubberduck_splash_03.ogg", "World/Water/rubberduck_splash_14.ogg"],
         volume: 0.2,
@@ -1605,12 +1611,19 @@ export function isOnGrass(pos) { // AIMOD: exported for the stone chips
 
 /** AIGEN: prompt: footsteps in the final arena's shallow pool sound like water */
 const PLAYER_WATER = 0.2; // the hall's echo makes long sounds louder
+const PLAYER_RIVER = 0.4; // AIGEN: prompt: steps in the river sound like water; no echo there
 
 function isInPool(pos) {
     return Boolean(game.Scene?.currentScene?.isInPool?.(pos));
 }
 
+/** AIGEN: prompt: in the river and the ponds only the water is heard, no stone and no grass */
+function isInRiver(pos) {
+    return Boolean(game.Scene?.currentScene?.waterSplashes?.isStandingIn(pos));
+}
+
 function playGroundStep(pos, { volume = 1, pitch = null, delay = 0 } = {}) {
+    if (isInRiver(pos)) return playSfx("stepRiver", { volume: volume * PLAYER_RIVER * PLAYER_STEPS, pitch, delay });
     if (isInPool(pos)) { // AIGEN: the floor under the water is stone, so a little of the thud stays
         playSfx("stepWater", { volume: volume * PLAYER_WATER * PLAYER_STEPS, pitch, delay });
         return playSfx("stepThud", { volume: volume * PLAYER_THUD * PLAYER_STEPS * 0.5, delay, layered: false });
@@ -1663,7 +1676,7 @@ export function updateFootsteps(player, dt) {
             foot.lifted = true;
         } else if (foot.lifted && height < FOOT_DOWN) {
             foot.lifted = false;
-            if (audible) playStep(player);
+            if (audible) playStep(player, _step.set(foot.bone.matrixWorld.elements[12], floor, foot.bone.matrixWorld.elements[14])); // AIMOD: + the foot's place
         }
     }
 }
@@ -1673,8 +1686,13 @@ export function updateFootsteps(player, dt) {
  */
 const RUSTLE = { [STATES.SPRINT]: 1, [STATES.JOG]: 0.8 }; // walking and stairs: 0.6
 
-function playStep(player) {
-    playGroundStep(player.model.getPosition(), { volume: player.state === STATES.SPRINT ? 1.15 : 1 });
+/** AIMOD
+ * prompt: the ground under the foot that lands decides the sound, so it fits at the edge of the water
+ */
+const _step = new THREE.Vector3();
+
+function playStep(player, at) {
+    playGroundStep(at, { volume: player.state === STATES.SPRINT ? 1.15 : 1 });
     playSfx("armorRattle", { volume: (RUSTLE[player.state] ?? 0.6) * PLAYER_STEPS });
 }
 
@@ -1732,9 +1750,10 @@ function updateEnemySteps(enemy, st, pos, dt, audible) {
 function playEnemyStep(enemy, pos) {
     const boss = enemy.config?.isBoss;
     // AIMOD: the thud only on concrete, grass steps on grass
-    if (isOnGrass(pos)) playSfx("stepGrass", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
+    if (isInRiver(pos)) playSfx("stepRiver", { at: enemy, volume: boss ? 0.6 : 0.45, pitch: boss ? [0.72, 0.82] : null }); // AIGEN
+    else if (isOnGrass(pos)) playSfx("stepGrass", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
     else playSfx("stepThud", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.4, 0.46] : null });
-    if (isInPool(pos)) playSfx("stepWater", { at: enemy, volume: boss ? 0.35 : 0.28, pitch: boss ? [0.72, 0.82] : null }); // AIGEN
+    if (isInPool(pos) && !isInRiver(pos)) playSfx("stepWater", { at: enemy, volume: boss ? 0.35 : 0.28, pitch: boss ? [0.72, 0.82] : null }); // AIGEN
     if (wearsArmor(enemy.config)) playSfx("armorRattle", { at: enemy, volume: ENEMY_RUSTLE });
 }
 
