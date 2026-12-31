@@ -732,6 +732,28 @@
     }
    },
    {
+    "name": "LIGHT_F_CAMPFIRE_2",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -426.31,
+     11.601,
+     53.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -407.0,
+     3.0,
+     51.001
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Meadow bandit camp fire",
+     "added_by": "hillside_forest_camp"
+    }
+   },
+   {
     "name": "LIGHT_F_CAMP_1",
     "area": "A1",
     "category": "light",
