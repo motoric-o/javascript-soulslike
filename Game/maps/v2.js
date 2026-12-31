@@ -91,6 +91,10 @@ const v2 = Object.freeze({
     areas,
     killPlaneY: -110,
     slipAngle: (50 * Math.PI) / 180, // AIGEN: prompt: the player slips on steeper ground, so a ledge doesn't stop his fall
+    // AIGEN: prompt: he slips when he falls into the broken hole of the bridge. Nothing below the deck (y -39.4) holds him, whatever its shape
+    slipZones: Object.freeze([
+        Object.freeze({ min: [-135, -78, 48.5], max: [-24, -39.9, 63.7] }),
+    ]),
     // AIGEN: prompt: the river in the ravine kills on touch. Its surface is at y -78.6; the walkable stream lies about 39 m higher
     deadlyWater: Object.freeze([
         Object.freeze({ min: [-150, -140, -320], max: [-21, -78.6, 320] }),

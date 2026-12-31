@@ -61,7 +61,7 @@ export default class PlayerControls {
         this.verticalVelocity = 0;
         this.airborneTime = 0;
         this.fallPeakY = null; // AIGEN: the highest point since he last stood on the ground
-        this.slip = MAP.slipAngle ? new SlopeSlip(MAP.slipAngle) : null; // AIGEN: slippery ledges
+        this.slip = MAP.slipAngle ? new SlopeSlip(MAP.slipAngle, MAP.slipZones) : null; // AIGEN: slippery ledges, and the hole in the bridge
         this.slipCarry = new THREE.Vector3(); // AIGEN: sideways speed he keeps when he slips off an edge
         this.waterline = null; // AIGEN: a drowned player stays at this height
         this._physicsPos = new THREE.Vector3(NaN, NaN, NaN); // AIGEN: where applyPhysics() last left him

@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: make ledges deadlier: ground steeper than 50 degrees is slippery, and touching such a ledge does not end a fall
  * prompt 2: walking against a wall kept him hanging on it, because the physics count a near-vertical wall he touches as ground
+ * prompt 3: he also slips when he falls into the broken hole of the bridge, whose stones are flat enough to stand on
  * - Knows nothing about the player or the engine, so a test can run it too. PlayerControls.applyPhysics() uses it
  * - He stands as long as some ground near his feet is flat enough. Once he slips or falls, he needs more of it to stop
  * - With no floor at all under his feet he only touches a wall: he falls on along it and is pushed away from it
@@ -23,11 +24,18 @@ const WALL_RING = 0.55; // metres around him where the wall is looked for
 const WALL_PUSH = 2; // m/s away from a wall he hangs on
 const LET_GO_AFTER = 0.15; // seconds without touching that wall
 const FREE_RADIUS = 2; // metres around a spot where he got wedged
+const WIDE = 0.9; // metres around him where the way down is looked for in a slippery zone
+const DEEPEST = 3; // metres; a deeper drop doesn't pull more
+const ZONE_FALL = 0.6; // how steeply he slips on flat stones there, 1 is straight down
 
 export default class SlopeSlip {
-    /** @param {number} limit steepest ground he can stand on, in radians */
-    constructor(limit) {
+    /**
+     * @param {number} limit steepest ground he can stand on, in radians
+     * @param {{ min: number[], max: number[] }[]} zones
+     */
+    constructor(limit, zones = []) {
         this.flatEnough = Math.cos(limit);
+        this.zones = zones; // AIGEN: boxes { min, max } in which even flat ground is slippery
         this.wedgedAt = null;
         this.reset();
     }
@@ -41,6 +49,7 @@ export default class SlopeSlip {
         this.downhill = null;
         this.push = null; // m/s away from a wall, only while there is no floor under him
         this.airTime = 0;
+        this.lastSpot = null; // AIGEN
     }
 
     /** True close to a spot where he got wedged: there he may climb steeper ground. */
@@ -55,6 +64,8 @@ export default class SlopeSlip {
      * @param {(x: number, y: number, z: number, length: number) => ({ normal: { x: number, y: number, z: number } } | null)} cast a ray straight down
      */
     _findDownhill(pos, cast, moving) {
+        const zone = this._zoneAt(pos); // AIGEN
+        if (zone) return this._findWayOut(pos, cast, zone);
         let flat = 0;
         let steep = 0;
         let nx = 0;
@@ -86,6 +97,36 @@ export default class SlopeSlip {
         if (side < 1e-3) return null;
         const length = Math.hypot(side, ny);
         return { x: (nx / side) * (ny / length), y: -side / length, z: (nz / side) * (ny / length) };
+    }
+
+    _zoneAt({ x, y, z }) {
+        return this.zones.find(({ min, max }) => x > min[0] && x < max[0] && y > min[1] && y < max[1] && z > min[2] && z < max[2]) ?? null;
+    }
+
+    /** AIGEN
+     * prompt: slip down the flat stones in the broken hole of the bridge
+     * The ground around him decides the way, not the stone he stands on: toward the lowest side, or the nearer long side of the zone if all is level.
+     */
+    _findWayOut(pos, cast, { min, max }) {
+        this.push = null;
+        if (![...NEAR, ...RING].some(([x, z]) => cast(pos.x + x, pos.y + LIFT, pos.z + z, REACH))) {
+            this.push = this._awayFromWall(pos, cast);
+            return { x: 0, y: -1, z: 0 };
+        }
+        let x = 0;
+        let z = 0;
+        for (const [a, b] of RING) {
+            const hit = cast(pos.x + (a / 0.35) * WIDE, pos.y + LIFT, pos.z + (b / 0.35) * WIDE, LIFT + DEEPEST);
+            const drop = hit ? hit.distance - LIFT : DEEPEST;
+            x += a * drop;
+            z += b * drop;
+        }
+        if (Math.hypot(x, z) < 0.15) {
+            x = 0;
+            z = pos.z - min[2] < max[2] - pos.z ? -1 : 1;
+        }
+        const along = Math.sqrt(1 - ZONE_FALL * ZONE_FALL) / Math.hypot(x, z);
+        return { x: x * along, y: -ZONE_FALL, z: z * along };
     }
 
     _awayFromWall(pos, cast) {
@@ -150,6 +191,12 @@ export default class SlopeSlip {
         if (this.airTime > (this.push ? LET_GO_AFTER : 0)) {
             this.reset(); // over an edge, or free of the wall: a normal fall from here
             return false;
+        }
+        // AIGEN: on flat stones he gets on sideways, without sinking
+        const last = this.lastSpot;
+        if (!last || (this._zoneAt(pos) && Math.hypot(pos.x - last.x, pos.z - last.z) > SINK * 4)) {
+            this.lastSpot = { x: pos.x, z: pos.z };
+            this.heldTime = 0;
         }
         if (pos.y < this.lowest - SINK) {
             this.lowest = pos.y;
