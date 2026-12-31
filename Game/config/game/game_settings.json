@@ -16,6 +16,8 @@
     "resolution": 1.0,
     "shadows": "high",
     "detail": "high",
+    "volumetric": "high",
+    "fpsLimit": 60,
     "bloom": true,
     "vignette": true,
     "debug": false

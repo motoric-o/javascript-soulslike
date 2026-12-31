@@ -102,7 +102,11 @@ Read from the code and the map files. **No frame rate was measured**, so Phase 1
 
 ## Engine changes
 
-None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` describes.
+| File, function | Change | Reason | Status |
+| :--- | :--- | :--- | :--- |
+| `Engine/Game.js`, `tick()` | At the start, a frame that comes earlier than `1000 / settings.maxFps` ms after the last one is skipped and asks for the next one. Without `maxFps`, or with 0, nothing changes | FPS limiter in the Graphics settings (asked for on December 31, 2026) | APPLIED, copy to the engine repository |
+
+Nothing else needs one. If a phase turns out to, stop and ask, as `.claude/CLAUDE.md` describes.
 
 ---
 

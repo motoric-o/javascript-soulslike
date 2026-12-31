@@ -40,6 +40,8 @@ import AreaBanner from "../ui/hud/AreaBanner.js"; // AIGEN: souls-like area name
 import TutorialMessages from "../ui/hud/TutorialMessages.js"; // AIGEN: tutorial messages in the forest
 import { game } from "../scripts/Game.js";
 import { getShadowQuality, setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: resolution cap and shadow quality presets
+import MoonRays from "../vfx/MoonRays.js"; // AIGEN
+import VolumetricLight from "../vfx/VolumetricLight.js"; // AIGEN
 import { createPropBatches } from "./PropBatches.js"; // AIGEN: BatchedMesh instancing and distance LOD for repeated surface props
 import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
 import { validateMapDefinition } from "../data/maps/mvp.js"; // AIGEN: area-based map definition validation
@@ -106,11 +108,23 @@ function prepareWorldGeometry(rawGeom, matrixWorld) {
 const FOLIAGE_ALPHA_TEST = 0.5; // AIGEN: alpha cutoff for foliage cutouts
 
 /** AIGEN
+ * prompt: with the low moon behind them the leaves got a pale shine, as if they were covered in frost. Leaves have no shine now
+ */
+function dullLeaves(material) {
+    if (!MAP.moon || !(material.alphaTest > 0) || !material.isMeshStandardMaterial) return;
+    material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n    reflectedLight.directSpecular = vec3( 0.0 );");
+    };
+    material.customProgramCacheKey = () => "dullLeaves";
+}
+
+/** AIGEN
  * prompt: fix see-through leaves and forest FPS drops by turning BLEND foliage materials into depth-writing cutouts so they can be merged
  * The map exports bark, leaves and flowers as BLEND. Treat them as cutouts instead, so they
  * write depth, draw once and can be merged. Safe to run again on cached materials.
  */
 export function makeFoliageCutout(material) {
+    dullLeaves(material); // AIGEN
     if (!material.transparent || !material.map || material.opacity < 1) return;
     material.transparent = false;
     material.depthWrite = true; // GLTFLoader turns this off for BLEND
@@ -462,8 +476,10 @@ function createSoilCheck(colliderRoot) {
     };
 }
 
-const SUN_OFFSET = new THREE.Vector3(45, 80, 35);
-const NIGHT_SKY = Object.freeze({ tint: 0x77859a, contrast: 1.5, horizon: [0.02, 0.34] }); // AIGEN: moonlit clouds, dark and blue like the fog
+const SUN_OFFSET = new THREE.Vector3(...(MAP.sunOffset ?? [45, 80, 35])); // AIMOD: a map can bring its own direction of the light
+const MOON_TOWARD = MAP.moon ? new THREE.Vector3(...MAP.moon.toward) : SUN_OFFSET; // AIGEN: where the moon is in the sky
+const NIGHT_SKY = MAP.sky ?? Object.freeze({ tint: 0x77859a, contrast: 1.5, horizon: [0.02, 0.34] }); // AIGEN: moonlit clouds, dark and blue like the fog // AIMOD: a map can bring its own
+const SURFACE_NIGHT = Object.freeze({ ...WORLD_ATMOSPHERE_ZONES.surface, ...MAP.night }); // AIGEN: prompt: the new map gets a brighter, bluer night than the old one
 const SHADOW_EXTENT = 70;
 const SHADOW_MAP_SIZE = 2048;
 const SHADOW_FADE_TOP = -16;
@@ -598,7 +614,7 @@ function markerWorldPos(markersData, name, offset = [0, 0, 0]) {
  * prompt: blend surface fog density toward the active area's fogDensity over ~2s before boss zones, and read underground dimming thresholds from mapDef
  */
 function createAtmosphereController({ scene, ambient, hemi, sun, markersData, undergroundCfg = {}, getCurrentArea = null, depthY = (p) => p.y }) {
-    const surf = WORLD_ATMOSPHERE_ZONES.surface;
+    const surf = SURFACE_NIGHT; // AIMOD: + the map's own night
     const under = WORLD_ATMOSPHERE_ZONES.underground;
     const dimTop = undergroundCfg.dimTop ?? DIM_TOP;
     const dimBottom = undergroundCfg.dimBottom ?? DIM_BOTTOM;
@@ -1188,8 +1204,8 @@ export async function createWorldScene(mapDef = MAP) {
     if (visAreas?.length) validateMapDefinition({ ...mapDef, areas: visAreas });
     const markersData = await loadMapMarkers(mapDef);
     const envCfg = markersData?.recommendedEnvironment ?? {};
-    const surf = WORLD_ATMOSPHERE_ZONES.surface;
-    const fogCfg = envCfg.fog ?? { color: "#222933", density: surf.fogDensity };
+    const surf = SURFACE_NIGHT; // AIMOD: + the map's own night
+    const fogCfg = envCfg.fog ?? { color: surf.fogColor, density: surf.fogDensity };
     const fogColor = new THREE.Color(fogCfg.color ?? surf.fogColor);
 
     // Cap high-DPI pixel ratio to keep fill-rate smooth on large scenes
@@ -1204,7 +1220,7 @@ export async function createWorldScene(mapDef = MAP) {
     const env = new Environment()
         .setBackground(fogColor.clone())
         .setExpFog(fogColor, fogCfg.density ?? surf.fogDensity);
-    const ambient = env.addAmbientLight(0xd8e2f0, surf.ambientIntensity);
+    const ambient = env.addAmbientLight(surf.ambientColor ?? 0xd8e2f0, surf.ambientIntensity);
     // #AI GEN - Prompt: add HemisphereLight for sky/ground contrast alongside directional sun
     const hemi = env.addHemisphereLight(surf.hemiSkyColor, surf.hemiGroundColor, surf.hemiIntensity);
     // AIMOD: shadow area is 70 m around the player with a 220 m depth range, set up for createShadowFollower()
@@ -1222,10 +1238,18 @@ export async function createWorldScene(mapDef = MAP) {
     scene.markers = markersData;
     scene.getMarker = (name) => findMapMarker(markersData, name);
     // AIGEN: prompt: a skybox for the world, with the moon where the light comes from
-    scene.sky = await SkyDome.load(SKIES.night, { ...NIGHT_SKY, toward: SUN_OFFSET, fog: env.fog.color });
+    scene.sky = await SkyDome.load(SKIES.night, { ...NIGHT_SKY, toward: MOON_TOWARD, fog: env.fog.color, moon: MAP.moon?.color, moonSize: MAP.moon?.size });
     if (scene.sky) {
         scene.root.add(scene.sky.root);
         scene.onExit.push(() => scene.sky.dispose());
+        // AIGEN: prompt: rays in real time from the moon in the sky
+        if (MAP.moon) {
+            const rays = new MoonRays({ sky: scene.sky, toward: MOON_TOWARD, strength: MAP.moon.rays });
+            scene.onExit.push(() => rays.dispose());
+            // AIGEN: prompt: volumetric moonlight that shows in every direction
+            scene.volumetricLight = new VolumetricLight({ light: sun, sky: scene.sky, toward: SUN_OFFSET, strength: MAP.moon.air });
+            scene.onExit.push(() => scene.volumetricLight.dispose());
+        }
     }
     scene.killPlaneY = mapDef.killPlaneY ?? -70; // AIMOD: read kill plane from map definition
 
@@ -1331,6 +1355,7 @@ export async function createWorldScene(mapDef = MAP) {
     scene.updateShadowTarget = (playerPos) => {
         areaController?.updateAreas(playerPos);
         followShadows(playerPos);
+        scene.volumetricLight?.update(); // AIGEN
         if (propBatches) {
             const cam = game?.camera?.root ?? scene.camera?.root;
             if (cam) {

@@ -137,6 +137,19 @@ export default class Game {
             return;
         }
 
+        /** AIGEN
+         * prompt: an FPS limiter: frames that come too early are skipped, so the frame rate stays steady at settings.maxFps (none or 0: no limit)
+         */
+        if (this.settings.maxFps > 0) {
+            const due = this.nextFrameAt ?? timestamp;
+            if (timestamp < due - 1 && due - timestamp < 1000) { // 1 ms of tolerance, or a 60 Hz screen would drop frames at 60
+                this.animationFrameId = requestAnimationFrame((next) => this.tick(next));
+                return;
+            }
+            this.nextFrameAt = Math.max(due + 1000 / this.settings.maxFps, timestamp);
+        }
+
+        // USER
         let delta = Math.max(0, Math.min((timestamp - this.previous) / 1000, this.settings.maxDt));
         this.previous = timestamp;
 
