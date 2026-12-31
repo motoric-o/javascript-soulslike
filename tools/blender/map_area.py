@@ -1,6 +1,7 @@
 """
 AIGEN
-prompt: lay out every floor, stair and marker of a redesigned map area at its exact place in Blender, then check and export the finished area, so teammates never type coordinates
+prompt 1: lay out every floor, stair and marker of a redesigned map area at its exact place in Blender, then check and export the finished area, so teammates never type coordinates
+prompt 2: support optional Ladders collection with model validation, separate <area>_ladders.glb export, and standalone 'export ladders' command
 
 The coordinates come from map_areas.json (metres, x east, y north, z up, 0,0,0 = Connection 1).
 How to use it, step by step: .agents/skills/soulslike-map-builder/references/map_building_guide.md
@@ -8,6 +9,7 @@ How to use it, step by step: .agents/skills/soulslike-map-builder/references/map
   start <area> <file.blend>    makes a new Blender file with the guide, colliders of flat floors and stairs, and all markers
   check                        reads the opened file and prints what is missing or wrong. Changes nothing
   export                       runs the check, then writes the game files into public/models/map_v2. Never saves the .blend
+  export ladders               runs the check, then writes only <area>_ladders.glb into public/models/map_v2. Never saves the .blend
 
 <area> is forest, town, castle or lower. Run from the javascript-soulslike folder, in PowerShell:
 
@@ -36,9 +38,12 @@ MAX_COLLIDER_TRIS = 15_000
 MAX_FAR_TRIS = 8_000
 MAX_PROP_TRIS = 1_500
 MAX_LANDMARK_TRIS = 8_000
+MAX_LADDER_TRIS = 2_000
+MAX_LADDER_MATERIALS = 2
 MAX_MATERIALS = 15
 MAX_TEXTURE = 1024
 HEADROOM = 2.6
+RUNG = 0.375
 
 
 def load(area):
@@ -186,6 +191,7 @@ def start(area, path):
     guide = collection("Guide (do not edit)")
     parts = {key: collection(f"Guide {key}", guide) for key in ("floors", "rooms", "openings", "big pieces", "names")}
     work = {name: collection(name) for name in WORK}
+    collection("Ladders")
 
     levels = sorted({round(e.get("z", e.get("z1", 0)), 1) for e in data["floors"] + data["slopes"] + data["stairs"]})
 
@@ -289,6 +295,9 @@ def check():
         if not bpy.data.collections.get(name):
             errors.append(f"The collection '{name}' is missing. Its name must be exactly that.")
     known = {o.name for name in WORK for o in objects_in(name, ("MESH", "EMPTY", "CURVE", "FONT", "SURFACE", "META", "LIGHT", "CAMERA"))}
+    ladders_coll = bpy.data.collections.get("Ladders")
+    ladder_objs = list(ladders_coll.all_objects) if ladders_coll else []
+    known |= {o.name for o in ladder_objs}
     guide = bpy.data.collections.get("Guide (do not edit)")
     known |= {o.name for o in guide.all_objects} if guide else set()
     lost = sorted(o.name for o in bpy.context.scene.objects if o.name not in known)
@@ -342,7 +351,8 @@ def check():
         errors.append(f"{len(blank)} objects have no material: {', '.join(blank[:8])}")
     if len(used) > MAX_MATERIALS:
         warnings.append(f"{len(used)} materials, the limit is {MAX_MATERIALS}. Look for copies such as 'Stone.001'.")
-    images = {n.image for m in used if m.node_tree for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}
+    ladder_mats = {s.material for o in ladder_objs if o.type == "MESH" for s in o.material_slots if s.material}
+    images = {n.image for m in (used | ladder_mats) if m.node_tree for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}
     big = [i.name for i in images if max(i.size) > MAX_TEXTURE]
     if big:
         errors.append(f"Textures larger than {MAX_TEXTURE} px: {', '.join(big[:8])}")
@@ -375,6 +385,73 @@ def check():
 
     if floating:
         errors.append(f"{len(floating)} markers have no collider floor under them: {', '.join(floating[:6])}")
+
+    # ladders
+    if ladder_objs:
+        seen_ladders, ladder_count, ladder_tris = {}, 0, 0
+        for o in ladder_objs:
+            if o.type != "MESH":
+                errors.append(f"Ladder '{o.name}' is not a mesh ({o.type}).")
+                continue
+            marker_name = o.get("marker")
+            if not marker_name or not isinstance(marker_name, str):
+                errors.append(f"Ladder '{o.name}' has no 'marker' custom property.")
+                continue
+            if marker_name not in markers:
+                errors.append(f"Ladder '{o.name}' references missing marker '{marker_name}' in Markers.")
+                continue
+            part = str(o.get("part") or "")
+            key = (marker_name, part)
+            if key in seen_ladders:
+                label = f" (part='{part}')" if part else ""
+                errors.append(f"Duplicate ladder for marker '{marker_name}'{label}: '{seen_ladders[key]}' and '{o.name}'.")
+            else:
+                seen_ladders[key] = o.name
+
+            m = markers[marker_name]
+            rungs = m.get("rungs")
+            if not isinstance(rungs, (int, float)) or rungs <= 0:
+                errors.append(f"Marker '{marker_name}' for ladder '{o.name}' has no valid 'rungs' property.")
+                continue
+            height = rungs * RUNG
+
+            expected_pos = m.matrix_world.translation.copy()
+            if part == "folded":
+                expected_pos.z += height
+            dist = (o.matrix_world.translation - expected_pos).length
+            if dist > 0.05:
+                errors.append(f"Ladder '{o.name}' origin is {dist:.2f} m from marker '{marker_name}' (limit 0.05 m).")
+
+            rot_diff = math.degrees(o.matrix_world.to_quaternion().normalized().rotation_difference(m.matrix_world.to_quaternion().normalized()).angle)
+            if rot_diff > 1.0:
+                errors.append(f"Ladder '{o.name}' rotation differs from marker '{marker_name}' by {rot_diff:.1f}° (limit 1°).")
+            scale = o.matrix_world.to_scale()
+            if o.matrix_world.determinant() < 0 or any(abs(s - 1.0) > 0.001 for s in scale):
+                errors.append(f"Ladder '{o.name}' scale is ({scale.x:.3f}, {scale.y:.3f}, {scale.z:.3f}), must be (1, 1, 1).")
+
+            eval_mesh = o.evaluated_get(graph).data
+            if part != "folded":
+                if not eval_mesh.vertices:
+                    errors.append(f"Ladder '{o.name}' has no vertices.")
+                else:
+                    zs = [v.co.z for v in eval_mesh.vertices]
+                    z_min, z_max = min(zs), max(zs)
+                    if not (-0.25 <= z_min <= 0.05):
+                        errors.append(f"Ladder '{o.name}' lowest point is {z_min:.2f} m (must be between -0.25 and +0.05 m).")
+                    if not (height - 0.05 <= z_max <= height + 0.25):
+                        errors.append(f"Ladder '{o.name}' highest point is {z_max:.2f} m (must be between {height - 0.05:.2f} and {height + 0.25:.2f} m).")
+
+            tris = triangles(o, graph)
+            mats = {s.material for s in o.material_slots if s.material}
+            ladder_count += 1
+            ladder_tris += tris
+            if tris > MAX_LADDER_TRIS:
+                warnings.append(f"Ladder '{o.name}' has {tris:,} triangles (limit {MAX_LADDER_TRIS:,}).")
+            if len(mats) > MAX_LADDER_MATERIALS:
+                warnings.append(f"Ladder '{o.name}' has {len(mats)} materials (limit {MAX_LADDER_MATERIALS}).")
+        if ladder_count:
+            noun = "model" if ladder_count == 1 else "models"
+            facts.append(f"Ladders: {ladder_count} {noun}, {ladder_tris:,} triangles")
 
     # can Orin stand and walk everywhere, and is every edge closed?
     if not tree:
@@ -445,11 +522,60 @@ def check():
 
 
 # ------------------------------------------------------------------ export
-def export():
+def _shift_to_game(names, offset):
+    move = Vector((offset[0], -offset[2], offset[1]))
+    seen = set()
+    for name in names:
+        for o in objects_in(name):
+            if o.parent is None and o.name not in seen:
+                o.matrix_world.translation += move
+                seen.add(o.name)
+    bpy.context.view_layer.update()
+
+
+def _write_glb(file, names, textures, extras=False):
+    chosen = [o for n in names for o in objects_in(n)]
+    if not chosen:
+        print(f"  skipped {file}: nothing in {' or '.join(names)}")
+        return
+    for layer in bpy.context.view_layer.layer_collection.children:
+        layer.exclude = False
+        layer.hide_viewport = False
+    for n in names:
+        if n in bpy.data.collections:
+            bpy.data.collections[n].hide_viewport = False
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    root_objects = bpy.context.scene.collection.objects
+    for o in chosen:
+        if o.name not in root_objects:
+            root_objects.link(o)
+        o.hide_select = False
+        o.hide_viewport = False
+        o.hide_set(False)
+        o.select_set(True)
+    path = os.path.abspath(os.path.join(OUT_DIR, file))
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
+        export_extras=extras,
+        export_draco_mesh_compression_enable=False, export_cameras=False, export_lights=False, export_animations=False,
+        export_materials="EXPORT" if textures else "NONE", export_image_format="WEBP" if textures else "NONE",
+    )
+    print(f"  wrote {path} ({os.path.getsize(path) / 1e6:.1f} MB)")
+
+
+def export(ladders_only=False):
     ready = check()
     area = bpy.context.scene["map_area"]
     data, offset = load(area)
     os.makedirs(OUT_DIR, exist_ok=True)
+
+    if ladders_only:
+        _shift_to_game(("Ladders",), offset)
+        _write_glb(f"{area}_ladders.glb", ("Ladders",), True, extras=True)
+        if not ready:
+            print("NOTE: the check found errors, so this export is only a preview. Don't hand it in yet.")
+        return
 
     tree = collider_tree(bpy.context.evaluated_depsgraph_get()) if area == "forest" else None
     marks = []
@@ -470,40 +596,12 @@ def export():
         json.dump({"schemaVersion": 2, "worldOrigin": "Connection 1", "coordinateSystem": "threejs_y_up_meters", "markers": {data["area"]: marks}}, file, indent=1)
 
     # Move everything to its place in the game. Only in memory: this file is never saved.
-    move = Vector((offset[0], -offset[2], offset[1]))
-    for name in ("Visual", "Props", "Colliders", "Far"):
-        for o in objects_in(name):
-            if o.parent is None:
-                o.matrix_world.translation += move
-    bpy.context.view_layer.update()
+    _shift_to_game(("Visual", "Props", "Colliders", "Far", "Ladders"), offset)
 
-    def write(file, names, textures):
-        chosen = [o for n in names for o in objects_in(n)]
-        if not chosen:
-            print(f"  skipped {file}: nothing in {' or '.join(names)}")
-            return
-        for layer in bpy.context.view_layer.layer_collection.children:
-            layer.exclude = False
-            layer.hide_viewport = False
-        for n in names:
-            bpy.data.collections[n].hide_viewport = False
-        for o in bpy.context.view_layer.objects:
-            o.select_set(False)
-        for o in chosen:
-            o.hide_viewport = False
-            o.hide_set(False)
-            o.select_set(True)
-        path = os.path.abspath(os.path.join(OUT_DIR, file))
-        bpy.ops.export_scene.gltf(
-            filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
-            export_draco_mesh_compression_enable=False, export_cameras=False, export_lights=False, export_animations=False,
-            export_materials="EXPORT" if textures else "NONE", export_image_format="WEBP" if textures else "NONE",
-        )
-        print(f"  wrote {path} ({os.path.getsize(path) / 1e6:.1f} MB)")
-
-    write(f"{area}_visual.glb", ("Visual", "Props"), True)
-    write(f"{area}_collider.glb", ("Colliders",), False)
-    write(f"{area}_far.glb", ("Far",), True)
+    _write_glb(f"{area}_visual.glb", ("Visual", "Props"), True)
+    _write_glb(f"{area}_collider.glb", ("Colliders",), False)
+    _write_glb(f"{area}_far.glb", ("Far",), True)
+    _write_glb(f"{area}_ladders.glb", ("Ladders",), True, extras=True)
     print(f"  wrote {area}_markers.json ({len(marks)} markers)")
     if not ready:
         print("NOTE: the check found errors, so this export is only a preview. Don't hand it in yet.")
@@ -517,5 +615,7 @@ if __name__ == "__main__":
         check()
     elif args == ["export"]:
         export()
+    elif args == ["export", "ladders"]:
+        export(ladders_only=True)
     else:
         sys.exit(__doc__)
