@@ -34,8 +34,8 @@ import SystemMenu from "../../ui/menu/SystemMenu.js";
 import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
-import { createWorldScene, MAP_ASSETS } from "../../scenes/WorldScene.js";
-import { getMapPreloadUrls } from "../../data/maps/mvp.js"; // AIGEN: preload base, area visuals, far models, and instances library
+import { createWorldScene } from "../../scenes/WorldScene.js";
+import { MAP, getMapPreloadUrls } from "../../maps/index.js"; // AIMOD: select active map (mvp or v2) and preload its bundles
 import { createEpilogueScene, EPILOGUE_ASSETS } from "../../scenes/EpilogueScene.js"; // #AI GEN - Prompt: Verdant ending E01 epilogue diorama scene
 import { spawnWorldItems } from "../../scenes/WorldItems.js";
 import { spawnWorldEnemies, WORLD_ENEMY_MODELS } from "../../scenes/WorldEnemies.js"; // AIGEN
@@ -259,15 +259,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     const preloadUrls = [playerConfig.model.url];
     if (sceneName === "world") {
-        preloadUrls.push(
-            ...getMapPreloadUrls(MAP_ASSETS), // AIMOD: preload area-split visuals, far proxies, instances, and colliders
-            ...WORLD_ENEMY_MODELS
-        );
+        preloadUrls.push(...getMapPreloadUrls(MAP)); // AIMOD: preload bundles for active map
+        if (!MAP.isV2) preloadUrls.push(...WORLD_ENEMY_MODELS); // AIMOD: v2 enemies arrive in Phase 2
     }
     await loadAssets(preloadUrls);
 
-    const scene = sceneName === "greybox" ? createGreyboxScene() : await createWorldScene();
-    if (sceneName === "world") scene.nav = await loadWorldNavigation(); // AIGEN: enemies path on the navmesh
+    const scene = sceneName === "greybox" ? createGreyboxScene() : await createWorldScene(MAP);
+    if (sceneName === "world" && !MAP.isV2) scene.nav = await loadWorldNavigation(); // AIMOD: v2 navmeshes arrive in Phase 4
     const previousScene = activeScene; // AIGEN: disposed after the new scene is entered (see SceneCleanup)
     activeScene = scene;
     game.Scene.addScene(scene);
@@ -376,7 +374,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     player = await Player.spawn(scene, spawnPos);
     keepClear(player.model.root); // AIGEN: now, so the first rest has no hitch
-    scene.updateLevelCulling?.(spawnPos.y);
+    scene.updateLevelCulling?.(spawnPos); // AIMOD: pass full position for MAP.depthY
     scene.updateShadowTarget?.(spawnPos); // AIGEN: correct shadow area on the very first frame
     if (prevSnapshot) {
         if (prevSnapshot.inventory) player.inventory.fromJSON(prevSnapshot.inventory);
@@ -469,20 +467,22 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
-        await spawnWorldEnemies(scene, enemyCoordinator);
-        spawnWorldItems(scene);
-        /** AIGEN
-         * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
-         * prompt 2: geronCourt() does the same for Geron
-         * prompt 3: place Geron and the King in the world for good, each with his fog gate; their intro cutscenes start the fights
-         */
-        for (const { def, marker, gate: fogGate, yaw } of Object.values(BOSS_ARENAS)) {
-            await BossEncounter.spawn(scene, { ...def, fogGate, autoStart: false }, {
-                position: markerPos(marker, null),
-                yaw, // toward the entrance
-                coordinator: enemyCoordinator,
-                screenBanner,
-            });
+        if (!MAP.isV2) { // AIMOD: skip MVP enemies, items, and bosses on v2 until Phase 2-3
+            await spawnWorldEnemies(scene, enemyCoordinator);
+            spawnWorldItems(scene);
+            /** AIGEN
+             * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
+             * prompt 2: geronCourt() does the same for Geron
+             * prompt 3: place Geron and the King in the world for good, each with his fog gate; their intro cutscenes start the fights
+             */
+            for (const { def, marker, gate: fogGate, yaw } of Object.values(BOSS_ARENAS)) {
+                await BossEncounter.spawn(scene, { ...def, fogGate, autoStart: false }, {
+                    position: markerPos(marker, null),
+                    yaw, // toward the entrance
+                    coordinator: enemyCoordinator,
+                    screenBanner,
+                });
+            }
         }
     } else {
         // AIMOD: greybox knights moved far from the Memory Echo so resting there never draws aggro
@@ -669,7 +669,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             cutscenes.update(dt);
             const focus = cutscenes.focus ?? player.model.getPosition();
             stepRuntimeEmitters(dt);
-            scene.updateLevelCulling?.(focus.y);
+            scene.updateLevelCulling?.(focus); // AIMOD: pass full position for MAP.depthY
             scene.updateShadowTarget?.(focus); // also picks the lamps that are lit
             arenaMemories.update(dt, focus);
             arenaPool?.update(dt, focus);
@@ -682,7 +682,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (isTitleOpen() || areCreditsOpen()) { // AIMOD: the end credits too
             const focus = player.model.getPosition();
             stepRuntimeEmitters(dt);
-            scene.updateLevelCulling?.(focus.y);
+            scene.updateLevelCulling?.(focus); // AIMOD: pass full position for MAP.depthY
             scene.updateShadowTarget?.(focus);
             updateHums({}, focus, dt); // AIGEN: the scene is muted, so they stop
             return;
@@ -697,7 +697,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         updateFootsteps(player, dt); // AIGEN
         safeSpots.update(dt, player, player.state === STATES.CLIMB || Boolean(scene.mechanisms?.lift.holds(player.model.getPosition()))); // AIMOD: the lift and ladders are no safe spot
         if (scene.updateLevelCulling && player?.model) {
-            scene.updateLevelCulling(player.model.getPosition().y);
+            scene.updateLevelCulling(player.model.getPosition()); // AIMOD: pass full position for MAP.depthY
         }
         scene.updateShadowTarget?.(player.model.getPosition()); // AIGEN: keep the sun's shadow area on the player
         scene.restFog?.update(dt); // AIGEN

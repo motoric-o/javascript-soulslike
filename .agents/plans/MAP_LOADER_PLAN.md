@@ -1,13 +1,13 @@
 # Map Loader Plan
 
-**Status:** APPROVED (December 30, 2026)
+**Status:** IN PROGRESS (December 31, 2026)
 **Who:** GavMS, who also builds the castle.
 **Branch:** a new branch from `development`, suggested name `feat/map-loader`. GavMS creates it.
 **Written:** December 30, 2026, against `4a4687a`.
 
 | Phase | Content | Ready by | Status |
 | :--- | :--- | :--- | :--- |
-| 1 | Choose between two maps, load the new one, walk through it | Fri, Jan 1 | TODO |
+| 1 | Choose between two maps, load the new one, walk through it | Fri, Jan 1 | DONE |
 | 2 | Enemies, items, Memory Echoes, people, levers, gates, ladders, lift | Sun, Jan 3 | TODO |
 | 3 | Bosses, fog gates, lamps, moods, cutscenes | Mon, Jan 4 | TODO |
 | 4 | Paths for the enemies | Tue, Jan 5 | TODO |
@@ -83,13 +83,13 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 1: Two maps, one loader
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `tools/blender/map_area.py` (its docstring), `Game/scripts/core/SaveGame.js`, `Game/audio/AreaReverb.js`, `Game/audio/AreaAmbience.js`, `Game/ui/hud/AreaBanner.js`
 
-- [ ] **1.1 Stand-in files.** For each area that hasn't been handed in, run `start` and then `export` (commands in the docstring) with a `.blend` in `../map_work/standin/`.
+- [x] **1.1 Stand-in files.** For each area that hasn't been handed in, run `start` and then `export` (commands in the docstring) with a `.blend` in `../map_work/standin/`.
   - Tested: it gives all floors, stairs, planned blocks and markers, but **no visual and no far file**, and the forest's hills are missing because they are made by hand.
   - These files have the same names as the builders' files. **Never commit them,** and let the builders' versions replace them.
-- [ ] **1.2 Map definitions.** New folder `Game/maps/`:
+- [x] **1.2 Map definitions.** New folder `Game/maps/`:
   - `mvp.js` and `v2.js`: one frozen object each, with everything that differs between the maps. Move today's values into `mvp.js` as they are needed, without changing them.
   - `index.js`: `DEFAULT_MAP = "mvp"`, and `export const MAP`. It is chosen **once, when the page loads**: `?map=v2` or `?map=mvp` in the address, otherwise `DEFAULT_MAP`. Unknown names fall back to the default with a warning.
   - Start with these fields; later phases add more:
@@ -105,7 +105,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | `areas` | `AREAS` from `data/areas.js` | See 1.5 |
   | `depthY(position)` | `position.y` | See 1.4 |
 
-- [ ] **1.3 Load it.** In `createWorldScene()`:
+- [x] **1.3 Load it.** In `createWorldScene()`:
   - Load the marker files, then every bundle in `MAP.bundles` that is ready, with `addMapBundle()`.
   - `scene.surfaceVisualRoot` becomes one group that holds forest, town and castle. `scene.lowerVisualRoot` is the Lower Kingdom.
   - Let `addMapBundle()` accept a missing visual: the `v2` bundle has `visual: null` as long as an area is a stand-in.
@@ -113,7 +113,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - `isOnSoil` finds `COL_TERRAIN_F05`, which the new forest has too.
   - The preload list in `startMainLoop()` comes from `MAP.bundles`.
   - With `?colliders=1` in the address, draw the colliders in plain grey. Stand-ins can't be seen otherwise, and it helps with every audit. Give them their own material; the soil check replaces materials.
-- [ ] **1.4 One place for heights.** `MAP.depthY(position)` answers "how deep does this feel?" in the heights of the MVP map, so all existing limits keep working:
+- [x] **1.4 One place for heights.** `MAP.depthY(position)` answers "how deep does this feel?" in the heights of the MVP map, so all existing limits keep working:
 
   ```js
   // new map: only the lift shaft and the Lower Kingdom count as underground
@@ -124,7 +124,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   Use it instead of `position.y` in: `updateLevelCulling` (pass the whole position; it has callers in `MainLoop.js` and `CutsceneDirector._watchFrom()`), `createShadowFollower()`, `createAtmosphereController()`, `createAreaAmbience()` (`UNDERGROUND_Y`) and `updateAreaReverb()`.
   - Keep real heights for the kill plane, falling, enemies and the lift.
   - `createAreaAmbience()` also splits forest and town at x 108. On the new map that line is x **-19.3**, so make it `MAP.forestTownX`.
-- [ ] **1.5 Areas.** `MAP.areaAt(position)` returns `forest`, `town`, `castle` or `lower`. First match wins:
+- [x] **1.5 Areas.** `MAP.areaAt(position)` returns `forest`, `town`, `castle` or `lower`. First match wins:
 
   | Area | Rule (game coordinates) |
   | :--- | :--- |
@@ -134,8 +134,8 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | `town` | Everything else |
 
   - `AreaBanner` gets `MAP.areas`. Names for the new map: Forest, Kingdom Town, Castle, Lower Kingdom. Write them as boxes in the same order, and end the Lower Kingdom's box at y -55, so its name shows on arrival.
-- [ ] **1.6 Separate saves.** The save slot is `progress` for the MVP map and `progress_v2` for the new one. Positions and gates of one map mean nothing on the other. `readProgress()` and `writeProgress()` both use it.
-- [ ] **1.7 Missing things don't crash.** `placeOf()` in `WorldMechanisms.js` throws when a marker is missing. On the new map, skip mechanisms, enemies and bosses until their phase, so the player can already walk.
+- [x] **1.6 Separate saves.** The save slot is `progress` for the MVP map and `progress_v2` for the new one. Positions and gates of one map mean nothing on the other. `readProgress()` and `writeProgress()` both use it.
+- [x] **1.7 Missing things don't crash.** `placeOf()` in `WorldMechanisms.js` throws when a marker is missing. On the new map, skip mechanisms, enemies and bosses until their phase, so the player can already walk.
 
 **Checks:** `npx vite build` passes. In the game:
 
@@ -387,4 +387,5 @@ None yet.
 
 ## Deviations
 
-None yet.
+- **Phase 1 (Task 1.1):** Generated the stand-in `.blend` files in the agent scratch folder (instead of `../map_work/standin/`) and exported their colliders and markers into `public/models/map_v2/` (never commit stand-in files).
+- **Phase 1 (Task 1.2):** `Game/maps/mvp.js` wraps the existing `Game/data/maps/mvp.js` (`MVP_MAP` from `PERFORMANCE_PLAN.md` Phase 4), keeping its `areas` visibility zones under `visibilityAreas` so `MAP.areas` can hold the `AreaBanner` boxes for both `mvp` and `v2`.

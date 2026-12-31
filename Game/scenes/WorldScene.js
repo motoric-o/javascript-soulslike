@@ -42,17 +42,39 @@ import { game } from "../scripts/Game.js";
 import { getShadowQuality, setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: resolution cap and shadow quality presets
 import { createPropBatches } from "./PropBatches.js"; // AIGEN: BatchedMesh instancing and distance LOD for repeated surface props
 import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
-import { MVP_MAP, validateMapDefinition } from "../data/maps/mvp.js"; // AIGEN: area-based map definition and validation
+import { validateMapDefinition } from "../data/maps/mvp.js"; // AIGEN: area-based map definition validation
+import { MAP, SHOW_COLLIDERS } from "../maps/index.js"; // AIGEN: active map selection (mvp or v2) and ?colliders=1 debug flag
 
-export const MAP_ASSETS = MVP_MAP;
+export const MAP_ASSETS = MAP;
 
 const CHUNK_SIZE = 50;
 const SHADOW_CAST_MIN_HEIGHT = 2.5;
 
-export async function loadMapMarkers() {
-    const res = await fetch(MAP_ASSETS.markersUrl);
+/** AIMOD
+ * prompt: load either a single MVP markers file or merge per-area v2 marker files keyed by area name (avoiding the shared A2 code collision)
+ */
+export async function loadMapMarkers(mapDef = MAP) {
+    if (mapDef.markers && typeof mapDef.markers === "object" && !Array.isArray(mapDef.markers)) {
+        const readySet = new Set(mapDef.ready ?? Object.keys(mapDef.markers));
+        const entries = Object.entries(mapDef.markers).filter(([areaId]) => readySet.has(areaId));
+        const loaded = await Promise.all(
+            entries.map(async ([areaId, url]) => {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`Failed to load ${url}: HTTP ${res.status}`);
+                const data = await res.json();
+                const list = Object.values(data?.markers ?? {}).flat();
+                return [areaId, list];
+            })
+        );
+        return {
+            schemaVersion: 2,
+            markers: Object.fromEntries(loaded),
+        };
+    }
+    const url = mapDef.markersUrl ?? MAP.markersUrl;
+    const res = await fetch(url);
     if (!res.ok) {
-        throw new Error(`Failed to load ${MAP_ASSETS.markersUrl}: HTTP ${res.status}`);
+        throw new Error(`Failed to load ${url}: HTTP ${res.status}`);
     }
     return res.json();
 }
@@ -260,10 +282,25 @@ async function loadPropBatches(instancesSpec, parent) {
     return createPropBatches(libraryRoot, copies, parent);
 }
 
+const DEBUG_COLLIDER_MATERIAL = new THREE.MeshStandardMaterial({
+    color: 0x8a8f99,
+    roughness: 0.9,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+}); // AIGEN: plain grey material for ?colliders=1 visualization
+
 async function addStaticColliderBundle(scene, colliderUrl) {
     const colliderRoot = await game.Assets.instantiate(colliderUrl);
     colliderRoot.updateMatrixWorld(true);
-    colliderRoot.visible = false;
+    colliderRoot.visible = SHOW_COLLIDERS; // AIMOD: draw colliders in plain grey when ?colliders=1 is set
+    if (SHOW_COLLIDERS) {
+        colliderRoot.traverse((child) => {
+            if (!child.isMesh) return;
+            child.material = DEBUG_COLLIDER_MATERIAL;
+            child.receiveShadow = true;
+            child.castShadow = false;
+        });
+    }
     const colliderObj = new PhysicalObject(colliderRoot);
     colliderObj.tags.push("world");
     colliderObj.setColliderShape("trimesh");
@@ -299,7 +336,7 @@ async function loadSurfaceAreas(scene, mapDef) {
     }
 
     const areaEntries = [];
-    for (const area of mapDef.areas ?? []) {
+    for (const area of mapDef.visibilityAreas ?? mapDef.areas ?? []) {
         let fullGroup = null;
         if (area.visual) {
             const fullRaw = await game.Assets.instantiate(area.visual);
@@ -362,7 +399,7 @@ async function loadSurfaceAreas(scene, mapDef) {
         }
 
         const inUndergroundArea = Boolean(currentArea?.def?.underground);
-        const y = focusPos?.y ?? 0;
+        const y = mapDef.depthY ? mapDef.depthY(focusPos) : (focusPos?.y ?? 0); // AIMOD: use MAP.depthY for underground visibility
         if (scene.surfaceVisualRoot) {
             scene.surfaceVisualRoot.visible = !inUndergroundArea && y > surfaceHideY;
         }
@@ -381,17 +418,22 @@ async function loadSurfaceAreas(scene, mapDef) {
 }
 
 async function addMapBundle(scene, label, visualUrl, colliderUrl, options = {}) {
-    const visualRoot = await game.Assets.instantiate(visualUrl);
-    visualRoot.updateMatrixWorld(true);
-    if (options.extractTemplates && options.templatesOut) {
-        for (const [key, spec] of Object.entries(options.extractTemplates)) {
-            options.templatesOut[key] = extractCenteredPropTemplate(visualRoot, spec.nodeName, spec.anchorMode);
+    let optimizedVisual = null;
+    if (visualUrl) { // AIMOD: allow stand-in bundles with visual: null
+        const visualRoot = await game.Assets.instantiate(visualUrl);
+        visualRoot.updateMatrixWorld(true);
+        if (options.extractTemplates && options.templatesOut) {
+            for (const [key, spec] of Object.entries(options.extractTemplates)) {
+                options.templatesOut[key] = extractCenteredPropTemplate(visualRoot, spec.nodeName, spec.anchorMode);
+            }
         }
+        optimizedVisual = buildOptimizedVisualGroup(visualRoot, label, options.skipNames);
+        (options.parent ?? scene.root).add(optimizedVisual);
     }
-    const optimizedVisual = buildOptimizedVisualGroup(visualRoot, label, options.skipNames);
-    scene.root.add(optimizedVisual);
 
-    await addStaticColliderBundle(scene, colliderUrl);
+    if (colliderUrl) {
+        await addStaticColliderBundle(scene, colliderUrl);
+    }
 
     return optimizedVisual;
 }
@@ -407,10 +449,12 @@ function createSoilCheck(colliderRoot) {
         console.warn(`[WorldScene] ${SOIL_COLLIDER} not found, so every footstep sounds like stone`);
         return () => false;
     }
-    const ground = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // never drawn, the colliders are hidden
-    colliderRoot.traverse((child) => {
-        if (child.isMesh) child.material = ground;
-    });
+    if (!SHOW_COLLIDERS) { // AIMOD: keep grey debug collider material when ?colliders=1 is active
+        const ground = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // never drawn, the colliders are hidden
+        colliderRoot.traverse((child) => {
+            if (child.isMesh) child.material = ground;
+        });
+    }
     const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1.2);
     return (pos) => {
         ray.ray.origin.set(pos.x, pos.y + 0.4, pos.z);
@@ -438,7 +482,7 @@ const SHADOW_PRESETS = Object.freeze({
  * prompt 2: support High/Medium/Low/Off shadow quality levels with configurable map size, area, and tick-rate redraws using autoUpdate = false
  * Fades with light.shadow.intensity; castShadow is never toggled, which would recompile every lit material.
  */
-function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = null) {
+function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = null, depthY = (p) => p.y) {
     const basis = new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
     const right = new THREE.Vector3().setFromMatrixColumn(basis, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(basis, 1);
@@ -503,7 +547,7 @@ function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = nu
 
         const fade = isUndergroundArea?.()
             ? 0
-            : THREE.MathUtils.clamp((playerPos.y - fadeBottom) / (fadeTop - fadeBottom), 0, 1);
+            : THREE.MathUtils.clamp((depthY(playerPos) - fadeBottom) / (fadeTop - fadeBottom), 0, 1); // AIMOD: use MAP.depthY
         light.shadow.intensity = fade;
         if (fade <= 0) {
             wasCulled = true;
@@ -553,7 +597,7 @@ function markerWorldPos(markersData, name, offset = [0, 0, 0]) {
 /** AIMOD
  * prompt: blend surface fog density toward the active area's fogDensity over ~2s before boss zones, and read underground dimming thresholds from mapDef
  */
-function createAtmosphereController({ scene, ambient, hemi, sun, markersData, undergroundCfg = {}, getCurrentArea = null }) {
+function createAtmosphereController({ scene, ambient, hemi, sun, markersData, undergroundCfg = {}, getCurrentArea = null, depthY = (p) => p.y }) {
     const surf = WORLD_ATMOSPHERE_ZONES.surface;
     const under = WORLD_ATMOSPHERE_ZONES.underground;
     const dimTop = undergroundCfg.dimTop ?? DIM_TOP;
@@ -606,7 +650,7 @@ function createAtmosphereController({ scene, ambient, hemi, sun, markersData, un
 
         const underT = area?.underground
             ? 1
-            : THREE.MathUtils.clamp((dimTop - playerPos.y) / (dimTop - dimBottom), 0, 1);
+            : THREE.MathUtils.clamp((dimTop - depthY(playerPos)) / (dimTop - dimBottom), 0, 1); // AIMOD: use MAP.depthY
 
         let ambientIntensity = THREE.MathUtils.lerp(surf.ambientIntensity, under.ambientIntensity, underT);
         let hemiIntensity = THREE.MathUtils.lerp(surf.hemiIntensity, under.hemiIntensity, underT);
@@ -1139,9 +1183,10 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     return createLightAndVfxManager(env, camera, rawLightSources, vfxEntries, glowEntries);
 }
 
-export async function createWorldScene(mapDef = MAP_ASSETS) {
-    validateMapDefinition(mapDef);
-    const markersData = await loadMapMarkers();
+export async function createWorldScene(mapDef = MAP) {
+    const visAreas = mapDef.visibilityAreas ?? (mapDef.bundles ? null : mapDef.areas);
+    if (visAreas?.length) validateMapDefinition({ ...mapDef, areas: visAreas });
+    const markersData = await loadMapMarkers(mapDef);
     const envCfg = markersData?.recommendedEnvironment ?? {};
     const surf = WORLD_ATMOSPHERE_ZONES.surface;
     const fogCfg = envCfg.fog ?? { color: "#222933", density: surf.fogDensity };
@@ -1185,31 +1230,48 @@ export async function createWorldScene(mapDef = MAP_ASSETS) {
     scene.killPlaneY = mapDef.killPlaneY ?? -70; // AIMOD: read kill plane from map definition
 
     let areaController = null;
-    if (mapDef.areas?.length) {
-        areaController = await loadSurfaceAreas(scene, mapDef); // AIGEN: load split base + areas + far proxy models
-        scene.surfaceVisualRoot = areaController.surfaceRoot;
-    } else {
-        scene.surfaceVisualRoot = await addMapBundle(scene, "surface", mapDef.surfaceVisual, mapDef.surfaceCollider);
-    }
-    const propBatches = await loadPropBatches(mapDef.surfaceInstances, scene.surfaceVisualRoot); // AIGEN: instanced props with distance LOD
-    if (propBatches) {
-        scene.onExit.push(() => propBatches.dispose());
-    }
-    scene.isOnSoil = createSoilCheck(scene.root.getObjectByName(SOIL_COLLIDER)?.parent); // AIGEN: for the footstep sounds
+    let propBatches = null;
     const propTemplates = {};
-    scene.lowerVisualRoot = await addMapBundle(scene, "lower", mapDef.lowerVisual, mapDef.lowerCollider, {
-        skipNames: LOWER_HIDDEN_MAP_NODES,
-        extractTemplates: {
-            wallSconce: { nodeName: "A03_L05_WallSconce_01", anchorMode: "westWall" },
-            chandelier: { nodeName: "A03_L09_Prop_Chandelier", anchorMode: "ceiling" },
-            corridorArch: { nodeName: "DET_B_L10_ThresholdArch_01", anchorMode: "ceiling" },
-            rubbleLarge: { nodeName: "ENV_RUBBLE_L08_01", anchorMode: "floor" },
-            rubbleSmall: { nodeName: "ENV_RUBBLE_L08_02", anchorMode: "floor" },
-        },
-        templatesOut: propTemplates,
-    });
+    if (mapDef.bundles) { // AIGEN: v2 area bundle loader (surface group holds forest/town/castle; lower holds lower)
+        const readySet = new Set(mapDef.ready ?? []);
+        scene.surfaceVisualRoot = new THREE.Group();
+        scene.surfaceVisualRoot.name = "surface_root";
+        scene.root.add(scene.surfaceVisualRoot);
+        scene.lowerVisualRoot = new THREE.Group();
+        scene.lowerVisualRoot.name = "lower_root";
+        scene.root.add(scene.lowerVisualRoot);
+        for (const bundle of mapDef.bundles) {
+            if (!readySet.has(bundle.id)) continue;
+            const parent = bundle.group === "lower" ? scene.lowerVisualRoot : scene.surfaceVisualRoot;
+            await addMapBundle(scene, bundle.id, bundle.visual, bundle.collider, { parent });
+        }
+        scene.isOnSoil = createSoilCheck(scene.root.getObjectByName(SOIL_COLLIDER)?.parent);
+    } else {
+        if (visAreas?.length) {
+            areaController = await loadSurfaceAreas(scene, mapDef); // AIGEN: load split base + areas + far proxy models
+            scene.surfaceVisualRoot = areaController.surfaceRoot;
+        } else {
+            scene.surfaceVisualRoot = await addMapBundle(scene, "surface", mapDef.surfaceVisual, mapDef.surfaceCollider);
+        }
+        propBatches = await loadPropBatches(mapDef.surfaceInstances, scene.surfaceVisualRoot); // AIGEN: instanced props with distance LOD
+        if (propBatches) {
+            scene.onExit.push(() => propBatches.dispose());
+        }
+        scene.isOnSoil = createSoilCheck(scene.root.getObjectByName(SOIL_COLLIDER)?.parent); // AIGEN: for the footstep sounds
+        scene.lowerVisualRoot = await addMapBundle(scene, "lower", mapDef.lowerVisual, mapDef.lowerCollider, {
+            skipNames: mapDef.useMvpTemplates !== false ? LOWER_HIDDEN_MAP_NODES : null,
+            extractTemplates: mapDef.useMvpTemplates !== false ? {
+                wallSconce: { nodeName: "A03_L05_WallSconce_01", anchorMode: "westWall" },
+                chandelier: { nodeName: "A03_L09_Prop_Chandelier", anchorMode: "ceiling" },
+                corridorArch: { nodeName: "DET_B_L10_ThresholdArch_01", anchorMode: "ceiling" },
+                rubbleLarge: { nodeName: "ENV_RUBBLE_L08_01", anchorMode: "floor" },
+                rubbleSmall: { nodeName: "ENV_RUBBLE_L08_02", anchorMode: "floor" },
+            } : null,
+            templatesOut: propTemplates,
+        });
+    }
 
-    scene.mechanisms = await createWorldMechanisms(scene); // AIGEN: levers and shortcut gates
+    scene.mechanisms = mapDef.isV2 ? null : await createWorldMechanisms(scene); // AIMOD: skip MVP mechanisms on v2 until Phase 2
     scene.ladders = createWorldLadders(scene); // AIGEN: ladders placed from map markers (skipped until markers exist)
 
     const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates);
@@ -1225,12 +1287,15 @@ export async function createWorldScene(mapDef = MAP_ASSETS) {
         fountainPosition: fountainAudioPos,
     });
     
+    const depthY = mapDef.depthY ?? ((pos) => (pos ? pos.y : 0)); // AIGEN: map-aware underground depth
     scene.areaAmbience = createAreaAmbience({ 
         geronPos: markerWorldPos(markersData, "BOSS_GERON"),
         campPos: markerWorldPos(markersData, "REST_MEMORY_ECHO_F05"), // AIGEN
         finalPos: markerWorldPos(markersData, "BOSS_KING"), // AIGEN
+        depthY, // AIGEN
+        forestTownX: mapDef.forestTownX, // AIGEN
     });
-    scene.areaBanner = new AreaBanner(); // AIGEN
+    scene.areaBanner = new AreaBanner(mapDef.areas); // AIMOD: pass active map's area banner boxes
     scene.tutorialMessages = new TutorialMessages(scene, [scene.surfaceVisualRoot].filter(Boolean)); // AIGEN
 
     // AIMOD: area and underground visibility now run inside updateShadowTarget(focus) with the full 3D position;
@@ -1238,18 +1303,19 @@ export async function createWorldScene(mapDef = MAP_ASSETS) {
     const undergroundCfg = mapDef.underground ?? {};
     scene.updateLevelCulling = areaController
         ? () => {}
-        : (playerY) => {
+        : (posOrY) => {
+            const y = typeof posOrY === "number" ? posOrY : depthY(posOrY); // AIMOD: accept full position for MAP.depthY
             if (scene.surfaceVisualRoot) {
-                scene.surfaceVisualRoot.visible = playerY > (undergroundCfg.surfaceHideY ?? -30);
+                scene.surfaceVisualRoot.visible = y > (undergroundCfg.surfaceHideY ?? -30);
             }
             if (scene.lowerVisualRoot) {
-                scene.lowerVisualRoot.visible = playerY < (undergroundCfg.lowerShowY ?? -18);
+                scene.lowerVisualRoot.visible = y < (undergroundCfg.lowerShowY ?? -18);
             }
         };
     if (!areaController) scene.updateLevelCulling(0);
 
     const getCurrentArea = () => areaController?.getCurrentArea?.() ?? null;
-    const followShadows = createShadowFollower(sun, undergroundCfg, () => Boolean(getCurrentArea()?.underground));
+    const followShadows = createShadowFollower(sun, undergroundCfg, () => Boolean(getCurrentArea()?.underground), depthY);
     const updateAtmosphere = createAtmosphereController({
         scene,
         ambient,
@@ -1258,6 +1324,7 @@ export async function createWorldScene(mapDef = MAP_ASSETS) {
         markersData,
         undergroundCfg,
         getCurrentArea,
+        depthY,
     });
     const lodCamPos = new THREE.Vector3();
     // AIGEN: called each frame from MainLoop with the player position

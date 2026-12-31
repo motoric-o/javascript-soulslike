@@ -75,8 +75,8 @@ export default class AreaBanner {
         this.time += step;
 
         const area = findArea(playerPos, this.areas);
-        if (area && area !== this.current) {
-            if (area !== this.pending) {
+        if (area && area.id !== this.current?.id) { // AIMOD: compare by id so multi-box areas don't re-trigger
+            if (area.id !== this.pending?.id) {
                 this.pending = area;
                 this.settle = 0;
             }
@@ -90,7 +90,7 @@ export default class AreaBanner {
                     this.show(area.name);
                 }
             }
-        } else if (area === this.current) {
+        } else if (area?.id === this.current?.id) {
             this.pending = null;
         }
 
