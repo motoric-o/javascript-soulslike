@@ -95,7 +95,7 @@
     "category": "enemy_standard",
     "position": [
      -623.81,
-     23.624,
+     23.6,
      61.62
     ],
     "rotationY": 1.5708,
@@ -103,7 +103,7 @@
     "blenderPosition": [
      -604.5,
      -5.5,
-     63.024
+     63.0
     ],
     "properties": {
      "type": "bandit",
@@ -116,7 +116,7 @@
     "category": "enemy_standard",
     "position": [
      -607.68,
-     23.609,
+     23.6,
      50.87
     ],
     "rotationY": -1.5708,
@@ -124,7 +124,7 @@
     "blenderPosition": [
      -588.37,
      5.25,
-     63.009
+     63.0
     ],
     "properties": {
      "type": "bandit",
@@ -137,7 +137,7 @@
     "category": "enemy_standard",
     "position": [
      -594.06,
-     23.605,
+     23.6,
      54.87
     ],
     "rotationY": -1.5708,
@@ -145,7 +145,7 @@
     "blenderPosition": [
      -574.75,
      1.25,
-     63.005
+     63.0
     ],
     "properties": {
      "type": "bandit",
@@ -158,7 +158,7 @@
     "category": "enemy_standard",
     "position": [
      -457.31,
-     14.56,
+     14.566,
      57.62
     ],
     "rotationY": -3.1416,
@@ -166,7 +166,7 @@
     "blenderPosition": [
      -438.0,
      -1.5,
-     53.96
+     53.966
     ],
     "properties": {
      "type": "bandit",
@@ -179,7 +179,7 @@
     "category": "enemy_standard",
     "position": [
      -400.31,
-     7.262,
+     7.267,
      69.12
     ],
     "rotationY": -1.5708,
@@ -187,7 +187,7 @@
     "blenderPosition": [
      -381.0,
      -13.0,
-     46.662
+     46.667
     ],
     "properties": {
      "type": "bandit",
@@ -201,7 +201,7 @@
     "category": "enemy_standard",
     "position": [
      -390.81,
-     5.425,
+     5.419,
      87.62
     ],
     "rotationY": -3.1416,
@@ -209,7 +209,7 @@
     "blenderPosition": [
      -371.5,
      -31.5,
-     44.825
+     44.819
     ],
     "properties": {
      "type": "bandit",
@@ -223,7 +223,7 @@
     "category": "enemy_standard",
     "position": [
      -346.31,
-     -1.851,
+     -1.832,
      93.12
     ],
     "rotationY": -1.5708,
@@ -231,7 +231,7 @@
     "blenderPosition": [
      -327.0,
      -37.0,
-     37.549
+     37.568
     ],
     "properties": {
      "type": "bandit_crossbow",
@@ -244,7 +244,7 @@
     "category": "enemy_standard",
     "position": [
      -314.31,
-     -21.447,
+     -21.438,
      36.12
     ],
     "rotationY": -1.5708,
@@ -252,7 +252,7 @@
     "blenderPosition": [
      -295.0,
      20.0,
-     17.953
+     17.962
     ],
     "properties": {
      "type": "bandit",
@@ -265,7 +265,7 @@
     "category": "enemy_standard",
     "position": [
      -317.31,
-     -24.358,
+     -24.354,
      54.12
     ],
     "rotationY": -3.1416,
@@ -273,7 +273,7 @@
     "blenderPosition": [
      -298.0,
      2.0,
-     15.042
+     15.046
     ],
     "properties": {
      "type": "bandit",
@@ -287,7 +287,7 @@
     "category": "enemy_standard",
     "position": [
      -311.31,
-     -27.15,
+     -27.153,
      70.12
     ],
     "rotationY": -3.1416,
@@ -295,7 +295,7 @@
     "blenderPosition": [
      -292.0,
      -14.0,
-     12.25
+     12.247
     ],
     "properties": {
      "type": "bandit",
@@ -309,7 +309,7 @@
     "category": "enemy_standard",
     "position": [
      -299.31,
-     -30.391,
+     -30.389,
      80.62
     ],
     "rotationY": -3.1416,
@@ -317,7 +317,7 @@
     "blenderPosition": [
      -280.0,
      -24.5,
-     9.009
+     9.011
     ],
     "properties": {
      "type": "bandit_crossbow",
@@ -331,7 +331,7 @@
     "category": "enemy_standard",
     "position": [
      -278.31,
-     -30.82,
+     -30.822,
      73.12
     ],
     "rotationY": -1.5708,
@@ -339,7 +339,7 @@
     "blenderPosition": [
      -259.0,
      -17.0,
-     8.58
+     8.578
     ],
     "properties": {
      "type": "bandit",
@@ -353,7 +353,7 @@
     "category": "enemy_standard",
     "position": [
      -270.68,
-     -31.024,
+     -31.014,
      80.12
     ],
     "rotationY": -3.1416,
@@ -361,7 +361,7 @@
     "blenderPosition": [
      -251.37,
      -24.0,
-     8.376
+     8.386
     ],
     "properties": {
      "type": "bandit",
@@ -375,7 +375,7 @@
     "category": "enemy_standard",
     "position": [
      -264.31,
-     -28.13,
+     -28.131,
      75.12
     ],
     "rotationY": -1.5708,
@@ -383,7 +383,7 @@
     "blenderPosition": [
      -245.0,
      -19.0,
-     11.27
+     11.269
     ],
     "properties": {
      "type": "bandit_crossbow",
@@ -397,7 +397,7 @@
     "category": "enemy_standard",
     "position": [
      -245.01,
-     -34.649,
+     -34.65,
      132.62
     ],
     "rotationY": -1.5708,
@@ -405,7 +405,7 @@
     "blenderPosition": [
      -225.7,
      -76.5,
-     4.751
+     4.75
     ],
     "properties": {
      "type": "guard_knight",
@@ -419,7 +419,7 @@
     "category": "enemy_standard",
     "position": [
      -231.51,
-     -35.286,
+     -35.29,
      129.62
     ],
     "rotationY": -1.5708,
@@ -427,7 +427,7 @@
     "blenderPosition": [
      -212.2,
      -73.5,
-     4.114
+     4.11
     ],
     "properties": {
      "type": "guard_knight",
@@ -441,7 +441,7 @@
     "category": "enemy_standard",
     "position": [
      -194.31,
-     -39.398,
+     -39.4,
      46.62
     ],
     "rotationY": -1.5708,
@@ -449,7 +449,7 @@
     "blenderPosition": [
      -175.0,
      9.5,
-     0.002
+     0.0
     ],
     "properties": {
      "type": "guard_knight",
@@ -462,7 +462,7 @@
     "category": "enemy_standard",
     "position": [
      -192.81,
-     -39.391,
+     -39.4,
      66.12
     ],
     "rotationY": -1.5708,
@@ -470,7 +470,7 @@
     "blenderPosition": [
      -173.5,
      -10.0,
-     0.009
+     0.0
     ],
     "properties": {
      "type": "guard_knight",
@@ -483,7 +483,7 @@
     "category": "enemy_standard",
     "position": [
      -175.31,
-     -39.402,
+     -39.4,
      64.12
     ],
     "rotationY": -1.5708,
@@ -491,7 +491,7 @@
     "blenderPosition": [
      -156.0,
      -8.0,
-     -0.002
+     0.0
     ],
     "properties": {
      "type": "guard_crossbow",
@@ -611,7 +611,7 @@
     "category": "item",
     "position": [
      -595.81,
-     23.605,
+     23.6,
      65.62
     ],
     "rotationY": 0.0,
@@ -619,7 +619,7 @@
     "blenderPosition": [
      -576.5,
      -9.5,
-     63.005
+     63.0
     ],
     "properties": {
      "gives": "Smith Shard x1",
@@ -632,7 +632,7 @@
     "category": "item",
     "position": [
      -500.31,
-     23.627,
+     23.6,
      74.12
     ],
     "rotationY": 0.0,
@@ -640,7 +640,7 @@
     "blenderPosition": [
      -481.0,
      -18.0,
-     63.027
+     63.0
     ],
     "properties": {
      "gives": "Smith Shard x1",
@@ -653,7 +653,7 @@
     "category": "item",
     "position": [
      -276.31,
-     -30.885,
+     -30.88,
      83.62
     ],
     "rotationY": 0.0,
@@ -661,7 +661,7 @@
     "blenderPosition": [
      -257.0,
      -27.5,
-     8.515
+     8.52
     ],
     "properties": {
      "gives": "Kite Shield (Bash)",
@@ -673,16 +673,16 @@
     "area": "A1",
     "category": "item",
     "position": [
-     -235.31,
-     -37.208,
-     98.62
+     -234.66,
+     -37.284,
+     98.42
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     -216.0,
-     -42.5,
-     2.192
+     -215.35,
+     -42.3,
+     2.116
     ],
     "properties": {
      "gives": "Smith Shard x1",
@@ -695,7 +695,7 @@
     "category": "ladder",
     "position": [
      -325.01,
-     -21.4,
+     -21.402,
      32.12
     ],
     "rotationY": -1.5708,
@@ -703,7 +703,7 @@
     "blenderPosition": [
      -305.7,
      24.0,
-     18.0
+     17.998
     ],
     "properties": {
      "rungs": 24,
@@ -732,12 +732,369 @@
     }
    },
    {
+    "name": "LIGHT_F_CAMP_1",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -477.918,
+     25.747,
+     39.224
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -458.608,
+     16.896,
+     65.147
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FIELD_1",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -141.073,
+     -37.329,
+     51.346
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -121.763,
+     4.774,
+     2.071
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern along the field path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FIELD_2",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -141.212,
+     -37.317,
+     60.931
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -121.902,
+     -4.811,
+     2.083
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern along the field path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FIELD_3",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -155.806,
+     -37.77,
+     52.104
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -136.496,
+     4.016,
+     1.63
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern along the field path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FIELD_4",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -169.744,
+     -37.466,
+     60.254
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -150.434,
+     -4.134,
+     1.934
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern along the field path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FIELD_5",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -184.173,
+     -38.236,
+     51.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -164.863,
+     4.24,
+     1.164
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern along the field path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FOREST_1",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -295.76,
+     -28.568,
+     81.983
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -276.45,
+     -25.863,
+     10.832
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FOREST_2",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -283.532,
+     -31.177,
+     115.317
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -264.222,
+     -59.197,
+     8.223
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FOREST_3",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -246.191,
+     -32.581,
+     129.501
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -226.881,
+     -73.381,
+     6.819
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_FOREST_4",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -223.556,
+     -36.795,
+     83.898
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -204.246,
+     -27.778,
+     2.605
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_LADDER_1",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -338.044,
+     -10.32,
+     29.049
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -318.734,
+     27.071,
+     29.08
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_LADDER_2",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -315.233,
+     -20.377,
+     40.86
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -295.923,
+     15.26,
+     19.023
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_MEADOW_1",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -457.469,
+     16.428,
+     47.969
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -438.159,
+     8.151,
+     55.828
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_MEADOW_2",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -414.863,
+     10.558,
+     75.722
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -395.553,
+     -19.602,
+     49.958
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_MEADOW_3",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -372.233,
+     4.085,
+     92.606
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -352.923,
+     -36.486,
+     43.485
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_TRAIL_1",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -620.421,
+     24.955,
+     54.495
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -601.111,
+     1.625,
+     64.355
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
+    "name": "LIGHT_F_TRAIL_2",
+    "area": "A1",
+    "category": "light",
+    "position": [
+     -586.4,
+     25.769,
+     59.605
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     -567.09,
+     -3.485,
+     65.169
+    ],
+    "properties": {
+     "color": "fire",
+     "note": "Lantern beside the path"
+    }
+   },
+   {
     "name": "MEMORY_1",
     "area": "A1",
     "category": "memory",
     "position": [
      -149.31,
-     -39.394,
+     -39.398,
      67.12
     ],
     "rotationY": -1.5708,
@@ -745,7 +1102,7 @@
     "blenderPosition": [
      -130.0,
      -11.0,
-     0.006
+     0.002
     ],
     "properties": {
      "note": "Readable: A Traveller's Memory"
@@ -757,7 +1114,7 @@
     "category": "npc",
     "position": [
      -500.81,
-     23.599,
+     23.6,
      51.49
     ],
     "rotationY": -1.5708,
@@ -765,7 +1122,7 @@
     "blenderPosition": [
      -481.5,
      4.63,
-     62.999
+     63.0
     ],
     "properties": {
      "note": "Spirit, 5 m from the Echo"
@@ -777,7 +1134,7 @@
     "category": "patrol",
     "position": [
      -258.31,
-     -33.971,
+     -33.965,
      130.12
     ],
     "rotationY": 0.0,
@@ -785,7 +1142,7 @@
     "blenderPosition": [
      -239.0,
      -74.0,
-     5.429
+     5.435
     ],
     "properties": {
      "owner": "ENEMY_STD_F_15"
@@ -797,7 +1154,7 @@
     "category": "patrol",
     "position": [
      -239.91,
-     -34.842,
+     -34.856,
      133.12
     ],
     "rotationY": 0.0,
@@ -805,7 +1162,7 @@
     "blenderPosition": [
      -220.6,
      -77.0,
-     4.558
+     4.544
     ],
     "properties": {
      "owner": "ENEMY_STD_F_15"
@@ -817,7 +1174,7 @@
     "category": "patrol",
     "position": [
      -227.81,
-     -35.517,
+     -35.514,
      126.12
     ],
     "rotationY": 0.0,
@@ -825,7 +1182,7 @@
     "blenderPosition": [
      -208.5,
      -70.0,
-     3.883
+     3.886
     ],
     "properties": {
      "owner": "ENEMY_STD_F_15"
@@ -837,7 +1194,7 @@
     "category": "patrol",
     "position": [
      -249.01,
-     -34.458,
+     -34.465,
      134.12
     ],
     "rotationY": 0.0,
@@ -845,7 +1202,7 @@
     "blenderPosition": [
      -229.7,
      -78.0,
-     4.942
+     4.935
     ],
     "properties": {
      "owner": "ENEMY_STD_F_16"
@@ -857,7 +1214,7 @@
     "category": "patrol",
     "position": [
      -224.81,
-     -35.933,
+     -35.925,
      117.12
     ],
     "rotationY": 0.0,
@@ -865,7 +1222,7 @@
     "blenderPosition": [
      -205.5,
      -61.0,
-     3.467
+     3.475
     ],
     "properties": {
      "owner": "ENEMY_STD_F_16"
@@ -897,7 +1254,7 @@
     "category": "patrol",
     "position": [
      -184.31,
-     -39.405,
+     -39.4,
      46.12
     ],
     "rotationY": 0.0,
@@ -905,7 +1262,7 @@
     "blenderPosition": [
      -165.0,
      10.0,
-     -0.005
+     0.0
     ],
     "properties": {
      "owner": "ENEMY_STD_F_17"
@@ -917,7 +1274,7 @@
     "category": "patrol",
     "position": [
      -203.71,
-     -39.396,
+     -39.4,
      67.12
     ],
     "rotationY": 0.0,
@@ -925,7 +1282,7 @@
     "blenderPosition": [
      -184.4,
      -11.0,
-     0.004
+     0.0
     ],
     "properties": {
      "owner": "ENEMY_STD_F_18"
@@ -937,7 +1294,7 @@
     "category": "patrol",
     "position": [
      -184.31,
-     -39.396,
+     -39.4,
      65.12
     ],
     "rotationY": 0.0,
@@ -945,7 +1302,7 @@
     "blenderPosition": [
      -165.0,
      -9.0,
-     0.004
+     0.0
     ],
     "properties": {
      "owner": "ENEMY_STD_F_18"
@@ -957,7 +1314,7 @@
     "category": "rest",
     "position": [
      -146.31,
-     -39.398,
+     -39.399,
      46.12
     ],
     "rotationY": -1.5708,
@@ -965,7 +1322,7 @@
     "blenderPosition": [
      -127.0,
      10.0,
-     0.002
+     0.001
     ],
     "properties": {
      "note": "Memory Echo at the bridge. No enemies within 25 m"
@@ -977,7 +1334,7 @@
     "category": "rest",
     "position": [
      -504.31,
-     23.599,
+     23.6,
      55.12
     ],
     "rotationY": -1.5708,
@@ -985,7 +1342,7 @@
     "blenderPosition": [
      -485.0,
      1.0,
-     62.999
+     63.0
     ],
     "properties": {
      "note": "Memory Echo of the ruined camp"

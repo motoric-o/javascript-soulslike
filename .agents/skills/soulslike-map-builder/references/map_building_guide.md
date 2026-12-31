@@ -266,7 +266,7 @@ Your sheet gives the number of steps for each staircase. Model real steps in `Vi
 
 ### Slopes and natural ground
 
-**Build slopes gentle. You never need a steep hill to stop the player.** Today Orin can walk up slopes of 65°, because the old forest had very steep spots. We will lower that limit to fit the new map once it is built. For that, walkable and closed ground must look clearly different:
+**Build slopes gentle. You never need a steep hill to stop the player.** On the new map, ground steeper than 50° is slippery: Orin can't climb it, and he slides down with the full fall damage. So walkable and closed ground must look clearly different:
 
 | Ground | Slope |
 | :--- | :--- |
@@ -276,7 +276,7 @@ Your sheet gives the number of steps for each staircase. Model real steps in `Vi
 
 - The planned slopes may be **gentler** than on the sheet where there is room for a longer way. Their start and end heights stay the same. Write it in your note.
 - Hillsides and banks that are only scenery can be as gentle as you like, as long as an invisible box closes them.
-- Don't rely on steepness alone yet. Until the limit is lowered, everything under 65° needs the box.
+- Ground over 50° stops Orin from climbing up, but not from falling down. Where he must not fall, still use a box or a railing.
 
 ### Drops and falling
 
@@ -382,7 +382,7 @@ Colliders are invisible simple shapes. They decide where Orin and the enemies ca
 9. Props Orin would bump into need a box: tables, carts, crates, shelves, pillars. Small things need none: books, cups, plants under 0.4 m, rubble under 0.3 m.
 10. No tiny ledges or narrow gaps. A gap Orin can enter must be 1.5 m wide or closed completely.
 11. If a place looks reachable but isn't meant to be, close it with a plain invisible box.
-12. Hills and rocks don't stop Orin yet, and he can jump down anywhere. Close them with boxes (see "Slopes and natural ground" in Section 6).
+12. Hills and rocks under 50° don't stop Orin, and he can fall down anywhere. Close them with boxes (see "Slopes and natural ground" in Section 6).
 
 ### What the script already made
 

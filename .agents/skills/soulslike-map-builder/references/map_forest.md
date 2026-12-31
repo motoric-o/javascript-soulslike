@@ -45,7 +45,9 @@ One way down, from the hilltop at 63 m to the castle gate at 0 m. No shortcuts. 
 
 ### Closing the edges
 
-Today Orin can still climb slopes of 65°, and he can jump down anywhere, so **hills and trees alone don't stop him**. That limit will be lowered for the new map, so the banks **don't have to be steep**. Make them as gentle as looks natural and let the boxes do the closing.
+**Changed on December 31: the finished forest has no invisible walls and no lighter ground.** Its ground, stones and trunks are their own colliders, so Orin touches exactly what he sees. Steep ledges (at least 72°), stacked rock blocks and deep drops close the edges instead of `COL_BANK_…` boxes. Most ledges are one plain, steep rock face with a soft, rounded edge. Big worn rock blocks (objects ending in `blocks`) stand mainly at the ravine beside the bridge and in a few short groups elsewhere, and some ledges have none. The forest's own water (`Forest water`) must stay slightly see-through as a whole (0.98): the game treats a fully solid material with a see-through picture as leaves and cuts holes in it. Only the forest does this, with its own limit of 140,000 collider triangles. The other areas keep simple shapes and 15,000. The rest of this section is the older plan.
+
+Ground over 50° is slippery: Orin can't climb it, and he slides down with the full fall damage. The river in the ravine kills on touch, the shallow stream doesn't.
 
 - Along both sides of every path: dense trees, rocks and fallen logs, at least 2.5 m high, so that it looks closed.
 - Behind them: a row of plain invisible boxes, `COL_BANK_01` and so on, 1 m thick and 8 m high, following the outline of the guide floors, 0 to 2 m outside of it.
@@ -112,7 +114,7 @@ Today Orin can still climb slopes of 65°, and he can jump down anywhere, so **h
 - **Broken middle:** on the north side the deck is missing from x −70 to −52, from the edge to y −1. **5 m remain on the south side.** The guide and the floor colliders already have this hole. Orin can fall through it, and that is planned.
 - The barricade at x −45.5 leaves a gap of 2.5 m in the middle.
 - Three pillars, 10 × 18 m, at x −90, −60 and −30, down to the river, with round arches between them.
-- The ravine is only scenery: steep rock walls, bottom at −40 m, river 70 m wide. No colliders below −5 m.
+- The ravine is only scenery: steep rock walls, bottom at −40 m, river 70 m wide. Falling in is deadly: the wall is sheer and the river has no collider.
 
 ---
 

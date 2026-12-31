@@ -35,6 +35,7 @@ UP = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}
 
 MAX_BUILDING_TRIS = 150_000
 MAX_COLLIDER_TRIS = 15_000
+MAX_FOREST_COLLIDER_TRIS = 140_000  # AIMOD: the forest collides with its own ground, stones and trunks, so that nothing invisible stands beside them
 MAX_FAR_TRIS = 8_000
 MAX_PROP_TRIS = 1_500
 MAX_LANDMARK_TRIS = 8_000
@@ -328,8 +329,9 @@ def check():
     facts.append(f"Triangles: buildings {built:,}, props {prop_total:,} ({len(models)} models), colliders {solid:,}, far version {far:,}")
     if built > MAX_BUILDING_TRIS:
         errors.append(f"Visual has {built:,} triangles, the limit is {MAX_BUILDING_TRIS:,}.")
-    if solid > MAX_COLLIDER_TRIS:
-        errors.append(f"Colliders have {solid:,} triangles, the limit is {MAX_COLLIDER_TRIS:,}. Use boxes, not copies of the models.")
+    solid_limit = MAX_FOREST_COLLIDER_TRIS if area == "forest" else MAX_COLLIDER_TRIS  # AIMOD: the hand-made forest has its own limit
+    if solid > solid_limit:
+        errors.append(f"Colliders have {solid:,} triangles, the limit is {solid_limit:,}. Use boxes, not copies of the models.")
     if far > MAX_FAR_TRIS:
         warnings.append(f"Far has {far:,} triangles, the limit is {MAX_FAR_TRIS:,}.")
     if not far:
@@ -483,11 +485,13 @@ def check():
                             low.append(p)
                     y += step
                 x += step
-            if total and len(no_floor) > total * .05:
+            if total and len(no_floor) > total * (.1 if area == "forest" else .05):  # AIMOD: the rims of the forest's cliffs are hand-made and not straight
                 errors.append(f"{entry['name']}: no collider floor at {len(no_floor)} of {total} tested spots, first at x {no_floor[0][0]:.1f}, y {no_floor[0][1]:.1f}")
             if total and len(low) > total * .1:
                 warnings.append(f"{entry['name']}: less than {HEADROOM} m of room above the floor at {len(low)} of {total} spots, first at x {low[0][0]:.1f}, y {low[0][1]:.1f}")
 
+            if area == "forest":
+                continue  # AIMOD: its edges are rocks and deep drops now, without invisible walls, so a missing wall is no fault there
             holes = []
             for a, b in zip(shape, shape[1:] + shape[:1]):
                 length = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -560,6 +564,7 @@ def _write_glb(file, names, textures, extras=False):
         export_extras=extras,
         export_draco_mesh_compression_enable=False, export_cameras=False, export_lights=False, export_animations=False,
         export_materials="EXPORT" if textures else "NONE", export_image_format="WEBP" if textures else "NONE",
+        export_normals=textures, export_texcoords=textures, export_vertex_color="MATERIAL" if textures else "NONE",  # AIMOD: colliders need only their shape, which makes the file about five times smaller
     )
     print(f"  wrote {path} ({os.path.getsize(path) / 1e6:.1f} MB)")
 

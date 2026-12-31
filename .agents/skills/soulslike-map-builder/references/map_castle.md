@@ -15,7 +15,7 @@ Short and direct: cellars, one great service hall, a second floor with the lever
 ## 1. Where it touches other areas
 
 - **Connection 2, the Undercroft door, at 255, 33, 27.** The town file ends at y = 33. It also builds the wall around the opening. You start with the floor of the short passage (y 30 to 33), then stairs C1 go down to the south.
-- **The castle gate** (x 285 to 288, y 54 to 66) is the same closed gate that Geron's arena shows from outside. You build its inner side, 12 × 24 m.
+- **The castle gate** (x 285 to 288, y 54 to 66) is the same closed gate that Geron's arena shows from outside. Both sides are already built, see [The outside](#the-outside).
 - **Connection 3, the lift, at 363, 60, 27.** The shaft goes 60 m down to the Lower Kingdom.
 
 ---
@@ -77,6 +77,8 @@ Short and direct: cellars, one great service hall, a second floor with the lever
 - Around the shaft: chains, a large wheel, two lamps. These are the last warm lamps of the game.
 
 ### The outside
+
+**Already built, with the closed gate:** `soulslike assets/World/Castle_gate_walls.blend`. In your file choose **File > Append**, open that file and take the objects from `Castle - Visual`, `Castle - Colliders` and `Castle - Far`. Move them into your `Visual`, `Colliders` and `Far`. They already stand in the right place. Your rooms go inside.
 
 From the town the castle is a huge, dark outline. It is an **empty shell** around and above your rooms:
 
