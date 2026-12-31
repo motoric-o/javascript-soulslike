@@ -63,10 +63,16 @@ function arenaWeight(pos, center, inner, outer) {
 }
 
 /**
- * @param {{ geronPos?: THREE.Vector3 | null, campPos?: THREE.Vector3 | null, finalPos?: THREE.Vector3 | null }} options
+ * @param {{ geronPos?: THREE.Vector3 | null, campPos?: THREE.Vector3 | null, finalPos?: THREE.Vector3 | null, depthY?: (pos: THREE.Vector3) => number, forestTownX?: number }} options
  * @returns {{ update: (playerPos: THREE.Vector3, dt?: number) => void, stop: () => void }}
  */
-export function createAreaAmbience({ geronPos = null, campPos = null, finalPos = null } = {}) {
+export function createAreaAmbience({
+    geronPos = null,
+    campPos = null,
+    finalPos = null,
+    depthY = (pos) => pos.y,
+    forestTownX = FOREST_TOWN_X,
+} = {}) {
     const audio = game?.Audio;
     if (!audio?.listener) return { update() { }, stop() { } };
 
@@ -92,7 +98,7 @@ export function createAreaAmbience({ geronPos = null, campPos = null, finalPos =
 
     function targets(pos) {
         const t = { forest: 0, town: 0, geron: 0, lower: 0, camp: 0, arena: 0, arenaHum: 0 }; // AIMOD
-        if (pos.y < UNDERGROUND_Y) {
+        if (depthY(pos) < UNDERGROUND_Y) { // AIMOD: use MAP.depthY for underground ambience threshold
             t.arena = t.arenaHum = arenaWeight(pos, finalPos, 24, 40); // AIGEN
             t.lower = 1 - t.arena; // AIMOD
             return t;
@@ -100,7 +106,7 @@ export function createAreaAmbience({ geronPos = null, campPos = null, finalPos =
         const g = arenaWeight(pos, geronPos, 16, 30);
         t.geron = g;
         const surface = 1 - g;
-        if (pos.x < FOREST_TOWN_X) {
+        if (pos.x < forestTownX) { // AIMOD: use MAP.forestTownX split line
             t.camp = arenaWeight(pos, campPos, 10, 24) * surface; // AIGEN
             t.forest = surface - t.camp * 0.5; // AIMOD: the forest stays under the camp's own sound
         }

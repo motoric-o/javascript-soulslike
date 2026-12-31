@@ -150,17 +150,22 @@ export function installDebugCommands(getPlayer, travel) {
         travel("world", { bossArena: "final_boss" });
         return `finalChoice: loading with ${released} released, ${atGeron} of them before Geron. The echo is in the middle of the pool`;
     };
-    window.goTo = (name) => {
-        const spot = Object.hasOwn(DEBUG_SPOTS, name) ? DEBUG_SPOTS[name] : null;
-        if (!spot) return `goTo: use one of ${Object.keys(DEBUG_SPOTS).join(", ")}`;
+    window.goTo = (target, yaw = 0) => {
+        // AIMOD: accept [x, y, z] coordinates directly as well as named DEBUG_SPOTS
+        const isCoords = Array.isArray(target) && target.length === 3 && target.every((n) => typeof n === "number" && Number.isFinite(n));
+        const spot = isCoords
+            ? { position: target, yaw }
+            : (Object.hasOwn(DEBUG_SPOTS, target) ? DEBUG_SPOTS[target] : null);
+        if (!spot) return `goTo: pass [x, y, z] or one of ${Object.keys(DEBUG_SPOTS).join(", ")}`;
         const refused = notNow("goTo");
         if (refused) return refused;
+        const label = isCoords ? `[${target.join(", ")}]` : target;
         if (game.Scene.currentScene.name === "world") {
             placePlayer(getPlayer(), spot);
-            return `goTo: ${name}`;
+            return `goTo: ${label}`;
         }
-        travel("world", { goTo: name });
-        return `goTo: loading the world at ${name}`;
+        travel("world", { goTo: isCoords ? spot : target });
+        return `goTo: loading the world at ${label}`;
     };
     // AIGEN
     window.drop = (metres) => {
@@ -238,10 +243,14 @@ export function installDebugCommands(getPlayer, travel) {
         if (!player) return "god: the game hasn't loaded yet";
         const isOn = Boolean(Object.getOwnPropertyDescriptor(player, "health")?.get);
         const maxHealth = player.stats.maxHealth;
+        const maxStamina = player.stats.maxStamina; // AIMOD: god() also grants infinite stamina
         Object.defineProperty(player, "health", isOn
             ? { value: maxHealth, writable: true, configurable: true, enumerable: true }
             : { get: () => player.stats.maxHealth, set: () => {}, configurable: true, enumerable: true });
-        return isOn ? "god: off" : "god: on (fast travel turns it off)";
+        Object.defineProperty(player, "stamina", isOn
+            ? { value: maxStamina, writable: true, configurable: true, enumerable: true }
+            : { get: () => player.stats.maxStamina, set: () => {}, configurable: true, enumerable: true });
+        return isOn ? "god: off" : "god: on (infinite HP & stamina; fast travel turns it off)";
     };
 
     // AIGEN: prompt: toggle enemy aggro off so the player can walk the map unattacked

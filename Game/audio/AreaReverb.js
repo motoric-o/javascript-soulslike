@@ -7,6 +7,7 @@
  * - It runs through the audio listener, so the volume settings and the loading screens apply to it too
  */
 import { game } from "../scripts/Game.js";
+import { MAP } from "../maps/index.js"; // AIGEN: map-aware underground depth
 import { makeImpulse } from "./reverb.js";
 
 export const AREA_REVERB = {
@@ -52,9 +53,10 @@ export function sendToAreaReverb(sound) {
     if (target) sound.gain.connect(target.send);
 }
 
-/** @param {{ y: number } | null} playerPos null when the scene has no such area */
+/** @param {{ x?: number, y: number, z?: number } | null} playerPos null when the scene has no such area */
 export function updateAreaReverb(playerPos) {
-    const depth = playerPos ? (STARTS_AT_Y - playerPos.y) / (STARTS_AT_Y - FULL_AT_Y) : 0;
+    const y = playerPos ? MAP.depthY(playerPos) : 0; // AIMOD: use MAP.depthY so v2 surface slopes never trigger Lower Kingdom reverb
+    const depth = playerPos ? (STARTS_AT_Y - y) / (STARTS_AT_Y - FULL_AT_Y) : 0;
     const amount = Math.min(1, Math.max(0, depth));
     if (amount === lastAmount) return;
     const target = getBus();

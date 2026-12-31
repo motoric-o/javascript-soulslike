@@ -6,13 +6,14 @@
  * - Format 1 had four attributes, and its vitality raised stamina. readProgress() turns it into endurance, so those levels aren't lost.
  */
 import { game } from "../Game.js";
+import { MAP } from "../../maps/index.js"; // AIGEN: separate save slot per map (progress vs progress_v2)
 import { getAllEchoesAtWins, getDefeatedBosses, setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js";
 import { getLostMemories, setLostMemories } from "./LostMemories.js";
 import { getOpened, setOpened } from "./Mechanisms.js";
 import { getSeenCutscenes, setSeenCutscenes } from "./SeenCutscenes.js";
 import { getCollectedPickups, setCollectedPickups } from "./WorldPickups.js";
 
-const SLOT = "progress";
+const SLOT = MAP.saveSlot ?? "progress"; // AIMOD: progress on MVP, progress_v2 on v2
 const FORMAT = 2; // AIMOD
 const SCENES = ["greybox", "world"];
 

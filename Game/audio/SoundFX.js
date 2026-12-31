@@ -667,9 +667,9 @@ export const SOUND_BANK = {
     },
     ladderSlide: {
         files: ["World/Memory Echo/Fast Travel/fog_gate_mist_01.ogg"],
-        volume: 0.26,
+        volume: 0.13, // AIMOD: quieter rail-slide friction
         pitch: [1.65, 1.65],
-        seamless: true,
+        seamless: 0.3, // AIMOD: 2.0 s clip needs a 0.3 s crossfade (default 1.5 s bailed out and left the fade-out gap)
         fadeIn: 0.08,
     },
     ladderSlip: {
@@ -986,7 +986,7 @@ function loadFile(item, entry) { // AIMOD: takes the item, for its part
         .then((buffer) => (pressed ? pressVoice(buffer) : buffer)) // AIGEN
         .then((buffer) => (double ? addVoices(game.Audio.listener.context, buffer, double) : buffer)) // AIGEN
         .then((buffer) => (swell ? makeSwell(buffer, swell) : buffer)) // AIGEN
-        .then((buffer) => (seamless ? makeSeamlessLoop(game.Audio.listener.context, buffer) : reverb ? addReverb(buffer, reverb) : buffer))
+        .then((buffer) => (seamless ? makeSeamlessLoop(game.Audio.listener.context, buffer, typeof seamless === "number" ? seamless : undefined) : reverb ? addReverb(buffer, reverb) : buffer)) // AIMOD: allow numeric blend duration for short loops
         .then((buffer) => buffers.set(key, buffer))
         .catch((err) => {
             buffers.delete(key);

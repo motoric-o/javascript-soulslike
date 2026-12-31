@@ -84,7 +84,7 @@ Today Orin can still climb slopes of 65°, and he can jump down anywhere, so **h
 - **Meadow ledge:** a rock ledge of up to 8.8 m between the upper meadows and the hillside. Players can jump down without fall damage (it starts at 9 m) but not climb up. The way around is at its south end.
 - **Bank south of the path:** 5.5 to 7 m of steep rock, lower at its east end. Players can't climb it.
 - **Rock face:** a steep stone wall between the lower meadow and the last slope, 9 to 24 m high. Bare rock, clearly dangerous.
-- **Ladder:** three square timber platforms stand in front of the natural rock, with their floor at 27 m and their feet at 18 m. Behind the ladder is a flat wall of boards at **x = −306**. The railing is open for about 2 m (y 22.9 to 25). The game builds the ladder.
+- **Ladder:** three square timber platforms stand in front of the natural rock, with their floor at 27 m and their feet at 18 m. Behind the ladder is a flat wall of boards at **x = −306**. The railing is open for about 2 m (y 22.9 to 25). The forest's forged iron ladder is already modelled in the `Ladders` collection (`marker` = `LADDER_FOREST_CLIFF`).
 - **Wagon ledge** (13.5 m): a small shelf of rock with a refugee wagon, 4.5 m below the ladder foot. The wagon should be visible from the ladder foot. From the ledge the player gets back to the last slope: leave an easy drop or a slope on its south side.
 
 ### 5. Deep forest
