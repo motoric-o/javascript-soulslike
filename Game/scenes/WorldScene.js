@@ -42,6 +42,10 @@ import { game } from "../scripts/Game.js";
 import { getShadowQuality, setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: resolution cap and shadow quality presets
 import MoonRays from "../vfx/MoonRays.js"; // AIGEN
 import VolumetricLight from "../vfx/VolumetricLight.js"; // AIGEN
+import { fadeDistance, fadingCopy, markFade, updateDistanceFade } from "../vfx/DistanceFade.js"; // AIGEN
+import FallingLeaves from "../vfx/FallingLeaves.js"; // AIGEN
+import MapFires, { findCoals, findFires, findPots } from "../vfx/MapFires.js"; // AIGEN
+import { createPlaceSounds, spotsAlong } from "../audio/PlaceSounds.js"; // AIGEN
 import { fadeShadowEdge } from "../vfx/ShadowFade.js"; // AIGEN
 import ContactShadows from "../vfx/ContactShadows.js"; // AIGEN
 import AreaGrading from "../vfx/AreaGrading.js"; // AIGEN
@@ -115,6 +119,13 @@ function prepareWorldGeometry(rawGeom, matrixWorld) {
 
 const FOLIAGE_ALPHA_TEST = 0.5; // AIGEN: alpha cutoff for foliage cutouts
 
+const SOLID_FLAME = /\bfire$/i; // AIGEN: prompt: name of the material of the solid flames, which real fire replaces
+// AIGEN: prompt: names of the props in Blender that get an effect: coals in the forge, steam over the pots, leaves under the leafy trees
+const FORGE = /^forge/i;
+const COALS_HEIGHT = 0.3; // metres; the only part of a forge this low is its bed of coals
+const POT = /kettle|cooking.?pot/i;
+const POT_RIM = 0.35; // metres above the bottom of the pot
+const LEAFY_TREE = /^tree(?!.*(dead|fir|pine))/i;
 const SWAYS = /plants|meadow|fir/i; // AIGEN: names of the materials the wind moves
 
 /** AIGEN
@@ -195,6 +206,25 @@ function isHiddenNode(obj, skipSet) {
     return false;
 }
 
+/** AIGEN
+ * prompt: glowing coals and sparks in the forge, steam over the cooking pots, and falling leaves
+ * Remembers where these props are, before their parts are merged with the rest of the map.
+ */
+function notePropEffects(mesh, props) {
+    const names = `${mesh.name} ${mesh.parent?.name ?? ""}`;
+    const material = mesh.material.name ?? "";
+    const place = () => new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).applyMatrix4(mesh.matrixWorld);
+    if (FORGE.test(mesh.name) || FORGE.test(mesh.parent?.name ?? "")) {
+        const box = place();
+        if (box.max.y - box.min.y < COALS_HEIGHT) props.coals.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
+    } else if (POT.test(names) && /iron|metal/i.test(material)) {
+        const box = place();
+        props.pots.push(box.getCenter(new THREE.Vector3()).setY(box.min.y + POT_RIM));
+    } else if (LEAFY_TREE.test(mesh.name) && (mesh.material.alphaTest > 0 || mesh.material.transparent)) {
+        props.trees.push({ crown: place(), ground: mesh.getWorldPosition(new THREE.Vector3()).y });
+    }
+}
+
 function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
     visualRoot.updateMatrixWorld(true);
     const skipSet = skipNames ? new Set(skipNames) : null;
@@ -210,10 +240,27 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
     let originalDrawCalls = 0;
+    const flames = optimizedGroup.userData.flames = []; // AIGEN: where MapFires.js puts real fire
+
+    // AIGEN: prompt: props get see-through far away. A prop with several materials fades as one
+    const fading = optimizedGroup.userData.fading = [];
+    const copies = new Map();
+    const fadeOf = (mesh) => {
+        const { parent } = mesh;
+        const whole = parent && parent !== visualRoot && parent.children.every((each) => each.isMesh) ? parent : mesh;
+        whole.userData.fade ??= fadeDistance(new THREE.Box3().setFromObject(whole).getSize(new THREE.Vector3()), `${whole.name} ${mesh.name}`);
+        return whole.userData.fade;
+    };
+    const props = optimizedGroup.userData.props = { coals: [], pots: [], trees: [] }; // AIGEN
 
     visualRoot.traverse((child) => {
         if (!child.isMesh || !child.geometry || !child.material) return;
         if (isHiddenNode(child, skipSet)) return;
+        if (MAP.isV2) notePropEffects(child, props); // AIGEN
+        if (MAP.isV2 && SOLID_FLAME.test(child.material.name ?? "")) { // AIGEN: prompt: real fire instead of the solid flames
+            flames.push(new THREE.Box3().setFromBufferAttribute(child.geometry.attributes.position).applyMatrix4(child.matrixWorld));
+            return;
+        }
         if (!Array.isArray(child.material)) makeFoliageCutout(child.material); // AIMOD: foliage becomes a mergeable cutout
         if (Array.isArray(child.material) || child.material.transparent || child.isSkinnedMesh || child.isInstancedMesh) {
             child.receiveShadow = true;
@@ -233,18 +280,27 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
         const castShadow = size.y >= SHADOW_CAST_MIN_HEIGHT;
         const baked = prepareWorldGeometry(child.geometry, child.matrixWorld);
         if (MAP.moon && child.material.alphaTest > 0 && SWAYS.test(child.material.name)) addSway(baked); // AIGEN: prompt: wind in the grass and the leaves
+        // AIGEN
+        let { material } = child;
+        const fade = MAP.isV2 && material.isMeshStandardMaterial ? fadeOf(child) : 0;
+        if (fade > 0) {
+            markFade(baked, fade);
+            if (!copies.has(material)) copies.set(material, fadingCopy(material));
+            material = copies.get(material);
+        }
         const attrSig = Object.keys(baked.attributes)
             .sort()
             .map((name) => `${name}:${baked.attributes[name].itemSize}`)
             .join(",");
         // AIMOD: include indexed vs non-indexed in the bucket key because mergeGeometries() fails on a mix
-        const key = `${cx},${cz}|${child.material.uuid}|${attrSig}|${baked.index ? 1 : 0}|${castShadow ? 1 : 0}`;
+        const key = `${cx},${cz}|${material.uuid}|${attrSig}|${baked.index ? 1 : 0}|${castShadow ? 1 : 0}`;
 
         let bucket = buckets.get(key);
         if (!bucket) {
-            bucket = { material: child.material, castShadow, geoms: [] };
+            bucket = { material, castShadow, fade: 0, geoms: [] }; // AIMOD: + fade
             buckets.set(key, bucket);
         }
+        bucket.fade = Math.max(bucket.fade, fade); // AIGEN
         bucket.geoms.push(baked);
     });
 
@@ -267,6 +323,10 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
             mesh.matrixAutoUpdate = false;
             mesh.updateMatrix();
             optimizedGroup.add(mesh);
+            if (bucket.fade > 0) { // AIGEN
+                mesh.userData.fade = bucket.fade;
+                fading.push(mesh);
+            }
             mergedDrawCalls += 1;
         } else {
             // Fallback: keep individual world-baked meshes if merge fails
@@ -965,9 +1025,47 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
     };
 }
 
+/** AIGEN
+ * prompt: every LIGHT_ marker of the new map becomes a lamp: "fire" burns, flickers and crackles, "warm" and "blue" only glow
+ * Works for all areas by itself. MAP_LIGHTS in MapFires.js has the colours and strengths.
+ */
+function lightMapFromMarkers(scene, markersData, rawLightSources) {
+    const markers = Object.values(markersData.markers).flat().filter((marker) => marker?.category === "light" && Array.isArray(marker.position));
+    for (const [root, isHere] of [[scene.surfaceVisualRoot, (at) => MAP.areaAt(at) !== "lower"], [scene.lowerVisualRoot, (at) => MAP.areaAt(at) === "lower"]]) {
+        const flames = root.children.flatMap((bundle) => bundle.userData.flames ?? []);
+        // AIGEN: prompt: coals, pots and falling leaves
+        const props = (kind) => root.children.flatMap((bundle) => bundle.userData.props?.[kind] ?? []);
+        const fires = [...findFires(markers.filter(({ position: [x, y, z] }) => isHere({ x, y, z })), flames), ...findCoals(props("coals")), ...findPots(props("pots"))];
+        const trees = props("trees");
+        if (trees.length > 0) {
+            const leaves = new FallingLeaves(trees, root);
+            scene.onExit.push(() => leaves.dispose());
+        }
+        if (fires.length === 0) continue;
+        const burning = new MapFires(fires, root);
+        scene.flameGlows.push(burning.mesh, ...burning.coals); // the ashen ending puts them out
+        scene.onExit.push(() => burning.dispose());
+        scene.mapFires.push(...fires);
+    }
+    scene.mapFires.forEach(({ look, lamp, burns, big, foot }, i) => {
+        if (burns && !big) scene.torchAudioPositions.push(foot);
+        if (!lamp) return;
+        rawLightSources.push({
+            pos: lamp,
+            color: colorFromHex(look.color),
+            intensity: look.intensity,
+            distance: look.distance,
+            decay: 1.6,
+            flicker: look.flicker,
+            phase: i * 1.7,
+        });
+    });
+}
+
 /** #AI GEN - Prompt: Place static lantern_post.glb props, cloned Lower Kingdom sconces & chandeliers, distance-culled torchFlame emitters, glow sprites, pooled PointLights, and Fog Gate mist walls */
 async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates = {}) {
     const rawLightSources = [];
+    scene.mapFires = []; // AIGEN
     const vfxEntries = [];
     const glowEntries = [];
     const torchLightColor = new THREE.Color(0xff7722);
@@ -1198,6 +1296,8 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         }
     }
 
+    if (MAP.isV2) lightMapFromMarkers(scene, markersData, rawLightSources); // AIGEN: prompt: fires and lamps of the new map come from its markers
+
     scene.fogGates = {};
     for (const gateCfg of WORLD_FOG_GATES) {
         const marker = findMapMarker(markersData, gateCfg.marker);
@@ -1300,7 +1400,7 @@ export async function createWorldScene(mapDef = MAP) {
         }
         // AIGEN: prompt: moving water, mist and fireflies over it, a tint for every area, and a moonlit edge on characters
         if (MAP.moon) {
-            const waters = [];
+            const waters = scene.mapWaters = [];
             scene.surfaceVisualRoot.traverse((child) => { if (child.isMesh && isWater(child)) waters.push(child); });
             for (const water of waters) makeWaterFlow(water, env.fog.color);
             const mist = scene.waterMist = new WaterMist(scene.surfaceVisualRoot, { parent: scene.surfaceVisualRoot, ...MAP.mist });
@@ -1357,6 +1457,20 @@ export async function createWorldScene(mapDef = MAP) {
         fountainPosition: fountainAudioPos,
     });
     
+    // AIGEN: prompt: crackling campfires, the river, the waterfalls and the ravine can be heard
+    if (MAP.isV2) {
+        const ofKind = (kind) => scene.mapWaters.filter((mesh) => mesh.userData.water === kind);
+        scene.placeSounds = createPlaceSounds(scene.root, {
+            campfire: scene.mapFires.filter(({ big }) => big).map(({ foot }) => foot),
+            forge: scene.mapFires.filter(({ bed }) => bed).map(({ foot }) => foot),
+            pot: scene.mapFires.filter(({ pot }) => pot).map(({ foot }) => foot),
+            river: spotsAlong(ofKind("river")),
+            waterfall: ofKind("fall").map((mesh) => new THREE.Box3().setFromObject(mesh)).map((box) => box.getCenter(new THREE.Vector3()).setY(box.min.y + 1)),
+            ravine: spotsAlong(ofKind("ravine"), 14),
+        });
+        scene.onExit.push(() => scene.placeSounds.dispose());
+    }
+
     const depthY = mapDef.depthY ?? ((pos) => (pos ? pos.y : 0)); // AIGEN: map-aware underground depth
     scene.areaAmbience = createAreaAmbience({ 
         geronPos: markerWorldPos(markersData, "BOSS_GERON"),
@@ -1397,6 +1511,7 @@ export async function createWorldScene(mapDef = MAP) {
         depthY,
     });
     const lodCamPos = new THREE.Vector3();
+    const fadingProps = MAP.isV2 ? [scene.surfaceVisualRoot, scene.lowerVisualRoot].flatMap((root) => root.children.flatMap((bundle) => bundle.userData.fading ?? [])) : null; // AIGEN
     // AIGEN: called each frame from MainLoop with the player position
     scene.updateShadowTarget = (playerPos) => {
         areaController?.updateAreas(playerPos);
@@ -1421,6 +1536,11 @@ export async function createWorldScene(mapDef = MAP) {
         updateLightsAndVfx(playerPos);
         scene.worldMemories.update(playerPos);
         updateAmbientAudio(playerPos);
+        scene.placeSounds?.update(playerPos); // AIGEN
+        if (fadingProps) { // AIGEN: prompt: props and enemies get see-through far away
+            const cam = game?.camera?.root ?? scene.camera?.root;
+            if (cam) updateDistanceFade(fadingProps, scene.enemies, cam);
+        }
         scene.areaAmbience.update(playerPos); 
         updateAreaReverb(playerPos); // AIGEN: the Lower Kingdom echoes
     };

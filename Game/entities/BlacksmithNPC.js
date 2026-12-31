@@ -6,6 +6,8 @@
  * prompt: he speaks first, and the menu opens after his last line (options.dialogue from data/npcDialogues.js, options.dialogueUI)
  * prompt 2: he says goodbye when the player leaves the menu
  */
+import { MAP } from "../maps/index.js"; // AIGEN
+import { fadeWithDistance } from "../vfx/DistanceFade.js"; // AIGEN
 import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
@@ -78,6 +80,7 @@ export default class BlacksmithNPC {
         model.setPosition(this.position.x, this.position.y, this.position.z);
         model.setRotation(0, this.baseYaw, 0);
 
+        if (MAP.isV2) fadeWithDistance(root); // AIGEN: prompt: characters get see-through far away
         this.scene.addObject(model);
         model.play("Idle");
         this.model = model;

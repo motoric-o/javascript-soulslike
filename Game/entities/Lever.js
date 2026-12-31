@@ -4,6 +4,8 @@
  * - The interaction point is where Orin stands, so the prompt appears there and not on the far side of the lever.
  * - The model has two nodes: Base, and Arm with its origin on the pivot. Leaning toward Orin is a negative Arm.rotation.x.
  */
+import { MAP } from "../maps/index.js"; // AIGEN
+import { fadeWithDistance } from "../vfx/DistanceFade.js"; // AIGEN
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { playSfx } from "../audio/SoundFX.js";
@@ -58,6 +60,7 @@ export default class Lever {
             if (child.isMesh) child.castShadow = child.receiveShadow = true;
         });
         this.arm = model.getObjectByName("Arm");
+        if (MAP.isV2) fadeWithDistance(model); // AIGEN: prompt: objects get see-through far away
         scene.root.add(model);
         this._down = canPull() || springsBackAfter !== null ? 0 : 1; // 0 at rest, 1 pulled
         this._poseArm();
