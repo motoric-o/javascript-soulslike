@@ -418,6 +418,7 @@ export const SOUND_BANK = {
         files: ["Player/Footsteps/Water/blender_water_step_l.ogg", "Player/Footsteps/Water/blender_water_step_r.ogg"],
         volume: 0.45,
         pitch: [0.92, 1.1],
+        softHit: 0.3, // AIGEN: prompt: the thud of a step in the water is too loud, the ripples after it are fine
     },
     splash: {
         files: ["World/Water/rubberduck_splash_02.ogg", "World/Water/rubberduck_splash_03.ogg", "World/Water/rubberduck_splash_14.ogg"],
@@ -1060,6 +1061,7 @@ function placePanner(sound) {
  * - `delay` is in seconds, for a sound that belongs to a later moment of an animation
  * - `fadeIn` in an entry is the seconds it takes to reach its full volume
  * - `fadeOut` in an entry is the seconds until it has died away, for a file with a long tail; set `duration` too, so it doesn't play on in silence
+ * - `softHit` in an entry is the share of its volume for the first moment, for a file that starts with a hard hit
  * - `peakIn` starts the sound so that it is loudest that many seconds from now, each layer on its own
  * - `file` plays that file of the entry, counted from 1, instead of a random one
  * - `rate` multiplies the pitch, of its layers too
@@ -1135,6 +1137,13 @@ export function playSfx(name, { at = null, volume = 1, pitch = null, loop = fals
         gain.setValueAtTime(0, now);
         gain.setValueAtTime(0, now + delay);
         gain.linearRampToValueAtTime(finalLevel, now + delay + entry.fadeIn);
+    }
+    if (entry.softHit) { // AIGEN: prompt: only the hit at the start is quieter, the rest stays as it is
+        const { gain } = sound.gain;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(finalLevel * entry.softHit, now);
+        gain.setValueAtTime(finalLevel * entry.softHit, now + delay + 0.035);
+        gain.linearRampToValueAtTime(finalLevel, now + delay + 0.1);
     }
     if (entry.fadeOut) sound.gain.gain.setTargetAtTime(0, now + delay + Math.max(0.08, entry.fadeIn ?? 0), entry.fadeOut / 4); // AIGEN: the first hit stays at full volume
 
