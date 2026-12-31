@@ -363,7 +363,9 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         : Vector3(0, 0.2, 2.5);
     const arena = sceneName === "world" ? BOSS_ARENAS[options.bossArena] : null; // AIGEN: finalArena() and geronCourt()
     const gate = arena ? markerPos(arena.gate, null) : null;
-    const spot = sceneName === "world" ? DEBUG_SPOTS[options.goTo] : null; // AIGEN: goTo()
+    const spot = sceneName === "world"
+        ? (typeof options.goTo === "object" ? options.goTo : DEBUG_SPOTS[options.goTo])
+        : null; // AIMOD: goTo() accepts either a spot name or { position, yaw }
     const spawnPos = gate
         ? besideGate(arena, gate)
         : spot // AIMOD: goTo() starts at its spot
