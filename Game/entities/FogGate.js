@@ -11,6 +11,8 @@
  * - entrySide 1 enters from the side the normal points to, -1 from the other side.
  * prompt 3: a fog wall that blocks the way until a boss is defeated
  * - opensAfter is the boss's id. Such a gate stays locked, and BossEncounter dissolves it on the defeat.
+ * prompt 4: a fog wall that blocks the way until one enemy is dead
+ * - opensAfterEnemy is the marker of an enemy that stays dead. WorldEnemies dissolves the gate when he dies.
  */
 import * as THREE from "three";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
@@ -23,7 +25,7 @@ import { playSfx } from "../audio/SoundFX.js"; // AIGEN
 const FAR_AWAY = 1e6;
 
 export default class FogGate {
-    constructor(scene, { id = "FOG_GATE", position, yaw = 0, width = 5, height = 4, entrySide = 1, opensAfter = null, ...visual } = {}) {
+    constructor(scene, { id = "FOG_GATE", position, yaw = 0, width = 5, height = 4, entrySide = 1, opensAfter = null, opensAfterEnemy = null, ...visual } = {}) {
         this.id = id;
         this.entrySide = entrySide >= 0 ? 1 : -1; // AIGEN: one way
         this.scene = scene;
@@ -32,7 +34,8 @@ export default class FogGate {
         this.base = Array.isArray(position) ? new THREE.Vector3(...position) : position.clone();
         this.yaw = yaw;
         this.opensAfter = opensAfter; // AIGEN
-        this.locked = Boolean(opensAfter); // AIMOD
+        this.opensAfterEnemy = opensAfterEnemy; // AIGEN
+        this.locked = Boolean(opensAfter || opensAfterEnemy); // AIMOD
         this.removed = false;
         this.interactRadius = 1.6;
         this.position = new THREE.Vector3(FAR_AWAY, 0, FAR_AWAY);

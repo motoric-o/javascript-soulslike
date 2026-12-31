@@ -8,9 +8,9 @@
 | Phase | Content | Ready by | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Choose between two maps, load the new one, walk through it | Fri, Jan 1 | DONE |
-| 2 | Enemies, items, Memory Echoes, people, levers, gates, ladders, lift | Sun, Jan 3 | TODO |
-| 3 | Bosses, fog gates, lamps, moods, cutscenes | Mon, Jan 4 | TODO |
-| 4 | Paths for the enemies | Tue, Jan 5 | TODO |
+| 2 | Enemies, items, Memory Echoes, people, levers, gates, ladders, lift | Sun, Jan 3 | DONE |
+| 3 | Bosses, fog gates, lamps, moods, cutscenes | Mon, Jan 4 | DONE |
+| 4 | Paths for the enemies | Tue, Jan 5 | IN REVIEW |
 | 5 | View distance, slopes, tutorials, making the new map the default | Thu, Jan 7 | TODO |
 
 **Dates of the map:** first hand-in Sun, Jan 3 (plain blocks). Second hand-in Wed, Jan 6 (finished). Full playthrough Fri, Jan 8. Feature freeze Sat, Jan 9.
@@ -150,18 +150,18 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 2: Everything at its marker
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Game/entities/`: `Lift.js`, `ShortcutGate.js`, `OneWayDoor.js`, `Lever.js`, `Ladder.js`; `Game/scripts/core/Mechanisms.js`, `Game/data/enemies/index.js`, `Game/data/debugSpots.js`
 
-- [ ] **2.1 Enemies from the markers.** On the new map there is no list to write. `v2` builds the placements from every marker of the categories `enemy_standard` and `enemy_elite`: `properties.type` is the config, `properties.pack` the pack, `rotationY` the yaw, the marker file the area.
+- [x] **2.1 Enemies from the markers.** On the new map there is no list to write. `v2` builds the placements from every marker of the categories `enemy_standard` and `enemy_elite`: `properties.type` is the config, `properties.pack` the pack, `rotationY` the yaw, the marker file the area.
   - `buildPatrolMap()` already reads the patrol markers. Check that it does with the merged markers.
   - `WORLD_ENEMY_MODELS` is needed before the markers are loaded. Write the types down in `v2.js`: `bandit`, `bandit_crossbow`, `guard_knight`, `guard_crossbow`, `guard_veteran`, `elite_shield`, `elite_greatsword`, `remnant_knight`.
   - Add `castle` to `AREA_SCALING`: health 1.3, damage 1.2, memories 1.5 (between town and Lower Kingdom; the lead tunes it).
   - The fallback bandit at `(39.25, -3.85, -2.125)` is only for the MVP map.
-- [ ] **2.2 Enemies that stay dead.** Markers with `stays_dead`: `ENEMY_ELITE_F_01`, `ENEMY_ELITE_L_02`, `ENEMY_ELITE_L_03`.
+- [x] **2.2 Enemies that stay dead.** Markers with `stays_dead`: `ENEMY_ELITE_F_01`, `ENEMY_ELITE_L_02`, `ENEMY_ELITE_L_03`.
   - When one dies, call `markOpened("<marker name>")`. That is already saved and reset by New Game. When it is already marked, don't spawn it.
   - It must also not come back when the player rests or dies: set `enemy.defeated = true`, which `resetToSpawn()` in `Enemy.js` respects.
-- [ ] **2.3 Items.** The `gives` text on a marker is for people. Write a table in `v2.js`:
+- [x] **2.3 Items.** The `gives` text on a marker is for people. Write a table in `v2.js`:
 
   | Marker | Drops |
   | :--- | :--- |
@@ -180,7 +180,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | `ECHO_UNFORGIVEN` | `reminiscence_unforgiven` |
 
   Smith Shard is the item `memory_shard`. The extra bolts are the same as on the MVP map.
-- [ ] **2.4 Memory Echoes.** Move the world's echoes out of `MEMORY_ECHO_DESTINATIONS` and `startMainLoop()` into the map definition, so one loop spawns them. The greybox's stay where they are.
+- [x] **2.4 Memory Echoes.** Move the world's echoes out of `MEMORY_ECHO_DESTINATIONS` and `startMainLoop()` into the map definition, so one loop spawns them. The greybox's stay where they are.
 
   | id | Marker | Name | Figure |
   | :--- | :--- | :--- | :--- |
@@ -196,8 +196,8 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - **No echo is active from the start on the new map.** Orin wakes 146 m before the first one.
   - `player.respawnPoint` falls back to the first Memory Echo today. On the new map it must fall back to `SPAWN_PLAYER`, or dying early would skip the first zone. Also check Continue with a save that has no echo yet.
   - The Spirit stands at `NPC_SPIRIT_LEVELUP`, the Blacksmith at `INTERACT_UPGRADE_BOOTH`, both turned by `rotationY`.
-- [ ] **2.5 Readable Memories.** `WorldMemories` gets `MEMORY_1`, `MEMORY_C02_01`, `MEMORY_ECHO_L06` and `MEMORY_SEALED_WING`. In `data/lore.js` the text `memory_widower` has no marker yet: it belongs to `MEMORY_SEALED_WING`.
-- [ ] **2.6 Levers, gates and doors.** `GATES`, `ONE_WAY_DOOR` and `LEVERS` become lists in the map definition. `createWorldMechanisms()` places what the list says; several one-way doors must be possible, and one lever may open two gates.
+- [x] **2.5 Readable Memories.** `WorldMemories` gets `MEMORY_1`, `MEMORY_C02_01`, `MEMORY_ECHO_L06` and `MEMORY_SEALED_WING`. In `data/lore.js` the text `memory_widower` has no marker yet: it belongs to `MEMORY_SEALED_WING`.
+- [x] **2.6 Levers, gates and doors.** `GATES`, `ONE_WAY_DOOR` and `LEVERS` become lists in the map definition. `createWorldMechanisms()` places what the list says; several one-way doors must be possible, and one lever may open two gates.
 
   | Gate | Kind | Size (m) | Opened by |
   | :--- | :--- | :--- | :--- |
@@ -220,12 +220,12 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - **Models:** portcullises use `gate_s3.glb` (3.08 × 4.5), doors `door_sealed.glb` (3.24 × 4). Give `ShortcutGate` an optional `modelSize` and scale width and height to fit. `PORTCULLIS_RISE` (3.9) must grow with the height, or large gates stay half closed.
   - Every lever whose gate is out of sight shows the notice "A gate has opened somewhere": all except `LEVER_L_3`.
   - Add all new ids to `MECHANISM_IDS`, so `openAll()` and `closeAll()` know them.
-- [ ] **2.7 Ladders.** `LADDERS` already has both entries with the right marker names (`LADDER_FOREST_CLIFF`, `LADDER_TOWN_T1`), and the markers have `yaw`. Only check that they appear and can be climbed. `LADDER_TOWN_T1` starts folded.
-- [ ] **2.8 Lift.** Top `LIFT_L03_L04`, bottom `LIFT_ARRIVAL_L04`, call lever `LEVER_LIFT_CALL`. It travels 60 m, about 17 seconds. Give `Lift.create()` two options, whose defaults are today's values:
+- [x] **2.7 Ladders.** `LADDERS` already has both entries with the right marker names (`LADDER_FOREST_CLIFF`, `LADDER_TOWN_T1`), and the markers have `yaw`. Only check that they appear and can be climbed. `LADDER_TOWN_T1` starts folded.
+- [x] **2.8 Lift.** Top `LIFT_L03_L04`, bottom `LIFT_ARRIVAL_L04`, call lever `LEVER_LIFT_CALL`. It travels 60 m, about 17 seconds. Give `Lift.create()` two options, whose defaults are today's values:
   - `entry`: the open side at the top. Today it is north `[0, -1]`; on the new map **west `[-1, 0]`**. The other three sides get the curbs.
   - `cableTop`: today -11.5; on the new map **5.6**, the ceiling of the lift room.
   - The lift needs no lock, because `GATE_C_LOWER` closes the way to it.
-- [ ] **2.9 `goTo()` spots.** `DEBUG_SPOTS` comes from the map definition. One next to every Memory Echo, lever, gate, ladder and connection. Everyone will use these for testing.
+- [x] **2.9 `goTo()` spots.** `DEBUG_SPOTS` comes from the map definition. One next to every Memory Echo, lever, gate, ladder and connection. Everyone will use these for testing.
 
 **Checks:** build passes. The MVP map still works: pull one lever, ride the lift, open the door between L08 and L07, rest. On the new map:
 
@@ -242,10 +242,10 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 3: Bosses, lamps, moods, cutscenes
 
-**Status:** TODO
+**Status:** DONE
 **Also read:** `Game/scripts/core/BossArenas.js`, `Game/entities/BossEncounter.js` (`ARENA_RADIUS`), `Game/entities/FogGate.js`, `Game/config/atmosphere/presets.js`, `Game/vfx/ArenaPool.js`, `Game/cutscenes/Shots.js`, `Game/cutscenes/CutsceneDirector.js`
 
-- [ ] **3.1 Bosses.** `BOSS_ARENAS` gets its marker, yaw and radius from the map definition:
+- [x] **3.1 Bosses.** `BOSS_ARENAS` gets its marker, yaw and radius from the map definition:
 
   | Boss | Stands at | `arenaRadius` | yaw |
   | :--- | :--- | :--- | :--- |
@@ -254,10 +254,10 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
   - With today's radius of 28, a fight would reset while the player stands at the edge of the larger arenas.
   - The King's cutscene shows him near the middle of the pool. `BOSS_KING`, 15 m further back, is for when the lead remakes it.
-- [ ] **3.2 Fog gates.** `WORLD_FOG_GATES` per map. On the new map: `FOG_GATE_C05` and `FOG_GATE_G4` (6 × 6), `FOG_GATE_F_ELITE` (5 × 5), and a fog wall at `GATE_UNDERCROFT` (6 × 6) with `opensAfter: "geron"`, like `MARKER_GATE_G1` today.
+- [x] **3.2 Fog gates.** `WORLD_FOG_GATES` per map. On the new map: `FOG_GATE_C05` and `FOG_GATE_G4` (6 × 6), `FOG_GATE_F_ELITE` (5 × 5), and a fog wall at `GATE_UNDERCROFT` (6 × 6) with `opensAfter: "geron"`, like `MARKER_GATE_G1` today.
   - Use the marker's `rotationY` without a `yawOffset`. The markers of the two boss gates point toward the arriving player, so `entrySide` is 1. Test that they open from the right side only.
   - `FOG_GATE_F_ELITE` is a wall until `ENEMY_ELITE_F_01` is dead: spawn it locked, dissolve it when he dies (2.2), and don't spawn it if he is already marked. The MVP code only knows `opensAfter` for bosses.
-- [ ] **3.3 Lamps.** The markers of the category `light` replace the lists of torches, sconces and chandeliers. `properties.color` is one of three:
+- [x] **3.3 Lamps.** The markers of the category `light` replace the lists of torches, sconces and chandeliers. `properties.color` is one of three:
 
   | `color` | Light | Flame |
   | :--- | :--- | :--- |
@@ -268,19 +268,19 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - The numbers are a first guess. The lead judges them in the game.
   - The glow's colour is fixed to orange in `addFlameGlow()`; give it a parameter.
   - The pool still lights the 8 closest lamps only.
-- [ ] **3.4 Moods.** `WORLD_ATMOSPHERE_ZONES` per map. On the new map:
+- [x] **3.4 Moods.** `WORLD_ATMOSPHERE_ZONES` per map. On the new map:
   - `bossGeron`: inner radius 28, outer 42. `bossKing`: marker `ARENA_CENTRE`, inner 28, outer 44.
   - `underground` is cold and blue: fog 0x0b1424, sky 0x5f86c4, ground 0x1a2233. Everything else as today. Also a first guess.
   - Ambience around Geron and the final arena: `createAreaAmbience()` uses fixed radii (16/30 and 24/40). Use 28/42 and 28/44.
-- [ ] **3.5 Water.** The fountain works through its marker. `ArenaPool` has a fixed `RADIUS` of 6.05; make it a constructor option and pass **8.9** on the new map (`WATER_FINAL_POOL` has radius 9). The splash and "is he in the water" code uses it too.
-- [ ] **3.6 Move the final arena's cutscenes.** Cameras, characters and effects of the King's intro, the First Remnant's intro and the endings have fixed world positions around the old pool. Don't edit those files. Add `MAP.cutsceneShift`: none for the MVP map, **`[121.63, -20, -131.39]`** for the new map (new pool centre minus old one).
+- [x] **3.5 Water.** The fountain works through its marker. `ArenaPool` has a fixed `RADIUS` of 6.05; make it a constructor option and pass **8.9** on the new map (`WATER_FINAL_POOL` has radius 9). The splash and "is he in the water" code uses it too.
+- [x] **3.6 Move the final arena's cutscenes.** Cameras, characters and effects of the King's intro, the First Remnant's intro and the endings have fixed world positions around the old pool. Don't edit those files. Add `MAP.cutsceneShift`: none for the MVP map, **`[121.63, -20, -131.39]`** for the new map (new pool centre minus old one).
   - **Rule: every world position with y below -30 is moved, everything else stays.** Checked in all six cutscenes: positions in the arena are below y -39, and Geron's court, which `ending_ashen` cuts to, is above -13. His court has not moved.
   - **Tracks:** in `Shots.load()`, once after loading: `camera` and every `actors[name].root`, 7 numbers per frame, the first three are x, y, z.
   - **Data:** a new function in `Game/cutscenes/` that returns a moved copy of a definition, used where `CutsceneDirector.play()` reads `CUTSCENES[id]`. These hold world positions: `focus` (one place, or a list with frames), `gear.*.position`, and in `effects`: `lights[].place`, `orbs[].place` (rows, or only `stays` when it is `carriedBy`), `dust.path`, `dust.into` if it has rows, `stones`, `puffs.hits`, `hits[].at`, `sounds.steps[].on`.
   - A row of `stones` is `[start, landing, x, z, falls from, lies at, w, h, d, start x, start z]`; the last two are optional. It has no y of its own, so move all of them.
   - **Don't move:** `orbs[].place.offset` and `fill.offset`. They are measured from a hand and the camera.
   - Search for any other fixed position of the arena: `222.06` in `Game/`. `MainLoop.js` uses it only as a fallback for a missing marker.
-- [ ] **3.7 The first loaded look.** `finalArena()` and `geronCourt()` in the console work on both maps.
+- [x] **3.7 The first loaded look.** `finalArena()` and `geronCourt()` in the console work on both maps.
 
 **Checks:** build passes. **On the MVP map** play all six cutscenes with `playCutscene()`: unchanged. On the new map:
 
@@ -297,13 +297,13 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 4: Paths for the enemies
 
-**Status:** TODO
+**Status:** IN REVIEW
 **Also read:** `Engine/Core/Navigation.js` (read only), `Game/entities/EnemyNavigator.js`, `tools/build-character.js`
 **New development package:** `recast-navigation` 0.44 (MIT). It only runs on our computers. **Ask the lead before installing it.**
 
 Without this, enemies walk straight at the player and get stuck on walls. It is made by a script, so it can be repeated after every hand-in.
 
-- [ ] **4.1 `tools/build-navmesh.js`**, script name `build:navmesh`, takes the name of an area. Reads `<area>_collider.glb` and `<area>_markers.json`, writes `<area>_navmesh.json` with `positions` and `indices` in the same folder.
+- [x] **4.1 `tools/build-navmesh.js`**, script name `build:navmesh`, takes the name of an area. Reads `<area>_collider.glb` and `<area>_markers.json`, writes `<area>_navmesh.json` with `positions` and `indices` in the same folder.
   - The project is CommonJS and the packages are ES modules, so load them with `import()`.
   - Bake each mesh's world matrix. Build **one mesh, not tiles**: tiles have borders whose corners don't match, and the pathfinder only connects triangles that share corners.
   - Start values: cell size 0.25, cell height 0.15, agent height 2.6 (the tallest enemy is 2.5), radius 0.6, climb 0.4, slope 45°. Recast wants the agent's values in cells, not in metres.
@@ -311,8 +311,8 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
   - **Split long edges.** `Navigation.findPath()` looks for the closest triangle by its **centre**, so huge triangles in halls and streets pick the wrong floor. Halve every edge longer than 6 m, in both triangles that share it, until none is left.
   - **Throw away islands,** such as roofs and the tops of walls: keep only connected parts with at least one enemy or patrol marker on them.
   - Print per area: triangles, connected parts, and every enemy or patrol marker that is more than 0.7 m from the mesh.
-- [ ] **4.2 Load it.** `WorldNavigation.js`: the zones come from the map definition. The MVP map keeps its two GLB files and `LOWER_LEVEL_Y`. The new map has one zone per ready area, and `zoneFor(position)` is `MAP.areaAt(position)`. A missing file only means straight lines, with a warning.
-- [ ] **4.3 Look at it.** With `?navmesh=1` in the address, draw it as coloured lines a little above the floor.
+- [x] **4.2 Load it.** `WorldNavigation.js`: the zones come from the map definition. The MVP map keeps its two GLB files and `LOWER_LEVEL_Y`. The new map has one zone per ready area, and `zoneFor(position)` is `MAP.areaAt(position)`. A missing file only means straight lines, with a warning.
+- [x] **4.3 Look at it.** With `?navmesh=1` in the address, draw it as coloured lines a little above the floor.
 
 **Checks:** build passes. MVP map: enemies still walk around houses. On the new map:
 
@@ -383,9 +383,27 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
 
 ## Clarifications
 
-None yet.
+- **Phase 4 (December 31, 2026):** GavMS confirmed that `recast-navigation` may be installed.
 
 ## Deviations
 
 - **Phase 1 (Task 1.1):** Generated the stand-in `.blend` files in the agent scratch folder (instead of `../map_work/standin/`) and exported their colliders and markers into `public/models/map_v2/` (never commit stand-in files).
 - **Phase 1 (Task 1.2):** `Game/maps/mvp.js` wraps the existing `Game/data/maps/mvp.js` (`MVP_MAP` from `PERFORMANCE_PLAN.md` Phase 4), keeping its `areas` visibility zones under `visibilityAreas` so `MAP.areas` can hold the `AreaBanner` boxes for both `mvp` and `v2`.
+- **Phase 1 (Task 1.2), reopened December 31, 2026:** `ready` listed all four areas, but only the forest's files are in the repository, so `?map=v2` stopped with an error before the title screen. `ready` is now `["forest"]`, and the forest's `visual` is set because it was handed in. Town, castle and lower are added when their files arrive. The check at the castle gate and the walk up to Geron's arena wait for the town.
+- **Phase 2 (2.3 to 2.9):** the new map's tables are in `Game/maps/v2Placements.js`, which `v2.js` imports, because they are longer than the rest of the definition. `Game/maps/placement.js` (`placeEntry()`) turns an entry into a place for echoes, people, items, gates, levers, the lift and the `goTo()` spots. Entries of an area that isn't in `ready` are left out without a warning; a missing marker in a ready area gives one.
+- **Phase 2 (2.2):** an elite that falls out of the world also counts as dead, and still pays its reward, like a boss. `openAll()` and `closeAll()` don't bring it back.
+- **Phase 2 (2.6):** `ShortcutGate` scales each door by itself instead of the whole model, or a door that turns would be skewed.
+- **Phase 2 checks:** the town, castle and Lower Kingdom were only checked on temporary floors that aren't in the repository. Repeat checks 3 to 8 there when their real files arrive.
+- **Phase 3 (3.1 to 3.6):** `bossArenas` is in `Game/maps/v2Placements.js`; fog gates, lamps, moods, ambience radii, pool radius and `cutsceneShift` are in the new `Game/maps/v2Atmosphere.js`. The MVP map points at its old lists.
+- **Phase 3 (3.2):** the fog wall that waits for the Shield Knight has its own field, `opensAfterEnemy`, so an enemy's marker is never mistaken for a boss id. The fog walls of the new map are square (`arched: false`), like its openings.
+- **Phase 3 (3.3):** the accent lights at the fountain, over Geron, at the Guard Hall echo and over the final pool stay on the new map, because no light markers are planned in the two arenas. The one over the pool is blue and stronger, as there is no chandelier. `violet` and `moon` also work, because the builders' guide (Section 11) offers them. Any other colour stays dark with a warning.
+- **Phase 3 (3.6), missing in the plan:** the floor around the old pool is 0.4 m higher than the pool, the new floor is flat. With the shift alone Orin walks 0.4 m in the air in the King's intro, and stones hover in the verdant ending. `moveToMap.js` lowers both onto `cutsceneFloorY` (-72.4).
+- **Phase 3 checks:** on the new map only the forest's fog wall was checked on real files. Both arenas and the Lower Kingdom were checked on temporary floors. Repeat checks 1 to 5 when the real files arrive.
+- **Phase 3, for whoever remakes the cutscenes:** in `ending_ashen`, frames 922 to 1036 look up at Orin from the old castle stairs. Geron's new court is flat there, so the camera is 0.1 to 0.5 m under the floor for about 4 seconds and Orin can't be seen.
+- **Phase 4 (4.1), cell size 0.2 instead of 0.25:** Recast rounds the radius up to whole cells. With 0.25 the 0.6 m became 0.75 m, and the 3 m wide stairs of T3 disappeared.
+- **Phase 4 (4.1), no detail mesh:** a sample distance of 0 crashes `recast-navigation` 0.44. The script reads the plain polygon mesh instead, which has no extra corners.
+- **Phase 4 (4.1):** markers of the category `boss` count too, next to enemies and patrols. Several areas can be named at once, and `--dir=<folder>` reads and writes another folder.
+- **Phase 4 (4.2):** the files are listed under `navmeshes` in `v2.js`. `navLowerY` was removed there, because only the MVP map uses it.
+- **Phase 4 (4.3):** parts that aren't connected have different colours. It works on the MVP map too.
+- **Phase 4 checks:** only the forest has real files, so only `forest_navmesh.json` is in the repository. Town, castle and lower were checked on temporary floors. When their files arrive: `npm run build:navmesh -- town castle lower`, then checks 1 to 3. Run it again for an area after every new hand-in.
+- **Phase 4, expected:** the forest has three parts: above the ladder cliff, below it, and the rock of `ENEMY_STD_F_14`.

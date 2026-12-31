@@ -63,7 +63,7 @@ function arenaWeight(pos, center, inner, outer) {
 }
 
 /**
- * @param {{ geronPos?: THREE.Vector3 | null, campPos?: THREE.Vector3 | null, finalPos?: THREE.Vector3 | null, depthY?: (pos: THREE.Vector3) => number, forestTownX?: number }} options
+ * @param {{ geronPos?: THREE.Vector3 | null, campPos?: THREE.Vector3 | null, finalPos?: THREE.Vector3 | null, depthY?: (pos: THREE.Vector3) => number, forestTownX?: number, radii?: { geron?: number[], final?: number[] } }} options radii: where the sound of an arena is full, and where it ends
  * @returns {{ update: (playerPos: THREE.Vector3, dt?: number) => void, stop: () => void }}
  */
 export function createAreaAmbience({
@@ -72,10 +72,12 @@ export function createAreaAmbience({
     finalPos = null,
     depthY = (pos) => pos.y,
     forestTownX = FOREST_TOWN_X,
+    radii = {}, // AIGEN: prompt: the arenas of the new map are larger
 } = {}) {
     const audio = game?.Audio;
     if (!audio?.listener) return { update() { }, stop() { } };
 
+    const { geron: geronRadii = [16, 30], final: finalRadii = [24, 40] } = radii; // AIGEN
     const slots = {};
     for (const [key, cfg] of Object.entries(AREA_AMBIENCE)) {
         const sound = new THREE.Audio(audio.listener);
@@ -99,11 +101,11 @@ export function createAreaAmbience({
     function targets(pos) {
         const t = { forest: 0, town: 0, geron: 0, lower: 0, camp: 0, arena: 0, arenaHum: 0 }; // AIMOD
         if (depthY(pos) < UNDERGROUND_Y) { // AIMOD: use MAP.depthY for underground ambience threshold
-            t.arena = t.arenaHum = arenaWeight(pos, finalPos, 24, 40); // AIGEN
+            t.arena = t.arenaHum = arenaWeight(pos, finalPos, ...finalRadii); // AIGEN
             t.lower = 1 - t.arena; // AIMOD
             return t;
         }
-        const g = arenaWeight(pos, geronPos, 16, 30);
+        const g = arenaWeight(pos, geronPos, ...geronRadii); // AIMOD: + geronRadii
         t.geron = g;
         const surface = 1 - g;
         if (pos.x < forestTownX) { // AIMOD: use MAP.forestTownX split line

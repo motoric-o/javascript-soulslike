@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: shortcut gates that start closed and open for good: a portcullis that rises, or double doors that swing away from the player
+ * prompt 1: shortcut gates that start closed and open for good: a portcullis that rises, or double doors that swing away from the player
+ * prompt 2: scale one model to openings of any size (modelSize), and let a taller portcullis rise farther
  * - An invisible box stops the player, enemies and the camera until the way is clear.
  * - Opening is remembered at once, so dying during the animation still counts. A gate opened earlier is built open.
  * - Doors swing toward local +Z.
@@ -29,7 +30,7 @@ export default class ShortcutGate {
     }
 
     /** position is the bottom centre of the opening */
-    constructor(scene, model, { id, kind, position, yaw = 0, width, height }) {
+    constructor(scene, model, { id, kind, position, yaw = 0, width, height, modelSize = null }) {
         this.id = id;
         this.scene = scene;
         this.kind = kind;
@@ -46,6 +47,13 @@ export default class ShortcutGate {
         this.parts = kind === "doors"
             ? { left: model.getObjectByName("LeafL"), right: model.getObjectByName("LeafR") }
             : { gate: model.getObjectByName("Gate") };
+        // AIGEN: each part is scaled by itself, because a door turning inside a stretched parent would be skewed
+        const [scaleX, scaleY] = modelSize ? [width / modelSize[0], height / modelSize[1]] : [1, 1];
+        for (const part of Object.values(this.parts)) {
+            part.position.x *= scaleX;
+            part.scale.set(scaleX, scaleY, 1);
+        }
+        this.rise = PORTCULLIS_RISE * scaleY;
         scene.root.add(model);
 
         this.opening = false;
@@ -87,7 +95,7 @@ export default class ShortcutGate {
             this.parts.left.rotation.y = -DOOR_ANGLE * k;
             this.parts.right.rotation.y = DOOR_ANGLE * k;
         } else {
-            this.parts.gate.position.y = PORTCULLIS_RISE * k;
+            this.parts.gate.position.y = this.rise * k; // AIMOD: grows with the gate
         }
     }
 

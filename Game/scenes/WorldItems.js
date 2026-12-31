@@ -1,13 +1,17 @@
 /** AIGEN
- * prompt: place world items/loot at the 10 ITEM_* markers in markers.json and the 4 scattered
+ * prompt 1: place world items/loot at the 10 ITEM_* markers in markers.json and the 4 scattered
  * Reminiscence Echoes slightly off the main paths (narration.md) using spawnWorldPickup().
  * Every pickup has a unique persistent id so collected items and echoes never respawn.
+ * prompt 2: the new map brings its own table of items and echoes (maps/v2Placements.js)
  */
 import { spawnWorldPickup } from "../scripts/core/WorldPickups.js";
+import { MAP } from "../maps/index.js"; // AIGEN
+import { placeEntry } from "../maps/placement.js"; // AIGEN
 
 const LOOT_COLOR = 0xffffff;
 const EQUIPMENT_COLOR = 0xffe49e;
 const ECHO_COLOR = 0x9ec5fe;
+const LOOKS = { loot: LOOT_COLOR, equipment: EQUIPMENT_COLOR, echo: ECHO_COLOR }; // AIGEN
 
 // 10 map item markers from public/models/map/markers.json
 const WORLD_ITEM_SPAWNS = [
@@ -69,8 +73,19 @@ function resolvePosition(scene, entry) {
     return [base[0] + ox, base[1] + oy, base[2] + oz];
 }
 
-export function spawnWorldItems(scene) {
+/** AIMOD
+ * prompt: place the new map's items from its own table
+ */
+export function spawnWorldItems(scene, mapDef = MAP) {
     let count = 0;
+
+    if (mapDef.items) {
+        for (const entry of mapDef.items) {
+            const place = placeEntry(scene, mapDef, entry);
+            if (place && spawnWorldPickup(scene, { id: entry.id, position: place.position, drops: entry.drops, color: LOOKS[entry.look] })) count++;
+        }
+        return count;
+    }
 
     for (const entry of WORLD_ITEM_SPAWNS) {
         const position = resolvePosition(scene, entry);

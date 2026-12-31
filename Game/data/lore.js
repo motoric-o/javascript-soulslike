@@ -32,7 +32,7 @@ export const MEMORIES = [
         text: "The guard raised his hand and the street went silent. Then the other one stepped between us. I never learned his name. I only remember that he did not look away.",
     },
     {
-        id: "memory_widower", marker: null, area: "Sealed Wing", optional: true,
+        id: "memory_widower", marker: "MEMORY_SEALED_WING", area: "Sealed Wing", // AIMOD: the new map has a marker for it
         title: "A Widower's Memory",
         text: "I gave the Keepers this one so I would stop seeing it at night. Now I come here to see it every day.",
     },

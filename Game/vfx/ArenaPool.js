@@ -1,14 +1,15 @@
 /** AIGEN
  * prompt: put the water back into the final arena's pool: dark, shallow and still, with the candles reflecting in it, ripples from feet and a splash where something hits it
- * - The map has this pool (WATER_T02_POOL: 6 m radius, surface at the walking floor) but its water isn't in the exported model
+ * - The map has this pool (WATER_T02_POOL: 6 m radius on the MVP map, surface at the walking floor) but its water isn't in the exported model
  * - follow(models): their feet make ripples while they touch the water. splash(position, strength): drops and three rings
+ * prompt 2: the pool of the new map is larger: options.radius
  * - Two draw calls, and the drops are only drawn during a splash
  */
 import * as THREE from "three";
 import ShaderLibrary from "../../Engine/Rendering/ShaderLibrary.js";
 import { game } from "../scripts/Game.js";
 
-const RADIUS = 6.05; // a little under the stone rim
+const RADIUS = 6.05; // on the MVP map: a little under the stone rim
 const SURFACE = 0.015; // metres above the floor, so soles get wet
 const RIPPLES = 12;
 const RIPPLE_LIFE = 3.2;
@@ -120,8 +121,12 @@ const dropFragment = /* glsl */`
 const _spot = new THREE.Vector3();
 
 export default class ArenaPool {
-    /** @param {THREE.Vector3} center Floor in the middle of the pool */
-    constructor(scene, center) {
+    /**
+     * @param {THREE.Vector3} center Floor in the middle of the pool
+     * @param {{ radius?: number }} options
+     */
+    constructor(scene, center, { radius = RADIUS } = {}) {
+        this.radius = radius;
         this.center = center.clone();
         this.center.y += SURFACE;
         this.time = 0;
@@ -138,7 +143,7 @@ export default class ArenaPool {
             uDome: { value: new THREE.Color(0.03, 0.052, 0.095) },
             uCrest: { value: new THREE.Color(0.055, 0.085, 0.12) },
         };
-        this.water = new THREE.Mesh(new THREE.CircleGeometry(RADIUS, 64).rotateX(-Math.PI / 2), ShaderLibrary.create(game?.Render, {
+        this.water = new THREE.Mesh(new THREE.CircleGeometry(radius, 64).rotateX(-Math.PI / 2), ShaderLibrary.create(game?.Render, {
             baseMaterial: THREE.MeshStandardMaterial,
             roughness: 0.16,
             metalness: 0,
@@ -235,6 +240,6 @@ export default class ArenaPool {
     }
 
     _isInside(position, margin) {
-        return Math.hypot(position.x - this.center.x, position.z - this.center.z) < RADIUS + margin;
+        return Math.hypot(position.x - this.center.x, position.z - this.center.z) < this.radius + margin;
     }
 }

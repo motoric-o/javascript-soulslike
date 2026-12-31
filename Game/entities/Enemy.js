@@ -79,6 +79,8 @@ export default class Enemy extends Character {
         this.posed = false; // AIGEN: true while a cutscene pose holds it (CutsceneDirector.hold)
         this.dormant = false; // true: stands at its post and ignores the player
         this.defeated = false; // true: resetToSpawn() no longer revives it
+        this.staysDead = false; // AIGEN: a placed enemy that never comes back once killed (WorldEnemies.js)
+        this.onDeath = null; // AIGEN: called once, when it dies
         this.ignoresPlayer = false; // AIGEN: true while the player is in a boss arena; MainLoop sets it
         this.encounter = null; // the BossEncounter it belongs to
 
@@ -812,6 +814,7 @@ export default class Enemy extends Character {
             return;
         }
         this.isDead = true;
+        this.onDeath?.(); // AIGEN: prompt: remember the enemies that stay dead
         this.setState(STATES.DEAD);
         this.hurtboxRig.enabled = false;
         this._setColliderEnabled(false);

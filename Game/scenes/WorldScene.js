@@ -15,15 +15,10 @@ import {
     LOWER_HIDDEN_MAP_NODES,
     TORCH_POST_ASSET,
     TORCH_POST_FLAME_LOCAL,
-    WORLD_ACCENT_LIGHTS,
-    WORLD_ATMOSPHERE_ZONES,
-    WORLD_BRAZIER_FLAMES,
     WORLD_CLONED_CHANDELIERS,
     WORLD_CLONED_CORRIDOR_ARCHES,
     WORLD_CLONED_CORRIDOR_PROPS,
     WORLD_CLONED_WALL_SCONCES,
-    WORLD_FOG_GATES,
-    WORLD_TORCH_LANDMARKS,
     colorFromHex,
 } from "../config/atmosphere/presets.js"; // #AI GEN - Prompt: Phase 2 atmosphere, lighting, and VFX placement presets
 import { fountainSprings, torchFlame } from "../vfx/ParticlePresets.js"; // #AI GEN - Prompt: landmark torch flame & C05 fountain springs VFX
@@ -42,7 +37,9 @@ import { game } from "../scripts/Game.js";
 import { getShadowQuality, setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: resolution cap and shadow quality presets
 import { createPropBatches } from "./PropBatches.js"; // AIGEN: BatchedMesh instancing and distance LOD for repeated surface props
 import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
+import { isOpened } from "../scripts/core/Mechanisms.js"; // AIGEN
 import { validateMapDefinition } from "../data/maps/mvp.js"; // AIGEN: area-based map definition validation
+import { placeEntry } from "../maps/placement.js"; // AIGEN
 import { MAP, SHOW_COLLIDERS } from "../maps/index.js"; // AIGEN: active map selection (mvp or v2) and ?colliders=1 debug flag
 
 export const MAP_ASSETS = MAP;
@@ -319,6 +316,27 @@ function pointInBox(pos, box) {
     );
 }
 
+/** AIGEN
+ * prompt 1: load a far proxy model of an area: no shadows, no collider, hidden until it is needed
+ * prompt 2: share it with the new map, which loads its areas as bundles
+ */
+async function loadFarModel(areaId, url, parent) {
+    const farGroup = await game.Assets.instantiate(url);
+    farGroup.name = `area_${areaId}_far`;
+    farGroup.traverse((child) => {
+        if (!child.isMesh) return;
+        child.castShadow = false;
+        child.receiveShadow = false;
+        child.matrixAutoUpdate = false;
+        child.updateMatrix();
+    });
+    farGroup.matrixAutoUpdate = false;
+    farGroup.updateMatrix();
+    farGroup.visible = false;
+    parent.add(farGroup);
+    return farGroup;
+}
+
 async function loadSurfaceAreas(scene, mapDef) {
     const surfaceRoot = new THREE.Group();
     surfaceRoot.name = "surface_root";
@@ -347,19 +365,7 @@ async function loadSurfaceAreas(scene, mapDef) {
 
         let farGroup = null;
         if (area.farModel) {
-            farGroup = await game.Assets.instantiate(area.farModel);
-            farGroup.name = `area_${area.id}_far`;
-            farGroup.traverse((child) => {
-                if (!child.isMesh) return;
-                child.castShadow = false;
-                child.receiveShadow = false;
-                child.matrixAutoUpdate = false;
-                child.updateMatrix();
-            });
-            farGroup.matrixAutoUpdate = false;
-            farGroup.updateMatrix();
-            farGroup.visible = false;
-            surfaceRoot.add(farGroup);
+            farGroup = await loadFarModel(area.id, area.farModel, surfaceRoot); // AIMOD: shared with the new map
             areaGroups.push(farGroup);
         }
 
@@ -368,7 +374,15 @@ async function loadSurfaceAreas(scene, mapDef) {
 
     await addStaticColliderBundle(scene, mapDef.surfaceCollider);
     scene.areaGroups = areaGroups;
+    return { surfaceRoot, ...createAreaSwitcher(scene, mapDef, areaEntries) }; // AIMOD: shared with the new map
+}
 
+/** AIGEN
+ * prompt 1: an overlap-safe area visibility switcher that shows each area in full, as its far model, or not at all
+ * prompt 2: share it with the new map. An area that should be far but has no far model yet is shown in full
+ * @param {{ def: object, fullGroup: THREE.Object3D | null, farGroup: THREE.Object3D | null }[]} areaEntries
+ */
+function createAreaSwitcher(scene, mapDef, areaEntries) {
     let currentArea = null;
     const applyAreaVisibility = (nextArea) => {
         currentArea = nextArea;
@@ -376,7 +390,7 @@ async function loadSurfaceAreas(scene, mapDef) {
         const fullSet = new Set([currentArea.def.id, ...(currentArea.def.full ?? [])]);
         const farSet = new Set(currentArea.def.far ?? []);
         for (const entry of areaEntries) {
-            if (entry.fullGroup) entry.fullGroup.visible = fullSet.has(entry.def.id);
+            if (entry.fullGroup) entry.fullGroup.visible = fullSet.has(entry.def.id) || (!entry.farGroup && farSet.has(entry.def.id)); // AIMOD
             if (entry.farGroup) entry.farGroup.visible = farSet.has(entry.def.id);
         }
     };
@@ -411,7 +425,6 @@ async function loadSurfaceAreas(scene, mapDef) {
     if (areaEntries.length > 0) applyAreaVisibility(areaEntries[0]);
 
     return {
-        surfaceRoot,
         updateAreas,
         getCurrentArea: () => currentArea?.def ?? null,
     };
@@ -597,9 +610,8 @@ function markerWorldPos(markersData, name, offset = [0, 0, 0]) {
 /** AIMOD
  * prompt: blend surface fog density toward the active area's fogDensity over ~2s before boss zones, and read underground dimming thresholds from mapDef
  */
-function createAtmosphereController({ scene, ambient, hemi, sun, markersData, undergroundCfg = {}, getCurrentArea = null, depthY = (p) => p.y }) {
-    const surf = WORLD_ATMOSPHERE_ZONES.surface;
-    const under = WORLD_ATMOSPHERE_ZONES.underground;
+function createAtmosphereController({ zones, scene, ambient, hemi, sun, markersData, undergroundCfg = {}, getCurrentArea = null, depthY = (p) => p.y }) {
+    const { surface: surf, underground: under } = zones; // AIMOD: the moods of the active map
     const dimTop = undergroundCfg.dimTop ?? DIM_TOP;
     const dimBottom = undergroundCfg.dimBottom ?? DIM_BOTTOM;
     const zoneColors = {
@@ -613,7 +625,7 @@ function createAtmosphereController({ scene, ambient, hemi, sun, markersData, un
         underSun: colorFromHex(under.sunColor),
     };
 
-    const bossZones = [WORLD_ATMOSPHERE_ZONES.bossGeron, WORLD_ATMOSPHERE_ZONES.bossKing]
+    const bossZones = [zones.bossGeron, zones.bossKing]
         .map((cfg) => {
             const pos = markerWorldPos(markersData, cfg.marker);
             if (!pos) return null;
@@ -728,7 +740,13 @@ const GLOW_FADE_START = 30;
 const GLOW_CULL_DIST = 48;
 
 /** #AI GEN - Prompt: Shared soft radial glow texture for zero-light-cost torch halos */
-function createFlameGlowTexture() {
+/** AIGEN
+ * prompt: a white version of the glow, which takes the colour of a lamp that isn't orange
+ */
+const FLAME_STOPS = ["rgba(255, 235, 185, 0.95)", "rgba(255, 165, 65, 0.65)", "rgba(255, 95, 20, 0.18)", "rgba(255, 60, 0, 0.0)"];
+const WHITE_STOPS = ["rgba(255, 255, 255, 0.95)", "rgba(255, 255, 255, 0.5)", "rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.0)"];
+
+function createFlameGlowTexture(stops = FLAME_STOPS) { // AIMOD: + stops
     const size = 64;
     const canvas = document.createElement("canvas");
     canvas.width = size;
@@ -736,10 +754,7 @@ function createFlameGlowTexture() {
     const ctx = canvas.getContext("2d");
     const half = size * 0.5;
     const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-    grad.addColorStop(0.0, "rgba(255, 235, 185, 0.95)");
-    grad.addColorStop(0.25, "rgba(255, 165, 65, 0.65)");
-    grad.addColorStop(0.6, "rgba(255, 95, 20, 0.18)");
-    grad.addColorStop(1.0, "rgba(255, 60, 0, 0.0)");
+    [0, 0.25, 0.6, 1].forEach((at, i) => grad.addColorStop(at, stops[i])); // AIMOD
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
     const tex = new THREE.CanvasTexture(canvas);
@@ -917,26 +932,28 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
             const glowFade = dist <= GLOW_FADE_START
                 ? 1
                 : THREE.MathUtils.clamp((GLOW_CULL_DIST - dist) / (GLOW_CULL_DIST - GLOW_FADE_START), 0, 1);
-            const flicker = 1 + Math.sin(now * 8.2 + g.phase) * 0.1 + Math.sin(now * 14.5 + g.phase * 1.3) * 0.05;
+            const flicker = g.steady ? 1 : 1 + Math.sin(now * 8.2 + g.phase) * 0.1 + Math.sin(now * 14.5 + g.phase * 1.3) * 0.05; // AIMOD: + steady
             const s = g.baseScale * flicker;
             g.sprite.scale.set(s, s, 1);
-            g.material.opacity = g.baseOpacity * glowFade * (0.9 + Math.sin(now * 6.4 + g.phase) * 0.1);
+            g.material.opacity = g.baseOpacity * glowFade * (g.steady ? 0.9 : 0.9 + Math.sin(now * 6.4 + g.phase) * 0.1); // AIMOD: + steady
         }
     };
 }
 
 /** #AI GEN - Prompt: Place static lantern_post.glb props, cloned Lower Kingdom sconces & chandeliers, distance-culled torchFlame emitters, glow sprites, pooled PointLights, and Fog Gate mist walls */
-async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates = {}) {
+async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates = {}, mapDef = MAP) { // AIMOD: + mapDef, for its own fog gates and lamps
     const rawLightSources = [];
     const vfxEntries = [];
     const glowEntries = [];
     const torchLightColor = new THREE.Color(0xff7722);
     const glowTexture = createFlameGlowTexture();
+    const { accents = [], torches = [], braziers = [], looks = null } = mapDef.lamps; // AIGEN
 
-    function addFlameGlow(pos, baseScale = 0.9, baseOpacity = 0.62, phase = 0) {
+    // AIMOD: + look and flicker, for lamps that aren't orange or don't burn
+    function addFlameGlow(pos, baseScale = 0.9, baseOpacity = 0.62, phase = 0, { map = glowTexture, color = 0xffaa44, steady = false } = {}) {
         const material = new THREE.SpriteMaterial({
-            map: glowTexture,
-            color: 0xffaa44,
+            map,
+            color,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             transparent: true,
@@ -947,10 +964,10 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         sprite.scale.set(baseScale, baseScale, 1);
         scene.root.add(sprite);
         scene.flameGlows.push(sprite);
-        glowEntries.push({ sprite, material, pos, baseScale, baseOpacity, phase });
+        glowEntries.push({ sprite, material, pos, baseScale, baseOpacity, phase, steady });
     }
 
-    for (const lightCfg of WORLD_ACCENT_LIGHTS) {
+    for (const lightCfg of accents) {
         const pos = lightCfg.position
             ? new THREE.Vector3(...lightCfg.position)
             : markerWorldPos(markersData, lightCfg.marker, lightCfg.offset);
@@ -973,8 +990,8 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     const flameLocal = new THREE.Vector3(...TORCH_POST_FLAME_LOCAL);
     const upAxis = new THREE.Vector3(0, 1, 0);
 
-    for (let i = 0; i < WORLD_TORCH_LANDMARKS.length; i++) {
-        const torchCfg = WORLD_TORCH_LANDMARKS[i];
+    for (let i = 0; i < torches.length; i++) {
+        const torchCfg = torches[i];
         const basePos = markerWorldPos(markersData, torchCfg.marker, torchCfg.offset);
         if (!basePos) continue;
         const yaw = torchCfg.yaw ?? 0;
@@ -1112,8 +1129,8 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     }
 
     // #AI GEN - Prompt: attach distance-culled torchFlame emitters, additive glow sprites & pooled PointLights onto baked braziers and Lower Kingdom wall sconces/torches/brackets
-    for (let i = 0; i < WORLD_BRAZIER_FLAMES.length; i++) {
-        const brazierCfg = WORLD_BRAZIER_FLAMES[i];
+    for (let i = 0; i < braziers.length; i++) {
+        const brazierCfg = braziers[i];
         const pos = new THREE.Vector3(...brazierCfg.position);
         const emitter = torchFlame(scene, pos, {
             light: false,
@@ -1141,6 +1158,33 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         }
     }
 
+    if (looks) placeMarkerLamps(looks);
+
+    /** AIGEN
+     * prompt: on the new map every marker of the category "light" is a lamp, and its colour decides how it burns
+     */
+    function placeMarkerLamps(looks) {
+        const whiteGlow = createFlameGlowTexture(WHITE_STOPS);
+        const lampMarkers = Object.values(markersData?.markers ?? {}).flat().filter((marker) => marker.category === "light");
+        lampMarkers.forEach((marker, i) => {
+            const look = looks[marker.properties?.color];
+            if (!look) {
+                console.warn(`[WorldScene] "${marker.name}" has the color "${marker.properties?.color}", so it stays dark. Use one of ${Object.keys(looks).join(", ")}`);
+                return;
+            }
+            const pos = new THREE.Vector3(...marker.position);
+            const phase = i * 1.7;
+            if (look.flame) {
+                const emitter = torchFlame(scene, pos, { light: false, maxParticles: 48, rate: 34, spawnRadius: 0.18, size: 0.26 });
+                scene.vfxEmitters.push(emitter);
+                vfxEntries.push({ emitter, pos });
+                scene.torchAudioPositions.push(pos);
+            }
+            if (look.glow) addFlameGlow(pos, ...look.glow, phase, look.flame ? {} : { map: whiteGlow, color: look.color, steady: !look.flicker });
+            rawLightSources.push({ pos, color: colorFromHex(look.color), intensity: look.intensity, distance: look.distance, decay: 1.6, flicker: Boolean(look.flicker), phase });
+        });
+    }
+
     // #AI GEN - Prompt: Spawn animated octagonal water surface and four spring streams at WATER_C05_FOUNTAIN
     scene.waterSurfaces = [];
     const fountainMarker = findMapMarker(markersData, "WATER_C05_FOUNTAIN");
@@ -1159,10 +1203,11 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
     }
 
     scene.fogGates = {};
-    for (const gateCfg of WORLD_FOG_GATES) {
+    for (const gateCfg of mapDef.fogGates) {
         const marker = findMapMarker(markersData, gateCfg.marker);
         if (!marker?.position) continue;
         if (gateCfg.opensAfter && isBossDefeated(gateCfg.opensAfter)) continue; // AIGEN: already open
+        if (gateCfg.opensAfterEnemy && isOpened(gateCfg.opensAfterEnemy)) continue; // AIGEN: he is dead already
         const yaw = (marker.rotationY ?? 0) + (gateCfg.yawOffset ?? 0);
         // AIMOD: FogGate wraps the fog wall and adds a collider and the push-through interaction
         scene.fogGates[gateCfg.marker] = new FogGate(scene, {
@@ -1177,18 +1222,30 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
             arched: gateCfg.arched,
             entrySide: gateCfg.entrySide ?? 1, // AIGEN: one way
             opensAfter: gateCfg.opensAfter, // AIGEN
+            opensAfterEnemy: gateCfg.opensAfterEnemy, // AIGEN
         });
     }
 
     return createLightAndVfxManager(env, camera, rawLightSources, vfxEntries, glowEntries);
 }
 
+/** AIGEN
+ * prompt: the tutorial messages of the active map, at their markers, without those of an area whose files haven't arrived
+ */
+function placeTutorials(scene, mapDef) {
+    return mapDef.tutorials.flatMap((entry) => {
+        const place = placeEntry(scene, mapDef, entry);
+        return place ? [{ ...entry, position: place.position.toArray() }] : [];
+    });
+}
+
 export async function createWorldScene(mapDef = MAP) {
-    const visAreas = mapDef.visibilityAreas ?? (mapDef.bundles ? null : mapDef.areas);
+    const visAreas = mapDef.visibilityAreas ?? mapDef.areas; // AIMOD: both maps have them
     if (visAreas?.length) validateMapDefinition({ ...mapDef, areas: visAreas });
     const markersData = await loadMapMarkers(mapDef);
     const envCfg = markersData?.recommendedEnvironment ?? {};
-    const surf = WORLD_ATMOSPHERE_ZONES.surface;
+    const zones = mapDef.atmosphereZones; // AIGEN
+    const surf = zones.surface;
     const fogCfg = envCfg.fog ?? { color: "#222933", density: surf.fogDensity };
     const fogColor = new THREE.Color(fogCfg.color ?? surf.fogColor);
 
@@ -1231,6 +1288,7 @@ export async function createWorldScene(mapDef = MAP) {
 
     let areaController = null;
     let propBatches = null;
+    let messageGround = null; // AIGEN
     const propTemplates = {};
     if (mapDef.bundles) { // AIGEN: v2 area bundle loader (surface group holds forest/town/castle; lower holds lower)
         const readySet = new Set(mapDef.ready ?? []);
@@ -1240,11 +1298,19 @@ export async function createWorldScene(mapDef = MAP) {
         scene.lowerVisualRoot = new THREE.Group();
         scene.lowerVisualRoot.name = "lower_root";
         scene.root.add(scene.lowerVisualRoot);
+        const loaded = new Map(); // AIGEN
         for (const bundle of mapDef.bundles) {
             if (!readySet.has(bundle.id)) continue;
             const parent = bundle.group === "lower" ? scene.lowerVisualRoot : scene.surfaceVisualRoot;
-            await addMapBundle(scene, bundle.id, bundle.visual, bundle.collider, { parent });
+            const fullGroup = await addMapBundle(scene, bundle.id, bundle.visual, bundle.collider, { parent });
+            const farGroup = bundle.far ? await loadFarModel(bundle.id, bundle.far, parent) : null; // AIGEN
+            loaded.set(bundle.id, { fullGroup, farGroup }); // AIGEN
         }
+        // AIGEN: prompt: draw each area in full, far or not at all, depending on where the player is
+        areaController = createAreaSwitcher(scene, mapDef, visAreas.map((def) => ({ def, fullGroup: null, farGroup: null, ...loaded.get(def.id) })));
+        const fullGroups = [...loaded.values()].map((entry) => entry.fullGroup).filter(Boolean);
+        scene.areaGroups = [...loaded.values()].flatMap((entry) => [entry.fullGroup, entry.farGroup]).filter(Boolean);
+        messageGround = fullGroups; // the far models are only roughly as high as the ground
         scene.isOnSoil = createSoilCheck(scene.root.getObjectByName(SOIL_COLLIDER)?.parent);
     } else {
         if (visAreas?.length) {
@@ -1271,12 +1337,12 @@ export async function createWorldScene(mapDef = MAP) {
         });
     }
 
-    scene.mechanisms = mapDef.isV2 ? null : await createWorldMechanisms(scene); // AIMOD: skip MVP mechanisms on v2 until Phase 2
+    scene.mechanisms = await createWorldMechanisms(scene, mapDef); // AIMOD: from the tables of the map definition
     scene.ladders = await createWorldLadders(scene, mapDef.ladderModels); // AIMOD: load optional ladder model GLBs and attach by marker
 
-    const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates);
+    const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates, mapDef);
 
-    const worldMemorySites = ["MEMORY_1", "MEMORY_C02_01", "MEMORY_ECHO_L06"]
+    const worldMemorySites = ["MEMORY_1", "MEMORY_C02_01", "MEMORY_ECHO_L06", "MEMORY_SEALED_WING"] // AIMOD: + the Sealed Wing, only on the new map
         .map((name) => markerWorldPos(markersData, name))
         .filter(Boolean);
     scene.worldMemories = new WorldMemories(scene, worldMemorySites);
@@ -1289,14 +1355,15 @@ export async function createWorldScene(mapDef = MAP) {
     
     const depthY = mapDef.depthY ?? ((pos) => (pos ? pos.y : 0)); // AIGEN: map-aware underground depth
     scene.areaAmbience = createAreaAmbience({ 
-        geronPos: markerWorldPos(markersData, "BOSS_GERON"),
+        geronPos: markerWorldPos(markersData, zones.bossGeron.marker), // AIMOD
         campPos: markerWorldPos(markersData, "REST_MEMORY_ECHO_F05"), // AIGEN
-        finalPos: markerWorldPos(markersData, "BOSS_KING"), // AIGEN
+        finalPos: markerWorldPos(markersData, zones.bossKing.marker), // AIGEN
         depthY, // AIGEN
         forestTownX: mapDef.forestTownX, // AIGEN
+        radii: mapDef.ambienceRadii, // AIGEN
     });
     scene.areaBanner = new AreaBanner(mapDef.areas); // AIMOD: pass active map's area banner boxes
-    scene.tutorialMessages = new TutorialMessages(scene, [scene.surfaceVisualRoot].filter(Boolean)); // AIGEN
+    scene.tutorialMessages = new TutorialMessages(scene, messageGround ?? [scene.surfaceVisualRoot].filter(Boolean), placeTutorials(scene, mapDef)); // AIMOD: from the active map
 
     // AIMOD: area and underground visibility now run inside updateShadowTarget(focus) with the full 3D position;
     // keep updateLevelCulling as a no-op when areaController is active so existing callers don't change.
@@ -1317,6 +1384,7 @@ export async function createWorldScene(mapDef = MAP) {
     const getCurrentArea = () => areaController?.getCurrentArea?.() ?? null;
     const followShadows = createShadowFollower(sun, undergroundCfg, () => Boolean(getCurrentArea()?.underground), depthY);
     const updateAtmosphere = createAtmosphereController({
+        zones,
         scene,
         ambient,
         hemi,

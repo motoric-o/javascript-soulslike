@@ -2,12 +2,14 @@
  * prompt 1: allow steeper slopes, stop characters standing in the air beside a ledge, and stop enemies walking off edges
  * prompt 2: let the player climb back out of the steep Forest pocket behind the rocks
  * prompt 3: free the player from the spot at (46.2, -15.4, 38.6), where the ground is 61-63 degrees
+ * prompt 4: take the limits from the active map, because the new one closes its paths with banks of 50 degrees
  */
 import * as THREE from "three";
 import { game } from "../scripts/Game.js";
+import { MAP } from "../maps/index.js";
 
-export const MAX_SLOPE_CLIMB_ANGLE = (65 * Math.PI) / 180;
-export const MIN_SLOPE_SLIDE_ANGLE = (60 * Math.PI) / 180;
+export const MAX_SLOPE_CLIMB_ANGLE = THREE.MathUtils.degToRad(MAP.slopes.climb);
+export const MIN_SLOPE_SLIDE_ANGLE = THREE.MathUtils.degToRad(MAP.slopes.slide);
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const IGNORED_TAGS = ["enemy"];

@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: select the active map once at page load via ?map=v2 or ?map=mvp, defaulting to DEFAULT_MAP, and expose preload URL helper and ?colliders=1 flag
+ * prompt 1: select the active map once at page load via ?map=v2 or ?map=mvp, defaulting to DEFAULT_MAP, and expose preload URL helper and ?colliders=1 flag
+ * prompt 2: add a ?navmesh=1 flag that draws where the enemies can walk
  */
 import mvp from "./mvp.js";
 import v2 from "./v2.js";
@@ -28,6 +29,7 @@ function selectMap() {
 
 export const MAP = selectMap();
 export const SHOW_COLLIDERS = readQueryParam("colliders") === "1";
+export const SHOW_NAVMESH = readQueryParam("navmesh") === "1";
 
 export function getMapPreloadUrls(mapDef = MAP) {
     if (mapDef.bundles) {

@@ -6,6 +6,7 @@
  * - position is [x, y, z] in the world (the floor height comes from the map below it)
  * - {action} in the text becomes that action's key or button, such as {lightAttack} -> [Left Click] or [RB]
  * - {move} becomes W A S D on the keyboard, or Left Stick on a controller
+ * prompt 3: the new map shows the same texts at its own places (tutorials in Game/maps/v2Placements.js)
  */
 export const TUTORIAL_MESSAGES = [
     { id: "move", position: [1.5, 0, 3.5], text: "Use {move} to move.\nHold {sprint} to run. Tap it to roll." },
@@ -16,3 +17,10 @@ export const TUTORIAL_MESSAGES = [
     // AIGEN: prompt: by the crossbow in Castle Town: switching hands, aiming, and that bolts are limited
     { id: "crossbow", position: [147.7, -13.6, 21.6], text: "{cycleRightHand} and {cycleLeftHand} switch what each hand holds.\nHold {parry} to aim a crossbow, {lightAttack} to shoot. Bolts are found on fallen foes. Resting doesn't refill them." },
 ];
+
+/** AIGEN
+ * prompt: reuse the text of a message on another map
+ */
+export function tutorialText(id) {
+    return TUTORIAL_MESSAGES.find((msg) => msg.id === id).text;
+}
