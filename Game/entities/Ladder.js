@@ -5,6 +5,7 @@
  * - "In front" is the climber's side of the rungs. The top stand is behind them, so it has a negative distance.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"; // AIGEN
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { actionPrompt } from "../ui/inputLabels.js";
@@ -34,11 +35,59 @@ const DROP_TIME = 0.35; // seconds to drop to full length
 const BOUNCE_1_END = 0.53;
 const BOUNCE_2_END = 0.65;
 
-const material = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.85 });
+/** AIGEN
+ * prompt: make the ladder metal: grey iron with a few patches of rust
+ * One small picture for every ladder. It is stretched along the rails, so the rust runs down them in streaks.
+ */
+function ironTexture(width = 32, height = 256) {
+    const random = (x, y) => {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+    };
+    const noise = (u, v, cells) => {
+        const x = u * cells;
+        const y = v * cells;
+        const [x0, y0] = [Math.floor(x), Math.floor(y)];
+        const [fx, fy] = [x - x0, y - y0];
+        const at = (i, j) => random((x0 + i) % cells, (y0 + j) % cells); // wraps around, so it repeats without a seam
+        return THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(0, 0), at(1, 0), fx), THREE.MathUtils.lerp(at(0, 1), at(1, 1), fx), fy);
+    };
+    const [iron, rust, colour] = [new THREE.Color(0x676d75), new THREE.Color(0x5a4638), new THREE.Color()];
+    const pixels = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const [u, v] = [x / width, y / height];
+            const patch = noise(u, v, 4) * 0.5 + noise(u, v, 11) * 0.3 + noise(u, v, 29) * 0.2;
+            colour.copy(iron).lerp(rust, THREE.MathUtils.smoothstep(patch, 0.52, 0.74) * 0.65).multiplyScalar(0.75 + 0.5 * noise(u, v, 32));
+            colour.convertLinearToSRGB();
+            pixels.set([colour.r * 255, colour.g * 255, colour.b * 255, 255].map((c) => Math.min(255, Math.round(c))), (y * width + x) * 4);
+        }
+    }
+    const map = new THREE.DataTexture(pixels, width, height);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.magFilter = THREE.LinearFilter;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.generateMipmaps = true;
+    map.needsUpdate = true;
+    return map;
+}
+
+const material = new THREE.MeshStandardMaterial({ map: ironTexture(), roughness: 0.5, metalness: 0.3 }); // AIMOD: iron instead of wood
 const bandMaterial = new THREE.MeshStandardMaterial({ color: 0x383a3f, roughness: 0.5, metalness: 0.7 }); // AIGEN: iron strap on folded bundle
 const railGeometry = new THREE.BoxGeometry(RAIL, 1, RAIL);
 const rungGeometry = new THREE.CylinderGeometry(0.04, 0.04, HALF_WIDTH * 2, 8).rotateZ(Math.PI / 2);
 const bandGeometry = new THREE.BoxGeometry(HALF_WIDTH * 2 + RAIL + 0.04, 0.06, RAIL * 2.2); // AIGEN
+/** AIGEN
+ * prompt: the ladder must not float in front of the wall: brackets hold it, and its rails stand on foot plates
+ * The bracket goes from a rail through the wall 0.3 m behind it. The board walls of the forest are a little further away (0.37 m), so it is longer.
+ */
+const BRACKET_EVERY = 6; // rungs
+const bracketGeometry = mergeGeometries([
+    new THREE.BoxGeometry(0.05, 0.06, 0.42).translate(0, 0, 0.21),
+    new THREE.BoxGeometry(0.2, 0.26, 0.1).translate(0, 0, 0.33), // the plate on the wall
+]);
+const footGeometry = new THREE.BoxGeometry(0.2, 0.05, 0.2).translate(0, 0.025, 0);
 
 export default class Ladder {
     constructor(scene, { id, base, yaw = 0, rungs, folded = false }) {
@@ -51,6 +100,7 @@ export default class Ladder {
         this.height = rungs * RUNG;
         this.folded = Boolean(folded) && !isOpened(id); // AIMOD: saved shortcut ladders stay unfolded
         this._dropping = null; // AIGEN: { time, landed, bounce1 } while dropping after being kicked
+        this._destroyed = false; // AIGEN: guard against late async useModel() after scene exit
         this.occupants = [];
         this.forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
         this.side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -83,6 +133,21 @@ export default class Ladder {
         const matrix = new THREE.Matrix4();
         for (let k = 1; k <= this.rungs; k++) this.rungMesh.setMatrixAt(k - 1, matrix.makeTranslation(0, k * RUNG - this.height, 0));
         this.ladderGroup.add(this.rungMesh);
+        // AIGEN: brackets between the rungs, the last one right below the upper floor, and a plate under each rail
+        const heights = [];
+        for (let k = 1.5; k < this.rungs - 2; k += BRACKET_EVERY) heights.push(k * RUNG);
+        heights.push((this.rungs - 0.5) * RUNG);
+        this.bracketMesh = new THREE.InstancedMesh(bracketGeometry, material, heights.length * 2);
+        heights.forEach((y, i) => {
+            for (const side of [0, 1]) this.bracketMesh.setMatrixAt(i * 2 + side, matrix.makeTranslation((side * 2 - 1) * HALF_WIDTH, y - this.height, 0));
+        });
+        this.ladderGroup.add(this.bracketMesh);
+        for (const x of [-1, 1]) {
+            const foot = new THREE.Mesh(footGeometry, material);
+            foot.position.set(x * HALF_WIDTH, -this.height, 0);
+            this.ladderGroup.add(foot);
+        }
+        // AIMOD: only the bundle shows while the ladder is folded
         this.ladderGroup.visible = !this.folded;
         this.model.add(this.ladderGroup);
 
@@ -112,6 +177,54 @@ export default class Ladder {
             if (child.isMesh) child.castShadow = child.receiveShadow = true;
         });
         this.scene.root.add(this.model);
+    }
+
+    /** AIGEN
+     * prompt: let a ladder swap its drawn geometry for a loaded model (and optional folded bundle model), keeping the drawn fallback if the model does not fit
+     */
+    useModel(model, foldedModel = null) {
+        if (this._destroyed || !model) return false;
+        model.removeFromParent();
+        model.position.set(0, 0, 0);
+        model.rotation.set(0, 0, 0);
+        model.quaternion.identity();
+        model.scale.set(1, 1, 1);
+        model.updateMatrixWorld(true);
+
+        const box = new THREE.Box3().setFromObject(model);
+        if (box.isEmpty() || Math.abs(box.min.y) > 0.25 || Math.abs(box.max.y - this.height) > 0.25) {
+            console.warn(
+                `[Ladder] ${this.id}: model height [${box.min.y.toFixed(2)}, ${box.max.y.toFixed(2)}] m does not match ladder height ${this.height.toFixed(2)} m`
+            );
+            return false;
+        }
+
+        this.ladderGroup.clear();
+        this.rungMesh?.dispose();
+        this.rungMesh = null;
+        this.bracketMesh?.dispose();
+        this.bracketMesh = null;
+
+        model.position.set(0, -this.height, 0);
+        model.traverse((child) => {
+            if (child.isMesh) child.castShadow = child.receiveShadow = true;
+        });
+        this.ladderGroup.add(model);
+
+        if (foldedModel) {
+            foldedModel.removeFromParent();
+            foldedModel.position.set(0, 0, -BUNDLE_Z);
+            foldedModel.rotation.set(0, 0, 0);
+            foldedModel.quaternion.identity();
+            foldedModel.scale.set(1, 1, 1);
+            foldedModel.traverse((child) => {
+                if (child.isMesh) child.castShadow = child.receiveShadow = true;
+            });
+            this.bundleGroup.clear();
+            this.bundleGroup.add(foldedModel);
+        }
+
+        return true;
     }
 
     _buildCollider() {
@@ -319,10 +432,14 @@ export default class Ladder {
     }
 
     destroy() {
+        this._destroyed = true; // AIGEN
         this.occupants.length = 0;
         removeStaticObject(this.scene, this.collider);
         this.collider = null;
-        this.rungMesh.dispose();
+        this.rungMesh?.dispose(); // AIMOD: null-safe after useModel() removes drawn parts
+        this.rungMesh = null;
+        this.bracketMesh?.dispose(); // AIMOD: null-safe after useModel() removes drawn parts
+        this.bracketMesh = null;
         this.model.removeFromParent();
     }
 }
