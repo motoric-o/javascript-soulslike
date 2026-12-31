@@ -10,8 +10,8 @@
 | 1 | Choose between two maps, load the new one, walk through it | Fri, Jan 1 | DONE |
 | 2 | Enemies, items, Memory Echoes, people, levers, gates, ladders, lift | Sun, Jan 3 | DONE |
 | 3 | Bosses, fog gates, lamps, moods, cutscenes | Mon, Jan 4 | DONE |
-| 4 | Paths for the enemies | Tue, Jan 5 | IN REVIEW |
-| 5 | View distance, slopes, tutorials, making the new map the default | Thu, Jan 7 | TODO |
+| 4 | Paths for the enemies | Tue, Jan 5 | DONE |
+| 5 | View distance, slopes, tutorials, making the new map the default | Thu, Jan 7 | IN REVIEW |
 
 **Dates of the map:** first hand-in Sun, Jan 3 (plain blocks). Second hand-in Wed, Jan 6 (finished). Full playthrough Fri, Jan 8. Feature freeze Sat, Jan 9.
 **You don't have to wait for the builders.** Task 1.1 makes stand-in files with every floor, stair and marker.
@@ -297,7 +297,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 4: Paths for the enemies
 
-**Status:** IN REVIEW
+**Status:** DONE
 **Also read:** `Engine/Core/Navigation.js` (read only), `Game/entities/EnemyNavigator.js`, `tools/build-character.js`
 **New development package:** `recast-navigation` 0.44 (MIT). It only runs on our computers. **Ask the lead before installing it.**
 
@@ -325,10 +325,10 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
 
 # Phase 5: Finish and switch
 
-**Status:** TODO
+**Status:** IN REVIEW (5.4 to 5.6 are open: they need the other areas, the weakest laptop and the lead)
 **Also read:** `PERFORMANCE_PLAN.md`, Phase 4; `Game/entities/groundChecks.js`; `Game/data/tutorials.js`
 
-- [ ] **5.1 What is drawn.** Phase 4 of `PERFORMANCE_PLAN.md` describes this; do its tasks 4.4 to 4.6 here for the new map only, with this table. "Far" is `<area>_far.glb`, without shadows and collider.
+- [x] **5.1 What is drawn.** Phase 4 of `PERFORMANCE_PLAN.md` describes this; do its tasks 4.4 to 4.6 here for the new map only, with this table. "Far" is `<area>_far.glb`, without shadows and collider.
 
   | Player is in | Full | Far |
   | :--- | :--- | :--- |
@@ -339,8 +339,8 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
 
   - During the lift ride the existing rule with `depthY` decides, so castle and Lower Kingdom overlap.
   - An area never disappears while the player can see it change.
-- [ ] **5.2 Slopes.** `MAX_SLOPE_CLIMB_ANGLE` and `MIN_SLOPE_SLIDE_ANGLE` come from the map: MVP 65° and 60° as today, new map **48° and 43°**. The steepest stairs have 37°, and builders make closed ground 50° or steeper.
-- [ ] **5.3 Tutorial messages.** `TUTORIAL_MESSAGES` per map, with the same texts: `move` 3 m east of `SPAWN_PLAYER`, `attack` 8 m west of `ENEMY_STD_F_01`, `lockon` 6 m west of `ENEMY_STD_F_02`, `elite` 12 m west of `ENEMY_ELITE_F_01`, `heal` after the first group on the path, `crossbow` beside `ITEM_T_01`. Keep the camp clear except for `move`, and every message more than 13 m from the next group and its patrol, because enemies notice the player from there: move `attack` and `lockon` further west if needed. The lead moves them if needed.
+- [x] **5.2 Slopes.** `MAX_SLOPE_CLIMB_ANGLE` and `MIN_SLOPE_SLIDE_ANGLE` come from the map: MVP 65° and 60° as today, new map **48° and 43°**. The steepest stairs have 37°, and builders make closed ground 50° or steeper.
+- [x] **5.3 Tutorial messages.** `TUTORIAL_MESSAGES` per map, with the same texts: `move` 3 m east of `SPAWN_PLAYER`, `attack` 8 m west of `ENEMY_STD_F_01`, `lockon` 6 m west of `ENEMY_STD_F_02`, `elite` 12 m west of `ENEMY_ELITE_F_01`, `heal` after the first group on the path, `crossbow` beside `ITEM_T_01`. Keep the camp clear except for `move`, and every message more than 13 m from the next group and its patrol, because enemies notice the player from there: move `attack` and `lockon` further west if needed. The lead moves them if needed.
 - [ ] **5.4 Speed.** The new map has about 80 enemies instead of 24. They sleep beyond 65 m, but all are loaded. Compare loading time and frame rate with the MVP map in the market, the service hall and the gallery, on the weakest laptop, and report the numbers.
 - [ ] **5.5 A full playthrough** from New Game to an ending, on foot, without console commands. List every problem with its position.
 - [ ] **5.6 The switch.** After the playthrough on January 8 the **lead** decides. New map: `DEFAULT_MAP = "v2"`. Otherwise it stays `"mvp"`, and nothing else has to change.
@@ -407,3 +407,9 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
 - **Phase 4 (4.3):** parts that aren't connected have different colours. It works on the MVP map too.
 - **Phase 4 checks:** only the forest has real files, so only `forest_navmesh.json` is in the repository. Town, castle and lower were checked on temporary floors. When their files arrive: `npm run build:navmesh -- town castle lower`, then checks 1 to 3. Run it again for an area after every new hand-in.
 - **Phase 4, expected:** the forest has three parts: above the ladder cliff, below it, and the rock of `ENEMY_STD_F_14`.
+- **Phase 5 (5.1):** the MVP map's area switcher is shared (`createAreaSwitcher()` in `WorldScene.js`). The boxes are in `visibilityAreas` in `v2.js`. The forest has four of them, only because its fog density differs: thick mist (0.035) in the deep forest, clear air (0.0022) elsewhere. An area that should be far but has no `far` file is shown in full, so set `visual` and `far` in `bundles` when an area arrives.
+- **Phase 5 (5.1):** in the `lower` box the castle stays listed as full, because `depthY` hides the whole surface during the ride anyway. Without it the lift would ride up through an empty shaft.
+- **Phase 5 (5.3):** the new map's messages are `tutorials` in `v2Placements.js`. `attack` is 17 m from `ENEMY_STD_F_01`, `lockon` 15 m from `ENEMY_STD_F_02`, `elite` 29 m from the Shield Knight (in front of his gate pillars), `heal` 11 m past `ENEMY_STD_F_03`, `crossbow` 2 m west of `ITEM_T_01`. `lockon` is 5 m from `ENEMY_STD_F_01`, whom the player has already met: the two bandits stand too close together for more than 13 m from both.
+- **Phase 5 (5.4), first numbers only:** one development computer, 642 x 686 window, dev server, plain stand-ins for town, castle and lower. New map: camp 43, market 54, service hall 36, gallery 52 FPS. MVP map: first Memory Echo 23, fountain 35, Guard Hall echo 26 FPS. The finished areas will be heavier. Repeat it on the weakest laptop with the real files.
+- **Phase 5 (5.6):** `DEFAULT_MAP` is still `"mvp"`. Changing that one line was tried on a temporary server: New Game without an address starts on the new map.
+- **Phase 5 checks:** the castle in the view, the lift and the town stairs were only checked on temporary floors. Repeat checks 1 to 3 when the real files arrive.
