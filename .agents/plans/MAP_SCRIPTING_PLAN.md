@@ -1,6 +1,6 @@
 # Scripting the areas of the new map
 
-- **Status:** DRAFT
+- **Status:** APPROVED (January 1, 2027)
 - **For:** Hans-Maulana (Kingdom Town and Geron's arena), GavMS (Castle), FerdinandBrian (Lower Kingdom). The lead has done the Forest, which is the example
 - **Written:** December 31, 2026
 
@@ -14,7 +14,7 @@ Not part of this plan:
 - New gate, lever or lift models. Scale the ones in `public/models/props/`.
 - Enemies, items, bosses, fog gates and Memory Echoes. They stay in `MAP_LOADER_PLAN.md`.
 - The old map (`?map=mvp`). It must look and work exactly as before.
-- Baking. The lead starts it when all areas are scripted.
+- Baking. The lead bakes each area once it is scripted. The Forest is first.
 
 ## Who does what
 
@@ -162,7 +162,7 @@ This counts for every **3D model, texture and sound** that isn't your own, free 
 
 - [ ] **3.1** Walk from the forest to the final arena and use every shortcut once.
 - [ ] **3.2** Tell the lead which objects move or burn, so the bake leaves them out: every row of the area files, all solid flames, all water.
-- [ ] **3.3** The lead starts the bake.
+- [ ] **3.3** The lead bakes the three other areas. The Forest is baked before that.
 
 **Checks:** the old map still loads and works.
 
