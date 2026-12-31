@@ -20,7 +20,7 @@ export function makeSeamlessLoop(context, buffer, blend = 1.5) {
     }
     const usual = [...levels].sort((a, b) => a - b)[Math.floor(levels.length / 2)];
     const isLoud = (level) => level >= usual * QUIET;
-    const margin = Math.floor(FADE_MARGIN * sampleRate);
+    const margin = Math.floor(Math.min(FADE_MARGIN, blend * 0.5) * sampleRate); // AIMOD: cap margin for short loops so 2 s clips can still crossfade
     const start = levels.findIndex(isLoud) * size + margin;
     const end = (levels.findLastIndex(isLoud) + 1) * size - margin;
     const overlap = Math.floor(blend * sampleRate);

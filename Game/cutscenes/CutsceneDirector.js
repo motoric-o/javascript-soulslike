@@ -340,7 +340,7 @@ export default class CutsceneDirector {
         run.watching = place;
         run.shot = shot;
         run.focus = new THREE.Vector3(...place);
-        this.scene.updateLevelCulling?.(run.focus.y);
+        this.scene.updateLevelCulling?.(run.focus); // AIMOD: pass full position for MAP.depthY
         this.scene.updateShadowTarget?.(run.focus);
         run.effects?.cut(); // after the lamps are back at their own places
     }

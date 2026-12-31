@@ -110,11 +110,32 @@ export function createGreyboxScene() {
     };
     addLadderBlock(8, 12, 26, 2);
     addLadderBlock(4, 3.375, 15, 3);
+    addLadderBlock(4, 9, 26, -12); // AIGEN: 9 m block for testing modelled ladders (moved from x=36 onto the 64x64 ground plate)
+    const modelLadder = new Ladder(scene, { id: "GREYBOX_MODEL", base: Vector3(26, 0, -9.7), yaw: Math.PI, rungs: 24 });
+    const foldedModelLadder = new Ladder(scene, { id: "LADDER_TEST_MODEL", base: Vector3(26, 0, -14.3), yaw: 0, rungs: 24, folded: true });
     scene.ladders = [
         new Ladder(scene, { id: "GREYBOX_TALL", base: Vector3(26, 0, 6.3), yaw: Math.PI, rungs: 32 }),
         new Ladder(scene, { id: "LADDER_TEST", base: Vector3(15, 0, 5.3), yaw: Math.PI, rungs: 9, folded: true }), // AIMOD: folded shortcut ladder for Phase 5
         new Ladder(scene, { id: "GREYBOX_SHORT_ACCESS", base: Vector3(15, 0, 0.7), yaw: 0, rungs: 9 }), // AIGEN: unfolded ladder on the back of the short block to climb up and kick LADDER_TEST
+        modelLadder,
+        foldedModelLadder,
     ];
+    /** AIGEN
+     * prompt: load the forest ladder model onto the two greybox test ladders, falling back to drawn ladders on failure
+     */
+    const FOREST_LADDER_ASSET = "/models/map_v2/forest_ladders.glb";
+    for (const ladder of [modelLadder, foldedModelLadder]) {
+        game.Assets.instantiate(FOREST_LADDER_ASSET)
+            .then((root) => {
+                let found = null;
+                root.traverse((child) => {
+                    if (!found && child.userData?.marker === "LADDER_FOREST_CLIFF" && !child.userData?.part) found = child;
+                });
+                if (found) ladder.useModel(found);
+                else console.warn(`[GreyboxScene] LADDER_FOREST_CLIFF not found in ${FOREST_LADDER_ASSET}`);
+            })
+            .catch((err) => console.warn(`[GreyboxScene] Could not load ${FOREST_LADDER_ASSET}:`, err));
+    }
 
     scene.killPlaneY = -15; // AIGEN: falling off the greybox floor kills
 

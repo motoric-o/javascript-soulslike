@@ -52,7 +52,7 @@ Part of the [soulslike-map-builder](../SKILL.md) skill. For everyone who builds 
 | Thing | Who does it |
 | :--- | :--- |
 | Enemies, Orin, NPCs, Memory Echoes, item orbs, fog gates | The game puts them on your markers |
-| Ladders | The game builds the model. You only leave room (Section 6) |
+| Ladders | Optional. Without a model in `Ladders` the game draws its own; you always leave the room (Section 6) |
 | Moving gates, one-way doors, levers and the lift platform | Separate models, added after the audit. You build the opening around them |
 | Water | The game draws it. You build the basin, the bed or the bank |
 | Lamps as light sources | You build the lamp model and place a light marker (Section 11) |
@@ -292,18 +292,27 @@ Any edge with a drop of more than 6 m needs a railing (1.1 m, with collider) or 
 
 ### Ladders
 
-The game builds the ladder itself: 0.9 m wide, 24 rungs, 9 m. You leave the room:
+Without a model, the game draws its own iron ladder: 0.9 m wide, 24 rungs, 9 m. You always leave the room:
 
 - A **flat, vertical wall** behind it, at least 2 m wide, over the whole 9 m. The rungs stand 0.3 m in front of it.
 - Flat floor of 2 × 2 m at the bottom and at the top.
 - 1.5 m of free air behind the climber, all the way up.
 - No railing at the top where Orin climbs over (2 m wide gap).
 
+**Modelling a ladder (optional):** an area doesn't have to model its ladder. If you do, put it in the `Ladders` collection (not `Visual` or `Props`):
+
+- One mesh object. Its origin sits on the **lower** floor directly under the rungs (same position and rotation as the ladder's marker, scale `(1, 1, 1)`).
+- Add a custom property `marker` set to the marker's exact name (for example `LADDER_FOREST_CLIFF`). This property links the model to the marker, not the object's name.
+- Place rung `k` at `k × 0.375 m` so the top rung is level with the upper floor (the climbing animations are authored for `0.375 m` rung spacing).
+- For a folded shortcut ladder, you may also add a second mesh with the same `marker` property plus `part` = `folded`, with its origin on the **upper** floor right above the rungs to show the raised bundle. Without it, the game draws its own raised bundle.
+- `map_area.py check` validates origin, rotation, scale, height bounds, triangle/material counts and textures. `export` (or `export ladders`) writes `<area>_ladders.glb` separately.
+
 ---
 
 ## 7. Collections and names
 
 - The five collections `Visual`, `Props`, `Colliders`, `Far` and `Markers` must keep exactly these names. You can make sub-collections inside them, for example `Visual > Market`.
+- `Ladders` is an optional sixth collection (created empty by `start`) for modelled ladders exported to `<area>_ladders.glb`. If an area doesn't model its ladder, leave it empty.
 - Give objects readable English names: `Tavern front wall`, not `Cube.047`.
 - Colliders start with `COL_`, for example `COL_TAVERN_WALL_N`.
 - **The forest ground collider must be one object named exactly `COL_TERRAIN_F05`.** The game plays soil footsteps on it.
