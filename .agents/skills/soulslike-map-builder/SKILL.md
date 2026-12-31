@@ -61,6 +61,8 @@ Read the guide first, then **only the sheet of your area**.
 6. API keys are personal. Never write one into a file, a commit or the chat.
 7. **Set up before building** (guide, Section 3): install the add-ons for your area. If an AI agent helps you, also connect Blender MCP and turn on Poly Haven and Sketchfab.
 8. When something is unclear, decide, continue, and write it into the hand-in note.
+9. **Credit everything you download.** For every 3D model, texture and sound, free ones too: name, author, link and licence in the hand-in note, and a line in `Game/data/credits.js`.
+10. **After the plain blocks, script your area:** real fire, sounds, levers, gates, doors and shortcuts, by `.agents/plans/MAP_SCRIPTING_PLAN.md`. For that work only, you may change the files in `Game/` that it names.
 
 ## 4. For AI agents
 

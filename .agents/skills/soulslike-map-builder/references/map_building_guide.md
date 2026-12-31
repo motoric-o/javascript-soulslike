@@ -117,7 +117,7 @@ You don't need the other sources in the add-on (Hyper3D, Meshy, Hunyuan3D, World
 **Rules for downloaded models:**
 
 - Use only **CC0** or **CC-BY** models. Check the licence of each one, because Sketchfab also has models with stricter licences. Nothing "non-commercial", nothing taken from other games.
-- For every CC-BY model, write its name, author and link in your hand-in note. We must credit them.
+- For everything you download, also CC0, write its name, author, link and licence in your hand-in note and add it to `Game/data/credits.js`. CC-BY without a credit may not be used.
 - Look in Section 13 first. A model we already have costs nothing.
 - It must fit the style in Section 8. If the shape is good but the look is cartoony, give it our textured materials.
 - Realistic models are often far too heavy. Before you copy one around, bring it under the limits in Section 12: reduce the triangles, shrink its textures to 1024 × 1024 and merge its materials into yours.
@@ -428,6 +428,8 @@ Blender lights are **not** exported. Work like this:
 2. Add a light marker at the flame: copy an existing `LIGHT_` marker with `Shift+D`. If your area has none, add an Empty (Arrows) in `Markers` and give it two custom properties of type String: `category` = `light`, and `color`.
 3. Name it `LIGHT_<area letter>_<place>_<number>`, for example `LIGHT_C_KITCHEN_1`. Area letters: F, T, C, L.
 
+**Real fire:** for `fire`, model a simple solid flame with a material whose name ends in `fire`, within 3 m of the marker. The game hides it and shows real fire of the same size there: from 0.4 m high a campfire with smoke, below that a lantern or torch.
+
 | `color` | Look | Where |
 | :--- | :--- | :--- |
 | `fire` | Orange, flickering | Fireplaces, camp fires, torches |
@@ -560,7 +562,7 @@ What I changed from the sheet, where and why:
 Markers I moved by more than 1.5 m:
 Warnings I left, and why:
 Not finished:
-Downloaded models: name, author, link, licence:
+Downloaded models, textures and sounds: name, author, link, licence (also add them to Game/data/credits.js):
 ```
 
 The audit happens after you hand in. You don't need to wait for it.
