@@ -18,9 +18,16 @@ const RING = Array.from({ length: 8 }, (_, i) => [
 ]);
 const _origin = new THREE.Vector3();
 
-function hasGround(model, x, y, z, length) {
+/** AIGEN
+ * prompt: find out how steep the ground under him is, for the slippery ledges
+ */
+export function castDown(model, x, y, z, length) {
     _origin.set(x, y, z);
-    return game.Physics.raycast(_origin, DOWN, length, model, IGNORED_TAGS) !== null;
+    return game?.Physics?.raycast(_origin, DOWN, length, model, IGNORED_TAGS) ?? null;
+}
+
+function hasGround(model, x, y, z, length) {
+    return castDown(model, x, y, z, length) !== null; // AIMOD: moved into castDown()
 }
 
 /** AIGEN
