@@ -80,7 +80,7 @@ Today Orin can still climb slopes of 65°, and he can jump down anywhere, so **h
 - Every meadow has bumps, rocks, logs and high grass, but a free fighting space of about 10 m.
 - The straight slopes are packed earth with roots across the path.
 - **Rock face:** a steep stone wall between the lower meadow and the last slope, 9 to 24 m high. Bare rock, clearly dangerous.
-- **Ladder:** the rock behind it is flat and vertical at **x = −306**, from 18 to 27 m, at least 3 m wide (y 22.5 to 25.5). No bushes in front. Flat ground of 2 × 2 m above and below. The game builds the ladder.
+- **Ladder:** the rock behind it is flat and vertical at **x = −306**, from 18 to 27 m, at least 3 m wide (y 22.5 to 25.5), with the rungs 0.3 m in front of it. No bushes in front, and flat ground of 2 × 2 m above and below. The forest's forged iron ladder is already modelled in the `Ladders` collection (`marker` = `LADDER_FOREST_CLIFF`).
 - **Wagon ledge** (13.5 m): a small shelf of rock with a refugee wagon, 4.5 m below the ladder foot. The wagon should be visible from the ladder foot. From the ledge the player gets back to the last slope: leave an easy drop or a slope on its south side.
 
 ### 5. Deep forest

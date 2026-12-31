@@ -77,6 +77,7 @@ const v2 = Object.freeze({
     ready,
     bundles,
     markers,
+    ladderModels: Object.freeze(["/models/map_v2/forest_ladders.glb"]), // AIGEN: standalone ladder GLBs (never preloaded or merged)
     visibilityAreas: null,
     areas,
     killPlaneY: -110,

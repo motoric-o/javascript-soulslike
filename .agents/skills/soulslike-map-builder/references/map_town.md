@@ -41,6 +41,8 @@ The town climbs in three levels: lower town 0 m, market 9 m, upper town 18 m, an
 
 - The dark blocks between the streets are closed houses. Fill **every** space between the streets with them, right up to the edge of the guide floors. No gaps between houses.
 - Make **six house models**, 12 to 18 m high, 6, 9 or 12 m wide, and copy them with turned and changed fronts. Orin looks up, so roofs, chimneys and upper floors matter.
+- **Roofs:** every house has a pitched roof without a chimney in the plain blocks, in the collection `Visual_Roofs`. Wide blocks carry several roofs side by side, so they read as a row of houses. Flat on purpose: the three roofs Orin walks on, the three small houses around the south yard, the outer walls and gate towers, and the blocks that look like walls (the alley fillers, both blocks north of the back lane, and the one south of the royal avenue at x 108 to 144).
+- **Decoration doors:** the dark red doors in `Visual_Deco_Doors` show where a closed house has its front door. They never open and have no collider or marker. Give each one a proper closed door later, and keep it easy to tell apart from the real doors.
 - Houses stand on the height of their street. Where the street behind is higher, the house simply continues down: no floating houses.
 - Closed doors and windows are part of the house model. No collider except the house's box.
 - Between a lower and a higher level (for example the Echo square at 0 m and the ladder lane at 9 m) build a retaining wall of heavy stone.
@@ -68,7 +70,8 @@ The wall seen from the forest (x = 0) needs battlements and both towers. It is t
 - **Gate square:** the three overturned carts close the main street completely. Make them look like a barricade, with a box collider behind them, 5 m high, over the full width y −6 to 6.
 - **North alley:** 6 m wide, tight and high. One guard hides behind its corner, so don't put a lamp there.
 - **Echo square:** a quiet square with a dry well and a tree. From the Memory Echo the player should notice **both** shortcuts: the ledge with the folded ladder (east side, x 72, 9 m up) and the tower door (north side).
-- **Ladder wall:** flat and vertical at **x = 72**, from 0 to 9 m, y 25 to 29. No windows or beams there.
+- **Ladder wall:** flat and vertical at **x = 72**, from 0 to 9 m, y 25 to 29 (rungs stand 0.3 m in front of it, with 2 × 2 m flat floor above and below). No windows or beams there. The town's ladder (`LADDER_TOWN_T1`) starts folded and is drawn by the game unless modelled in `Ladders` (it may optionally include a second object with `part` = `folded` for its raised state).
+- **House beside the ladder ledge** (x 72 to 84, y 30 to 48, 17 m to the eaves): one house, not a retaining wall. The front (y 30 to 36) has one wide pitched roof over its full 12 m, ridge from north to south, gable to the ledge. The narrow back part (x 78 to 84) has its own lower roof.
 - **Main street:** 12 m wide, the straight line to the market. The balcony (4.5 m up, y 4 to 6) hangs over the street on its north side. It has a railing of 1.1 m, so the crossbow guard can shoot over it.
 - **Balcony house:** one room below, stairs T2, one room above with a door to the balcony. The upper floor covers x 73.5 to 79.5. Above the stairs it is open.
 - **South yard:** a small storage yard behind the houses. The Crossbow lies in the far corner beside crates.
@@ -81,6 +84,7 @@ The drawing shows one turn around the walls, which would be too steep. **Build t
 - The bottom door is in the south wall, at the west end. Flight 1 starts behind it and goes north. Then clockwise: north side to the east, east side to the south, south side to the west, and so on.
 - The last flight ends in the northwest corner at 18 m. A flat platform leads from there to the top door in the middle of the north wall.
 - Between two turns there are 8 m, so there is always enough room above Orin's head.
+- Two Smith Shards lie on the ground floor under flight 2, behind the pillar, out of sight of the door. Keep that corner free.
 - The top door opens only from outside (the upper town). It gets a marker, no model.
 
 ### Market, 9 m
@@ -88,10 +92,10 @@ The drawing shows one turn around the walls, which would be too steep. **Build t
 - **Market square:** 48 × 42 m. The 9 m statue of the first king stands in the middle, on a base with steps. The readable Memory is at its south side.
 - Six stalls and two wagons stand around it as cover. Keep a free ring of 6 m around the statue, and the two patrol lines (x 112 and x 152.5) free.
 - **Stairs T1** (main street) and **T4** (east side) are 12 m wide and grand. Stone railings at the sides.
-- **Ladder lane:** a dead end above the Echo square. A railing at its west edge, except for the 2 m gap at the ladder (y 26 to 28).
+- **Ladder lane:** a dead end above the Echo square. South of the ledge lies an open terrace (y 18 to 24). The west edge has **no railing** on purpose: whoever steps off falls 9 m.
 - **Storehouse:** one room, 5 m high, shelves, sacks and barrels.
 - **Tavern:** tables, a bar, a fireplace. Stairs T5 in the west: first flight north along the west wall, a landing at 13.5 m, second flight back south to the roof. **The roof is open above the second flight** (x 113 to 116, y 37.5 to 43.5). Put a railing around the hole on the roof, open at the south end, where Orin steps out.
-- **Roofs:** the three roofs at 18 m are flat terraces with low walls (1.1 m) on the street side. Planks 2 m wide join them. The roof passage leads north to the avenue.
+- **Roofs:** the three roofs at 18 m are flat terraces with low walls (1.1 m) on the street side. Planks 2 m wide join them, with a low wall (1.1 m) on both sides of each plank, because Orin can't climb back out of the lower roofs beside them. The roof passage leads north to the avenue, and east over an open terrace to the street above T4.
 - **House of the set table:** the player looks down from its roof at the balcony (13.5 m, 4.5 m lower) and drops onto it. Leave a gap in the roof's low wall there (x 133 to 137). From the balcony a door leads into the upper room.
   - **Upper room:** a table set for a family dinner that nobody ate: plates, cups, candles, five chairs. The Echo of the Abandoned glows beside it. This room deserves the most love in the whole town.
   - Stairs T6 go down to the ground floor. The front door opens only from inside.
@@ -165,6 +169,7 @@ You don't have to type any of this: the `start` command puts everything into you
 | Balcony | 75 to 81 | 4 to 6 | 6 × 2 m | 4.5 m | 6 m |
 | Stair tower, ground floor | 67.5 to 76.5 | 37.5 to 46.5 | 9 × 9 m | 0 m | 4 m |
 | Ledge above the ladder | 72 to 78 | 24 to 30 | 6 × 6 m | 9 m | 18 m |
+| Terrace beside the ladder ledge | 72 to 84 | 18 to 24 | 12 × 6 m | 9 m | 18 m |
 | Ladder lane | 78 to 108 | 24 to 30 | 30 × 6 m | 9 m | 18 m |
 | Market square | 108 to 156 | -6 to 36 | 48 × 42 m | 9 m | 27 m |
 | Foot of stairs T4 | 156 to 168 | 6 to 18 | 12 × 12 m | 9 m | 27 m |
@@ -182,6 +187,7 @@ You don't have to type any of this: the `start` command puts everything into you
 | Plank 1 | 125.5 to 129.5 | 41 to 43 | 4 × 2 m | 18 m | 10 m |
 | Plank 2 | 140.5 to 144.5 | 41 to 43 | 4 × 2 m | 18 m | 10 m |
 | Roof passage | 144 to 150 | 48 to 54 | 6 × 6 m | 18 m | 10 m |
+| Terrace between the roofs and T4 | 150 to 156 | 48 to 54 | 6 × 6 m | 18 m | 18 m |
 | Street above T4 | 156 to 168 | 36 to 54 | 12 × 18 m | 18 m | 18 m |
 | Gate court | 156 to 168 | 54 to 66 | 12 × 12 m | 18 m | 18 m |
 | Royal avenue | 84 to 156 | 54 to 66 | 72 × 12 m | 18 m | 18 m |
@@ -337,7 +343,7 @@ Their position and rough size. Shown as wire boxes in the guide.
 | `CONNECTION_1` | 0, 0, 0 | east | Forest / Kingdom Town |
 | `REST_ECHO_SQUARE` | 57, 30, 0 | south | Memory Echo. Both shortcuts end here |
 | `ITEM_T_01` | 65, -27, 0 |  | Crossbow, 6 bolts. South yard |
-| `ITEM_T_02` | 71, -27, 0 |  | Smith Shard x2. South yard |
+| `ITEM_T_02` | 72.7, 45.6, 0 |  | Smith Shard x2. Hidden under the stairs of T3 |
 | `LADDER_TOWN_T1` | 71.7, 27, 0 | east | 9 m ladder, shortcut 1. The marker is on the LOWER floor, 0.30 m in front of the wall |
 | `MEMORY_C02_01` | 132, 10.8, 9 | south | Readable: A Merchant's Memory. At the foot of the statue |
 | `ITEM_T_03` | 129, -21, 9 |  | Smith Shard x2. Inside the storehouse |
@@ -367,4 +373,4 @@ Their position and rough size. Shown as wire boxes in the guide.
 - [ ] The grand stairs are visible through the closed gate's opening.
 - [ ] The fountain's centre is at 255, 60 and nothing else stands on the arena floor.
 
-**Messages of the check that are planned here** (explain them in your note, don't fix them): "Open edge" on the ledge above the ladder (its gap) and where the roofs have a planned gap.
+**Messages of the check that are planned here** (explain them in your note, don't fix them): "Open edge" at the gate passage (Connection 1) and in Geron's arena at the Undercroft door (Connection 2). Everything else should be closed, except the drop at the ladder ledge, which the check doesn't mention.

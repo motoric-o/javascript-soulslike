@@ -1272,7 +1272,7 @@ export async function createWorldScene(mapDef = MAP) {
     }
 
     scene.mechanisms = mapDef.isV2 ? null : await createWorldMechanisms(scene); // AIMOD: skip MVP mechanisms on v2 until Phase 2
-    scene.ladders = createWorldLadders(scene); // AIGEN: ladders placed from map markers (skipped until markers exist)
+    scene.ladders = await createWorldLadders(scene, mapDef.ladderModels); // AIMOD: load optional ladder model GLBs and attach by marker
 
     const updateLightsAndVfx = await populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates);
 

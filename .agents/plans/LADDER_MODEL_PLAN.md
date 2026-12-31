@@ -1,6 +1,6 @@
 # Ladder Model Plan
 
-**Status:** IN PROGRESS (December 31, 2026)
+**Status:** DONE (December 31, 2026)
 **Branch:** the user creates it. It must contain `development` from commit `15fd624` on, because `public/models/map_v2/` doesn't exist before that. Suggested name: `feat/ladder-models`.
 **Written against:** `873b446` plus the uncommitted iron look in `Game/entities/Ladder.js`. Commit that first, or the two changes mix.
 
@@ -8,7 +8,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | Map tool: check ladder models and export them to a file of their own | No | DONE |
 | 2 | Game: a ladder can wear a model, tested in the greybox | No | DONE |
-| 3 | Game: the world finds the models by marker, plus the written guides | No | TODO |
+| 3 | Game: the world finds the models by marker, plus the written guides | No | DONE |
 
 **Order:** 1 → 2 → 3. Phase 3 needs `Game/maps/v2.js` from Phase 1 of `MAP_LOADER_PLAN.md`. If that file doesn't exist yet, stop after Phase 2.
 
@@ -163,21 +163,21 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 
 # Phase 3: The world finds them by itself
 
-**Status:** TODO
+**Status:** DONE
 **Needs:** `Game/maps/v2.js` and the map switch from Phase 1 of `MAP_LOADER_PLAN.md`
 **Also read:** `createWorldScene()` (~1142 to 1215), `Game/maps/v2.js`, `Game/scripts/core/Mechanisms.js` (`isOpened()`)
 
-- [ ] **3.1 Map definition.** Optional field `ladderModels`: a list of addresses. In `v2.js`: `["/models/map_v2/forest_ladders.glb"]`. Leave the MVP definition alone. Don't add the files to `getMapPreloadUrls()`: a failed preload stops the whole game from starting, and a ladder's looks aren't worth that.
-- [ ] **3.2 `createWorldLadders(scene, modelUrls = [])`** in `WorldLadders.js` becomes `async`.
+- [x] **3.1 Map definition.** Optional field `ladderModels`: a list of addresses. In `v2.js`: `["/models/map_v2/forest_ladders.glb"]`. Leave the MVP definition alone. Don't add the files to `getMapPreloadUrls()`: a failed preload stops the whole game from starting, and a ladder's looks aren't worth that.
+- [x] **3.2 `createWorldLadders(scene, modelUrls = [])`** in `WorldLadders.js` becomes `async`.
   1. Load all files at the same time. A file that fails gives one warning and is skipped.
   2. Collect the objects by `userData.marker` and `userData.part`.
   3. Go through `LADDERS` as today and call `useModel()` where a model exists.
   4. Then every model whose marker isn't in the table: make a ladder with the marker's name as `id`, and `rungs` and `folded` from `marker.properties`. Skip it with a warning if the marker is missing or has no `rungs`.
   - Reason for step 4: this is what lets the game find a ladder that no code mentions.
   - Keep the ids in `LADDERS` as they are. Saved games use them for ladders that were kicked down.
-- [ ] **3.3 Call it.** In `createWorldScene()`: `await` it and pass `mapDef.ladderModels`. It must stay before `enterScene()`, where the colliders register.
+- [x] **3.3 Call it.** In `createWorldScene()`: `await` it and pass `mapDef.ladderModels`. It must stay before `enterScene()`, where the colliders register.
   - GavMS's loader work also edits this function. Keep this to the one line, and tell the user so they can warn GavMS.
-- [ ] **3.4 Written guides.** Describe the ladder model from **Context** in plain words for teammates who use Blender by hand:
+- [x] **3.4 Written guides.** Describe the ladder model from **Context** in plain words for teammates who use Blender by hand:
   - `.agents/skills/soulslike-map-builder/references/map_building_guide.md`: the ladder row in the table (~55), "Ladders" (~293) and Section 7 (~304, the sixth, optional collection). An area doesn't have to model its ladder; without a model the game draws one.
   - `map_forest.md` (~83) and `map_town.md` (~71): what the wall behind the ladder needs. The forest's ladder is already modelled. The town's ladder is folded and may get a model of its raised state too.
   - `.agents/skills/soulslike-dev-handoff/references/architecture_and_gotchas.md` (~317): `useModel()`, `ladderModels`, and that such a file is never optimised.
