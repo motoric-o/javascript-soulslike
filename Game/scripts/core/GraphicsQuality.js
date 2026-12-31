@@ -9,6 +9,9 @@ const MAX_RESOLUTION = 1.0;
 
 export const SHADOW_LEVELS = Object.freeze(["high", "medium", "low", "off"]);
 export const DETAIL_LEVELS = Object.freeze(["high", "medium", "low"]);
+export const VOLUMETRIC_LEVELS = Object.freeze(["high", "low", "off"]); // AIGEN: prompt: volumetric light in the graphics settings
+export const CONTACT_SHADOW_LEVELS = Object.freeze(["high", "low", "off"]); // AIGEN: prompt: contact shadows with their own setting
+export const FPS_LIMITS = Object.freeze([30, 60, 90, 120, 144, 0]); // AIGEN: prompt: an FPS limiter in the settings; 0 is no limit
 
 const DETAIL_SCALES = Object.freeze({
     high: 1,
@@ -20,6 +23,8 @@ let pixelRatioCap = DEFAULT_PIXEL_RATIO_CAP;
 let currentResolution = 1.0;
 let currentShadowQuality = "high";
 let currentDetailQuality = "high";
+let currentVolumetric = "high"; // AIGEN
+let currentContactShadows = "high"; // AIGEN
 
 function clampResolution(value) {
     const num = Number(value);
@@ -51,11 +56,28 @@ export function applyGraphicsQuality(graphics = {}) {
     currentResolution = clampResolution(graphics.resolution ?? 1.0);
     currentShadowQuality = normalizeLevel(graphics.shadows, SHADOW_LEVELS, "high");
     currentDetailQuality = normalizeLevel(graphics.detail, DETAIL_LEVELS, "high");
+    currentVolumetric = normalizeLevel(graphics.volumetric, VOLUMETRIC_LEVELS, "high"); // AIGEN
+    currentContactShadows = normalizeLevel(graphics.contactShadows, CONTACT_SHADOW_LEVELS, "high"); // AIGEN
+    if (game?.settings) game.settings.maxFps = FPS_LIMITS.includes(graphics.fpsLimit) ? graphics.fpsLimit : 60; // AIGEN: read by the engine's tick()
     syncRendererPixelRatio();
 }
 
 export function getShadowQuality() {
     return currentShadowQuality;
+}
+
+/** AIGEN
+ * prompt: volumetric light in the graphics settings. It reads the shadow map, so without shadows it is off too
+ */
+export function getVolumetricQuality() {
+    return currentShadowQuality === "off" ? "off" : currentVolumetric;
+}
+
+/** AIGEN
+ * prompt: contact shadows with their own setting
+ */
+export function getContactShadowQuality() {
+    return currentContactShadows;
 }
 
 export function getDetailScale() {

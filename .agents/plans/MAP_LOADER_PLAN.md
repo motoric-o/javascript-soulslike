@@ -197,6 +197,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - `player.respawnPoint` falls back to the first Memory Echo today. On the new map it must fall back to `SPAWN_PLAYER`, or dying early would skip the first zone. Also check Continue with a save that has no echo yet.
   - The Spirit stands at `NPC_SPIRIT_LEVELUP`, the Blacksmith at `INTERACT_UPGRADE_BOOTH`, both turned by `rotationY`.
 - [ ] **2.5 Readable Memories.** `WorldMemories` gets `MEMORY_1`, `MEMORY_C02_01`, `MEMORY_ECHO_L06` and `MEMORY_SEALED_WING`. In `data/lore.js` the text `memory_widower` has no marker yet: it belongs to `MEMORY_SEALED_WING`.
+- **Since December 31:** `MAP_SCRIPTING_PLAN.md` splits 2.6 to 2.8. You write the shared code, each builder fills in and tests their own area.
 - [ ] **2.6 Levers, gates and doors.** `GATES`, `ONE_WAY_DOOR` and `LEVERS` become lists in the map definition. `createWorldMechanisms()` places what the list says; several one-way doors must be possible, and one lever may open two gates.
 
   | Gate | Kind | Size (m) | Opened by |
@@ -257,7 +258,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 - [ ] **3.2 Fog gates.** `WORLD_FOG_GATES` per map. On the new map: `FOG_GATE_C05` and `FOG_GATE_G4` (6 × 6), `FOG_GATE_F_ELITE` (5 × 5), and a fog wall at `GATE_UNDERCROFT` (6 × 6) with `opensAfter: "geron"`, like `MARKER_GATE_G1` today.
   - Use the marker's `rotationY` without a `yawOffset`. The markers of the two boss gates point toward the arriving player, so `entrySide` is 1. Test that they open from the right side only.
   - `FOG_GATE_F_ELITE` is a wall until `ENEMY_ELITE_F_01` is dead: spawn it locked, dissolve it when he dies (2.2), and don't spawn it if he is already marked. The MVP code only knows `opensAfter` for bosses.
-- [ ] **3.3 Lamps.** The markers of the category `light` replace the lists of torches, sconces and chandeliers. `properties.color` is one of three:
+- [x] **3.3 Lamps.** Done by the lead on December 31 for all areas: `Game/vfx/MapFires.js` and `lightMapFromMarkers()` in `WorldScene.js`. The text below is only for reference. The markers of the category `light` replace the lists of torches, sconces and chandeliers. `properties.color` is one of three:
 
   | `color` | Light | Flame |
   | :--- | :--- | :--- |

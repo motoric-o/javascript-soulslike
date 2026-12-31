@@ -5,13 +5,15 @@ import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
-import { getGapToFloor, getLedgePush, moveAcrossGround } from "../groundChecks.js"; // AIMOD: slide off ledge corners, and the real height of a fall
+import { castDown, getGapToFloor, getLedgePush, MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, moveAcrossGround } from "../groundChecks.js"; // AIMOD: slide off ledge corners, and the real height of a fall
 import { applyLocomotionRate, getCurrentRate, getStride, keepStride } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { fadeOutSfx, isOnGrass, playCutsceneStep, playHardLanding, playHardLandingKnee, playRoll, playSfx } from "../../audio/SoundFX.js"; // AIMOD: + hard landing beat cues, + fadeOutSfx for ladder slide loop
 import { RELOAD_TIMES } from "../../combat/crossbowClips.js"; // AIGEN
 import { LadderClimber } from "../ladderClimb.js"; // AIGEN
 import { fallDamageShare, landingKind } from "../../data/fallDamage.js"; // AIGEN
+import SlopeSlip from "../slopeSlip.js"; // AIGEN
+import { MAP } from "../../maps/index.js"; // AIGEN: how steep the ground may be on this map
 import { REGEN_ON_LADDER } from "../../data/ladderCombat.js"; // AIGEN
 import { HARD_LANDING } from "../landHardClip.js"; // AIGEN
 import { shakeCamera } from "../../scripts/camera/CameraShake.js"; // AIGEN
@@ -59,6 +61,9 @@ export default class PlayerControls {
         this.verticalVelocity = 0;
         this.airborneTime = 0;
         this.fallPeakY = null; // AIGEN: the highest point since he last stood on the ground
+        this.slip = MAP.slipAngle ? new SlopeSlip(MAP.slipAngle, MAP.slipZones) : null; // AIGEN: slippery ledges, and the hole in the bridge
+        this.slipCarry = new THREE.Vector3(); // AIGEN: sideways speed he keeps when he slips off an edge
+        this.waterline = null; // AIGEN: a drowned player stays at this height
         this._physicsPos = new THREE.Vector3(NaN, NaN, NaN); // AIGEN: where applyPhysics() last left him
         this.landTimer = 0;
         this._hardLanding = null; // AIGEN: timed contact cues synced to LandHard
@@ -1687,6 +1692,7 @@ export default class PlayerControls {
      * prompt 1: apply Rapier CharacterController movement with 2-pass horizontal/vertical split (prevents Rapier GJK/EPA flat-floor freeze), gravity, knockback decay, and EXCLUDE_SENSORS (8)
      * prompt 2: push the player off a ledge instead of letting them stand in the air beside it
      * prompt 3: measure the height of a fall in every state; being moved by something else (respawn, fast travel, goTo) is no fall
+     * prompt 4: he slips on ground steeper than the map's slipAngle, and the fall goes on while he does; a drowned player stays in the water
      */
     applyPhysics(dt, velocity) {
         const model = this.player.model;
@@ -1697,10 +1703,12 @@ export default class PlayerControls {
             || this.player.state === PLAYER_STATES.FOG_TRAVERSE // AIMOD: no ledge push while traversing
             || this.player.state === PLAYER_STATES.MECHANISM // AIMOD: nor while pulling a lever
             || this.player.state === PLAYER_STATES.GRABBED || this.player.state === STATES.GET_UP; // AIMOD: nor while grabbed or getting up
+        if (this.slip) this._setClimbAngle(cc); // AIGEN
+        if (this.slip?.active && !anchored && this._slipDown(dt, velocity)) return; // AIGEN
         const push = anchored ? null : getLedgePush(model, cc);
 
-        const totalX = velocity.x + this.knockback.x + (push?.x ?? 0) * 3;
-        const totalZ = velocity.z + this.knockback.z + (push?.z ?? 0) * 3;
+        const totalX = velocity.x + this.knockback.x + (push?.x ?? 0) * 3 + this.slipCarry.x; // AIMOD: + slipCarry
+        const totalZ = velocity.z + this.knockback.z + (push?.z ?? 0) * 3 + this.slipCarry.z;
         const decay = Math.exp(-(this.config.movement.knockbackDecay ?? 10.0) * dt);
         this.knockback.multiplyScalar(decay);
 
@@ -1710,6 +1718,8 @@ export default class PlayerControls {
 
         // 2. Vertical pass only when airborne or moving upward (snapToGround handles flat/slope grounding)
         let landed = false; // AIGEN
+        const wasFalling = this.airborneTime > 0; // AIGEN
+        let fallSpeed = this.verticalVelocity; // AIGEN
         if (hMove.grounded && this.verticalVelocity <= 0) {
             this.verticalVelocity = 0;
             this.airborneTime = 0;
@@ -1723,6 +1733,7 @@ export default class PlayerControls {
             }, 8);
             dy += cc.controller.computedMovement().y;
             if (cc.grounded && this.verticalVelocity < 0) {
+                fallSpeed = this.verticalVelocity; // AIGEN
                 this.verticalVelocity = 0;
                 this.airborneTime = 0;
                 landed = true; // AIMOD: the landing itself moved to _land()
@@ -1737,8 +1748,14 @@ export default class PlayerControls {
         }
 
         const pos = model.getPosition();
-        const y = pos.y + dy; // AIGEN
+        const y = Math.max(pos.y + dy, this.waterline ?? -Infinity); // AIGEN
         model.setPosition(pos.x + hMove.x, y, pos.z + hMove.z);
+
+        // AIGEN: prompt: touching a slippery ledge does not end a fall
+        if (landed) {
+            this.slipCarry.set(0, 0, 0);
+            if (this.slip && !anchored && this._startsSlipping(dt, velocity, fallSpeed, wasFalling)) landed = false;
+        } else if (this.slip) this.slipCarry.multiplyScalar(Math.exp(-0.6 * dt));
 
         // AIGEN: prompt: measure how far he fell, in every state
         this._physicsPos.copy(model.getPosition());
@@ -1753,6 +1770,85 @@ export default class PlayerControls {
      */
     resetFall() {
         this.fallPeakY = null; // the next applyPhysics() starts at his height by then
+        // AIGEN
+        this.slip?.reset();
+        this.slipCarry.set(0, 0, 0);
+        this.waterline = null;
+    }
+
+    /** AIGEN
+     * prompt: ground steeper than 50 degrees is slippery on the new map
+     * Close to a spot where he got wedged he may climb as steeply as on the old map, or he could never leave it.
+     */
+    _setClimbAngle(cc) {
+        const free = this.slip.isFree(this.player.model.getPosition());
+        const climb = free ? MAX_SLOPE_CLIMB_ANGLE : MAP.slipAngle;
+        if (cc.maxSlopeClimbAngle === climb) return;
+        cc.setMaxSlopeClimbAngle(climb);
+        cc.setMinSlopeSlideAngle(free ? MIN_SLOPE_SLIDE_ANGLE : MAP.slipAngle);
+    }
+
+    /** AIGEN
+     * prompt: ground steeper than 50 degrees is slippery on the new map
+     */
+    _updateSlip(dt, velocity, fallSpeed, wasFalling) {
+        const { model } = this.player;
+        return this.slip.update(dt, {
+            pos: model.getPosition(),
+            cast: (x, y, z, length) => castDown(model, x, y, z, length),
+            walk: velocity,
+            fallSpeed,
+            wasFalling,
+            gravity: this.config.movement.gravity,
+        });
+    }
+
+    /** AIGEN
+     * prompt: ground steeper than 50 degrees is slippery on the new map
+     * @returns {boolean} the ground he just touched doesn't hold him
+     */
+    _startsSlipping(dt, velocity, fallSpeed, wasFalling) {
+        if (!this._updateSlip(dt, velocity, fallSpeed, wasFalling)) return false;
+        this.airborneTime = Math.max(this.airborneTime, dt);
+        return true;
+    }
+
+    /** AIGEN
+     * prompt: slip down steep ground, faster and faster, and count it as one fall with what comes before and after
+     * @returns {boolean} false if he stands again or left the slope, so the normal physics go on
+     */
+    _slipDown(dt, velocity) {
+        const { model, cc } = this.player;
+        const step = this._updateSlip(dt, velocity, 0, true);
+        if (!step) return false; // the ground is flat enough again, or gone
+        cc.controller.computeColliderMovement(model.collider, step, 8); // 8 = EXCLUDE_SENSORS
+        const move = cc.controller.computedMovement();
+        const touches = cc.controller.computedGrounded();
+        const pos = model.getPosition();
+        const y = Math.max(pos.y + move.y, this.waterline ?? -Infinity);
+        model.setPosition(pos.x + move.x, y, pos.z + move.z);
+
+        const { downhill, speed, push } = this.slip; // AIMOD: + push
+        const peak = Math.max(this.fallPeakY ?? y, y);
+        this.fallPeakY = peak;
+        this._physicsPos.copy(model.getPosition());
+        this.airborneTime += dt;
+        this.verticalVelocity = downhill.y * speed;
+        this.slipCarry.set(push?.x ?? downhill.x * speed, 0, push?.z ?? downhill.z * speed);
+        if (this.slip.moved(dt, model.getPosition(), touches)) {
+            this.verticalVelocity = 0;
+            this.airborneTime = 0;
+            this.slipCarry.set(0, 0, 0);
+            this.fallPeakY = y;
+            this._land(peak - y);
+            return true;
+        }
+        if (this.airborneTime >= 0.16 && this.player.canMove() && this.player.state !== STATES.FALL) {
+            this.player.setState(STATES.FALL);
+            this.player.setActState(ACT_STATES.IDLE);
+            model.stopAllOverlays(0.08);
+        }
+        return true;
     }
 
     /** AIGEN

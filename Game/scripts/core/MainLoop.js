@@ -69,6 +69,16 @@ import RestFog, { keepClear } from "../../vfx/RestFog.js"; // AIGEN
 import { stopHums, updateHums } from "../../audio/HumLoops.js"; // AIGEN
 import { playSfx, preloadSounds, resetFootsteps, stopAllSfx, updateEnemySounds, updateFootsteps } from "../../audio/SoundFX.js"; // AIGEN: combat and footstep sounds
 
+/** AIGEN
+ * prompt: the river in the ravine is deadly, the shallow streams on the walkable ground are not
+ * @returns {{ min: number[], max: number[] } | null} the map's deadly water this position is in
+ */
+const DROWNED_DEPTH = 0.6; // metres a drowned character sinks below the surface
+function deadlyWaterAt({ x, y, z }) {
+    return MAP.deadlyWater?.find(({ min, max }) => y < max[1] && y > min[1] && x > min[0] && x < max[0] && z > min[2] && z < max[2]) ?? null;
+}
+
+// USER
 export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
@@ -97,6 +107,8 @@ export const MEMORY_ECHO_DESTINATIONS = [
     { id: "greybox_geron", name: "Boss Test: Geron", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "greybox_final_boss", name: "Boss Test: The King", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "rest_f05", name: "Forest Camp", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
+    // AIGEN: prompt: a checkpoint beside the ravine bridge of the new map; open from the start on the dev server
+    ...(MAP.id === "v2" ? [{ id: "rest_bridge", name: "Ravine Bridge", sceneName: "world", markerName: "REST_BRIDGE", activated: import.meta.env.DEV }] : []),
     { id: "rest_s2", name: "Castle Postern", sceneName: "world", activated: false }, // AIGEN: outside the shortcut door from the forest to the town
     { id: "rest_c05", name: "Geron's Court", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
     { id: "rest_l05", name: "Guard Hall", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
@@ -297,6 +309,15 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             screenBanner,
             { id: "rest_f05", name: echoEntry("rest_f05").name, interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: null } // AIMOD: smaller so it doesn't overlap the Spirit's prompt; nobody else stands here, because the level-up Spirit is this echo's person
         );
+        // AIGEN: prompt: a checkpoint beside the ravine bridge of the new map
+        if (echoEntry("rest_bridge")) {
+            await MemoryEcho.spawn(
+                scene,
+                markerPos("REST_BRIDGE", Vector3(-146.31, -39.4, 46.12)),
+                screenBanner,
+                { id: "rest_bridge", name: echoEntry("rest_bridge").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_bridge").activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
+            );
+        }
         // AIGEN: outside the shortcut door
         await MemoryEcho.spawn(
             scene,
@@ -562,7 +583,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     // AIGEN
     // prompt: put the water back into the final arena's pool, and let any part of the game play a cutscene in this scene
     const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49))) : null;
-    scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos)); // AIGEN: for the footstep sounds
+    scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos) || scene.waterSplashes?.isStandingIn(pos)); // AIGEN: for the footstep sounds // AIMOD: + the river and the ponds
     scene.arenaPool = arenaPool; // AIGEN: blades and leaps splash in it
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
     scene.cutscenes = cutscenes;
@@ -710,6 +731,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (player.state !== STATES.DEAD && player.model.getPosition().y < killPlaneY) {
             player.kill();
         }
+        // AIGEN: prompt: the river in the ravine is deadly, the shallow streams on the walkable ground are not
+        const river = player.state !== STATES.DEAD ? deadlyWaterAt(player.model.getPosition()) : null;
+        if (river) {
+            playSfx("splash", { volume: 1 });
+            player.kill();
+            player.controls.waterline = river.max[1] - DROWNED_DEPTH; // nothing solid lies under the water
+        }
         enemyCoordinator?.update(dt, player);
         EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
         updateEnemySounds(scene.enemies, player, dt);
@@ -721,7 +749,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const enemy of scene.enemies ?? []) {
             enemy.ignoresPlayer = peaceful || (inBossArena && !enemy.encounter);
             enemy.update(dt, player);
-            if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
+            if (!enemy.isDead && (enemy.model.getPosition().y < killPlaneY || deadlyWaterAt(enemy.model.getPosition()))) { // AIMOD: + deadly water
                 // no attacker: no reward; returns at next rest or player death
                 enemy.die(enemy.config.isBoss ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
             }
@@ -880,6 +908,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             game.Debug.setStatus(status, Boolean(player.invulnerable || parryActive));
         }
         arenaPool?.follow([player.model, ...(BossEncounter.find(scene, finalBoss.id)?.forms ?? []).filter((form) => form.present).map((form) => form.model)]); // AIGEN: ripples under their feet
+        scene.waterSplashes?.update(player, scene.enemies, dt); // AIGEN: prompt: steps in the shallow river and the ponds splash
         cameraController.update(dt);
         if (player.seeThrough) updateSeeThrough(player, scene.camera, dt); // AIGEN: prompt: the player gets see-through when he is close to a wall
         playerHUD?.update(dt);

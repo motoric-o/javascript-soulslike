@@ -1,14 +1,23 @@
 /** AIGEN
  * prompt: define the new Mnelum Kingdom (v2) map bundles, merged markers, height mapping (depthY), area rules, and save slot for MAP_LOADER_PLAN Phase 1
  */
-const ready = Object.freeze(["forest", "town", "castle", "lower"]);
+// AIMOD: only list areas whose files are in public/models/map_v2, a missing file stops the loading. Add "town", "castle" and "lower" once they are exported
+const ready = Object.freeze(["forest", "castle_walls"]); // AIMOD: + castle_walls. Take it out once "town" and "castle" are listed, their files bring the same walls
 
 const bundles = Object.freeze([
     Object.freeze({
         id: "forest",
         group: "surface",
-        visual: null,
+        visual: "/models/map_v2/forest_visual.glb", // AIMOD: show the finished forest instead of only its collisions
         collider: "/models/map_v2/forest_collider.glb",
+        far: null,
+    }),
+    // AIGEN: prompt: show the castle's gate, outer walls and outline from the forest before the town and castle are built
+    Object.freeze({
+        id: "castle_walls",
+        group: "surface",
+        visual: "/models/map_v2/castle_walls_visual.glb",
+        collider: "/models/map_v2/castle_walls_collider.glb",
         far: null,
     }),
     Object.freeze({
@@ -81,7 +90,49 @@ const v2 = Object.freeze({
     visibilityAreas: null,
     areas,
     killPlaneY: -110,
-    cameraFar: 900,
+    slipAngle: (50 * Math.PI) / 180, // AIGEN: prompt: the player slips on steeper ground, so a ledge doesn't stop his fall
+    // AIGEN: prompt: he slips when he falls into the broken hole of the bridge. Nothing below the deck (y -39.4) holds him, whatever its shape
+    slipZones: Object.freeze([
+        Object.freeze({ min: [-135, -78, 48.5], max: [-24, -39.9, 63.7] }),
+    ]),
+    // AIGEN: prompt: the river in the ravine kills on touch. Its surface is at y -78.6; the walkable stream lies about 39 m higher
+    deadlyWater: Object.freeze([
+        Object.freeze({ min: [-150, -140, -320], max: [-21, -78.6, 320] }),
+    ]),
+    // AIGEN: prompt 1: a vibrant, bright night: strong moonlight, bluish shadows, and air clear enough to see the castle from the camp
+    // prompt 2: that was too bright; as dark as the old map again, but bluish, with moon rays
+    night: Object.freeze({
+        fogColor: 0x30496f,
+        fogDensity: 0.0012,
+        ambientColor: 0x86a8ff,
+        ambientIntensity: 0.5,
+        hemiSkyColor: 0x7fa6ff,
+        hemiGroundColor: 0x2b3a55,
+        hemiIntensity: 0.92,
+        sunColor: 0xcfe0ff,
+        sunIntensity: 1.9,
+    }),
+    sky: Object.freeze({ tint: 0x7d95bd, contrast: 1.4, horizon: Object.freeze([0.0, 0.3]) }),
+    // AIGEN: prompt: a moon that shines almost like a sun, with rays that come from it
+    // It hangs low over the castle, so the third-person camera sees it. The light comes from the same side but higher, or the cliffs would shade everything
+    moon: Object.freeze({
+        toward: Object.freeze([95, 31, 5]), // x is east, y up, z south
+        color: 0xdbe7ff,
+        size: 1.9, // radius in degrees
+        rays: 0.8, // strength of the rays around the moon itself
+        air: 0.0055, // strength of the volumetric light, which shows in every direction
+    }),
+    sunOffset: Object.freeze([72, 66, 4]),
+    rim: 0.7, // AIGEN: prompt: strength of the moonlit edge on the player and the enemies
+    mist: Object.freeze({ color: 0x5f7899, flies: 5 }), // AIGEN: prompt: low mist and fireflies near the water; flies: how many over each patch
+    // AIGEN: prompt: a slight colour tint for every area. dark and light multiply the dark and the light parts; 1 changes nothing
+    looks: Object.freeze({
+        forest: Object.freeze({ dark: [0.9, 1.0, 1.1], light: [0.97, 1.0, 1.03], saturation: 1.06 }),
+        town: Object.freeze({ dark: [0.98, 0.98, 1.06], light: [1.06, 1.0, 0.92], saturation: 1.04 }),
+        castle: Object.freeze({ dark: [0.96, 0.97, 1.08], light: [1.03, 1.0, 0.97], saturation: 0.9 }),
+        lower: Object.freeze({ dark: [0.86, 0.98, 1.16], light: [0.94, 1.0, 1.06], saturation: 0.92 }),
+    }),
+    cameraFar: 1400, // AIMOD: the castle is about 800 m from the camp
     forestTownX: -19.3,
     underground: Object.freeze({
         surfaceHideY: -30,

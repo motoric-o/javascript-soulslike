@@ -5,6 +5,7 @@
  * - `toward` is the direction of the light that casts the shadows; the photo is turned so its column `lightAt` is there
  * - The photos are in public/textures/sky, 4096 wide, horizon at the bottom edge
  * prompt 2: a sharper sky for the true ending. Its camera stays in one place, so its photo is only the part it sees, cut from a 16K one
+ * prompt 3: a moon that shines in the sky almost like a sun. The photo has no disc of its own, only bright clouds
  */
 import * as THREE from "three";
 
@@ -37,6 +38,8 @@ const fragmentShader = /* glsl */`
     uniform vec2 uHorizon;
     uniform vec3 uGlow;
     uniform vec3 uToward;
+    uniform vec3 uMoon;
+    uniform float uMoonSize;
     varying vec3 vDir;
     void main() {
         vec3 dir = normalize(vDir);
@@ -46,6 +49,12 @@ const fragmentShader = /* glsl */`
         color = mix(uFog, color, smoothstep(uHorizon.x, uHorizon.y, dir.y) * uAmount);
         float sun = max(dot(dir, uToward), 0.0);
         color += uGlow * (pow(sun, 7.0) * 0.34 + pow(sun, 42.0) * 0.42 + pow(sun, 240.0) * 1.15);
+        // AIGEN: the moon: a disc with a few faint seas, and light around it
+        float away = acos(clamp(dot(dir, uToward), -1.0, 1.0));
+        vec3 spot = (dir - uToward) / uMoonSize;
+        float seas = 1.0 - 0.16 * smoothstep(0.2, 0.9, sin(spot.x * 3.1 + 1.0) * sin(spot.y * 3.7 + 0.6) + 0.5 * sin(spot.z * 5.3 + spot.y * 4.1));
+        float disc = (1.0 - smoothstep(uMoonSize * 0.93, uMoonSize, away)) * seas;
+        color += uMoon * uAmount * (disc * 2.6 + 0.5 * exp(-away * 16.0) + 0.14 * exp(-away * 4.0));
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -55,9 +64,9 @@ const fragmentShader = /* glsl */`
 export default class SkyDome {
     /**
      * @param sky one of SKIES
-     * @param options { toward: Vector3, fog: Color (shared, so it follows the fog), tint, contrast, skip: how much of the hazy bottom of the photo to leave out, horizon: [the sky starts, the fog ends] as heights from 0 to 1, glow: colour of a sun at `toward`, glowStrength }
+     * @param options { toward: Vector3, fog: Color (shared, so it follows the fog), tint, contrast, skip: how much of the hazy bottom of the photo to leave out, horizon: [the sky starts, the fog ends] as heights from 0 to 1, glow: colour of a sun at `toward`, glowStrength, moon: colour of a moon at `toward`, moonSize: its radius in degrees }
      */
-    static async load(sky, { toward, fog, tint = 0xffffff, contrast = 1, skip = 0.002, horizon = [0, 0.25], glow = 0x000000, glowStrength = 1 }) {
+    static async load(sky, { toward, fog, tint = 0xffffff, contrast = 1, skip = 0.002, horizon = [0, 0.25], glow = 0x000000, glowStrength = 1, moon = 0x000000, moonSize = 1.5 }) {
         const texture = await new THREE.TextureLoader().loadAsync(sky.url).catch(() => null);
         if (!texture) {
             console.warn(`[SkyDome] ${sky.url} did not load, so the sky stays plain`);
@@ -80,6 +89,8 @@ export default class SkyDome {
             uHorizon: { value: new THREE.Vector2(...horizon) },
             uGlow: { value: new THREE.Color(glow).multiplyScalar(glowStrength) },
             uToward: { value: toward.clone().normalize() },
+            uMoon: { value: new THREE.Color(moon) }, // AIGEN
+            uMoonSize: { value: THREE.MathUtils.degToRad(moonSize) }, // AIGEN
         });
     }
 
