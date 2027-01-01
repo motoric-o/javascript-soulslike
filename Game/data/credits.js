@@ -75,10 +75,12 @@ export const CREDITS = [
             { by: "Quaternius", title: "Fantasy Props MegaKit, Medieval Village MegaKit", note: "quaternius.com · CC0" },
             { by: "Avramania", title: "Dungeon & Ruins", note: "avramania.com · CC0" },
             { by: "Gabriel Radić", title: "Cheese Box 01", note: "polyhaven.com · CC0" },
-            // AIGEN: prompt: credit the textures of the new map's Lower Kingdom
+            // AIGEN: prompt 1: credit the textures of the new map's Lower Kingdom
+            // prompt 2: add the Poly Haven textures used by Kingdom Town (Cobblestone 05, Castle Brick 07, Roof 07, Worn Cracked Plaster, Hessian 230)
             { by: "Charlotte Baglioni", title: "Stone Wall 05", note: "polyhaven.com/a/stone_wall_05 · CC0" },
-            { by: "Rob Tuytel", title: "Large Grey Tiles, Large Sandstone Blocks, Rusty Metal 02", note: "polyhaven.com · CC0" },
-            { by: "Amal Kumar", title: "Dark Wooden Planks", note: "polyhaven.com/a/dark_wooden_planks · CC0" },
+            { by: "Rob Tuytel", title: "Large Grey Tiles, Large Sandstone Blocks, Rusty Metal 02, Cobblestone 05, Castle Brick 07, Roof 07", note: "polyhaven.com · CC0" },
+            { by: "Amal Kumar", title: "Dark Wooden Planks, Worn Cracked Plaster", note: "polyhaven.com · CC0" },
+            { by: "colormass, Rico Cilliers", title: "Hessian 230", note: "polyhaven.com/a/hessian_230 · CC0" },
             // AIGEN: prompt: the skyboxes of the world and the true ending
             { by: "Greg Zaal, Jarod Guest", title: "Kloppenheim 07 (Pure Sky)", note: "polyhaven.com · CC0" },
             { by: "Greg Zaal, Jarod Guest", title: "Kloofendal 48d Partly Cloudy (Pure Sky)", note: "polyhaven.com · CC0" },
