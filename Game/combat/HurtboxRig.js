@@ -210,7 +210,7 @@ export class HurtboxRig {
     }
 
     updateDebug(dt = 0) {
-        const debugEnabled = Boolean(game?.Debug?.enabled) && this.enabled;
+        const debugEnabled = Boolean(game?.Debug?.enabled && game?.Debug?.showWireframe !== false) && this.enabled;
         const sceneRoot = game?.Scene?.currentScene?.root;
 
         if (debugEnabled && this.model?.root) {

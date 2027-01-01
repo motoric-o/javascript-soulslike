@@ -34,7 +34,7 @@ export default class CloseRangeHitbox {
 
     _updateDebug() {
         const sceneRoot = game?.Scene?.currentScene?.root;
-        if (!game?.Debug?.enabled || !sceneRoot) {
+        if (!game?.Debug?.enabled || game?.Debug?.showWireframe === false || !sceneRoot) {
             this.hide();
             return;
         }

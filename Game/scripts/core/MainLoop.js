@@ -42,7 +42,7 @@ import { spawnWorldEnemies, WORLD_ENEMY_MODELS } from "../../scenes/WorldEnemies
 import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
-import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
+import { game, INPUT_CONTEXTS, setInputContext, settings } from "../Game.js";
 import { warmUpShaders } from "./ShaderWarmup.js"; // AIGEN
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { isTitleOpen } from "./MainMenu.js"; // AIGEN
@@ -645,6 +645,11 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (gen !== _loopGeneration || warming) return; // AIMOD
         if (game.Input.isKeyPressed("]", "any")) {
             game.Debug.toggle();
+            settings.graphics.debug = game.Debug.enabled;
+        }
+        if (game.Input.isKeyPressed("[", "any")) {
+            game.Debug.toggleWireframe?.();
+            settings.graphics.debugWireframe = Boolean(game.Debug.showWireframe);
         }
         // Debug: K toggles floor-clip camera (no collision, can go under the floor) + see-through ground
         if (game.Input.isKeyPressed("k", "any")) {

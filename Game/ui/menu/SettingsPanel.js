@@ -263,6 +263,19 @@ export default class SettingsPanel {
                 onRight: toggleDebug,
                 onConfirm: toggleDebug,
             });
+
+            const toggleWireframe = () => {
+                game.Debug?.toggleWireframe?.();
+                applySettings({
+                    ...settings,
+                    graphics: { ...settings.graphics, debugWireframe: Boolean(game?.Debug?.showWireframe) },
+                });
+            };
+            addRow("Debug Wireframe", () => (game?.Debug?.showWireframe ?? settings.graphics.debugWireframe ? "ON" : "OFF"), {
+                onLeft: toggleWireframe,
+                onRight: toggleWireframe,
+                onConfirm: toggleWireframe,
+            });
         }
 
         // AIGEN: these are the same in every category
