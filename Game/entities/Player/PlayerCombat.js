@@ -1049,7 +1049,7 @@ export default class PlayerCombat {
     }
 
     _updateDebugBladeBox(base, tip, radius) {
-        const debugEnabled = Boolean(game?.Debug?.enabled);
+        const debugEnabled = Boolean(game?.Debug?.enabled && game?.Debug?.showWireframe !== false);
         if (!debugEnabled) {
             this._setDebugBoxVisible(false);
             return;

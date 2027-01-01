@@ -21,6 +21,7 @@
     "fpsLimit": 60,
     "bloom": true,
     "vignette": true,
-    "debug": false
+    "debug": false,
+    "debugWireframe": false
   }
 }

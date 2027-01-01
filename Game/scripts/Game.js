@@ -33,11 +33,70 @@ export const INPUT_CONTEXTS = Object.freeze({
     DEAD: "dead",
 });
 
+/** AIGEN: wrap DebugManager from Game/ so physics wireframe rendering can be toggled independently of the FPS overlay (without touching Engine/). */
+function enhanceDebugManager(debug) {
+    if (!debug || debug._wireframeToggleInstalled) return;
+    debug._wireframeToggleInstalled = true;
+    debug.showWireframe = false;
+    if (debug.statusDiv) debug.statusDiv.style.top = "78px";
+
+    const origSetEnabled = debug.setEnabled.bind(debug);
+    const syncWireframeVisibility = () => {
+        const show = Boolean(debug.enabled && debug.showWireframe);
+        if (debug.colliderLines) debug.colliderLines.visible = show;
+        for (const help of debug.helpers ?? []) help.visible = show;
+    };
+    const refreshWireLine = () => {
+        if (!debug.overlayDiv?.textContent) return;
+        const lines = debug.overlayDiv.textContent.split("\n").filter((l) => !l.startsWith("Wireframe:"));
+        lines.push(`Wireframe: ${debug.showWireframe ? "ON" : "OFF"} ( [ )`);
+        debug.overlayDiv.textContent = lines.join("\n");
+    };
+
+    debug.setEnabled = (value) => {
+        origSetEnabled(value);
+        syncWireframeVisibility();
+        if (value) refreshWireLine();
+    };
+    debug.setWireframeEnabled = (value) => {
+        debug.showWireframe = Boolean(value);
+        syncWireframeVisibility();
+        refreshWireLine();
+    };
+    debug.toggleWireframe = () => {
+        debug.setWireframeEnabled(!debug.showWireframe);
+    };
+
+    const origUpdate = debug.update.bind(debug);
+    debug.update = (dt, g) => {
+        if (!debug.enabled) return;
+        if (debug.showWireframe) {
+            origUpdate(dt, g);
+            refreshWireLine();
+            return;
+        }
+        // Skip Rapier world.debugRender() completely when wireframe is OFF so FPS stays accurate
+        debug.frameCount += 1;
+        debug.fpsTimer += dt;
+        if (debug.fpsTimer >= 0.5) {
+            debug.fps = Math.round(debug.frameCount / debug.fpsTimer);
+            const ms = ((debug.fpsTimer / debug.frameCount) * 1000).toFixed(1);
+            debug.frameCount = 0;
+            debug.fpsTimer = 0;
+            debug.overlayDiv.textContent =
+                `FPS: ${debug.fps} (${ms} ms)\n` +
+                `Dyn: ${g.dynamicObjects.length} | Stat: ${g.staticObjects.length}\n` +
+                `Wireframe: OFF ( [ )`;
+        }
+    };
+}
+
 /** AIMOD
  * prompt: load saved game_settings and game_keybinds and apply them when setting the Game instance
  */
 export function setGame(instance) {
     game = instance;
+    enhanceDebugManager(game.Debug);
     const saved = game.Saves?.loadSettings(null);
     const initialSettings = saved?.settings ?? defaultSettings;
     configurePostProcessing(game.Render, initialSettings?.graphics ?? defaultSettings.graphics); // #AI GEN - Prompt: enable souls post-processing pipeline on boot
@@ -77,6 +136,9 @@ export function applySettings(nextSettings = defaultSettings) {
     setOutputDevice(game.Audio.listener.context, settings.audio.outputDevice); // AIGEN: prompt: a setting for the audio device
 
     if (game.Debug && typeof game.Debug.setEnabled === "function") {
+        if (typeof game.Debug.setWireframeEnabled === "function") {
+            game.Debug.setWireframeEnabled(Boolean(settings.graphics.debugWireframe));
+        }
         game.Debug.setEnabled(Boolean(settings.graphics.debug));
     }
     syncPostProcessingSettings(game.Render, settings.graphics); // #AI GEN - Prompt: sync bloom and vignette settings to RenderManager

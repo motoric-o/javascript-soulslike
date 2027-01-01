@@ -244,7 +244,7 @@ export default class Bolt {
     }
 
     _updateDebug(a, b) {
-        if (!game.Debug?.enabled) {
+        if (!game.Debug?.enabled || game.Debug.showWireframe === false) {
             if (this.debugMesh) this.debugMesh.visible = false;
             return;
         }
