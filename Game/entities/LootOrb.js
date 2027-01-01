@@ -5,6 +5,8 @@
  * - The player bends down first; the items are taken when the hand reaches the orb, so a hit before that interrupts it
  * - Removed by its owner enemy when it respawns, so unclaimed loot disappears
  */
+import { MAP } from "../maps/index.js"; // AIGEN
+import { ORB_FADE, fadeWithDistance } from "../vfx/DistanceFade.js"; // AIGEN
 import * as THREE from "three";
 import { game, INPUT_CONTEXTS } from "../scripts/Game.js";
 import { actionPrompt } from "../ui/inputLabels.js"; // AIGEN
@@ -50,6 +52,7 @@ export default class LootOrb {
         this.core.position.y = HOVER_HEIGHT;
         this.halo.position.y = HOVER_HEIGHT;
         this.group.add(this.core, this.halo);
+        if (MAP.isV2) fadeWithDistance(this.group, ORB_FADE, true); // AIGEN: prompt: objects get see-through far away
         scene.root.add(this.group);
 
         if (!Array.isArray(scene.lootOrbs)) scene.lootOrbs = [];

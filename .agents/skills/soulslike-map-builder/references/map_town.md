@@ -14,7 +14,7 @@ The town climbs in three levels: lower town 0 m, market 9 m, upper town 18 m, an
 
 ## 1. Where it touches other areas
 
-- **Connection 1, the castle gate, at 0, 0, 0.** The forest's bridge ends at x = 0. You build the gate passage (9 m wide, 14 m high), both towers and the whole outer wall, because the forest player sees them from far away.
+- **Connection 1, the castle gate, at 0, 0, 0.** The forest's bridge ends at x = 0. The gate passage (9 m wide, 14 m high), both towers and the whole outer wall belong to your file, because the forest player sees them from far away. **They are already built**, see [Outer walls](#outer-walls).
 - **Connection 2, the Undercroft door, at 255, 33, 27.** In the south wall of Geron's arena, 6 × 6 m. Your wall is 3 m thick there (y 30 to 33) and has the opening in it. The floor inside the opening belongs to the castle file.
 - **The castle gate** in the arena's east wall (x 282) is a closed gate, 12 × 24 m. You build its outer side.
 
@@ -48,6 +48,10 @@ The town climbs in three levels: lower town 0 m, market 9 m, upper town 18 m, an
 - Between a lower and a higher level (for example the Echo square at 0 m and the ladder lane at 9 m) build a retaining wall of heavy stone.
 
 ### Outer walls
+
+**Already built, with the gate, both towers, colliders and a far version:** `soulslike assets/World/Castle_gate_walls.blend`. In your file choose **File > Append**, open that file and take the objects from `Town - Visual`, `Town - Colliders` and `Town - Far`. Move them into your `Visual`, `Colliders` and `Far`. They already stand in the right place, so don't move or scale them, and don't build these walls again. They use about 20,000 of your 150,000 triangles. The west wall runs on to the mountains on both sides (y −116 to 116).
+
+The game shows these walls already (`castle_walls` in `Game/maps/v2.js`). Take `"castle_walls"` out of `ready` when the town and the castle are listed there, otherwise every wall stands there twice.
 
 | Wall | x | y | Top at |
 | :--- | :--- | :--- | :--- |

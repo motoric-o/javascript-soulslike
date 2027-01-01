@@ -2908,7 +2908,7 @@ export default class EnemyAI {
     _updateDebugBlade(blade, radius) {
         const base = blade.currBase;
         const tip = blade.currTip;
-        const debugEnabled = Boolean(game?.Debug?.enabled);
+        const debugEnabled = Boolean(game?.Debug?.enabled && game?.Debug?.showWireframe !== false);
         if (!debugEnabled) {
             this._setDebugBladeVisible(false);
             return;

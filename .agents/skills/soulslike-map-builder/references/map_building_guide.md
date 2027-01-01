@@ -117,7 +117,7 @@ You don't need the other sources in the add-on (Hyper3D, Meshy, Hunyuan3D, World
 **Rules for downloaded models:**
 
 - Use only **CC0** or **CC-BY** models. Check the licence of each one, because Sketchfab also has models with stricter licences. Nothing "non-commercial", nothing taken from other games.
-- For every CC-BY model, write its name, author and link in your hand-in note. We must credit them.
+- For everything you download, also CC0, write its name, author, link and licence in your hand-in note and add it to `Game/data/credits.js`. CC-BY without a credit may not be used.
 - Look in Section 13 first. A model we already have costs nothing.
 - It must fit the style in Section 8. If the shape is good but the look is cartoony, give it our textured materials.
 - Realistic models are often far too heavy. Before you copy one around, bring it under the limits in Section 12: reduce the triangles, shrink its textures to 1024 × 1024 and merge its materials into yours.
@@ -266,7 +266,7 @@ Your sheet gives the number of steps for each staircase. Model real steps in `Vi
 
 ### Slopes and natural ground
 
-**Build slopes gentle. You never need a steep hill to stop the player.** Today Orin can walk up slopes of 65°, because the old forest had very steep spots. We will lower that limit to fit the new map once it is built. For that, walkable and closed ground must look clearly different:
+**Build slopes gentle. You never need a steep hill to stop the player.** On the new map, ground steeper than 50° is slippery: Orin can't climb it, and he slides down with the full fall damage. So walkable and closed ground must look clearly different:
 
 | Ground | Slope |
 | :--- | :--- |
@@ -276,7 +276,7 @@ Your sheet gives the number of steps for each staircase. Model real steps in `Vi
 
 - The planned slopes may be **gentler** than on the sheet where there is room for a longer way. Their start and end heights stay the same. Write it in your note.
 - Hillsides and banks that are only scenery can be as gentle as you like, as long as an invisible box closes them.
-- Don't rely on steepness alone yet. Until the limit is lowered, everything under 65° needs the box.
+- Ground over 50° stops Orin from climbing up, but not from falling down. Where he must not fall, still use a box or a railing.
 
 ### Drops and falling
 
@@ -292,9 +292,9 @@ Any edge with a drop of more than 6 m needs a railing (1.1 m, with collider) or 
 
 ### Ladders
 
-Without a model, the game draws its own iron ladder: 0.9 m wide, 24 rungs, 9 m. You always leave the room:
+Without a model, the game draws its own iron ladder: 0.9 m wide, usually 24 rungs and 9 m. The marker's `rungs` says how many: one rung is 0.375 m. You always leave the room:
 
-- A **flat, vertical wall** behind it, at least 2 m wide, over the whole 9 m. The rungs stand 0.3 m in front of it.
+- A **flat, vertical wall** behind it, at least 2 m wide, over the whole height of the ladder. The rungs stand 0.3 m in front of it.
 - Flat floor of 2 × 2 m at the bottom and at the top.
 - 1.5 m of free air behind the climber, all the way up.
 - No railing at the top where Orin climbs over (2 m wide gap).
@@ -382,7 +382,7 @@ Colliders are invisible simple shapes. They decide where Orin and the enemies ca
 9. Props Orin would bump into need a box: tables, carts, crates, shelves, pillars. Small things need none: books, cups, plants under 0.4 m, rubble under 0.3 m.
 10. No tiny ledges or narrow gaps. A gap Orin can enter must be 1.5 m wide or closed completely.
 11. If a place looks reachable but isn't meant to be, close it with a plain invisible box.
-12. Hills and rocks don't stop Orin yet, and he can jump down anywhere. Close them with boxes (see "Slopes and natural ground" in Section 6).
+12. Hills and rocks under 50° don't stop Orin, and he can fall down anywhere. Close them with boxes (see "Slopes and natural ground" in Section 6).
 
 ### What the script already made
 
@@ -417,6 +417,7 @@ Every arrow in `Markers` is something the game will place: an enemy, an item, a 
 | `FOG_GATE_` | Fog gate |
 | `LADDER_`, `LIFT_`, `WATER_` | Ladder, lift, water surface |
 | `LIGHT_` | Lamp |
+| `MEMORIES_` | A group of floating Memories (Lower Kingdom). The game draws them, so keep the place open and model nothing |
 
 ---
 
@@ -428,11 +429,13 @@ Blender lights are **not** exported. Work like this:
 2. Add a light marker at the flame: copy an existing `LIGHT_` marker with `Shift+D`. If your area has none, add an Empty (Arrows) in `Markers` and give it two custom properties of type String: `category` = `light`, and `color`.
 3. Name it `LIGHT_<area letter>_<place>_<number>`, for example `LIGHT_C_KITCHEN_1`. Area letters: F, T, C, L.
 
+**Real fire:** for `fire`, model a simple solid flame with a material whose name ends in `fire`, within 3 m of the marker. The game hides it and shows real fire of the same size there: from 0.4 m high a campfire with smoke, below that a lantern or torch.
+
 | `color` | Look | Where |
 | :--- | :--- | :--- |
 | `fire` | Orange, flickering | Fireplaces, camp fires, torches |
 | `warm` | Soft yellow | Lanterns, candles, windows |
-| `blue` | Pale blue | Lower Kingdom |
+| `blue` | Pale blue | Lower Kingdom. Its sheet plans a few `warm` candles too, and no fire |
 | `violet` | Violet-blue | Sealed Wing |
 | `moon` | Cold white-blue, weak | Moonlight through windows |
 
@@ -560,7 +563,7 @@ What I changed from the sheet, where and why:
 Markers I moved by more than 1.5 m:
 Warnings I left, and why:
 Not finished:
-Downloaded models: name, author, link, licence:
+Downloaded models, textures and sounds: name, author, link, licence (also add them to Game/data/credits.js):
 ```
 
 The audit happens after you hand in. You don't need to wait for it.

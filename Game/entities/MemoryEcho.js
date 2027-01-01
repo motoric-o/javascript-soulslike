@@ -8,6 +8,8 @@
  * prompt 4: an echo without a person beside it (options.modelUrl: null)
  * - Resting restores HP/Stamina/Posture, refills Eucalyptus Flasks, resets all enemies, and saves respawnPoint
  */
+import { MAP } from "../maps/index.js"; // AIGEN
+import { NPC_FADE, fadeWithDistance, solidAt } from "../vfx/DistanceFade.js"; // AIGEN
 import * as THREE from "three";
 import ModelObject from "../../Engine/GameObjects/3D/ModelObject.js";
 import PhysicalObject from "../../Engine/GameObjects/3D/PhysicalObject.js";
@@ -248,6 +250,7 @@ export default class MemoryEcho {
         if (echo.echoModelUrl) await echo._spawnEchoNpc(); // AIMOD
         // AIGEN: no fog on the echo (see RestFog.js). Its materials are its own, and update() changes them, so no copies
         for (const root of echo._clearParts()) root.traverse((part) => { if (part.material) part.material.fog = false; });
+        if (MAP.isV2) for (const root of echo._clearParts()) fadeWithDistance(root, NPC_FADE, true); // AIGEN: prompt: objects get see-through far away
         if (echo.present && echo.activated && echo.motes) { // AIMOD: + present
             echo.motes.emitting = true;
         }
@@ -562,6 +565,7 @@ export default class MemoryEcho {
         if (this.light) {
             const flicker = Math.sin(this._time * 4.5) * 0.3 * b;
             this.light.intensity = (0.35 + b * 2.45 + flicker) * this._appeared; // AIMOD
+            if (MAP.isV2) this.light.intensity *= solidAt(this.position); // AIGEN: its light fades with it
         }
 
         // Smoothly fade in the spectral blue Echo NPC when activated

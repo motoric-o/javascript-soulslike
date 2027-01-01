@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "area": "castle_walls",
+  "bakeId": "1798777073",
+  "hdrScale": 4.0,
+  "uvChannel": 1,
+  "atlases": [
+    {
+      "id": "lightmap_0",
+      "file": "/models/map_v2/castle_walls_lightmap_0.webp?v=1798777073",
+      "size": 2048
+    },
+    {
+      "id": "lightmap_1",
+      "file": "/models/map_v2/castle_walls_lightmap_1.webp?v=1798777073",
+      "size": 2048
+    }
+  ],
+  "objects": {
+    "Castle west wall": "lightmap_0",
+    "Castle gate and towers": "lightmap_0",
+    "Town wall south": "lightmap_0",
+    "Town wall north": "lightmap_0",
+    "Town wall east": "lightmap_0",
+    "Upper wall west": "lightmap_0",
+    "Upper wall north": "lightmap_0",
+    "Upper wall east": "lightmap_0",
+    "Approach wall south": "lightmap_0",
+    "Approach wall north": "lightmap_0",
+    "Castle gate, never opens": "lightmap_1",
+    "Castle outline": "lightmap_1",
+    "Backdrop_Layered_Walls": "lightmap_1",
+    "Backdrop_Outer_Wards": "lightmap_1",
+    "Backdrop_Castle_Wings": "lightmap_1",
+    "Backdrop_Royal_Crown": "lightmap_1",
+    "Backdrop_Mountains": "lightmap_1"
+  }
+}

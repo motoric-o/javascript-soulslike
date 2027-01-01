@@ -191,7 +191,7 @@ export default class Shockwave {
 
     // green while the wave can still hurt, grey after
     _updateDebug(travelling) {
-        const show = Boolean(game?.Debug?.enabled) && travelling;
+        const show = Boolean(game?.Debug?.enabled && game?.Debug?.showWireframe !== false) && travelling;
         if (!show) {
             if (this.debugMesh) this.debugMesh.visible = false;
             return;

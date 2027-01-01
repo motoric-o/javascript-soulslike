@@ -10,6 +10,9 @@ import { MAP } from "../maps/index.js";
 
 export const MAX_SLOPE_CLIMB_ANGLE = THREE.MathUtils.degToRad(MAP.slopes.climb);
 export const MIN_SLOPE_SLIDE_ANGLE = THREE.MathUtils.degToRad(MAP.slopes.slide);
+// AIGEN: prompt: a player who got wedged between steep faces may climb out as steeply as on the old map, whatever the limits of the active map are
+export const WEDGED_CLIMB_ANGLE = THREE.MathUtils.degToRad(65);
+export const WEDGED_SLIDE_ANGLE = THREE.MathUtils.degToRad(60);
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const IGNORED_TAGS = ["enemy"];
@@ -20,9 +23,16 @@ const RING = Array.from({ length: 8 }, (_, i) => [
 ]);
 const _origin = new THREE.Vector3();
 
-function hasGround(model, x, y, z, length) {
+/** AIGEN
+ * prompt: find out how steep the ground under him is, for the slippery ledges
+ */
+export function castDown(model, x, y, z, length) {
     _origin.set(x, y, z);
-    return game.Physics.raycast(_origin, DOWN, length, model, IGNORED_TAGS) !== null;
+    return game?.Physics?.raycast(_origin, DOWN, length, model, IGNORED_TAGS) ?? null;
+}
+
+function hasGround(model, x, y, z, length) {
+    return castDown(model, x, y, z, length) !== null; // AIMOD: moved into castDown()
 }
 
 /** AIGEN

@@ -10,7 +10,7 @@
  * prompt 8: lock the cursor to the game again, after Escape or another window freed it
  */
 import { applySettings, clearSavedData, game, returnToTitle, saveGameSettings, settings } from "../../scripts/Game.js";
-import { DETAIL_LEVELS, SHADOW_LEVELS } from "../../scripts/core/GraphicsQuality.js"; // AIGEN: shadow and detail distance setting values
+import { CONTACT_SHADOW_LEVELS, DETAIL_LEVELS, FPS_LIMITS, SHADOW_LEVELS, VOLUMETRIC_LEVELS } from "../../scripts/core/GraphicsQuality.js"; // AIGEN: shadow and detail distance setting values
 import { canChooseOutput, listOutputDevices, unlockDevices } from "../../audio/outputDevice.js"; // AIGEN
 import CategoryTabs from "./CategoryTabs.js";
 import { showConfirm } from "./ConfirmPrompt.js";
@@ -155,11 +155,13 @@ export default class SettingsPanel {
                 onRight: () => stepResolution(0.1),
             });
 
+            let afterShadows = null; // AIGEN: the Volumetric Light row shows when it needs shadows
             const stepShadows = (delta) => {
                 const cur = settings.graphics.shadows ?? "high";
                 const idx = Math.max(0, SHADOW_LEVELS.indexOf(cur));
                 const next = SHADOW_LEVELS[(idx + delta + SHADOW_LEVELS.length) % SHADOW_LEVELS.length];
                 applySettings({ ...settings, graphics: { ...settings.graphics, shadows: next } });
+                afterShadows?.(); // AIGEN
             };
             const shadowLabel = () => {
                 const val = settings.graphics.shadows ?? "high";
@@ -188,6 +190,52 @@ export default class SettingsPanel {
                 onConfirm: () => stepDetail(1),
             });
 
+            // AIGEN: prompt: volumetric light in the graphics settings
+            const stepVolumetric = (delta) => {
+                const idx = Math.max(0, VOLUMETRIC_LEVELS.indexOf(settings.graphics.volumetric ?? "high"));
+                const next = VOLUMETRIC_LEVELS[(idx + delta + VOLUMETRIC_LEVELS.length) % VOLUMETRIC_LEVELS.length];
+                applySettings({ ...settings, graphics: { ...settings.graphics, volumetric: next } });
+            };
+            const volumetricLabel = () => {
+                if (settings.graphics.shadows === "off") return "Needs Shadows";
+                const val = settings.graphics.volumetric ?? "high";
+                return val.charAt(0).toUpperCase() + val.slice(1);
+            };
+            const refreshVolumetric = addRow("Volumetric Light", volumetricLabel, {
+                onLeft: () => stepVolumetric(-1),
+                onRight: () => stepVolumetric(1),
+                onConfirm: () => stepVolumetric(1),
+            });
+            afterShadows = refreshVolumetric;
+
+            // AIGEN: prompt: contact shadows with their own setting
+            const stepContact = (delta) => {
+                const idx = Math.max(0, CONTACT_SHADOW_LEVELS.indexOf(settings.graphics.contactShadows ?? "high"));
+                const next = CONTACT_SHADOW_LEVELS[(idx + delta + CONTACT_SHADOW_LEVELS.length) % CONTACT_SHADOW_LEVELS.length];
+                applySettings({ ...settings, graphics: { ...settings.graphics, contactShadows: next } });
+            };
+            const contactLabel = () => {
+                const val = settings.graphics.contactShadows ?? "high";
+                return val.charAt(0).toUpperCase() + val.slice(1);
+            };
+            addRow("Contact Shadows", contactLabel, {
+                onLeft: () => stepContact(-1),
+                onRight: () => stepContact(1),
+                onConfirm: () => stepContact(1),
+            });
+
+            // AIGEN: prompt: an FPS limiter so the frame rate stays steady at a value like 60
+            const stepFps = (delta) => {
+                const idx = Math.max(0, FPS_LIMITS.indexOf(settings.graphics.fpsLimit ?? 60));
+                const next = FPS_LIMITS[(idx + delta + FPS_LIMITS.length) % FPS_LIMITS.length];
+                applySettings({ ...settings, graphics: { ...settings.graphics, fpsLimit: next } });
+            };
+            addRow("FPS Limit", () => (settings.graphics.fpsLimit ? `${settings.graphics.fpsLimit}` : "Unlimited"), {
+                onLeft: () => stepFps(-1),
+                onRight: () => stepFps(1),
+                onConfirm: () => stepFps(1),
+            });
+
             const toggleBloom = () => {
                 applySettings({ ...settings, graphics: { ...settings.graphics, bloom: !settings.graphics.bloom } });
             };
@@ -214,6 +262,19 @@ export default class SettingsPanel {
                 onLeft: toggleDebug,
                 onRight: toggleDebug,
                 onConfirm: toggleDebug,
+            });
+
+            const toggleWireframe = () => {
+                game.Debug?.toggleWireframe?.();
+                applySettings({
+                    ...settings,
+                    graphics: { ...settings.graphics, debugWireframe: Boolean(game?.Debug?.showWireframe) },
+                });
+            };
+            addRow("Debug Wireframe", () => (game?.Debug?.showWireframe ?? settings.graphics.debugWireframe ? "ON" : "OFF"), {
+                onLeft: toggleWireframe,
+                onRight: toggleWireframe,
+                onConfirm: toggleWireframe,
             });
         }
 

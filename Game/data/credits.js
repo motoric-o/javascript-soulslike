@@ -39,6 +39,7 @@ export const CREDITS = [
             { by: "Blender Foundation", title: "Big Explosion (Yo Frankie!), Water Step Splashes (Yo Frankie!)", note: "opengameart.org · CC-BY 3.0" },
             { by: "Philippe Groarke", title: "React Roguelike Combat SFX", note: "github.com/TimAstier/react-roguelike · CC-BY 3.0" },
             { by: "Minetest Game Contributors", title: "Default Footsteps", note: "github.com/luanti-org/minetest_game · CC-BY 3.0" },
+            { by: "Dragon-Studio", title: "Ancient Mechanical Gears", note: "pixabay.com · Pixabay Content License" }, // AIGEN: the lift
             { by: "HerbertBoland", title: "Tool & Glass Break Foley", note: "github.com/luanti-org/minetest_game · CC-BY 3.0" },
         ],
     },
@@ -57,6 +58,13 @@ export const CREDITS = [
     {
         heading: "3D Models & Environments",
         entries: [
+            // AIGEN: prompt: credit the 3D models and textures of the new map's forest
+            { by: "mgv", title: "Ruins on The Law, Scotland", note: "sketchfab.com/3d-models/53227ffa850443d5ad7cbba531b4ab81 · CC-BY 4.0 · modified" },
+            { by: "artfletch", title: "Burgh Island Huer's Hut", note: "sketchfab.com/3d-models/5ec6507b3c5041cc89ea26dc7e654426 · CC-BY 4.0 · modified" },
+            { by: "wagnerlima07", title: "Old House wooden", note: "sketchfab.com/3d-models/9e85d8f480a542d79ca42444e93e13fa · CC-BY 4.0 · modified" },
+            { by: "incg5764", title: "Strong Medieval Anvil", note: "sketchfab.com/3d-models/ee9c56f809ce4c6fb4c02b42673dc9e1 · CC-BY 4.0 · modified" },
+            { by: "MikeFarrant", title: "Asset Pack - Blacksmith Equipment", note: "sketchfab.com/3d-models/0f358eaab21d4e70836ad855de34c423 · CC-BY 4.0 · modified" },
+            { by: "Poly Haven", title: "Trees, plants, rocks, logs, and the textures of ground, stone, wood, metal and cloth", note: "polyhaven.com · CC0" },
             { by: "BytesCrafter", title: "Medieval Ruin Entrance", note: "sketchfab.com · CC-BY 4.0" },
             { by: "iedalton", title: "Medieval Crossbow", note: "sketchfab.com/3d-models/medieval-crossbow-cc36ed347db340d59bd2ec7b06ae0d63 · CC-BY 4.0" }, // AIGEN
             { by: "mcsteegs", title: "Lowpoly Boxes and Barrels Pack", note: "sketchfab.com · Sketchfab Standard" },
@@ -67,6 +75,10 @@ export const CREDITS = [
             { by: "Quaternius", title: "Fantasy Props MegaKit, Medieval Village MegaKit", note: "quaternius.com · CC0" },
             { by: "Avramania", title: "Dungeon & Ruins", note: "avramania.com · CC0" },
             { by: "Gabriel Radić", title: "Cheese Box 01", note: "polyhaven.com · CC0" },
+            // AIGEN: prompt: credit the textures of the new map's Lower Kingdom
+            { by: "Charlotte Baglioni", title: "Stone Wall 05", note: "polyhaven.com/a/stone_wall_05 · CC0" },
+            { by: "Rob Tuytel", title: "Large Grey Tiles, Large Sandstone Blocks, Rusty Metal 02", note: "polyhaven.com · CC0" },
+            { by: "Amal Kumar", title: "Dark Wooden Planks", note: "polyhaven.com/a/dark_wooden_planks · CC0" },
             // AIGEN: prompt: the skyboxes of the world and the true ending
             { by: "Greg Zaal, Jarod Guest", title: "Kloppenheim 07 (Pure Sky)", note: "polyhaven.com · CC0" },
             { by: "Greg Zaal, Jarod Guest", title: "Kloofendal 48d Partly Cloudy (Pure Sky)", note: "polyhaven.com · CC0" },

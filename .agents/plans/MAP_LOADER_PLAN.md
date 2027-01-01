@@ -134,6 +134,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | `town` | Everything else |
 
   - `AreaBanner` gets `MAP.areas`. Names for the new map: Forest, Kingdom Town, Castle, Lower Kingdom. Write them as boxes in the same order, and end the Lower Kingdom's box at y -55, so its name shows on arrival.
+  - **Changed on January 1:** the new Lower Kingdom is higher than that in two places. Lever 3's ledge is at y -54.4 and the rafters at y -51.4, and would show "Castle". Raise the top of the `lower_kingdom` box in `Game/maps/v2.js` from -55 to **-48**. The name then shows a moment earlier in the lift, which is fine. `areaAt()` and the kill plane stay as they are.
 - [x] **1.6 Separate saves.** The save slot is `progress` for the MVP map and `progress_v2` for the new one. Positions and gates of one map mean nothing on the other. `readProgress()` and `writeProgress()` both use it.
 - [x] **1.7 Missing things don't crash.** `placeOf()` in `WorldMechanisms.js` throws when a marker is missing. On the new map, skip mechanisms, enemies and bosses until their phase, so the player can already walk.
 
@@ -189,43 +190,52 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | `rest_square` | `REST_ECHO_SQUARE` | Echo Square | `Ghost1` |
   | `rest_c05` | `REST_MEMORY_ECHO_C05` | Geron's Court | Geron, same options as today |
   | `rest_undercroft` | `REST_UNDERCROFT` | Undercroft | `Ghost1` |
-  | `rest_l05` | `REST_MEMORY_ECHO_L05` | Guard Hall | `Ghost1` |
+  | `rest_l05` | `REST_MEMORY_ECHO_L05` | Rotunda | `Ghost1` |
   | `rest_echo_room` | `REST_ECHO_ROOM` | Echo Room | `Ghost1` |
-  | `rest_t02` | None: `[334.7, -72.4, -249.9]` | Main Chamber | None, appears after `final_boss` |
+  | `rest_t02` | None: `[334.7, -85.9, -192.9]` | Main Chamber | None, appears after `final_boss` |
 
   - **No echo is active from the start on the new map.** Orin wakes 146 m before the first one.
   - `player.respawnPoint` falls back to the first Memory Echo today. On the new map it must fall back to `SPAWN_PLAYER`, or dying early would skip the first zone. Also check Continue with a save that has no echo yet.
   - The Spirit stands at `NPC_SPIRIT_LEVELUP`, the Blacksmith at `INTERACT_UPGRADE_BOOTH`, both turned by `rotationY`.
 - [x] **2.5 Readable Memories.** `WorldMemories` gets `MEMORY_1`, `MEMORY_C02_01`, `MEMORY_ECHO_L06` and `MEMORY_SEALED_WING`. In `data/lore.js` the text `memory_widower` has no marker yet: it belongs to `MEMORY_SEALED_WING`.
+- **Since December 31:** `MAP_SCRIPTING_PLAN.md` splits 2.6 to 2.8. You write the shared code, each builder fills in and tests their own area.
 - [x] **2.6 Levers, gates and doors.** `GATES`, `ONE_WAY_DOOR` and `LEVERS` become lists in the map definition. `createWorldMechanisms()` places what the list says; several one-way doors must be possible, and one lever may open two gates.
 
   | Gate | Kind | Size (m) | Opened by |
   | :--- | :--- | :--- | :--- |
   | `GATE_T` | Portcullis | 12 × 12 | `LEVER_T` |
   | `GATE_C_LOWER`, `GATE_C_UPPER` | Portcullis | 6 × 6 | `LEVER_C_LIFT`, both at once |
-  | `GATE_L_WEST` | Portcullis | 6 × 6 | `LEVER_L_1` |
-  | `GATE_L_ARCHIVE` | Portcullis | 6 × 6 | `LEVER_L_2` |
+  | `GATE_L_WEST` | Portcullis | 6 × 5 | `LEVER_L_1` |
+  | `GATE_L_ARCHIVE` | Portcullis | 6 × 6 | `LEVER_L_2`, both at once |
+  | `GATE_L_BARS` | Portcullis | 4 × 4 | `LEVER_L_2`, both at once |
   | `GATE_L_GREAT` | Doors | 9 × 18 | `LEVER_L_3` |
 
   | One-way door | Size | Opens from | yaw |
   | :--- | :--- | :--- | :--- |
   | `DOOR_SET_TABLE` | 3 × 4 | North | 0 |
   | `DOOR_T3` | 3 × 4.5 | North | 0 |
-  | `DOOR_CELL` | 2.8 × 3.5 | West | π / 2 |
-  | `DOOR_L_SHORTCUT` | 6 × 6 | East | -π / 2 |
+  | `DOOR_CELL` | 2.8 × 3.5 | North | 0 |
+  | `DOOR_L_SHORTCUT` | 5 × 5 | North | 0 |
+  | `DOOR_L_HALL` | 6 × 6 | East | -π / 2 |
 
-  - **Use these yaws, not the markers' `rotationY`.** A door swings toward its local +z and opens from the other side, while the markers of `DOOR_T3` and `DOOR_L_SHORTCUT` point toward the opener.
+  - **Use these yaws, not the markers' `rotationY`.** A door swings toward its local +z and opens from the other side, while the markers of `DOOR_T3` and all three doors of the Lower Kingdom point toward the opener.
   - For gates and levers `rotationY` is right. A lever's is the way Orin looks while pulling. All levers are of the type `floor`.
-  - `GATE_CASTLE_WEST`, `GATE_CASTLE_EAST` and `DOOR_L_DECORATION` never open. They are part of the map's own walls; the loader does nothing with them.
+  - `GATE_CASTLE_WEST` and `GATE_CASTLE_EAST` never open. They are part of the map's own walls; the loader does nothing with them.
   - **Models:** portcullises use `gate_s3.glb` (3.08 × 4.5), doors `door_sealed.glb` (3.24 × 4). Give `ShortcutGate` an optional `modelSize` and scale width and height to fit. `PORTCULLIS_RISE` (3.9) must grow with the height, or large gates stay half closed.
   - Every lever whose gate is out of sight shows the notice "A gate has opened somewhere": all except `LEVER_L_3`.
   - Add all new ids to `MECHANISM_IDS`, so `openAll()` and `closeAll()` know them.
 - [x] **2.7 Ladders.** `LADDERS` already has both entries with the right marker names (`LADDER_FOREST_CLIFF`, `LADDER_TOWN_T1`), and the markers have `yaw`. Only check that they appear and can be climbed. `LADDER_TOWN_T1` starts folded.
+  - **New on January 1,** two in the Lower Kingdom. Not done yet, see 2.10. Add them to `LADDERS`: `LADDER_HALL` (24 rungs, folded) and `LADDER_RAFTERS` (20 rungs, not folded). Without an entry they only appear if the builder models them.
 - [x] **2.8 Lift.** Top `LIFT_L03_L04`, bottom `LIFT_ARRIVAL_L04`, call lever `LEVER_LIFT_CALL`. It travels 60 m, about 17 seconds. Give `Lift.create()` two options, whose defaults are today's values:
   - `entry`: the open side at the top. Today it is north `[0, -1]`; on the new map **west `[-1, 0]`**. The other three sides get the curbs.
   - `cableTop`: today -11.5; on the new map **5.6**, the ceiling of the lift room.
   - The lift needs no lock, because `GATE_C_LOWER` closes the way to it.
 - [x] **2.9 `goTo()` spots.** `DEBUG_SPOTS` comes from the map definition. One next to every Memory Echo, lever, gate, ladder and connection. Everyone will use these for testing.
+- [ ] **2.10 The Lower Kingdom's new layout.** Its layout was replaced on January 1, after 2.4 to 2.9 and Phase 3 were done, so the code still holds the old values. Nothing shows yet, because `lower` isn't in `ready`. Do this before it is added:
+  - `v2.js`: the top of the `lower_kingdom` box, -55 to -48 (1.5).
+  - `v2Placements.js`: the name and the place of `rest_l05` and `rest_t02` (2.4), the gates, doors and `LEVER_L_2` (2.6), and the `goTo()` spots of the Lower Kingdom, including `arenaEcho`.
+  - `Mechanisms.js`: + `GATE_L_BARS`, `DOOR_L_HALL` and `LADDER_HALL`, the folded one. `WorldLadders.js`: + `LADDER_HALL`, `LADDER_RAFTERS` (2.7).
+  - `v2Atmosphere.js`: the final arena moved 13.5 m down and 57 m south. `cutsceneShift` is now `[121.63, -33.5, -74.39]`, `cutsceneFloorY` is -85.9 (3.6).
 
 **Checks:** build passes. The MVP map still works: pull one lever, ride the lift, open the door between L08 and L07, rest. On the new map:
 
@@ -257,7 +267,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 - [x] **3.2 Fog gates.** `WORLD_FOG_GATES` per map. On the new map: `FOG_GATE_C05` and `FOG_GATE_G4` (6 × 6), `FOG_GATE_F_ELITE` (5 × 5), and a fog wall at `GATE_UNDERCROFT` (6 × 6) with `opensAfter: "geron"`, like `MARKER_GATE_G1` today.
   - Use the marker's `rotationY` without a `yawOffset`. The markers of the two boss gates point toward the arriving player, so `entrySide` is 1. Test that they open from the right side only.
   - `FOG_GATE_F_ELITE` is a wall until `ENEMY_ELITE_F_01` is dead: spawn it locked, dissolve it when he dies (2.2), and don't spawn it if he is already marked. The MVP code only knows `opensAfter` for bosses.
-- [x] **3.3 Lamps.** The markers of the category `light` replace the lists of torches, sconces and chandeliers. `properties.color` is one of three:
+- [x] **3.3 Lamps.** Done by the lead on December 31 for all areas: `Game/vfx/MapFires.js` and `lightMapFromMarkers()` in `WorldScene.js`. The text below is only for reference. The markers of the category `light` replace the lists of torches, sconces and chandeliers. `properties.color` is one of three:
 
   | `color` | Light | Flame |
   | :--- | :--- | :--- |
@@ -273,7 +283,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   - `underground` is cold and blue: fog 0x0b1424, sky 0x5f86c4, ground 0x1a2233. Everything else as today. Also a first guess.
   - Ambience around Geron and the final arena: `createAreaAmbience()` uses fixed radii (16/30 and 24/40). Use 28/42 and 28/44.
 - [x] **3.5 Water.** The fountain works through its marker. `ArenaPool` has a fixed `RADIUS` of 6.05; make it a constructor option and pass **8.9** on the new map (`WATER_FINAL_POOL` has radius 9). The splash and "is he in the water" code uses it too.
-- [x] **3.6 Move the final arena's cutscenes.** Cameras, characters and effects of the King's intro, the First Remnant's intro and the endings have fixed world positions around the old pool. Don't edit those files. Add `MAP.cutsceneShift`: none for the MVP map, **`[121.63, -20, -131.39]`** for the new map (new pool centre minus old one).
+- [x] **3.6 Move the final arena's cutscenes.** Cameras, characters and effects of the King's intro, the First Remnant's intro and the endings have fixed world positions around the old pool. Don't edit those files. Add `MAP.cutsceneShift`: none for the MVP map, **`[121.63, -20, -131.39]`** for the new map (new pool centre minus old one). Since January 1 it is `[121.63, -33.5, -74.39]`, see 2.10.
   - **Rule: every world position with y below -30 is moved, everything else stays.** Checked in all six cutscenes: positions in the arena are below y -39, and Geron's court, which `ending_ashen` cuts to, is above -13. His court has not moved.
   - **Tracks:** in `Shots.load()`, once after loading: `camera` and every `actors[name].root`, 7 numbers per frame, the first three are x, y, z.
   - **Data:** a new function in `Game/cutscenes/` that returns a moved copy of a definition, used where `CutsceneDirector.play()` reads `CUTSCENES[id]`. These hold world positions: `focus` (one place, or a list with frames), `gear.*.position`, and in `effects`: `lights[].place`, `orbs[].place` (rows, or only `stays` when it is `carriedBy`), `dust.path`, `dust.into` if it has rows, `stones`, `puffs.hits`, `hits[].at`, `sounds.steps[].on`.
@@ -288,7 +298,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 2. Beat him: the fog at the undercroft disappears and the Memory Echo appears.
 3. `finalArena()`: both intros show the pool in the middle of the picture, and the fight goes on where the picture left off.
 4. All three endings: Orin kneels in the pool, not in the air or in the ground. The stones land on the floor.
-5. The forest and town look as on the MVP map. The Lower Kingdom is blue, with orange only at the lift.
+5. The forest and town look as on the MVP map. The Lower Kingdom is blue, with orange only at the lift and at a few candles.
 6. The first zone's exit is closed by fog until the Shield Knight is dead.
 
 **Expected and fine for now, the lead changes it:** in the verdant ending the stones that close the entrance fall about 12 m in front of it. In the ashen ending Orin's last steps leave the arena over the new stairs. Orin starts the King's intro 12 m further in than the fog gate.
@@ -420,3 +430,9 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
 - **Until the castle arrives:** behind Geron's court (Connection 2) Orin falls out of the world and dies.
 - **Lower Kingdom, not connected:** in `lower_markers.json` of `origin/development` (`45ee089`) all 78 markers have the same position, so nothing can be placed. The builder has to export it again. Its plain blocks also follow the old layout, while this plan's new version on `development` describes another one.
 - **Merge with `development`, still to do:** it has a new forest, baked light, `castle_walls`, steep ground that makes Orin slip, its own fog and lamps, and changed values for the Lower Kingdom in this plan. It conflicts in this plan, `v2.js`, `WorldScene.js` and `MainLoop.js`. Afterwards take `castle_walls` out of the town's way if walls appear twice, run `npm run build:navmesh -- forest town` and repeat the forest checks.
+- **Merge with `development` (January 1, 2027):**
+  - **3.3:** the lamps come from `lightMapFromMarkers()` only. `placeMarkerLamps()` and the lamp looks in `v2Atmosphere.js` were removed, or every lamp would be there twice. The accent lights stay.
+  - **Fog:** the areas in `v2.js` have no `fogDensity` of their own any more. The lead tuned the night with clear air everywhere (0.0012) and volumetric moonlight; the 0.035 in the deep forest would hide both.
+  - **5.2:** the limits of 48° and 43° hold for enemies. The player slips from `slipAngle` (50°) on, and may climb 65° only where he got wedged (`WEDGED_CLIMB_ANGLE`).
+  - **`ready`:** `castle_walls` stays listed beside `town` until `castle` arrives.
+  - **4.1, still to do:** `forest_navmesh.json` was made from an older forest. Build it again with `npm run build:navmesh -- forest`.

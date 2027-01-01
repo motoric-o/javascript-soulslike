@@ -201,7 +201,7 @@ Read this before modifying rendering, animations, camera collision, input contex
 - **Strafing enemies:** there is no sidestep clip. `EnemyAI.updateLegTurn()` turns the hips toward the walking direction after the mixer, and the chest 30% of the way (`CHEST_SHARE`). `facingYaw` doesn't change, so aim and guard don't either.
 - **Items for testing:** `give("greatsword")` in the console adds any item, `give()` lists them.
 - **Swing sounds:** `playSfx(name, { peakIn })` starts a sound so that it is loudest that many seconds later. Attacks use it, so a new clip only needs a correct damage window. `soundLog()`, `sound("hit", 2)` and `tuneSound()` in the console help to find a bad file.
-- **Running away:** the player sprints at 6.7 m/s and jogs at 4.3. An enemy with a `chaseSpeed`, `chargeSpeed` or `lungeHome.max` above 6.7 can't be outrun.
+- **Running away:** the player sprints at 6.7 m/s and jogs at 4.0. An enemy with a `chaseSpeed`, `chargeSpeed` or `lungeHome.max` above 6.7 can't be outrun.
 - **Waves:** `shockwave` sends out overlapping sphere hitboxes, and `vfx/WaveCloud.js` draws the smoke around them. `color` and `glow` set the look (none: warm dust), `count` and `interval` send several. `growFrom` and `endSphere` make the spheres and stones bigger on their way; a grown wave has to be dodged until it has passed, while any other is checked once. I-frames always work. `]` shows the spheres.
 - **Leaps:** `leap: { from, peak, fall, land, height, aim }` in clip time. Be back down before `activeStart`. He stays on the spot until `lungeStart`, so set that near `fall`: the user wants bosses to rise in place and only then fly at the player. The one exception is `far_leap`, which flies from takeoff. `aim` tilts the body down at the player.
 - **Dodges:** `reactsTo: "attack" | "heavy"` with `reactChance` and `reactsAfter` answers the player's swings; `harmless`, `iFrames` and `faceAngle` make a move a roll. Longer pauses between attacks give it more chances to dodge.
@@ -293,6 +293,28 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
 - **Characters stick to flat box colliders:** Rapier can't move a capsule that rests a hair closer to the floor than the controller's 0.02 offset. `Lift._keepFootGap()` keeps 0.0205, but a leaning body (locked on) still tilts into that range, and flat parts of the map do it too. `moveAcrossGround()` in `groundChecks.js` tries a lost step again with a 2 mm lift. The player and the enemies both move through it, so use it for any new character.
 - **A collider exists only after its scene is entered.** Keep the wanted state and apply it in `update()`, as the lift's railings do.
 - **Open door panels aren't solid:** Orin walks through the opened wings of S2 and the L08 door.
+
+## Baked light on the new map
+
+**This section is only for the lead (git user `motoric-o`).** If you work for another team member, don't run the bake script, don't change its values and don't add `lightmaps` lines, even when your area is finished. Hand the lead the final `.blend` instead and tell them what moves or burns.
+
+`tools/blender/bake_lightmaps.py` bakes an area from its `.blend` (usage at the top of the file) and never saves over it. It writes `<area>_lightmap_*.webp`, `<area>_lightmaps.json` and a new `<area>_visual.glb`. `loadLightmapBundle()` in `WorldScene.js` loads them through the `lightmaps` line of the area in `maps/v2.js`; without that line the area has live light.
+
+**Order for an area:** finish its shape and `LIGHT_` markers, tune the live light without the `lightmaps` line, copy changed values into the script, bake, add the `lightmaps` line, look at it in the game, and correct the script's values and bake again if needed.
+
+- **The script has its own copy of the light values.** Changing the game doesn't change the bake, so change both:
+
+  | Light | Game | `bake_lightmaps.py` |
+  | :--- | :--- | :--- |
+  | Moon | `night.sunColor`, `night.sunIntensity` and `sunOffset` in `maps/v2.js` | `SUN_COLOR_LIN`, `SUN_ENERGY`, `SUN_OFFSET_THREE` |
+  | Sky and ambient | the `ambient` and `hemi` values of `night` in `maps/v2.js` | `AMBIENT_*` and `HEMI_*` |
+  | Lamps | `MAP_LIGHTS` in `vfx/MapFires.js` | `LAMP_PROFILES`, in watts: scale them by the same proportion |
+  | Lamp places | `LIGHT_` markers | the same markers, read by itself |
+
+- **Live light is only a guide to the baked look.** The bake adds bounced light and softer shadows. Live, only the nearest 8 lamps shine (3 where light is baked), so rooms with many lamps look darker than after the bake.
+- **The script only knows the forest's night.** Its moon and sky are the same for every area. The Lower Kingdom needs its own dark, bluish settings before it is baked: no moon and no sky, only its blue crystal lamps, violet in the Sealed Wing and a few warm candles. The mood is in `map_lower_kingdom.md`, Section 1.
+- **Bake again after any change** to the ground, rocks, buildings or lamps. A normal `map_area.py` export overwrites `<area>_visual.glb` without the baked light.
+- **Never bake what moves or burns:** gates, doors, levers, ladders, the lift, water and solid flames.
 
 ## Crossbows and hand slots
 

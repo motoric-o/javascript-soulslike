@@ -16,28 +16,17 @@ export const fogGates = Object.freeze([
 ]);
 
 /** AIGEN
- * prompt 1: every marker of the category "light" is a lamp. Its `color` picks one of these; the lamp's model is part of the map
- * prompt 2: "violet" and "moon" are in the builders' guide too
- * flame: fire that burns and crackles. glow: size and strength of the halo, none for light that falls in through a window.
+ * prompt: the lights that have no lamp marker. Every marker of the category "light" is lit by lightMapFromMarkers() in WorldScene.js, with the looks of MAP_LIGHTS in vfx/MapFires.js
  */
-const lampLooks = Object.freeze({
-    fire: { color: 0xff7722, intensity: 11, distance: 18, flicker: true, flame: true, glow: [1.28, 0.62] },
-    warm: { color: 0xffab5e, intensity: 10, distance: 16, flicker: true, glow: [0.85, 0.58] },
-    blue: { color: 0x7fa8ff, intensity: 14, distance: 26, glow: [0.85, 0.58] },
-    violet: { color: 0x9a86ff, intensity: 14, distance: 26, glow: [0.85, 0.58] },
-    moon: { color: 0xbfd2ff, intensity: 6, distance: 20 },
-});
-
 const accentAt = (marker) => WORLD_ACCENT_LIGHTS.find((light) => light.marker === marker);
 
 export const lamps = Object.freeze({
-    looks: lampLooks,
     accents: [
         accentAt("WATER_C05_FOUNTAIN"),
         accentAt("BOSS_GERON"),
         accentAt("REST_MEMORY_ECHO_L05"),
         // over the pool: blue like the rest of this kingdom, and alone, because this arena has no chandelier
-        { ...accentAt("INTERACT_T03_FINAL_CHOICE"), color: lampLooks.blue.color, intensity: 20, distance: 38, decay: 1.35 },
+        { ...accentAt("INTERACT_T03_FINAL_CHOICE"), color: 0x7fa8ff, intensity: 20, distance: 38, decay: 1.35 },
     ],
 });
 

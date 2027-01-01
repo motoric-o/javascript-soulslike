@@ -4,6 +4,8 @@
  * - Single instanced draw call across all world Memory locations, moved entirely in the vertex shader
  * - Distance-culled per frame so it has negligible FPS impact
  */
+import { MAP } from "../maps/index.js"; // AIGEN
+import { ORB_FADE } from "./DistanceFade.js"; // AIGEN
 import * as THREE from "three";
 
 const CORE_SHARD = 0;
@@ -23,6 +25,7 @@ const vertexShader = /* glsl */`
     attribute vec4 aOrbit; // angle, radius, height, phase
     attribute vec4 aSeed;
     uniform float uTime;
+    uniform vec2 uFade; // AIGEN: metres from the camera: begins, gone; 0 for no fade
     varying vec2 vUv2;
     varying vec2 vTurned;
     varying float vAlpha;
@@ -71,6 +74,8 @@ const vertexShader = /* glsl */`
         vec3 worldPos = aAnchor + offset;
         vec4 mvPosition = modelViewMatrix * vec4(worldPos, 1.0);
         alpha *= smoothstep(0.4, 1.5, -mvPosition.z);
+        // AIGEN: prompt: the floating memories get see-through far away. Each one fades as a whole
+        if (uFade.y > 0.0) alpha *= 1.0 - smoothstep(uFade.x, uFade.y, length((modelViewMatrix * vec4(aAnchor, 1.0)).xyz));
         mvPosition.xy += position.xy * size;
         gl_Position = projectionMatrix * mvPosition;
         if (alpha <= 0.001) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -208,6 +213,7 @@ export default class WorldMemories {
             fragmentShader,
             uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
                 uTime: { value: 0 },
+                uFade: { value: new THREE.Vector2(...(MAP.isV2 ? ORB_FADE : [0, 0])) }, // AIGEN
                 uLight: { value: new THREE.Color(0x9fd0ff) },
                 uCore: { value: new THREE.Color(0xffffff) },
             }]),

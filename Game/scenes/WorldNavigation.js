@@ -51,7 +51,7 @@ async function build(mapDef) {
 /** One zone per ready area, made by tools/build-navmesh.js. EnemyNavigator walks straight in a zone that isn't there. */
 async function buildAreas(mapDef) {
     const navigation = new Navigation();
-    await Promise.all(mapDef.ready.map(async (area) => {
+    await Promise.all(mapDef.ready.filter((area) => mapDef.navmeshes[area]).map(async (area) => { // AIMOD: castle_walls is scenery without enemies, so it has no paths
         const url = mapDef.navmeshes[area];
         try {
             const res = await fetch(url);

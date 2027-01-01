@@ -35,6 +35,20 @@ import AreaBanner from "../ui/hud/AreaBanner.js"; // AIGEN: souls-like area name
 import TutorialMessages from "../ui/hud/TutorialMessages.js"; // AIGEN: tutorial messages in the forest
 import { game } from "../scripts/Game.js";
 import { getShadowQuality, setPixelRatioCap } from "../scripts/core/GraphicsQuality.js"; // AIGEN: resolution cap and shadow quality presets
+import MoonRays from "../vfx/MoonRays.js"; // AIGEN
+import VolumetricLight from "../vfx/VolumetricLight.js"; // AIGEN
+import { fadeDistance, fadingCopy, markFade, updateDistanceFade } from "../vfx/DistanceFade.js"; // AIGEN
+import FallingLeaves from "../vfx/FallingLeaves.js"; // AIGEN
+import MapFires, { findCoals, findFires, findPots } from "../vfx/MapFires.js"; // AIGEN
+import { createPlaceSounds, spotsAlong } from "../audio/PlaceSounds.js"; // AIGEN
+import { fadeShadowEdge } from "../vfx/ShadowFade.js"; // AIGEN
+import ContactShadows from "../vfx/ContactShadows.js"; // AIGEN
+import AreaGrading from "../vfx/AreaGrading.js"; // AIGEN
+import WaterMist from "../vfx/WaterMist.js"; // AIGEN
+import WaterSplashes from "../vfx/WaterSplashes.js"; // AIGEN
+import { isWater, makeWaterFlow } from "../vfx/Water.js"; // AIGEN
+import { WIND_HEAD, WIND_MOVE, addSway } from "../vfx/Wind.js"; // AIGEN
+import { rim } from "../vfx/RimLight.js"; // AIGEN
 import { createPropBatches } from "./PropBatches.js"; // AIGEN: BatchedMesh instancing and distance LOD for repeated surface props
 import { isBossDefeated } from "../scripts/core/BossProgress.js"; // AIGEN
 import { isOpened } from "../scripts/core/Mechanisms.js"; // AIGEN
@@ -102,12 +116,38 @@ function prepareWorldGeometry(rawGeom, matrixWorld) {
 
 const FOLIAGE_ALPHA_TEST = 0.5; // AIGEN: alpha cutoff for foliage cutouts
 
+const SOLID_FLAME = /\bfire$/i; // AIGEN: prompt: name of the material of the solid flames, which real fire replaces
+// AIGEN: prompt: names of the props in Blender that get an effect: coals in the forge, steam over the pots, leaves under the leafy trees
+const FORGE = /^forge/i;
+const COALS_HEIGHT = 0.3; // metres; the only part of a forge this low is its bed of coals
+const POT = /kettle|cooking.?pot/i;
+const POT_RIM = 0.35; // metres above the bottom of the pot
+const LEAFY_TREE = /^tree(?!.*(dead|fir|pine))/i;
+const SWAYS = /plants|meadow|fir/i; // AIGEN: names of the materials the wind moves
+
+/** AIGEN
+ * prompt 1: with the low moon behind them the leaves got a pale shine, as if they were covered in frost. Leaves have no shine now
+ * prompt 2: they also sway in the wind
+ */
+function dullLeaves(material) {
+    if (!MAP.moon || !(material.alphaTest > 0) || !material.isMeshStandardMaterial) return;
+    const sways = SWAYS.test(material.name);
+    material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n    reflectedLight.directSpecular = vec3( 0.0 );");
+        if (!sways) return;
+        shader.uniforms.uTime = game.Render?.uniforms.uTime ?? { value: 0 };
+        shader.vertexShader = `${WIND_HEAD}${shader.vertexShader}`.replace("#include <begin_vertex>", WIND_MOVE);
+    };
+    material.customProgramCacheKey = () => (sways ? "dullLeavesWind" : "dullLeaves");
+}
+
 /** AIGEN
  * prompt: fix see-through leaves and forest FPS drops by turning BLEND foliage materials into depth-writing cutouts so they can be merged
  * The map exports bark, leaves and flowers as BLEND. Treat them as cutouts instead, so they
  * write depth, draw once and can be merged. Safe to run again on cached materials.
  */
 export function makeFoliageCutout(material) {
+    dullLeaves(material); // AIGEN
     if (!material.transparent || !material.map || material.opacity < 1) return;
     material.transparent = false;
     material.depthWrite = true; // GLTFLoader turns this off for BLEND
@@ -163,7 +203,281 @@ function isHiddenNode(obj, skipSet) {
     return false;
 }
 
-function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
+/** AIGEN
+ * prompt: glowing coals and sparks in the forge, steam over the cooking pots, and falling leaves
+ * Remembers where these props are, before their parts are merged with the rest of the map.
+ */
+function notePropEffects(mesh, props) {
+    const names = `${mesh.name} ${mesh.parent?.name ?? ""}`;
+    const material = mesh.material.name ?? "";
+    const place = () => new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).applyMatrix4(mesh.matrixWorld);
+    if (FORGE.test(mesh.name) || FORGE.test(mesh.parent?.name ?? "")) {
+        const box = place();
+        if (box.max.y - box.min.y < COALS_HEIGHT) props.coals.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
+    } else if (POT.test(names) && /iron|metal/i.test(material)) {
+        const box = place();
+        props.pots.push(box.getCenter(new THREE.Vector3()).setY(box.min.y + POT_RIM));
+    } else if (LEAFY_TREE.test(mesh.name) && (mesh.material.alphaTest > 0 || mesh.material.transparent)) {
+        props.trees.push({ crown: place(), ground: mesh.getWorldPosition(new THREE.Vector3()).y });
+    }
+}
+
+/** AIGEN
+ * prompt: load sidecar Cycles lightmap manifest + WebP atlases and create Option B lightmapped materials
+ *         (full static moon + lamps + GI/AO from UV2 lightMap, zero double-lighting, while preserving real-time
+ *         dynamic entity shadows cast onto the static world)
+ */
+async function loadLightmapBundle(manifestUrl) {
+    if (!manifestUrl) return null;
+    try {
+        const res = await fetch(manifestUrl, { cache: "no-cache" });
+        if (!res.ok) {
+            console.warn(`[WorldScene] Lightmap manifest ${manifestUrl} not available (HTTP ${res.status}); using real-time lighting`);
+            return null;
+        }
+        const manifest = await res.json();
+        const loader = new THREE.TextureLoader();
+        const atlases = new Map();
+        const channel = manifest.uvChannel ?? 1;
+        await Promise.all(
+            (manifest.atlases ?? []).map(async (entry) => {
+                const tex = await loader.loadAsync(entry.file);
+                tex.flipY = false; // glTF TEXCOORD_1 uses top-left origin matching raw Blender WebP output
+                tex.colorSpace = THREE.SRGBColorSpace;
+                tex.channel = channel;
+                tex.wrapS = THREE.ClampToEdgeWrapping;
+                tex.wrapT = THREE.ClampToEdgeWrapping;
+                tex.minFilter = THREE.LinearMipmapLinearFilter;
+                tex.magFilter = THREE.LinearFilter;
+                tex.anisotropy = 4;
+                tex.needsUpdate = true;
+                atlases.set(entry.id, tex);
+            })
+        );
+        console.log(`[WorldScene] Loaded ${atlases.size} lightmap atlas(es) from ${manifestUrl}`);
+        return {
+            hdrScale: manifest.hdrScale ?? 4.0,
+            channel,
+            atlases,
+            objects: manifest.objects ?? {},
+            groundProjection: manifest.groundProjection ?? null,
+            ambientFloor: manifest.ambientFloor ?? [0.032, 0.048, 0.110], // AIGEN: indoor areas can override Forest's blue shadow floor
+            keepLiveAmbient: Boolean(manifest.keepLiveAmbient), // AIGEN: preserve live AmbientLight + HemisphereLight on baked indoor meshes
+            receiveDynamicShadow: manifest.receiveDynamicShadow !== false, // AIGEN: avoid double-darkening indoor baked walls under their own roof shell
+            shellShadowCasters: new Set(manifest.shellShadowCasters ?? []), // AIGEN: room shell meshes kept in directional shadow map for volumetric moonbeams & actor shadowing
+            dispose() {
+                for (const tex of atlases.values()) tex.dispose();
+                atlases.clear();
+            },
+        };
+    } catch (err) {
+        console.warn(`[WorldScene] Failed to load lightmaps from ${manifestUrl}:`, err);
+        return null;
+    }
+}
+
+function resolveLightmapId(mesh, lightmapBundle) {
+    if (!lightmapBundle) return null;
+    const direct = mesh.userData?.lightmap ?? mesh.parent?.userData?.lightmap;
+    if (direct && lightmapBundle.atlases.has(direct)) return direct;
+    const objs = lightmapBundle.objects;
+    if (!objs) return null;
+    const candidates = [mesh.name, mesh.parent?.name, mesh.name?.replace(/_/g, " "), mesh.parent?.name?.replace(/_/g, " ")];
+    for (const c of candidates) {
+        if (!c) continue;
+        if (objs[c] && lightmapBundle.atlases.has(objs[c])) return objs[c];
+        const stripped = c.replace(/_\d+$/, "");
+        if (objs[stripped] && lightmapBundle.atlases.has(objs[stripped])) return objs[stripped];
+    }
+    return null;
+}
+
+function makeLightmappedMaterial(baseMaterial, lightMapTex, hdrScale, { ambientFloor = [0.032, 0.048, 0.110], receiveDynamicShadow = true, keepLiveAmbient = false } = {}) {
+    const mat = baseMaterial.clone();
+    const prevCompile = baseMaterial.onBeforeCompile;
+    const prevKey = Object.hasOwn(baseMaterial, "customProgramCacheKey") ? baseMaterial.customProgramCacheKey() : "";
+    mat.lightMap = lightMapTex;
+    mat.lightMapIntensity = hdrScale * Math.PI;
+    const useShadowEdge = Boolean(MAP.moon);
+    const floorVec = `vec3( ${ambientFloor[0].toFixed(4)}, ${ambientFloor[1].toFixed(4)}, ${ambientFloor[2].toFixed(4)} )`;
+    const floorKey = ambientFloor.map((v) => v.toFixed(3)).join("_");
+    mat.onBeforeCompile = (shader, renderer) => {
+        if (prevCompile) prevCompile.call(mat, shader, renderer);
+        const edgeExpr = useShadowEdge
+            ? "mix( 1.0, rawDynShadow, shadowEdge( vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w ) )"
+            : "rawDynShadow";
+        const dynShadowBlock = receiveDynamicShadow
+            ? `float lmDynShadow = 1.0;
+                #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+                if ( receiveShadow ) {
+                    DirectionalLightShadow lmDls = directionalLightShadows[ 0 ];
+                    float rawDynShadow = getShadow( directionalShadowMap[ 0 ], lmDls.shadowMapSize, lmDls.shadowIntensity, lmDls.shadowBias, lmDls.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+                    lmDynShadow = ${edgeExpr};
+                }
+                #endif`
+            : `float lmDynShadow = 1.0;`;
+        const clearIrradiance = keepLiveAmbient ? "" : "irradiance = vec3( 0.0 );";
+        shader.fragmentShader = shader.fragmentShader
+            .replace(
+                "#include <lights_fragment_begin>",
+                `#include <lights_fragment_begin>
+                ${dynShadowBlock}
+                reflectedLight.directDiffuse = vec3( 0.0 );
+                reflectedLight.directSpecular *= 0.35 * lmDynShadow;
+                ${clearIrradiance}`
+            )
+            .replace(
+                "#include <lights_fragment_maps>",
+                `#include <lights_fragment_maps>
+                irradiance = max( irradiance, ${floorVec} * ${(hdrScale * Math.PI).toFixed(4)} );
+                irradiance *= mix( 0.42, 1.0, lmDynShadow );`
+            );
+    };
+    mat.customProgramCacheKey = () => `${prevKey}|bakedLM_${useShadowEdge ? 1 : 0}_${receiveDynamicShadow ? 1 : 0}_${keepLiveAmbient ? 1 : 0}_${floorKey}`;
+    mat.needsUpdate = true;
+    return mat;
+}
+
+/** AIGEN: stamp per-vertex height lift (0 for low grass/bushes/rocks, smooth 0->1 trunk->canopy for tall trees). */
+function markPropLift(geometry, minY, sizeY) {
+    const pos = geometry.attributes.position;
+    const arr = new Float32Array(pos.count);
+    if (sizeY >= 3.2) {
+        const y0 = minY + sizeY * 0.20;
+        const invSpan = 1.0 / Math.max(0.5, sizeY * 0.65);
+        for (let i = 0; i < pos.count; i++) {
+            const t = Math.max(0, Math.min(1, (pos.getY(i) - y0) * invSpan));
+            arr[i] = t * t * (3 - 2 * t);
+        }
+    }
+    geometry.setAttribute("aPropLift", new THREE.BufferAttribute(arr, 1));
+}
+
+/** AIGEN: sample the baked Ground lightmap by world XZ for instanced Props (trees, grass, bushes, rocks, lamps). */
+function makeGroundLightmappedPropMaterial(baseMaterial, groundTex, groundProj, hdrScale) {
+    const mat = baseMaterial.clone();
+    const prevCompile = baseMaterial.onBeforeCompile;
+    const prevKey = Object.hasOwn(baseMaterial, "customProgramCacheKey") ? baseMaterial.customProgramCacheKey() : "";
+    const useShadowEdge = Boolean(MAP.moon);
+    const isOpaque = baseMaterial.alphaTest === 0;
+    const sunDir = new THREE.Vector3(...(MAP.sunOffset ?? [72, 66, 4])).normalize();
+    const uOffset = new THREE.Vector3(...groundProj.gameOffset);
+    const uX = new THREE.Vector4(...groundProj.x);
+    const uY = new THREE.Vector4(...groundProj.y);
+    const uU = new THREE.Vector4(...groundProj.u);
+    const uV = new THREE.Vector4(...groundProj.v);
+
+    mat.onBeforeCompile = (shader, renderer) => {
+        if (prevCompile) prevCompile.call(mat, shader, renderer);
+        shader.uniforms.uPropLightmap = { value: groundTex };
+        shader.uniforms.uPropLmOffset = { value: uOffset };
+        shader.uniforms.uPropLmX = { value: uX };
+        shader.uniforms.uPropLmY = { value: uY };
+        shader.uniforms.uPropLmU = { value: uU };
+        shader.uniforms.uPropLmV = { value: uV };
+        shader.uniforms.uPropLmHdrScale = { value: hdrScale };
+        shader.uniforms.uPropLmSunDir = { value: sunDir };
+
+        shader.vertexShader = `attribute float aPropLift;
+varying vec3 vPropWorldPos;
+varying vec3 vPropWorldNormal;
+varying float vPropLift;
+${shader.vertexShader}`.replace(
+            "#include <defaultnormal_vertex>",
+            `#include <defaultnormal_vertex>
+            vPropWorldPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
+            vPropWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );
+            vPropLift = aPropLift;`
+        );
+
+        const edgeExpr = useShadowEdge
+            ? "mix( 1.0, pRawDynShadow, shadowEdge( vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w ) )"
+            : "pRawDynShadow";
+
+        // Opaque solid props (boulders, logs, trunks, lamps) cast pitch-black occlusion onto the Ground
+        // triangles buried directly underneath themselves; sample outward along the normal + a 2.2 m ring
+        // and enforce a night-sky shadow floor so rock tops never pick up their own buried black footprint.
+        const sampleExpr = isOpaque
+            ? `vec3 pLmN = normalize( vPropWorldNormal );
+                    vec2 pOut = vec2( propBx, propBy ) + vec2( pLmN.x, -pLmN.z ) * 1.6;
+                    vec3 pLmRaw = propLmSample( pOut.x, pOut.y );
+                    pLmRaw = max( pLmRaw, propLmSample( propBx + 2.2, propBy ) );
+                    pLmRaw = max( pLmRaw, propLmSample( propBx - 2.2, propBy ) );
+                    pLmRaw = max( pLmRaw, propLmSample( propBx, propBy + 2.2 ) );
+                    pLmRaw = max( pLmRaw, propLmSample( propBx, propBy - 2.2 ) );
+                    pLmRaw = max( pLmRaw, vec3( 0.055, 0.082, 0.175 ) );
+                    float pNdl = dot( pLmN, uPropLmSunDir );
+                    float pVolShade = mix( 0.68, 1.18, clamp( pNdl * 0.5 + 0.5, 0.0, 1.0 ) );`
+            : `vec3 pLmN = normalize( vPropWorldNormal );
+                    vec3 pLmRaw = propLmSample( propBx, propBy );
+                    float pNdl = dot( pLmN, uPropLmSunDir );
+                    float pVolShade = mix( 0.78, 1.14, clamp( pNdl * 0.5 + 0.5, 0.0, 1.0 ) );
+                    pVolShade = mix( pVolShade, 1.0, smoothstep( 0.60, 0.92, pLmN.y ) );`;
+
+        shader.fragmentShader = `uniform sampler2D uPropLightmap;
+uniform vec3 uPropLmOffset;
+uniform vec4 uPropLmX;
+uniform vec4 uPropLmY;
+uniform vec4 uPropLmU;
+uniform vec4 uPropLmV;
+uniform float uPropLmHdrScale;
+uniform vec3 uPropLmSunDir;
+varying vec3 vPropWorldPos;
+varying vec3 vPropWorldNormal;
+varying float vPropLift;
+float propLmWarp( float val, vec4 dom, vec4 rng ) {
+    if ( val <= dom.y ) {
+        float t = clamp( ( val - dom.x ) / max( 1e-5, dom.y - dom.x ), 0.0, 1.0 );
+        return mix( rng.x, rng.y, t );
+    }
+    if ( val <= dom.z ) {
+        float t = ( val - dom.y ) / max( 1e-5, dom.z - dom.y );
+        return mix( rng.y, rng.z, t );
+    }
+    float t = clamp( ( val - dom.z ) / max( 1e-5, dom.w - dom.z ), 0.0, 1.0 );
+    return mix( rng.z, rng.w, t );
+}
+vec3 propLmSample( float bx, float by ) {
+    float u = propLmWarp( bx, uPropLmX, uPropLmU );
+    float v = propLmWarp( by, uPropLmY, uPropLmV );
+    return texture2D( uPropLightmap, vec2( u, 1.0 - v ) ).rgb;
+}
+${shader.fragmentShader}`
+            .replace(
+                "#include <lights_fragment_begin>",
+                `#include <lights_fragment_begin>
+                float propLmDynShadow = 1.0;
+                #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+                if ( receiveShadow ) {
+                    DirectionalLightShadow pDls = directionalLightShadows[ 0 ];
+                    float pRawDynShadow = getShadow( directionalShadowMap[ 0 ], pDls.shadowMapSize, pDls.shadowIntensity, pDls.shadowBias, pDls.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+                    propLmDynShadow = ${edgeExpr};
+                }
+                #endif
+                float propBx = vPropWorldPos.x - uPropLmOffset.x;
+                float propBy = uPropLmOffset.z - vPropWorldPos.z;
+                float propInBounds = step( uPropLmX.x, propBx ) * step( propBx, uPropLmX.w ) * step( uPropLmY.x, propBy ) * step( propBy, uPropLmY.w );
+                float propLiveBlend = mix( 1.0, clamp( vPropLift * 0.78, 0.0, 0.78 ), propInBounds );
+                reflectedLight.directDiffuse *= propLiveBlend;
+                reflectedLight.directSpecular *= mix( 0.35 * propLmDynShadow, 1.0, propLiveBlend );
+                irradiance *= propLiveBlend;`
+            )
+            .replace(
+                "#include <lights_fragment_maps>",
+                `#include <lights_fragment_maps>
+                if ( propLiveBlend < 0.999 ) {
+                    ${sampleExpr}
+                    vec3 pBakedIr = pLmRaw * ( uPropLmHdrScale * 3.14159265 ) * pVolShade;
+                    irradiance += ( 1.0 - propLiveBlend ) * pBakedIr * mix( 0.42, 1.0, propLmDynShadow );
+                }`
+            );
+    };
+    mat.customProgramCacheKey = () => `${prevKey}|propGroundLM_${useShadowEdge ? 1 : 0}_${isOpaque ? 1 : 0}`;
+    mat.needsUpdate = true;
+    return mat;
+}
+
+function buildOptimizedVisualGroup(visualRoot, label, skipNames = null, lightmapBundle = null) {
     visualRoot.updateMatrixWorld(true);
     const skipSet = skipNames ? new Set(skipNames) : null;
 
@@ -178,13 +492,36 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
     let originalDrawCalls = 0;
+    let lightmappedCount = 0;
+    let propLightmappedCount = 0;
+    const groundProj = lightmapBundle?.groundProjection ?? null;
+    const groundLmTex = groundProj ? lightmapBundle.atlases.get(groundProj.atlasId) : null;
+    const flames = optimizedGroup.userData.flames = []; // AIGEN: where MapFires.js puts real fire
+
+    // AIGEN: prompt: props get see-through far away. A prop with several materials fades as one
+    const fading = optimizedGroup.userData.fading = [];
+    const copies = new Map();
+    const lmCopies = new Map();
+    const fadeOf = (mesh) => {
+        const { parent } = mesh;
+        const whole = parent && parent !== visualRoot && parent.children.every((each) => each.isMesh) ? parent : mesh;
+        whole.userData.fade ??= fadeDistance(new THREE.Box3().setFromObject(whole).getSize(new THREE.Vector3()), `${whole.name} ${mesh.name}`);
+        return whole.userData.fade;
+    };
+    const props = optimizedGroup.userData.props = { coals: [], pots: [], trees: [] }; // AIGEN
 
     visualRoot.traverse((child) => {
         if (!child.isMesh || !child.geometry || !child.material) return;
         if (isHiddenNode(child, skipSet)) return;
+        if (MAP.isV2) notePropEffects(child, props); // AIGEN
+        if (MAP.isV2 && SOLID_FLAME.test(child.material.name ?? "")) { // AIGEN: prompt: real fire instead of the solid flames
+            flames.push(new THREE.Box3().setFromBufferAttribute(child.geometry.attributes.position).applyMatrix4(child.matrixWorld));
+            return;
+        }
         if (!Array.isArray(child.material)) makeFoliageCutout(child.material); // AIMOD: foliage becomes a mergeable cutout
         if (Array.isArray(child.material) || child.material.transparent || child.isSkinnedMesh || child.isInstancedMesh) {
             child.receiveShadow = true;
+            if (lightmapBundle) child.castShadow = false;
             fallbacks.push(child);
             originalDrawCalls += 1;
             return;
@@ -198,22 +535,72 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
 
         const cx = Math.floor(center.x / CHUNK_SIZE);
         const cz = Math.floor(center.z / CHUNK_SIZE);
-        const castShadow = size.y >= SHADOW_CAST_MIN_HEIGHT;
+        // When a bundle has baked lightmaps, static world geometry + static shadow-baked props leave the real-time shadow pass,
+        // except designated indoor shellShadowCasters (kept for volumetric moonbeam shafts & indoor actor/prop shadowing).
+        const isShellCaster = Boolean(
+            lightmapBundle?.shellShadowCasters?.size && (
+                lightmapBundle.shellShadowCasters.has(child.name) ||
+                lightmapBundle.shellShadowCasters.has(child.parent?.name) ||
+                lightmapBundle.shellShadowCasters.has(child.name?.replace(/_/g, " ")) ||
+                lightmapBundle.shellShadowCasters.has(child.parent?.name?.replace(/_/g, " "))
+            )
+        );
+        const castShadow = lightmapBundle ? isShellCaster : (size.y >= SHADOW_CAST_MIN_HEIGHT);
         const baked = prepareWorldGeometry(child.geometry, child.matrixWorld);
+        if (MAP.moon && child.material.alphaTest > 0 && SWAYS.test(child.material.name)) addSway(baked); // AIGEN: prompt: wind in the grass and the leaves
+        // AIGEN
+        let { material } = child;
+        const fade = MAP.isV2 && material.isMeshStandardMaterial ? fadeOf(child) : 0;
+        if (fade > 0) {
+            markFade(baked, fade);
+            if (!copies.has(material)) copies.set(material, fadingCopy(material));
+            material = copies.get(material);
+        }
+        // Attach baked UV2 lightmap material when available for this static Visual mesh,
+        // or world-space Ground lightmap sampling for instanced Props (trees, grass, bushes, rocks, lamps).
+        const lmId = lightmapBundle && material.isMeshStandardMaterial && baked.attributes.uv1
+            ? resolveLightmapId(child, lightmapBundle)
+            : null;
+        if (lmId) {
+            const lmKey = `${material.uuid}|${lmId}`;
+            if (!lmCopies.has(lmKey)) {
+                lmCopies.set(lmKey, makeLightmappedMaterial(material, lightmapBundle.atlases.get(lmId), lightmapBundle.hdrScale, {
+                    ambientFloor: lightmapBundle.ambientFloor,
+                    receiveDynamicShadow: lightmapBundle.receiveDynamicShadow,
+                    keepLiveAmbient: lightmapBundle.keepLiveAmbient,
+                }));
+            }
+            material = lmCopies.get(lmKey);
+            lightmappedCount += 1;
+        } else if (groundProj && groundLmTex && material.isMeshStandardMaterial) {
+            markPropLift(baked, box.min.y, size.y);
+            const propKey = `${material.uuid}|propGroundLM`;
+            if (!lmCopies.has(propKey)) {
+                lmCopies.set(propKey, makeGroundLightmappedPropMaterial(material, groundLmTex, groundProj, lightmapBundle.hdrScale));
+            }
+            material = lmCopies.get(propKey);
+            propLightmappedCount += 1;
+        }
         const attrSig = Object.keys(baked.attributes)
             .sort()
             .map((name) => `${name}:${baked.attributes[name].itemSize}`)
             .join(",");
         // AIMOD: include indexed vs non-indexed in the bucket key because mergeGeometries() fails on a mix
-        const key = `${cx},${cz}|${child.material.uuid}|${attrSig}|${baked.index ? 1 : 0}|${castShadow ? 1 : 0}`;
+        const key = `${cx},${cz}|${material.uuid}|${attrSig}|${baked.index ? 1 : 0}|${castShadow ? 1 : 0}`;
 
         let bucket = buckets.get(key);
         if (!bucket) {
-            bucket = { material: child.material, castShadow, geoms: [] };
+            bucket = { material, castShadow, fade: 0, geoms: [] }; // AIMOD: + fade
             buckets.set(key, bucket);
         }
+        bucket.fade = Math.max(bucket.fade, fade); // AIGEN
         bucket.geoms.push(baked);
     });
+    if (lightmappedCount > 0 || propLightmappedCount > 0) {
+        console.log(
+            `[WorldScene] ${label}: attached UV2 lightmaps to ${lightmappedCount} static meshes + world-XZ lightmaps to ${propLightmappedCount} props (static castShadow disabled)`
+        );
+    }
 
     let mergedDrawCalls = 0;
     for (const bucket of buckets.values()) {
@@ -234,6 +621,10 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null) {
             mesh.matrixAutoUpdate = false;
             mesh.updateMatrix();
             optimizedGroup.add(mesh);
+            if (bucket.fade > 0) { // AIGEN
+                mesh.userData.fade = bucket.fade;
+                fading.push(mesh);
+            }
             mergedDrawCalls += 1;
         } else {
             // Fallback: keep individual world-baked meshes if merge fails
@@ -433,14 +824,21 @@ function createAreaSwitcher(scene, mapDef, areaEntries) {
 async function addMapBundle(scene, label, visualUrl, colliderUrl, options = {}) {
     let optimizedVisual = null;
     if (visualUrl) { // AIMOD: allow stand-in bundles with visual: null
-        const visualRoot = await game.Assets.instantiate(visualUrl);
+        const [visualRoot, lightmapBundle] = await Promise.all([
+            game.Assets.instantiate(visualUrl),
+            options.lightmaps ? loadLightmapBundle(options.lightmaps) : Promise.resolve(null),
+        ]);
+        if (lightmapBundle) {
+            scene.onExit.push(() => lightmapBundle.dispose());
+            scene.hasBakedLightmaps = true;
+        }
         visualRoot.updateMatrixWorld(true);
         if (options.extractTemplates && options.templatesOut) {
             for (const [key, spec] of Object.entries(options.extractTemplates)) {
                 options.templatesOut[key] = extractCenteredPropTemplate(visualRoot, spec.nodeName, spec.anchorMode);
             }
         }
-        optimizedVisual = buildOptimizedVisualGroup(visualRoot, label, options.skipNames);
+        optimizedVisual = buildOptimizedVisualGroup(visualRoot, label, options.skipNames, lightmapBundle);
         (options.parent ?? scene.root).add(optimizedVisual);
     }
 
@@ -475,8 +873,12 @@ function createSoilCheck(colliderRoot) {
     };
 }
 
-const SUN_OFFSET = new THREE.Vector3(45, 80, 35);
-const NIGHT_SKY = Object.freeze({ tint: 0x77859a, contrast: 1.5, horizon: [0.02, 0.34] }); // AIGEN: moonlit clouds, dark and blue like the fog
+const SUN_OFFSET = new THREE.Vector3(...(MAP.sunOffset ?? [45, 80, 35])); // AIMOD: a map can bring its own direction of the light
+const MOON_TOWARD = MAP.moon ? new THREE.Vector3(...MAP.moon.toward) : SUN_OFFSET; // AIGEN: where the moon is in the sky
+const NIGHT_SKY = MAP.sky ?? Object.freeze({ tint: 0x77859a, contrast: 1.5, horizon: [0.02, 0.34] }); // AIGEN: moonlit clouds, dark and blue like the fog // AIMOD: a map can bring its own
+const SURFACE_NIGHT = Object.freeze({ ...MAP.atmosphereZones.surface, ...MAP.night }); // AIGEN: prompt: the new map gets a brighter, bluer night than the old one
+if (MAP.moon) fadeShadowEdge(); // AIGEN: prompt: shadows fade out at the end of the shadow area instead of a hard line
+const SHADOW_AHEAD = MAP.moon ? 0.5 : 0; // AIGEN: prompt: shadows reach farther where the camera looks; share of the area's half size
 const SHADOW_EXTENT = 70;
 const SHADOW_MAP_SIZE = 2048;
 const SHADOW_FADE_TOP = -16;
@@ -490,29 +892,39 @@ const SHADOW_PRESETS = Object.freeze({
     off: Object.freeze({ mapSize: 0, extent: 0, interval: 0 }),
 });
 
+// AIGEN: tighter dynamic-only shadow follower presets when static world shadows are baked into lightmaps
+const DYNAMIC_SHADOW_PRESETS = Object.freeze({
+    high: Object.freeze({ mapSize: 1024, extent: 28, interval: 1 }),
+    medium: Object.freeze({ mapSize: 1024, extent: 24, interval: 2 }),
+    low: Object.freeze({ mapSize: 512, extent: 20, interval: 2 }),
+    off: Object.freeze({ mapSize: 0, extent: 0, interval: 0 }),
+});
+
 /** AIGEN
  * prompt 1: make the sun's shadow area follow the player (snapped to shadow-map texels so edges don't shimmer) and fade shadows out underground
  * prompt 2: support High/Medium/Low/Off shadow quality levels with configurable map size, area, and tick-rate redraws using autoUpdate = false
  * Fades with light.shadow.intensity; castShadow is never toggled, which would recompile every lit material.
  */
-function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = null, depthY = (p) => p.y) {
+function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = null, depthY = (p) => p.y, dynamicOnly = false) {
+    const presets = dynamicOnly ? DYNAMIC_SHADOW_PRESETS : SHADOW_PRESETS;
     const basis = new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
     const right = new THREE.Vector3().setFromMatrixColumn(basis, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(basis, 1);
     const center = new THREE.Vector3();
+    const ahead = new THREE.Vector3();
     const fadeTop = undergroundCfg.shadowFadeTop ?? SHADOW_FADE_TOP;
     const fadeBottom = undergroundCfg.shadowFadeBottom ?? SHADOW_FADE_BOTTOM;
 
     light.shadow.autoUpdate = false;
     let currentLevel = null;
-    let texel = (SHADOW_EXTENT * 2) / SHADOW_MAP_SIZE;
+    let texel = (presets.high.extent * 2) / presets.high.mapSize;
     let tickCount = 0;
     let hasRenderedOnce = false;
     let wasCulled = true;
 
     const applyPreset = (level) => {
         currentLevel = level;
-        const preset = SHADOW_PRESETS[level] ?? SHADOW_PRESETS.high;
+        const preset = presets[level] ?? presets.high;
         if (preset.interval === 0) {
             light.shadow.intensity = 0;
             light.shadow.needsUpdate = false;
@@ -549,7 +961,7 @@ function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = nu
         const level = getShadowQuality();
         const preset = level !== currentLevel
             ? applyPreset(level)
-            : (SHADOW_PRESETS[currentLevel] ?? SHADOW_PRESETS.high);
+            : (presets[currentLevel] ?? presets.high);
 
         if (preset.interval === 0) {
             light.shadow.intensity = 0;
@@ -581,6 +993,11 @@ function createShadowFollower(light, undergroundCfg = {}, isUndergroundArea = nu
         if (!shouldRedraw) return;
 
         center.copy(playerPos);
+        // AIGEN: prompt: shadows reach farther where the camera looks, because nobody sees the ones behind it
+        if (SHADOW_AHEAD && game?.camera?.root) {
+            game.camera.root.getWorldDirection(ahead).setY(0);
+            center.addScaledVector(ahead, preset.extent * SHADOW_AHEAD);
+        }
         const r = center.dot(right);
         const u = center.dot(up);
         center.addScaledVector(right, Math.round(r / texel) * texel - r);
@@ -611,7 +1028,8 @@ function markerWorldPos(markersData, name, offset = [0, 0, 0]) {
  * prompt: blend surface fog density toward the active area's fogDensity over ~2s before boss zones, and read underground dimming thresholds from mapDef
  */
 function createAtmosphereController({ zones, scene, ambient, hemi, sun, markersData, undergroundCfg = {}, getCurrentArea = null, depthY = (p) => p.y }) {
-    const { surface: surf, underground: under } = zones; // AIMOD: the moods of the active map
+    const surf = SURFACE_NIGHT; // AIMOD: + the map's own night
+    const { underground: under } = zones; // AIMOD: the moods of the active map
     const dimTop = undergroundCfg.dimTop ?? DIM_TOP;
     const dimBottom = undergroundCfg.dimBottom ?? DIM_BOTTOM;
     const zoneColors = {
@@ -729,6 +1147,7 @@ function createAtmosphereController({ zones, scene, ambient, hemi, sun, markersD
 }
 
 const POINT_LIGHT_POOL_SIZE = 8;
+const BAKED_POINT_LIGHT_POOL_SIZE = 3; // AIGEN: smaller dynamic point-light pool when static world lamps are baked into lightmaps
 const LIGHT_CULL_DIST = 32;
 const LIGHT_FADE_START = 18;
 const LIGHT_HYSTERESIS_METERS = 0.5; // AIMOD: smaller now that scores no longer swing with the camera
@@ -740,13 +1159,7 @@ const GLOW_FADE_START = 30;
 const GLOW_CULL_DIST = 48;
 
 /** #AI GEN - Prompt: Shared soft radial glow texture for zero-light-cost torch halos */
-/** AIGEN
- * prompt: a white version of the glow, which takes the colour of a lamp that isn't orange
- */
-const FLAME_STOPS = ["rgba(255, 235, 185, 0.95)", "rgba(255, 165, 65, 0.65)", "rgba(255, 95, 20, 0.18)", "rgba(255, 60, 0, 0.0)"];
-const WHITE_STOPS = ["rgba(255, 255, 255, 0.95)", "rgba(255, 255, 255, 0.5)", "rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.0)"];
-
-function createFlameGlowTexture(stops = FLAME_STOPS) { // AIMOD: + stops
+function createFlameGlowTexture() {
     const size = 64;
     const canvas = document.createElement("canvas");
     canvas.width = size;
@@ -754,7 +1167,10 @@ function createFlameGlowTexture(stops = FLAME_STOPS) { // AIMOD: + stops
     const ctx = canvas.getContext("2d");
     const half = size * 0.5;
     const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-    [0, 0.25, 0.6, 1].forEach((at, i) => grad.addColorStop(at, stops[i])); // AIMOD
+    grad.addColorStop(0.0, "rgba(255, 235, 185, 0.95)");
+    grad.addColorStop(0.25, "rgba(255, 165, 65, 0.65)");
+    grad.addColorStop(0.6, "rgba(255, 95, 20, 0.18)");
+    grad.addColorStop(1.0, "rgba(255, 60, 0, 0.0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
     const tex = new THREE.CanvasTexture(canvas);
@@ -767,9 +1183,9 @@ function createFlameGlowTexture(stops = FLAME_STOPS) { // AIMOD: + stops
  * prompt: lights must not switch when the camera turns; pick by distance and fade a light out before its slot is reused
  * `camera` is no longer read but stays in the signature so callers don't change.
  */
-function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEntries) {
+function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEntries, poolSize = POINT_LIGHT_POOL_SIZE) {
     const slots = [];
-    for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+    for (let i = 0; i < poolSize; i++) {
         slots.push({
             light: env.addPointLight(0xff8833, 0, new THREE.Vector3(0, -999, 0), 16, 1.8, false),
             src: null,
@@ -790,7 +1206,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
         lastTime = now;
 
         activeSet.clear();
-        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+        for (let i = 0; i < poolSize; i++) {
             if (slots[i].src) activeSet.add(slots[i].src);
         }
 
@@ -814,7 +1230,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
         // AIGEN: distance of the closest light left out of the pool. Lit slots fade to zero as they
         // approach it, so a slot is already dark when a closer light takes it over.
         let budgetCutoff = Infinity;
-        for (let i = POINT_LIGHT_POOL_SIZE; i < candidates.length; i++) {
+        for (let i = poolSize; i < candidates.length; i++) {
             budgetCutoff = Math.min(budgetCutoff, candidates[i].dist);
         }
         // A lit light keeps its slot until it is this much farther than the closest unpicked one.
@@ -822,7 +1238,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
 
         desiredSet.clear();
         const desiredList = [];
-        const pickCount = Math.min(POINT_LIGHT_POOL_SIZE, candidates.length);
+        const pickCount = Math.min(poolSize, candidates.length);
         for (let i = 0; i < pickCount; i++) {
             desiredSet.add(candidates[i].src);
             desiredList.push(candidates[i].src);
@@ -830,7 +1246,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
 
         // Keep currently active sources that remain in desiredList
         const claimed = new Set();
-        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+        for (let i = 0; i < poolSize; i++) {
             const slot = slots[i];
             if (slot.src && desiredSet.has(slot.src)) {
                 slot.pendingSrc = null;
@@ -848,7 +1264,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
 
         // Assign unassigned sources to empty slots first, then queue fade-out swaps
         let uIdx = 0;
-        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+        for (let i = 0; i < poolSize; i++) {
             const slot = slots[i];
             if (slot.src) continue;
             if (uIdx < unassigned.length) {
@@ -862,7 +1278,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
             }
         }
 
-        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+        for (let i = 0; i < poolSize; i++) {
             const slot = slots[i];
             if (!slot.src || desiredSet.has(slot.src)) continue;
             slot.pendingSrc = uIdx < unassigned.length ? unassigned[uIdx++] : null;
@@ -871,7 +1287,7 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
 
         // Step smooth fade & apply flicker
         const fadeStep = dt * LIGHT_FADE_SPEED;
-        for (let i = 0; i < POINT_LIGHT_POOL_SIZE; i++) {
+        for (let i = 0; i < poolSize; i++) {
             const slot = slots[i];
             if (slot.blend < slot.targetBlend) {
                 slot.blend = Math.min(slot.targetBlend, slot.blend + fadeStep);
@@ -932,28 +1348,65 @@ function createLightAndVfxManager(env, camera, lightSources, vfxEntries, glowEnt
             const glowFade = dist <= GLOW_FADE_START
                 ? 1
                 : THREE.MathUtils.clamp((GLOW_CULL_DIST - dist) / (GLOW_CULL_DIST - GLOW_FADE_START), 0, 1);
-            const flicker = g.steady ? 1 : 1 + Math.sin(now * 8.2 + g.phase) * 0.1 + Math.sin(now * 14.5 + g.phase * 1.3) * 0.05; // AIMOD: + steady
+            const flicker = 1 + Math.sin(now * 8.2 + g.phase) * 0.1 + Math.sin(now * 14.5 + g.phase * 1.3) * 0.05;
             const s = g.baseScale * flicker;
             g.sprite.scale.set(s, s, 1);
-            g.material.opacity = g.baseOpacity * glowFade * (g.steady ? 0.9 : 0.9 + Math.sin(now * 6.4 + g.phase) * 0.1); // AIMOD: + steady
+            g.material.opacity = g.baseOpacity * glowFade * (0.9 + Math.sin(now * 6.4 + g.phase) * 0.1);
         }
     };
+}
+
+/** AIGEN
+ * prompt: every LIGHT_ marker of the new map becomes a lamp: "fire" burns, flickers and crackles, "warm" and "blue" only glow
+ * Works for all areas by itself. MAP_LIGHTS in MapFires.js has the colours and strengths.
+ */
+function lightMapFromMarkers(scene, markersData, rawLightSources) {
+    const markers = Object.values(markersData.markers).flat().filter((marker) => marker?.category === "light" && Array.isArray(marker.position));
+    for (const [root, isHere] of [[scene.surfaceVisualRoot, (at) => MAP.areaAt(at) !== "lower"], [scene.lowerVisualRoot, (at) => MAP.areaAt(at) === "lower"]]) {
+        const flames = root.children.flatMap((bundle) => bundle.userData.flames ?? []);
+        // AIGEN: prompt: coals, pots and falling leaves
+        const props = (kind) => root.children.flatMap((bundle) => bundle.userData.props?.[kind] ?? []);
+        const fires = [...findFires(markers.filter(({ position: [x, y, z] }) => isHere({ x, y, z })), flames), ...findCoals(props("coals")), ...findPots(props("pots"))];
+        const trees = props("trees");
+        if (trees.length > 0) {
+            const leaves = new FallingLeaves(trees, root);
+            scene.onExit.push(() => leaves.dispose());
+        }
+        if (fires.length === 0) continue;
+        const burning = new MapFires(fires, root);
+        scene.flameGlows.push(burning.mesh, ...burning.coals); // the ashen ending puts them out
+        scene.onExit.push(() => burning.dispose());
+        scene.mapFires.push(...fires);
+    }
+    scene.mapFires.forEach(({ look, lamp, burns, big, foot }, i) => {
+        if (burns && !big) scene.torchAudioPositions.push(foot);
+        if (!lamp) return;
+        rawLightSources.push({
+            pos: lamp,
+            color: colorFromHex(look.color),
+            intensity: look.intensity,
+            distance: look.distance,
+            decay: 1.6,
+            flicker: look.flicker,
+            phase: i * 1.7,
+        });
+    });
 }
 
 /** #AI GEN - Prompt: Place static lantern_post.glb props, cloned Lower Kingdom sconces & chandeliers, distance-culled torchFlame emitters, glow sprites, pooled PointLights, and Fog Gate mist walls */
 async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propTemplates = {}, mapDef = MAP) { // AIMOD: + mapDef, for its own fog gates and lamps
     const rawLightSources = [];
+    scene.mapFires = []; // AIGEN
     const vfxEntries = [];
     const glowEntries = [];
     const torchLightColor = new THREE.Color(0xff7722);
     const glowTexture = createFlameGlowTexture();
-    const { accents = [], torches = [], braziers = [], looks = null } = mapDef.lamps; // AIGEN
+    const { accents = [], torches = [], braziers = [] } = mapDef.lamps; // AIGEN
 
-    // AIMOD: + look and flicker, for lamps that aren't orange or don't burn
-    function addFlameGlow(pos, baseScale = 0.9, baseOpacity = 0.62, phase = 0, { map = glowTexture, color = 0xffaa44, steady = false } = {}) {
+    function addFlameGlow(pos, baseScale = 0.9, baseOpacity = 0.62, phase = 0) {
         const material = new THREE.SpriteMaterial({
-            map,
-            color,
+            map: glowTexture,
+            color: 0xffaa44,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             transparent: true,
@@ -964,7 +1417,7 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         sprite.scale.set(baseScale, baseScale, 1);
         scene.root.add(sprite);
         scene.flameGlows.push(sprite);
-        glowEntries.push({ sprite, material, pos, baseScale, baseOpacity, phase, steady });
+        glowEntries.push({ sprite, material, pos, baseScale, baseOpacity, phase });
     }
 
     for (const lightCfg of accents) {
@@ -1158,33 +1611,6 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         }
     }
 
-    if (looks) placeMarkerLamps(looks);
-
-    /** AIGEN
-     * prompt: on the new map every marker of the category "light" is a lamp, and its colour decides how it burns
-     */
-    function placeMarkerLamps(looks) {
-        const whiteGlow = createFlameGlowTexture(WHITE_STOPS);
-        const lampMarkers = Object.values(markersData?.markers ?? {}).flat().filter((marker) => marker.category === "light");
-        lampMarkers.forEach((marker, i) => {
-            const look = looks[marker.properties?.color];
-            if (!look) {
-                console.warn(`[WorldScene] "${marker.name}" has the color "${marker.properties?.color}", so it stays dark. Use one of ${Object.keys(looks).join(", ")}`);
-                return;
-            }
-            const pos = new THREE.Vector3(...marker.position);
-            const phase = i * 1.7;
-            if (look.flame) {
-                const emitter = torchFlame(scene, pos, { light: false, maxParticles: 48, rate: 34, spawnRadius: 0.18, size: 0.26 });
-                scene.vfxEmitters.push(emitter);
-                vfxEntries.push({ emitter, pos });
-                scene.torchAudioPositions.push(pos);
-            }
-            if (look.glow) addFlameGlow(pos, ...look.glow, phase, look.flame ? {} : { map: whiteGlow, color: look.color, steady: !look.flicker });
-            rawLightSources.push({ pos, color: colorFromHex(look.color), intensity: look.intensity, distance: look.distance, decay: 1.6, flicker: Boolean(look.flicker), phase });
-        });
-    }
-
     // #AI GEN - Prompt: Spawn animated octagonal water surface and four spring streams at WATER_C05_FOUNTAIN
     scene.waterSurfaces = [];
     const fountainMarker = findMapMarker(markersData, "WATER_C05_FOUNTAIN");
@@ -1201,6 +1627,8 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
             vfxEntries.push({ emitter, pos: fountainPos });
         }
     }
+
+    if (MAP.isV2) lightMapFromMarkers(scene, markersData, rawLightSources); // AIGEN: prompt: fires and lamps of the new map come from its markers
 
     scene.fogGates = {};
     for (const gateCfg of mapDef.fogGates) {
@@ -1226,7 +1654,8 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         });
     }
 
-    return createLightAndVfxManager(env, camera, rawLightSources, vfxEntries, glowEntries);
+    const poolSize = scene.hasBakedLightmaps ? BAKED_POINT_LIGHT_POOL_SIZE : POINT_LIGHT_POOL_SIZE;
+    return createLightAndVfxManager(env, camera, rawLightSources, vfxEntries, glowEntries, poolSize);
 }
 
 /** AIGEN
@@ -1245,8 +1674,8 @@ export async function createWorldScene(mapDef = MAP) {
     const markersData = await loadMapMarkers(mapDef);
     const envCfg = markersData?.recommendedEnvironment ?? {};
     const zones = mapDef.atmosphereZones; // AIGEN
-    const surf = zones.surface;
-    const fogCfg = envCfg.fog ?? { color: "#222933", density: surf.fogDensity };
+    const surf = SURFACE_NIGHT; // AIMOD: + the map's own night
+    const fogCfg = envCfg.fog ?? { color: surf.fogColor, density: surf.fogDensity };
     const fogColor = new THREE.Color(fogCfg.color ?? surf.fogColor);
 
     // Cap high-DPI pixel ratio to keep fill-rate smooth on large scenes
@@ -1261,7 +1690,7 @@ export async function createWorldScene(mapDef = MAP) {
     const env = new Environment()
         .setBackground(fogColor.clone())
         .setExpFog(fogColor, fogCfg.density ?? surf.fogDensity);
-    const ambient = env.addAmbientLight(0xd8e2f0, surf.ambientIntensity);
+    const ambient = env.addAmbientLight(surf.ambientColor ?? 0xd8e2f0, surf.ambientIntensity);
     // #AI GEN - Prompt: add HemisphereLight for sky/ground contrast alongside directional sun
     const hemi = env.addHemisphereLight(surf.hemiSkyColor, surf.hemiGroundColor, surf.hemiIntensity);
     // AIMOD: shadow area is 70 m around the player with a 220 m depth range, set up for createShadowFollower()
@@ -1278,11 +1707,24 @@ export async function createWorldScene(mapDef = MAP) {
     scene.onExit.push(() => setPixelRatioCap()); // AIGEN: restore default pixel ratio cap when leaving the world scene
     scene.markers = markersData;
     scene.getMarker = (name) => findMapMarker(markersData, name);
+    // AIGEN: prompt: contact shadows. Before the light effects, which would be darkened too
+    if (MAP.moon) {
+        scene.contactShadows = new ContactShadows();
+        scene.onExit.push(() => scene.contactShadows.dispose());
+    }
     // AIGEN: prompt: a skybox for the world, with the moon where the light comes from
-    scene.sky = await SkyDome.load(SKIES.night, { ...NIGHT_SKY, toward: SUN_OFFSET, fog: env.fog.color });
+    scene.sky = await SkyDome.load(SKIES.night, { ...NIGHT_SKY, toward: MOON_TOWARD, fog: env.fog.color, moon: MAP.moon?.color, moonSize: MAP.moon?.size });
     if (scene.sky) {
         scene.root.add(scene.sky.root);
         scene.onExit.push(() => scene.sky.dispose());
+        // AIGEN: prompt: rays in real time from the moon in the sky
+        if (MAP.moon) {
+            const rays = new MoonRays({ sky: scene.sky, toward: MOON_TOWARD, strength: MAP.moon.rays });
+            scene.onExit.push(() => rays.dispose());
+            // AIGEN: prompt: volumetric moonlight that shows in every direction
+            scene.volumetricLight = new VolumetricLight({ light: sun, sky: scene.sky, toward: SUN_OFFSET, strength: MAP.moon.air });
+            scene.onExit.push(() => scene.volumetricLight.dispose());
+        }
     }
     scene.killPlaneY = mapDef.killPlaneY ?? -70; // AIMOD: read kill plane from map definition
 
@@ -1302,9 +1744,26 @@ export async function createWorldScene(mapDef = MAP) {
         for (const bundle of mapDef.bundles) {
             if (!readySet.has(bundle.id)) continue;
             const parent = bundle.group === "lower" ? scene.lowerVisualRoot : scene.surfaceVisualRoot;
-            const fullGroup = await addMapBundle(scene, bundle.id, bundle.visual, bundle.collider, { parent });
+            const fullGroup = await addMapBundle(scene, bundle.id, bundle.visual, bundle.collider, { parent, lightmaps: bundle.lightmaps });
             const farGroup = bundle.far ? await loadFarModel(bundle.id, bundle.far, parent) : null; // AIGEN
             loaded.set(bundle.id, { fullGroup, farGroup }); // AIGEN
+        }
+        // AIGEN: prompt: moving water, mist and fireflies over it, a tint for every area, and a moonlit edge on characters
+        if (MAP.moon) {
+            const waters = scene.mapWaters = [];
+            scene.surfaceVisualRoot.traverse((child) => { if (child.isMesh && isWater(child)) waters.push(child); });
+            for (const water of waters) makeWaterFlow(water, env.fog.color);
+            const mist = scene.waterMist = new WaterMist(scene.surfaceVisualRoot, { parent: scene.surfaceVisualRoot, ...MAP.mist });
+            scene.waterSplashes = new WaterSplashes(waters, { parent: scene.surfaceVisualRoot }); // AIGEN: prompt: steps in the shallow river and the ponds splash
+            scene.areaGrading = new AreaGrading({ looks: MAP.looks, areaAt: MAP.areaAt });
+            rim.uRimToward.value.copy(SUN_OFFSET);
+            scene.onExit.push(() => {
+                mist.dispose();
+                scene.waterSplashes.dispose();
+                scene.areaGrading.dispose();
+                for (const water of waters) water.material.dispose();
+                rim.uRimAmount.value = 0;
+            });
         }
         // AIGEN: prompt: draw each area in full, far or not at all, depending on where the player is
         areaController = createAreaSwitcher(scene, mapDef, visAreas.map((def) => ({ def, fullGroup: null, farGroup: null, ...loaded.get(def.id) })));
@@ -1353,6 +1812,20 @@ export async function createWorldScene(mapDef = MAP) {
         fountainPosition: fountainAudioPos,
     });
     
+    // AIGEN: prompt: crackling campfires, the river, the waterfalls and the ravine can be heard
+    if (MAP.isV2) {
+        const ofKind = (kind) => scene.mapWaters.filter((mesh) => mesh.userData.water === kind);
+        scene.placeSounds = createPlaceSounds(scene.root, {
+            campfire: scene.mapFires.filter(({ big }) => big).map(({ foot }) => foot),
+            forge: scene.mapFires.filter(({ bed }) => bed).map(({ foot }) => foot),
+            pot: scene.mapFires.filter(({ pot }) => pot).map(({ foot }) => foot),
+            river: spotsAlong(ofKind("river")),
+            waterfall: ofKind("fall").map((mesh) => new THREE.Box3().setFromObject(mesh)).map((box) => box.getCenter(new THREE.Vector3()).setY(box.min.y + 1)),
+            ravine: spotsAlong(ofKind("ravine"), 14),
+        });
+        scene.onExit.push(() => scene.placeSounds.dispose());
+    }
+
     const depthY = mapDef.depthY ?? ((pos) => (pos ? pos.y : 0)); // AIGEN: map-aware underground depth
     scene.areaAmbience = createAreaAmbience({ 
         geronPos: markerWorldPos(markersData, zones.bossGeron.marker), // AIMOD
@@ -1382,7 +1855,13 @@ export async function createWorldScene(mapDef = MAP) {
     if (!areaController) scene.updateLevelCulling(0);
 
     const getCurrentArea = () => areaController?.getCurrentArea?.() ?? null;
-    const followShadows = createShadowFollower(sun, undergroundCfg, () => Boolean(getCurrentArea()?.underground), depthY);
+    const followShadows = createShadowFollower(
+        sun,
+        undergroundCfg,
+        () => Boolean(getCurrentArea()?.underground),
+        depthY,
+        Boolean(scene.hasBakedLightmaps)
+    );
     const updateAtmosphere = createAtmosphereController({
         zones,
         scene,
@@ -1395,10 +1874,18 @@ export async function createWorldScene(mapDef = MAP) {
         depthY,
     });
     const lodCamPos = new THREE.Vector3();
+    const fadingProps = MAP.isV2 ? [scene.surfaceVisualRoot, scene.lowerVisualRoot].flatMap((root) => root.children.flatMap((bundle) => bundle.userData.fading ?? [])) : null; // AIGEN
     // AIGEN: called each frame from MainLoop with the player position
     scene.updateShadowTarget = (playerPos) => {
         areaController?.updateAreas(playerPos);
         followShadows(playerPos);
+        scene.volumetricLight?.update(); // AIGEN
+        // AIGEN: prompt: contact shadows, area tints and the moonlit edge, which needs the sky
+        if (MAP.moon) {
+            scene.contactShadows.update();
+            scene.areaGrading?.update(playerPos);
+            rim.uRimAmount.value = MAP.areaAt(playerPos) === "lower" ? 0 : MAP.rim;
+        }
         if (propBatches) {
             const cam = game?.camera?.root ?? scene.camera?.root;
             if (cam) {
@@ -1412,6 +1899,11 @@ export async function createWorldScene(mapDef = MAP) {
         updateLightsAndVfx(playerPos);
         scene.worldMemories.update(playerPos);
         updateAmbientAudio(playerPos);
+        scene.placeSounds?.update(playerPos); // AIGEN
+        if (fadingProps) { // AIGEN: prompt: props and enemies get see-through far away
+            const cam = game?.camera?.root ?? scene.camera?.root;
+            if (cam) updateDistanceFade(fadingProps, scene.enemies, cam);
+        }
         scene.areaAmbience.update(playerPos); 
         updateAreaReverb(playerPos); // AIGEN: the Lower Kingdom echoes
     };

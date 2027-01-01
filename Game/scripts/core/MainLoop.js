@@ -42,7 +42,7 @@ import { getWorldEnemyModels, spawnWorldEnemies } from "../../scenes/WorldEnemie
 import { drawNavigation, loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
-import { game, INPUT_CONTEXTS, setInputContext } from "../Game.js";
+import { game, INPUT_CONTEXTS, setInputContext, settings } from "../Game.js";
 import { warmUpShaders } from "./ShaderWarmup.js"; // AIGEN
 import { hideLoadingScreen, loadAssets, showLoadingScreen } from "./Loading.js";
 import { isTitleOpen } from "./MainMenu.js"; // AIGEN
@@ -69,6 +69,16 @@ import RestFog, { keepClear } from "../../vfx/RestFog.js"; // AIGEN
 import { stopHums, updateHums } from "../../audio/HumLoops.js"; // AIGEN
 import { playSfx, preloadSounds, resetFootsteps, stopAllSfx, updateEnemySounds, updateFootsteps } from "../../audio/SoundFX.js"; // AIGEN: combat and footstep sounds
 
+/** AIGEN
+ * prompt: the river in the ravine is deadly, the shallow streams on the walkable ground are not
+ * @returns {{ min: number[], max: number[] } | null} the map's deadly water this position is in
+ */
+const DROWNED_DEPTH = 0.6; // metres a drowned character sinks below the surface
+function deadlyWaterAt({ x, y, z }) {
+    return MAP.deadlyWater?.find(({ min, max }) => y < max[1] && y > min[1] && x > min[0] && x < max[0] && z > min[2] && z < max[2]) ?? null;
+}
+
+// USER
 export let player = null;
 export let playerHUD = null;
 export let enemyHPBar = null;
@@ -522,7 +532,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     // AIGEN
     // prompt: put the water back into the final arena's pool, and let any part of the game play a cutscene in this scene
     const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49)), { radius: MAP.arenaPoolRadius }) : null; // AIMOD: + radius
-    scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos)); // AIGEN: for the footstep sounds
+    scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos) || scene.waterSplashes?.isStandingIn(pos)); // AIGEN: for the footstep sounds // AIMOD: + the river and the ponds
     scene.arenaPool = arenaPool; // AIGEN: blades and leaps splash in it
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
     scene.cutscenes = cutscenes;
@@ -584,6 +594,11 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (gen !== _loopGeneration || warming) return; // AIMOD
         if (game.Input.isKeyPressed("]", "any")) {
             game.Debug.toggle();
+            settings.graphics.debug = game.Debug.enabled;
+        }
+        if (game.Input.isKeyPressed("[", "any")) {
+            game.Debug.toggleWireframe?.();
+            settings.graphics.debugWireframe = Boolean(game.Debug.showWireframe);
         }
         // Debug: K toggles floor-clip camera (no collision, can go under the floor) + see-through ground
         if (game.Input.isKeyPressed("k", "any")) {
@@ -670,6 +685,13 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         if (player.state !== STATES.DEAD && player.model.getPosition().y < killPlaneY) {
             player.kill();
         }
+        // AIGEN: prompt: the river in the ravine is deadly, the shallow streams on the walkable ground are not
+        const river = player.state !== STATES.DEAD ? deadlyWaterAt(player.model.getPosition()) : null;
+        if (river) {
+            playSfx("splash", { volume: 1 });
+            player.kill();
+            player.controls.waterline = river.max[1] - DROWNED_DEPTH; // nothing solid lies under the water
+        }
         enemyCoordinator?.update(dt, player);
         EnemyNavigator.budget = 1; // AIGEN: one path search per tick, shared by all enemies
         updateEnemySounds(scene.enemies, player, dt);
@@ -681,7 +703,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         for (const enemy of scene.enemies ?? []) {
             enemy.ignoresPlayer = peaceful || (inBossArena && !enemy.encounter);
             enemy.update(dt, player);
-            if (!enemy.isDead && enemy.model.getPosition().y < killPlaneY) {
+            if (!enemy.isDead && (enemy.model.getPosition().y < killPlaneY || deadlyWaterAt(enemy.model.getPosition()))) { // AIMOD: + deadly water
                 // no attacker: no reward; returns at next rest or player death
                 enemy.die(enemy.config.isBoss || enemy.staysDead ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
             }
@@ -840,6 +862,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             game.Debug.setStatus(status, Boolean(player.invulnerable || parryActive));
         }
         arenaPool?.follow([player.model, ...(BossEncounter.find(scene, finalBoss.id)?.forms ?? []).filter((form) => form.present).map((form) => form.model)]); // AIGEN: ripples under their feet
+        scene.waterSplashes?.update(player, scene.enemies, dt); // AIGEN: prompt: steps in the shallow river and the ponds splash
         cameraController.update(dt);
         if (player.seeThrough) updateSeeThrough(player, scene.camera, dt); // AIGEN: prompt: the player gets see-through when he is close to a wall
         playerHUD?.update(dt);
