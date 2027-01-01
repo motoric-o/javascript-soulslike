@@ -14,6 +14,7 @@ Everything needed to build one area of the new map in Blender. It stands on its 
 ## 1. Where things stand
 
 - The four areas were designed and locked on December 30, 2026. Building them in Blender comes now.
+- **The Lower Kingdom has a new, final layout since January 1, 2027.** Only the lift stayed where it was. Blocks built before that don't fit any more: start a new file and bring over the models and materials ([sheet](./references/map_lower_kingdom.md)).
 - The new map is a separate set of files in `public/models/map_v2/`. The game doesn't load them yet; GavMS writes that part (`.agents/plans/MAP_LOADER_PLAN.md`). The map in the game today, `public/models/map/`, stays as it is.
 - Every builder hands in twice. The project lead audits both.
 
@@ -29,7 +30,7 @@ Everything needed to build one area of the new map in Blender. It stands on its 
 | Castle | GavMS |
 | Lower Kingdom | FerdinandBrian |
 
-- **Shared pieces:** the Lower Kingdom reuses the arena wall and pillar of the town, and the vaults and stairs of the castle. Their builders make these first and share them early.
+- **Shared pieces:** the Lower Kingdom reuses the arena wall and pillar of the town, and the vaults and columns of the castle's undercroft. Their builders make these first and share them early.
 
 ## 2. What to read
 

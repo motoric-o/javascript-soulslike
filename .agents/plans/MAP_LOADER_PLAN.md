@@ -134,6 +134,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | `town` | Everything else |
 
   - `AreaBanner` gets `MAP.areas`. Names for the new map: Forest, Kingdom Town, Castle, Lower Kingdom. Write them as boxes in the same order, and end the Lower Kingdom's box at y -55, so its name shows on arrival.
+  - **Changed on January 1:** the new Lower Kingdom is higher than that in two places. Lever 3's ledge is at y -54.4 and the rafters at y -51.4, and would show "Castle". Raise the top of the `lower_kingdom` box in `Game/maps/v2.js` from -55 to **-48**. The name then shows a moment earlier in the lift, which is fine. `areaAt()` and the kill plane stay as they are.
 - [x] **1.6 Separate saves.** The save slot is `progress` for the MVP map and `progress_v2` for the new one. Positions and gates of one map mean nothing on the other. `readProgress()` and `writeProgress()` both use it.
 - [x] **1.7 Missing things don't crash.** `placeOf()` in `WorldMechanisms.js` throws when a marker is missing. On the new map, skip mechanisms, enemies and bosses until their phase, so the player can already walk.
 
@@ -189,9 +190,9 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | `rest_square` | `REST_ECHO_SQUARE` | Echo Square | `Ghost1` |
   | `rest_c05` | `REST_MEMORY_ECHO_C05` | Geron's Court | Geron, same options as today |
   | `rest_undercroft` | `REST_UNDERCROFT` | Undercroft | `Ghost1` |
-  | `rest_l05` | `REST_MEMORY_ECHO_L05` | Guard Hall | `Ghost1` |
+  | `rest_l05` | `REST_MEMORY_ECHO_L05` | Rotunda | `Ghost1` |
   | `rest_echo_room` | `REST_ECHO_ROOM` | Echo Room | `Ghost1` |
-  | `rest_t02` | None: `[334.7, -72.4, -249.9]` | Main Chamber | None, appears after `final_boss` |
+  | `rest_t02` | None: `[334.7, -85.9, -192.9]` | Main Chamber | None, appears after `final_boss` |
 
   - **No echo is active from the start on the new map.** Orin wakes 146 m before the first one.
   - `player.respawnPoint` falls back to the first Memory Echo today. On the new map it must fall back to `SPAWN_PLAYER`, or dying early would skip the first zone. Also check Continue with a save that has no echo yet.
@@ -204,24 +205,27 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
   | :--- | :--- | :--- | :--- |
   | `GATE_T` | Portcullis | 12 × 12 | `LEVER_T` |
   | `GATE_C_LOWER`, `GATE_C_UPPER` | Portcullis | 6 × 6 | `LEVER_C_LIFT`, both at once |
-  | `GATE_L_WEST` | Portcullis | 6 × 6 | `LEVER_L_1` |
-  | `GATE_L_ARCHIVE` | Portcullis | 6 × 6 | `LEVER_L_2` |
+  | `GATE_L_WEST` | Portcullis | 6 × 5 | `LEVER_L_1` |
+  | `GATE_L_ARCHIVE` | Portcullis | 6 × 6 | `LEVER_L_2`, both at once |
+  | `GATE_L_BARS` | Portcullis | 4 × 4 | `LEVER_L_2`, both at once |
   | `GATE_L_GREAT` | Doors | 9 × 18 | `LEVER_L_3` |
 
   | One-way door | Size | Opens from | yaw |
   | :--- | :--- | :--- | :--- |
   | `DOOR_SET_TABLE` | 3 × 4 | North | 0 |
   | `DOOR_T3` | 3 × 4.5 | North | 0 |
-  | `DOOR_CELL` | 2.8 × 3.5 | West | π / 2 |
-  | `DOOR_L_SHORTCUT` | 6 × 6 | East | -π / 2 |
+  | `DOOR_CELL` | 2.8 × 3.5 | North | 0 |
+  | `DOOR_L_SHORTCUT` | 5 × 5 | North | 0 |
+  | `DOOR_L_HALL` | 6 × 6 | East | -π / 2 |
 
-  - **Use these yaws, not the markers' `rotationY`.** A door swings toward its local +z and opens from the other side, while the markers of `DOOR_T3` and `DOOR_L_SHORTCUT` point toward the opener.
+  - **Use these yaws, not the markers' `rotationY`.** A door swings toward its local +z and opens from the other side, while the markers of `DOOR_T3` and all three doors of the Lower Kingdom point toward the opener.
   - For gates and levers `rotationY` is right. A lever's is the way Orin looks while pulling. All levers are of the type `floor`.
-  - `GATE_CASTLE_WEST`, `GATE_CASTLE_EAST` and `DOOR_L_DECORATION` never open. They are part of the map's own walls; the loader does nothing with them.
+  - `GATE_CASTLE_WEST` and `GATE_CASTLE_EAST` never open. They are part of the map's own walls; the loader does nothing with them.
   - **Models:** portcullises use `gate_s3.glb` (3.08 × 4.5), doors `door_sealed.glb` (3.24 × 4). Give `ShortcutGate` an optional `modelSize` and scale width and height to fit. `PORTCULLIS_RISE` (3.9) must grow with the height, or large gates stay half closed.
   - Every lever whose gate is out of sight shows the notice "A gate has opened somewhere": all except `LEVER_L_3`.
   - Add all new ids to `MECHANISM_IDS`, so `openAll()` and `closeAll()` know them.
 - [ ] **2.7 Ladders.** `LADDERS` already has both entries with the right marker names (`LADDER_FOREST_CLIFF`, `LADDER_TOWN_T1`), and the markers have `yaw`. Only check that they appear and can be climbed. `LADDER_TOWN_T1` starts folded.
+  - **New on January 1,** two in the Lower Kingdom. Add them to `LADDERS`: `LADDER_HALL` (24 rungs, folded) and `LADDER_RAFTERS` (20 rungs, not folded). Without an entry they only appear if the builder models them.
 - [ ] **2.8 Lift.** Top `LIFT_L03_L04`, bottom `LIFT_ARRIVAL_L04`, call lever `LEVER_LIFT_CALL`. It travels 60 m, about 17 seconds. Give `Lift.create()` two options, whose defaults are today's values:
   - `entry`: the open side at the top. Today it is north `[0, -1]`; on the new map **west `[-1, 0]`**. The other three sides get the curbs.
   - `cableTop`: today -11.5; on the new map **5.6**, the ceiling of the lift room.
@@ -289,7 +293,7 @@ None. If a phase turns out to need one, stop and ask, as `.claude/CLAUDE.md` des
 2. Beat him: the fog at the undercroft disappears and the Memory Echo appears.
 3. `finalArena()`: both intros show the pool in the middle of the picture, and the fight goes on where the picture left off.
 4. All three endings: Orin kneels in the pool, not in the air or in the ground. The stones land on the floor.
-5. The forest and town look as on the MVP map. The Lower Kingdom is blue, with orange only at the lift.
+5. The forest and town look as on the MVP map. The Lower Kingdom is blue, with orange only at the lift and at a few candles.
 6. The first zone's exit is closed by fog until the Shield Knight is dead.
 
 **Expected and fine for now, the lead changes it:** in the verdant ending the stones that close the entrance fall about 12 m in front of it. In the ashen ending Orin's last steps leave the arena over the new stairs. Orin starts the King's intro 12 m further in than the fog gate.

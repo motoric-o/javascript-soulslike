@@ -312,7 +312,7 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
   | Lamp places | `LIGHT_` markers | the same markers, read by itself |
 
 - **Live light is only a guide to the baked look.** The bake adds bounced light and softer shadows. Live, only the nearest 8 lamps shine (3 where light is baked), so rooms with many lamps look darker than after the bake.
-- **The script only knows the forest's night.** Its moon and sky are the same for every area. The Lower Kingdom needs its own dark, bluish settings before it is baked.
+- **The script only knows the forest's night.** Its moon and sky are the same for every area. The Lower Kingdom needs its own dark, bluish settings before it is baked: no moon and no sky, only its blue crystal lamps, violet in the Sealed Wing and a few warm candles. The mood is in `map_lower_kingdom.md`, Section 1.
 - **Bake again after any change** to the ground, rocks, buildings or lamps. A normal `map_area.py` export overwrites `<area>_visual.glb` without the baked light.
 - **Never bake what moves or burns:** gates, doors, levers, ladders, the lift, water and solid flames.
 

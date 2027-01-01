@@ -292,9 +292,9 @@ Any edge with a drop of more than 6 m needs a railing (1.1 m, with collider) or 
 
 ### Ladders
 
-Without a model, the game draws its own iron ladder: 0.9 m wide, 24 rungs, 9 m. You always leave the room:
+Without a model, the game draws its own iron ladder: 0.9 m wide, usually 24 rungs and 9 m. The marker's `rungs` says how many: one rung is 0.375 m. You always leave the room:
 
-- A **flat, vertical wall** behind it, at least 2 m wide, over the whole 9 m. The rungs stand 0.3 m in front of it.
+- A **flat, vertical wall** behind it, at least 2 m wide, over the whole height of the ladder. The rungs stand 0.3 m in front of it.
 - Flat floor of 2 × 2 m at the bottom and at the top.
 - 1.5 m of free air behind the climber, all the way up.
 - No railing at the top where Orin climbs over (2 m wide gap).
@@ -417,6 +417,7 @@ Every arrow in `Markers` is something the game will place: an enemy, an item, a 
 | `FOG_GATE_` | Fog gate |
 | `LADDER_`, `LIFT_`, `WATER_` | Ladder, lift, water surface |
 | `LIGHT_` | Lamp |
+| `MEMORIES_` | A group of floating Memories (Lower Kingdom). The game draws them, so keep the place open and model nothing |
 
 ---
 
@@ -434,7 +435,7 @@ Blender lights are **not** exported. Work like this:
 | :--- | :--- | :--- |
 | `fire` | Orange, flickering | Fireplaces, camp fires, torches |
 | `warm` | Soft yellow | Lanterns, candles, windows |
-| `blue` | Pale blue | Lower Kingdom |
+| `blue` | Pale blue | Lower Kingdom. Its sheet plans a few `warm` candles too, and no fire |
 | `violet` | Violet-blue | Sealed Wing |
 | `moon` | Cold white-blue, weak | Moonlight through windows |
 

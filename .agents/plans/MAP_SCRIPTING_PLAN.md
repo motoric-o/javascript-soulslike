@@ -120,15 +120,29 @@ Do these for your area, in order:
 
 | Thing | What it does |
 | :--- | :--- |
-| `LEVER_L_1` → `GATE_L_WEST` | Portcullis, 6 × 6 m |
-| `LEVER_L_2` → `GATE_L_ARCHIVE` | Portcullis, 6 × 6 m |
+| `LEVER_L_1` → `GATE_L_WEST` | Portcullis, 6 × 5 m |
+| `LEVER_L_2` → `GATE_L_ARCHIVE` and `GATE_L_BARS` | Portcullises, 6 × 6 m and 4 × 4 m, both at once |
 | `LEVER_L_3` → `GATE_L_GREAT` | Great door, two halves, 9 × 18 m. In sight of the lever, so no notice |
 | `LEVER_LIFT_CALL` | Calls the lift down. GavMS adds the lift, you test the lever |
-| `DOOR_CELL` | Opens only from the west |
-| `DOOR_L_SHORTCUT` | The shortcut. Opens only from the east |
-| `DOOR_L_DECORATION` | Never opens. Part of the walls, no code |
+| `DOOR_L_HALL` | Shortcut 1, from the West Hall to the gallery. Opens only from the east |
+| `LADDER_HALL` | Shortcut 2. 24 rungs, folded until kicked down from above |
+| `DOOR_L_SHORTCUT` | Shortcut 3, from the Echo Room to the gallery. Opens only from the north. If it opened from the gallery, lever 3 could be skipped |
+| `DOOR_CELL` | Opens only from the north, from inside the cell |
+| `LADDER_RAFTERS` | 20 rungs, always there. The only way up to the rafters |
+| `MEMORIES_L_…` | Many floating Memories in seven places, see below |
 | `LIGHT_L_DOOR_1` to `3` | Dark until their lever is pulled. Leave them always on for now, unless there is time |
-| Suggested effects | Blue glow around the Memories in the bays, dripping water, dust falling from the ceiling |
+| Suggested effects | Cool dust (`0xb8cde8`) through the whole height of the gallery, the Alcoves and the Archive. Dripping water in the prison, dust falling from the Archive's broken roof, a low hum near the void. No fire anywhere |
+
+The mood is in the sheet, Section 1: dark and bluish like Raya Lucaria, with the stone, iron and darkness of the castle's inside.
+
+- [ ] **Floating Memories.** The player should see small blue lights drifting in almost every room.
+  - **New file:** `Game/vfx/FloatingMemories.js`, one class. It is made in `createWorldScene()` in `WorldScene.js`, updated and disposed like `scene.worldMemories`.
+  - **Data:** every marker whose name starts with `MEMORIES_`. `memories` is how many, `inner` and `outer` are the distances from the marker to the sides in metres, `low` and `high` the heights above it. The marker stands in the middle of the room, on its lowest floor. No such marker means nothing is made, so the old map doesn't change.
+  - **Look:** like the floating ones in `ArenaMemories.js`: a small glowing fragment with a few motes, slowly drifting around and up and down. Copy only that part of its shader. That class itself belongs to the King's fight and changes with him, so don't reuse or change it.
+  - **In `MEMORIES_L_LONG_STAIR`** they drift slowly toward the King (north) and begin again, and get see-through at both ends.
+  - **Cost:** one draw call for all groups together, moved in the vertex shader. No lights, no shadows, no collision. They fade out with the distance from the camera (gone at 60 m) and aren't drawn while the player is above ground.
+  - **Don't** place any in the final arena. `ArenaMemories.js` already does that.
+  - **Check:** stand in the gallery on floor 1 and look up; stand on the void bridge and look up and down. They never fly through a wall, and the frame rate is the same as without them.
 
 ### Credits: write down everything you add
 
@@ -146,7 +160,7 @@ This counts for every **3D model, texture and sound** that isn't your own, free 
 **Checks:** build passes. In the game with `?map=v2`:
 
 1. Every fire burns at its lamp, not beside it. No solid flame is visible.
-2. Every lever opens its gate, high enough to walk through. After a reload it is still open.
+2. Every lever opens its gates, high enough to walk through. After a reload they are still open.
 3. Every one-way door opens from the right side only.
 4. A gate or door that is open has no invisible wall. A closed one can't be walked through.
 5. Sounds get louder as you walk up to them and end when you leave. Nothing is heard on the title screen.
