@@ -74,7 +74,12 @@ export default class WaterSplashes {
     /** @param {THREE.Mesh[]} waters the map's water, already marked by makeWaterFlow() */
     constructor(waters, { parent, color = 0x8fb0d6 }) {
         this.cells = new Map();
-        for (const mesh of waters) if (mesh.userData.water === "river" || mesh.userData.water === "still") this._sort(mesh);
+        this.puddleCells = new Map(); // AIGEN: shallow stone-floor puddles get water splashes + concrete/stone boot thuds
+        for (const mesh of waters) {
+            const kind = mesh.userData.water;
+            if (kind === "river" || kind === "still" || kind === "puddle") this._sort(mesh, this.cells);
+            if (kind === "puddle") this._sort(mesh, this.puddleCells);
+        }
         this.feet = new Map(); // model -> its two feet
         this.next = 0;
         this.until = 0; // when the last drop is gone
@@ -103,7 +108,7 @@ export default class WaterSplashes {
         parent.add(this.drops);
     }
 
-    _sort(mesh) {
+    _sort(mesh, target = this.cells) {
         const { position } = mesh.geometry.attributes;
         const { index } = mesh.geometry;
         const count = index ? index.count : position.count;
@@ -114,17 +119,17 @@ export default class WaterSplashes {
             for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
                 for (let z = Math.min(...zs); z <= Math.max(...zs); z++) {
                     const key = `${x},${z}`;
-                    if (!this.cells.has(key)) this.cells.set(key, []);
-                    this.cells.get(key).push(tri);
+                    if (!target.has(key)) target.set(key, []);
+                    target.get(key).push(tri);
                 }
             }
         }
     }
 
     /** Height of the water over this spot, or null where it is dry. y: only water at about this height counts. */
-    surfaceAt(x, y, z) {
+    surfaceAt(x, y, z, cells = this.cells) {
         let best = null;
-        for (const [a, b, c] of this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+        for (const [a, b, c] of cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
             const area = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
             if (Math.abs(area) < 1e-9) continue;
             const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / area;
@@ -142,6 +147,17 @@ export default class WaterSplashes {
         return surface !== null && y < surface - 0.02;
     }
 
+    /** AIGEN: returns puddle surface Y if (x, y, z) is on a thin stone-floor puddle (within 5 cm of the water film). */
+    _inPuddle(x, y, z) {
+        const surface = this.surfaceAt(x, y, z, this.puddleCells);
+        return surface !== null && y <= surface + 0.05 ? surface : null;
+    }
+
+    /** AIGEN: true when standing in a shallow stone-floor puddle (e.g. castle undercroft) rather than a forest river/pond. */
+    isStandingInPuddle({ x, y, z }) {
+        return this._inPuddle(x, y, z) !== null;
+    }
+
     /** Drops and a ring. power: 0.5 is a step, 1.6 somebody who lands in it. */
     splash(x, surface, z, power) {
         const now = this.uniforms.uTime.value;
@@ -154,6 +170,8 @@ export default class WaterSplashes {
 
     /** Somewhere a character is, if there is water. */
     splashAt({ x, y, z }, power) {
+        const puddle = this._inPuddle(x, y, z);
+        if (puddle !== null) return this.splash(x, puddle, z, power);
         const surface = this.surfaceAt(x, y, z);
         if (surface !== null && y < surface) this.splash(x, surface, z, power);
     }
@@ -193,8 +211,13 @@ export default class WaterSplashes {
                 foot.lifted = true;
             } else if (foot.lifted && above < down) {
                 foot.lifted = false;
-                const surface = this.surfaceAt(_foot.x, floor, _foot.z);
-                if (surface !== null && floor < surface - 0.02) this.splash(_foot.x, surface, _foot.z, power);
+                const puddle = this._inPuddle(_foot.x, floor, _foot.z);
+                if (puddle !== null) {
+                    this.splash(_foot.x, puddle, _foot.z, Math.max(power, 0.7));
+                } else {
+                    const surface = this.surfaceAt(_foot.x, floor, _foot.z);
+                    if (surface !== null && floor < surface - 0.02) this.splash(_foot.x, surface, _foot.z, power);
+                }
             }
         }
     }

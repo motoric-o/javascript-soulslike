@@ -227,20 +227,21 @@ export function findFires(markers, flames) {
         box.getCenter(middle);
         return { foot: new THREE.Vector3(middle.x, box.min.y, middle.z), big, tall: big ? height(box) * 1.6 : height(box) * 1.25 };
     };
-    const fires = markers.map(({ position, properties = {} }) => {
+    const fires = markers.map(({ name, position, properties = {} }) => {
         const look = MAP_LIGHTS[properties.color] ?? MAP_LIGHTS.warm;
         const lamp = new THREE.Vector3(...position);
         const burns = look === MAP_LIGHTS.fire;
+        const halo = properties.halo !== false; // AIGEN: allow fill/ambient markers to light without drawing a floating orb
         const nearest = burns && left
             .map((box) => ({ box, away: box.distanceToPoint(lamp) }))
             .filter(({ away }) => away < NEAR_MARKER)
             .sort((a, b) => a.away - b.away)[0]?.box;
         if (nearest) {
             left.splice(left.indexOf(nearest), 1);
-            return { look, lamp: nearest.getCenter(new THREE.Vector3()), burns, ...asFire(nearest) };
+            return { name, look, lamp: nearest.getCenter(new THREE.Vector3()), burns, halo, ...asFire(nearest) };
         }
         const tall = Number(properties.size) || 0.3;
-        return { look, lamp, burns, foot: lamp.clone().setY(lamp.y - tall * 0.4), big: tall >= BIG, tall };
+        return { name, look, lamp, burns, halo, foot: lamp.clone().setY(lamp.y - tall * 0.4), big: tall >= BIG, tall };
     });
     // a flame without a marker still burns, but lights nothing
     return [...fires, ...left.map((box) => ({ look: MAP_LIGHTS.fire, lamp: null, burns: true, ...asFire(box) }))];
@@ -266,7 +267,7 @@ export default class MapFires {
         const rows = [];
         const glow = new THREE.Color();
         this.coals = [];
-        for (const { look, burns, foot, big, tall, bed, pot } of fires) {
+        for (const { look, burns, halo, foot, big, tall, bed, pot } of fires) {
             glow.set(look.glow);
             const add = (kind, count, wide) => {
                 for (let i = 0; i < count; i++) {
@@ -280,7 +281,7 @@ export default class MapFires {
                 add(STEAM, 14, 0.14);
                 continue;
             }
-            add(HALO, 1, big ? 2.2 : 0.85);
+            if (halo !== false) add(HALO, 1, big ? 2.2 : 0.85); // AIMOD: skip floating orb halo when marker sets halo: false
             if (bed) {
                 add(EMBER, 6, 0.14);
                 add(SPARK, 24, 0.14);

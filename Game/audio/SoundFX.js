@@ -426,6 +426,20 @@ export const SOUND_BANK = {
         pitch: [0.8, 0.92],
         fadeIn: 0.08, // so it doesn't start suddenly
     },
+    /** AIGEN: prompt: shallow puddle step — crisp impact splash without a deep watery ripple tail */
+    stepPuddle: {
+        files: [
+            "World/Water/rubberduck_splash_02.ogg",
+            "World/Water/rubberduck_splash_03.ogg",
+            "World/Water/rubberduck_splash_04.ogg",
+            "World/Water/rubberduck_splash_07.ogg",
+            "World/Water/rubberduck_splash_14.ogg",
+        ],
+        volume: 0.28,
+        pitch: [1.35, 1.65],
+        duration: 0.22,
+        fadeOut: 0.14,
+    },
     uiTick: { files: ["UI/Tick/ui_tick_ceramic_01.ogg"], volume: 0.25, pitch: [0.97, 1.03] },
     uiConfirm: { files: ["UI/Confirm/ui_equip_click_01.ogg"], volume: 0.8, pitch: [1, 1] },
     uiBack: { files: ["UI/Back/eminyildirim_cancel_back_01.ogg"], volume: 0.15, pitch: [1, 1] },
@@ -1631,7 +1645,17 @@ function isInRiver(pos) {
     return Boolean(game.Scene?.currentScene?.waterSplashes?.isStandingIn(pos));
 }
 
+/** AIGEN: prompt: shallow puddles on concrete/stone (undercroft) layer water splash footsteps over solid concrete thuds */
+function isInPuddle(pos) {
+    return Boolean(game.Scene?.currentScene?.waterSplashes?.isStandingInPuddle?.(pos));
+}
+
 function playGroundStep(pos, { volume = 1, pitch = null, delay = 0 } = {}) {
+    if (isInPuddle(pos)) {
+        playSfx("stepPuddle", { volume: volume * PLAYER_STEPS * 0.9, delay });
+        playSfx("stepStone", { volume: volume * PLAYER_STEPS * 0.9, pitch, delay });
+        return playSfx("stepThud", { volume: volume * PLAYER_THUD * PLAYER_STEPS, delay, layered: false });
+    }
     if (isInRiver(pos)) return playSfx("stepRiver", { volume: volume * PLAYER_RIVER * PLAYER_STEPS, pitch, delay });
     if (isInPool(pos)) { // AIGEN: the floor under the water is stone, so a little of the thud stays
         playSfx("stepWater", { volume: volume * PLAYER_WATER * PLAYER_STEPS, pitch, delay });
@@ -1758,8 +1782,11 @@ function updateEnemySteps(enemy, st, pos, dt, audible) {
 
 function playEnemyStep(enemy, pos) {
     const boss = enemy.config?.isBoss;
-    // AIMOD: the thud only on concrete, grass steps on grass
-    if (isInRiver(pos)) playSfx("stepRiver", { at: enemy, volume: boss ? 0.6 : 0.45, pitch: boss ? [0.72, 0.82] : null }); // AIGEN
+    // AIMOD: the thud only on concrete (and concrete puddles), grass steps on grass
+    if (isInPuddle(pos)) {
+        playSfx("stepRiver", { at: enemy, volume: boss ? 0.55 : 0.4, pitch: boss ? [0.72, 0.82] : null });
+        playSfx("stepThud", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.4, 0.46] : null });
+    } else if (isInRiver(pos)) playSfx("stepRiver", { at: enemy, volume: boss ? 0.6 : 0.45, pitch: boss ? [0.72, 0.82] : null }); // AIGEN
     else if (isOnGrass(pos)) playSfx("stepGrass", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.7, 0.8] : null });
     else playSfx("stepThud", { at: enemy, volume: boss ? 1.3 : 1, pitch: boss ? [0.4, 0.46] : null });
     if (isInPool(pos) && !isInRiver(pos)) playSfx("stepWater", { at: enemy, volume: boss ? 0.35 : 0.28, pitch: boss ? [0.72, 0.82] : null }); // AIGEN

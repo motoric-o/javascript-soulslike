@@ -14,7 +14,8 @@ const KINDS = Object.freeze({
     river: Object.freeze({ speed: 0.2, waves: 0.035, foam: 0.12, banks: 1 }),
     ravine: Object.freeze({ speed: 0.09, waves: 0.12, foam: 0.1, banks: 0 }),
     churn: Object.freeze({ speed: 0.05, waves: 0.1, foam: 0.7, banks: 0 }),
-    still: Object.freeze({ speed: 0, waves: 0.008, foam: 0, banks: 0 }),
+    still: Object.freeze({ speed: 0, waves: 0.008, foam: 0, banks: 0, sky: 0.5, sat: 0.55 }),
+    puddle: Object.freeze({ speed: 0, waves: 0.006, foam: 0, banks: 0, sky: 0.14, sat: 0.15 }), // AIMOD: shallow mostly-transparent stone puddles with less blue sky reflection
 });
 
 const RINGS = 12;
@@ -31,12 +32,14 @@ function kindOf(name) {
     if (/^waterfall/i.test(name)) return "fall";
     if (/foam/i.test(name)) return "churn";
     if (/placeholder|ravine/i.test(name)) return "ravine";
+    if (/puddle/i.test(name)) return "puddle"; // AIGEN
     return /^river|stream/i.test(name) ? "river" : "still";
 }
 
 const HEAD = /* glsl */`
     uniform float uTime;
     uniform vec4 uFlow; // speed, waves, foam, banks
+    uniform vec2 uTint; // x: Fresnel sky reflection mix, y: colour saturation (AIMOD)
     uniform vec3 uSkyColor;
     uniform vec4 uRings[RINGS];
     varying vec3 vWaterAt;
@@ -73,7 +76,7 @@ const COLOR = /* glsl */`
     vec4 water = texture2D(map, run + bend);
     vec4 deeper = texture2D(map, vMapUv * 0.73 + vec2(0.31, uTime * uFlow.x * 0.7) - bend);
     diffuseColor *= mix(water, deeper, 0.45);
-    diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 0.55); // the night is blue enough
+    diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, uTint.y); // AIMOD: puddles stay neutral wet-stone instead of blue
     float streaks = smoothstep(uFlow.z > 0.9 ? 0.3 : 0.52, 0.8, wNoise(run * vec2(14.0, 3.0)) * 0.6 + wNoise(run * vec2(31.0, 6.0) + 5.0) * 0.4);
     float bank = uFlow.w * smoothstep(0.42, 0.72, abs(vMapUv.x) + (wNoise(run * vec2(3.0, 11.0)) - 0.5) * 0.35);
     float foam = clamp(streaks * uFlow.z + bank * (0.12 + 0.4 * streaks), 0.0, 1.0);
@@ -99,7 +102,7 @@ const NORMAL = /* glsl */`
 
 const SKY = /* glsl */`
     float flat_ = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 4.0);
-    outgoingLight = mix(outgoingLight, uSkyColor, flat_ * (uFlow.z > 0.9 ? 0.15 : 0.5) * (1.0 - foam));
+    outgoingLight = mix(outgoingLight, uSkyColor, flat_ * uTint.x * (1.0 - foam)); // AIMOD: subtler sky reflection on shallow indoor puddles
     #include <opaque_fragment>
 `;
 
@@ -110,6 +113,7 @@ export function makeWaterFlow(mesh, fog) {
     material.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = game.Render?.uniforms.uTime ?? { value: 0 };
         shader.uniforms.uFlow = { value: new THREE.Vector4(kind.speed, kind.waves, kind.foam, kind.banks) };
+        shader.uniforms.uTint = { value: new THREE.Vector2(kind.sky ?? (kind.foam > 0.9 ? 0.15 : 0.5), kind.sat ?? 0.55) }; // AIMOD
         shader.uniforms.uRings = rings;
         shader.uniforms.uSkyColor = { value: fog };
         shader.vertexShader = shader.vertexShader
