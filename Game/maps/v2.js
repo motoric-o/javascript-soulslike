@@ -8,16 +8,18 @@ const bundles = Object.freeze([
     Object.freeze({
         id: "forest",
         group: "surface",
-        visual: "/models/map_v2/forest_visual.glb", // AIMOD: show the finished forest instead of only its collisions
-        collider: "/models/map_v2/forest_collider.glb",
+        visual: "/models/map_v2/forest_visual.glb?v=1798773000", // AIMOD: show the finished forest instead of only its collisions
+        collider: "/models/map_v2/forest_collider.glb?v=1798773000",
+        lightmaps: "/models/map_v2/forest_lightmaps.json", // AIGEN: sidecar Cycles baked lightmaps (UV2)
         far: null,
     }),
     // AIGEN: prompt: show the castle's gate, outer walls and outline from the forest before the town and castle are built
     Object.freeze({
         id: "castle_walls",
         group: "surface",
-        visual: "/models/map_v2/castle_walls_visual.glb",
+        visual: "/models/map_v2/castle_walls_visual.glb?v=1798745620",
         collider: "/models/map_v2/castle_walls_collider.glb",
+        lightmaps: "/models/map_v2/castle_walls_lightmaps.json", // AIGEN: sidecar Cycles baked lightmaps (UV2)
         far: null,
     }),
     Object.freeze({
