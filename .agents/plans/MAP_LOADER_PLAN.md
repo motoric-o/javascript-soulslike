@@ -11,7 +11,7 @@
 | 2 | Enemies, items, Memory Echoes, people, levers, gates, ladders, lift | Sun, Jan 3 | DONE |
 | 3 | Bosses, fog gates, lamps, moods, cutscenes | Mon, Jan 4 | DONE |
 | 4 | Paths for the enemies | Tue, Jan 5 | DONE |
-| 5 | View distance, slopes, tutorials, making the new map the default | Thu, Jan 7 | IN REVIEW |
+| 5 | View distance, slopes, tutorials, making the new map the default | Thu, Jan 7 | DONE (map loader part); 5.4 to 5.6 open |
 
 **Dates of the map:** first hand-in Sun, Jan 3 (plain blocks). Second hand-in Wed, Jan 6 (finished). Full playthrough Fri, Jan 8. Feature freeze Sat, Jan 9.
 **You don't have to wait for the builders.** Task 1.1 makes stand-in files with every floor, stair and marker.
@@ -325,7 +325,7 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
 
 # Phase 5: Finish and switch
 
-**Status:** IN REVIEW (5.4 to 5.6 are open: they need the other areas, the weakest laptop and the lead)
+**Status:** DONE for the map loader part (5.1 to 5.3, January 1, 2027). Still open: 5.4 on the weakest laptop, 5.5 when all areas are in, 5.6 by the lead
 **Also read:** `PERFORMANCE_PLAN.md`, Phase 4; `Game/entities/groundChecks.js`; `Game/data/tutorials.js`
 
 - [x] **5.1 What is drawn.** Phase 4 of `PERFORMANCE_PLAN.md` describes this; do its tasks 4.4 to 4.6 here for the new map only, with this table. "Far" is `<area>_far.glb`, without shadows and collider.
@@ -411,5 +411,12 @@ Without this, enemies walk straight at the player and get stuck on walls. It is 
 - **Phase 5 (5.1):** in the `lower` box the castle stays listed as full, because `depthY` hides the whole surface during the ride anyway. Without it the lift would ride up through an empty shaft.
 - **Phase 5 (5.3):** the new map's messages are `tutorials` in `v2Placements.js`. `attack` is 17 m from `ENEMY_STD_F_01`, `lockon` 15 m from `ENEMY_STD_F_02`, `elite` 29 m from the Shield Knight (in front of his gate pillars), `heal` 11 m past `ENEMY_STD_F_03`, `crossbow` 2 m west of `ITEM_T_01`. `lockon` is 5 m from `ENEMY_STD_F_01`, whom the player has already met: the two bandits stand too close together for more than 13 m from both.
 - **Phase 5 (5.4), first numbers only:** one development computer, 642 x 686 window, dev server, plain stand-ins for town, castle and lower. New map: camp 43, market 54, service hall 36, gallery 52 FPS. MVP map: first Memory Echo 23, fountain 35, Guard Hall echo 26 FPS. The finished areas will be heavier. Repeat it on the weakest laptop with the real files.
+- **Phase 5 (5.4), measured again on January 1, 2027** on the same computer and window, with the real plain town from `origin/map/castle-town` and stand-ins for castle and lower. New map: camp 32, market 29, service hall 33, gallery 59 FPS. MVP map: first Memory Echo 25, fountain 34, Guard Hall echo 26, bottom of the lift 36 FPS. Loading until the title, three times each on the dev server: new map 36 to 39 s, MVP map 29 to 44 s. Still to do: the weakest laptop, with all finished areas.
 - **Phase 5 (5.6):** `DEFAULT_MAP` is still `"mvp"`. Changing that one line was tried on a temporary server: New Game without an address starts on the new map.
 - **Phase 5 checks:** the castle in the view, the lift and the town stairs were only checked on temporary floors. Repeat checks 1 to 3 when the real files arrive.
+- **Phase 5 checks, January 1, 2027:** the whole forest route was run with the real controls, from the start over the ladder to the end of the bridge, and 88 places along its edges were pushed against: only the planned drops let Orin down. All five forest messages open without an enemy ahead noticing him. New Game on the MVP map works as before.
+- **Town connected, January 1, 2027:** `town` is in `ready`, with the four files of the first hand-in (identical to `origin/development`) and its own `town_navmesh.json`. Its 62 markers are where the plan expects them and its paths reach all 42 enemy and patrol markers. Checked in the game: both directions over the seam with the bridge, T1 to T6, the folding ladder, `LEVER_T` and `GATE_T`, both one-way doors, the crossbow message, a guard's chase, Geron's fight and defeat (the fog at the undercroft opens).
+- **For the town's builder:** at Blender 142.5, 37 Orin can fall 9 m from the upper town to the market. The sheet doesn't list a drop there.
+- **Until the castle arrives:** behind Geron's court (Connection 2) Orin falls out of the world and dies.
+- **Lower Kingdom, not connected:** in `lower_markers.json` of `origin/development` (`45ee089`) all 78 markers have the same position, so nothing can be placed. The builder has to export it again. Its plain blocks also follow the old layout, while this plan's new version on `development` describes another one.
+- **Merge with `development`, still to do:** it has a new forest, baked light, `castle_walls`, steep ground that makes Orin slip, its own fog and lamps, and changed values for the Lower Kingdom in this plan. It conflicts in this plan, `v2.js`, `WorldScene.js` and `MainLoop.js`. Afterwards take `castle_walls` out of the town's way if walls appear twice, run `npm run build:navmesh -- forest town` and repeat the forest checks.

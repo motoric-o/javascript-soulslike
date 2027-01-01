@@ -1,0 +1,1321 @@
+{
+ "schemaVersion": 2,
+ "worldOrigin": "Connection 1",
+ "coordinateSystem": "threejs_y_up_meters",
+ "markers": {
+  "A2": [
+   {
+    "name": "BOSS_GERON",
+    "area": "A2",
+    "category": "boss",
+    "position": [
+     241.74,
+     -12.4,
+     -3.48
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     261.05,
+     59.6,
+     27.0
+    ],
+    "properties": {
+     "type": "geron",
+     "note": "Same spot as in the MVP"
+    }
+   },
+   {
+    "name": "CONNECTION_1",
+    "area": "A2",
+    "category": "seam",
+    "position": [
+     -19.31,
+     -39.4,
+     56.12
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "properties": {
+     "note": "Forest / Kingdom Town"
+    }
+   },
+   {
+    "name": "CONNECTION_2",
+    "area": "A2",
+    "category": "seam",
+    "position": [
+     235.69,
+     -12.4,
+     23.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     255.0,
+     33.0,
+     27.0
+    ],
+    "properties": {
+     "note": "Kingdom Town / Castle"
+    }
+   },
+   {
+    "name": "DOOR_SET_TABLE",
+    "area": "A2",
+    "category": "gate",
+    "position": [
+     112.69,
+     -30.4,
+     19.37
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     132.0,
+     36.75,
+     9.0
+    ],
+    "properties": {
+     "width": 3,
+     "height": 4,
+     "opens_from": "inside (north)",
+     "stays_open": true
+    }
+   },
+   {
+    "name": "DOOR_T3",
+    "area": "A2",
+    "category": "gate",
+    "position": [
+     52.69,
+     -21.4,
+     8.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     72.0,
+     48.0,
+     18.0
+    ],
+    "properties": {
+     "width": 3,
+     "height": 4.5,
+     "opens_from": "outside (north)",
+     "stays_open": true,
+     "note": "Shortcut 2"
+    }
+   },
+   {
+    "name": "ECHO_ABANDONED",
+    "area": "A2",
+    "category": "item",
+    "position": [
+     114.27,
+     -25.9,
+     16.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     133.58,
+     40.0,
+     13.5
+    ],
+    "properties": {
+     "gives": "Echo of the Abandoned",
+     "note": "Upper floor of the house of the set table, beside the table"
+    }
+   },
+   {
+    "name": "ENEMY_ELITE_T_01",
+    "area": "A2",
+    "category": "enemy_elite",
+    "position": [
+     60.19,
+     -21.4,
+     -17.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     79.5,
+     74.0,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_veteran",
+     "note": "Inside the guardhouse"
+    }
+   },
+   {
+    "name": "ENEMY_ELITE_T_02",
+    "area": "A2",
+    "category": "enemy_elite",
+    "position": [
+     97.27,
+     -21.4,
+     -25.88
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     116.58,
+     82.0,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_veteran",
+     "note": "Back lane, guards the Tower Shield"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_01",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     4.69,
+     -39.4,
+     48.12
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     24.0,
+     8.0,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_gate",
+     "note": "Gate square"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_02",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     16.69,
+     -39.4,
+     64.7
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     36.0,
+     -8.58,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_gate",
+     "note": "Gate square"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_03",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     7.69,
+     -39.4,
+     39.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     27.0,
+     17.0,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Back turned to Orin"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_04",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     13.86,
+     -39.4,
+     30.7
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     33.17,
+     25.42,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Hides behind the corner of the alley"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_05",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     43.69,
+     -39.4,
+     58.54
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     63.0,
+     -2.42,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_main",
+     "note": "Main street"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_06",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     53.19,
+     -39.4,
+     53.54
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     72.5,
+     2.58,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_main",
+     "note": "Main street"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_07",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     65.19,
+     -39.4,
+     58.54
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     84.5,
+     -2.42,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_main",
+     "note": "Main street"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_08",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     58.69,
+     -34.9,
+     51.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     78.0,
+     5.0,
+     4.5
+    ],
+    "properties": {
+     "type": "guard_crossbow",
+     "pack": "t_main",
+     "note": "On the balcony, 4.5 m up"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_09",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     53.69,
+     -39.4,
+     74.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     73.0,
+     -18.0,
+     0.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "South yard"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_10",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     117.69,
+     -30.4,
+     44.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     137.0,
+     12.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_market",
+     "note": "Middle of the market"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_11",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     120.11,
+     -30.4,
+     40.54
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     139.42,
+     15.58,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_market",
+     "note": "Middle of the market"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_12",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     117.11,
+     -30.4,
+     36.95
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     136.42,
+     19.17,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_market",
+     "note": "Middle of the market"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_13",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     92.69,
+     -30.4,
+     36.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     112.0,
+     20.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Market patrol, west side"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_14",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     133.19,
+     -30.4,
+     42.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     152.5,
+     14.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Market patrol, east side"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_15",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     71.69,
+     -30.4,
+     29.12
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     91.0,
+     27.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Ladder lane"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_16",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     103.19,
+     -30.4,
+     17.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     122.5,
+     39.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Inside the tavern"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_17",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     113.69,
+     -21.4,
+     10.7
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     133.0,
+     45.42,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_crossbow",
+     "pack": "t_roofs",
+     "note": "On the roof of the house of the set table"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_18",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     130.69,
+     -21.4,
+     17.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     150.0,
+     39.0,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_crossbow",
+     "pack": "t_roofs",
+     "note": "On the roof of the corner house"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_19",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     106.69,
+     -30.4,
+     74.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     126.0,
+     -18.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Inside the storehouse"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_20",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     139.69,
+     -30.4,
+     47.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     159.0,
+     9.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_stairs",
+     "note": "Foot of stairs T4"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_21",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     145.69,
+     -30.4,
+     47.12
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     165.0,
+     9.0,
+     9.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_stairs",
+     "note": "Foot of stairs T4"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_22",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     102.69,
+     -21.4,
+     -0.88
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     122.0,
+     57.0,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_avenue",
+     "note": "Marches along the avenue"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_23",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     102.69,
+     -21.4,
+     -6.88
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     122.0,
+     63.0,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_avenue",
+     "note": "Marches along the avenue"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_24",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     66.69,
+     -21.4,
+     -1.46
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     86.0,
+     57.58,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_crossbow",
+     "pack": "t_avenue",
+     "note": "West end, shoots along the avenue"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_25",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     118.69,
+     -21.4,
+     -24.88
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     138.0,
+     81.0,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "note": "Back lane"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_26",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     158.69,
+     -21.4,
+     0.62
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     178.0,
+     55.5,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_approach",
+     "note": "In front of the grand stairs"
+    }
+   },
+   {
+    "name": "ENEMY_STD_T_27",
+    "area": "A2",
+    "category": "enemy_standard",
+    "position": [
+     158.69,
+     -21.4,
+     -8.38
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     178.0,
+     64.5,
+     18.0
+    ],
+    "properties": {
+     "type": "guard_knight",
+     "pack": "t_approach",
+     "note": "In front of the grand stairs"
+    }
+   },
+   {
+    "name": "FOG_GATE_C05",
+    "area": "A2",
+    "category": "fog_gate",
+    "position": [
+     207.69,
+     -12.4,
+     -3.88
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     227.0,
+     60.0,
+     27.0
+    ],
+    "properties": {
+     "width": 6,
+     "height": 6
+    }
+   },
+   {
+    "name": "GATE_CASTLE_WEST",
+    "area": "A2",
+    "category": "gate",
+    "position": [
+     262.69,
+     -12.4,
+     -3.88
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     282.0,
+     60.0,
+     27.0
+    ],
+    "properties": {
+     "width": 12,
+     "height": 24,
+     "note": "Never opens"
+    }
+   },
+   {
+    "name": "GATE_T",
+    "area": "A2",
+    "category": "gate",
+    "position": [
+     148.69,
+     -21.4,
+     -3.88
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     168.0,
+     60.0,
+     18.0
+    ],
+    "properties": {
+     "width": 12,
+     "height": 12,
+     "stays_open": true,
+     "note": "Closed gate with bars. Opened by LEVER_T"
+    }
+   },
+   {
+    "name": "GATE_UNDERCROFT",
+    "area": "A2",
+    "category": "gate",
+    "position": [
+     235.69,
+     -12.4,
+     24.12
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     255.0,
+     32.0,
+     27.0
+    ],
+    "properties": {
+     "width": 6,
+     "height": 6,
+     "note": "Opens when Geron falls"
+    }
+   },
+   {
+    "name": "ITEM_T_01",
+    "area": "A2",
+    "category": "item",
+    "position": [
+     45.69,
+     -39.4,
+     83.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     65.0,
+     -27.0,
+     0.0
+    ],
+    "properties": {
+     "gives": "Crossbow, 6 bolts",
+     "note": "South yard"
+    }
+   },
+   {
+    "name": "ITEM_T_02",
+    "area": "A2",
+    "category": "item",
+    "position": [
+     51.69,
+     -39.4,
+     83.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     71.0,
+     -27.0,
+     0.0
+    ],
+    "properties": {
+     "gives": "Smith Shard x2",
+     "note": "South yard"
+    }
+   },
+   {
+    "name": "ITEM_T_03",
+    "area": "A2",
+    "category": "item",
+    "position": [
+     109.69,
+     -30.4,
+     77.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     129.0,
+     -21.0,
+     9.0
+    ],
+    "properties": {
+     "gives": "Smith Shard x2",
+     "note": "Inside the storehouse"
+    }
+   },
+   {
+    "name": "ITEM_T_04",
+    "area": "A2",
+    "category": "item",
+    "position": [
+     134.27,
+     -21.4,
+     10.54
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     153.58,
+     45.58,
+     18.0
+    ],
+    "properties": {
+     "gives": "Knight Greatsword",
+     "note": "Corner house roof, end of the roofs"
+    }
+   },
+   {
+    "name": "ITEM_T_05",
+    "area": "A2",
+    "category": "item",
+    "position": [
+     100.69,
+     -21.4,
+     -30.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     120.0,
+     87.0,
+     18.0
+    ],
+    "properties": {
+     "gives": "Tower Shield",
+     "note": "Walled garden"
+    }
+   },
+   {
+    "name": "LADDER_TOWN_T1",
+    "area": "A2",
+    "category": "ladder",
+    "position": [
+     52.39,
+     -39.4,
+     29.12
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     71.7,
+     27.0,
+     0.0
+    ],
+    "properties": {
+     "rungs": 24,
+     "folded": true,
+     "note": "9 m ladder, shortcut 1. The marker is on the LOWER floor, 0.30 m in front of the wall"
+    }
+   },
+   {
+    "name": "LEVER_T",
+    "area": "A2",
+    "category": "lever",
+    "position": [
+     50.69,
+     -21.4,
+     -18.88
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     70.0,
+     75.0,
+     18.0
+    ],
+    "properties": {
+     "target": "GATE_T",
+     "note": "Guardhouse. The face is the way Orin looks while pulling"
+    }
+   },
+   {
+    "name": "MEMORY_C02_01",
+    "area": "A2",
+    "category": "memory",
+    "position": [
+     112.69,
+     -30.4,
+     45.29
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     132.0,
+     10.83,
+     9.0
+    ],
+    "properties": {
+     "note": "Readable: A Merchant's Memory. At the foot of the statue"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_01_1",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     1.69,
+     -39.4,
+     48.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     21.0,
+     8.0,
+     0.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_01"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_01_2",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     19.69,
+     -39.4,
+     48.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     39.0,
+     8.0,
+     0.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_01"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_02_1",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     19.69,
+     -39.4,
+     64.62
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     39.0,
+     -8.5,
+     0.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_02"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_02_2",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     1.69,
+     -39.4,
+     64.62
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     21.0,
+     -8.5,
+     0.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_02"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_13_1",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     92.69,
+     -30.4,
+     48.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     112.0,
+     8.0,
+     9.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_13"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_13_2",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     92.69,
+     -30.4,
+     32.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     112.0,
+     24.0,
+     9.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_13"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_14_1",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     133.19,
+     -30.4,
+     48.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     152.5,
+     8.0,
+     9.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_14"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_14_2",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     133.19,
+     -30.4,
+     25.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     152.5,
+     31.0,
+     9.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_14"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_22_1",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     128.69,
+     -21.4,
+     -0.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     148.0,
+     57.0,
+     18.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_22"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_22_2",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     80.69,
+     -21.4,
+     -0.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     100.0,
+     57.0,
+     18.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_22"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_23_1",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     128.69,
+     -21.4,
+     -6.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     148.0,
+     63.0,
+     18.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_23"
+    }
+   },
+   {
+    "name": "PATROL_ENEMY_STD_T_23_2",
+    "area": "A2",
+    "category": "patrol",
+    "position": [
+     80.69,
+     -21.4,
+     -6.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     100.0,
+     63.0,
+     18.0
+    ],
+    "properties": {
+     "owner": "ENEMY_STD_T_23"
+    }
+   },
+   {
+    "name": "REST_ECHO_SQUARE",
+    "area": "A2",
+    "category": "rest",
+    "position": [
+     37.69,
+     -39.4,
+     26.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     57.0,
+     30.0,
+     0.0
+    ],
+    "properties": {
+     "note": "Memory Echo. Both shortcuts end here"
+    }
+   },
+   {
+    "name": "REST_MEMORY_ECHO_C05",
+    "area": "A2",
+    "category": "rest",
+    "position": [
+     240.39,
+     -12.4,
+     -9.48
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     259.7,
+     65.6,
+     27.0
+    ],
+    "properties": {
+     "note": "Memory Echo, appears after Geron"
+    }
+   },
+   {
+    "name": "WATER_C05_FOUNTAIN",
+    "area": "A2",
+    "category": "water",
+    "position": [
+     235.69,
+     -11.73,
+     -3.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     255.0,
+     60.0,
+     27.67
+    ],
+    "properties": {
+     "note": "Water surface of the old fountain, 0.67 m above the floor"
+    }
+   }
+  ]
+ }
+}

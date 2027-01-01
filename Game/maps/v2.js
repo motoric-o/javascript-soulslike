@@ -10,7 +10,7 @@
 import * as atmosphere from "./v2Atmosphere.js";
 import * as placements from "./v2Placements.js";
 
-const ready = Object.freeze(["forest"]);
+const ready = Object.freeze(["forest", "town"]); // AIMOD: + town
 
 const bundles = Object.freeze([
     Object.freeze({
@@ -23,9 +23,9 @@ const bundles = Object.freeze([
     Object.freeze({
         id: "town",
         group: "surface",
-        visual: null,
+        visual: "/models/map_v2/town_visual.glb", // AIMOD: the town was handed in
         collider: "/models/map_v2/town_collider.glb",
-        far: null,
+        far: "/models/map_v2/town_far.glb",
     }),
     Object.freeze({
         id: "castle",
