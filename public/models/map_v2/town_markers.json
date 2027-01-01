@@ -887,7 +887,7 @@
     ],
     "properties": {
      "gives": "Smith Shard x2",
-     "note": "South yard"
+     "note": "Hidden under the stairs of T3"
     }
    },
    {
@@ -994,6 +994,726 @@
     "properties": {
      "target": "GATE_T",
      "note": "Guardhouse. The face is the way Orin looks while pulling"
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     162.69,
+     -18.58,
+     -11.71
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     182.0,
+     67.83,
+     20.82
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     192.69,
+     -9.6,
+     -3.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     212.0,
+     60.0,
+     29.8
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     212.69,
+     -8.9,
+     -3.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     232.0,
+     60.0,
+     30.5
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     222.69,
+     -8.4,
+     -19.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     242.0,
+     76.0,
+     31.0
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_3",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     248.69,
+     -8.4,
+     -19.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     268.0,
+     76.0,
+     31.0
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_4",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     256.69,
+     -8.9,
+     -3.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     276.0,
+     60.0,
+     30.5
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_5",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     248.69,
+     -8.4,
+     12.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     268.0,
+     44.0,
+     31.0
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_6",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     222.69,
+     -8.4,
+     12.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     242.0,
+     44.0,
+     31.0
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_BACKLANE_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     96.69,
+     -18.58,
+     -23.05
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     116.0,
+     79.17,
+     20.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_BALCONY_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     58.69,
+     -36.2,
+     44.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     78.0,
+     12.0,
+     3.2
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_ECHOSQ_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     37.19,
+     -36.58,
+     21.29
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     56.5,
+     34.83,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_ECHOSQ_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     51.52,
+     -36.58,
+     25.92
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     70.83,
+     30.2,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_GATECRT_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     138.89,
+     -18.58,
+     -8.71
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     158.2,
+     64.83,
+     20.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_GATESQ_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     4.69,
+     -36.58,
+     45.29
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     24.0,
+     10.83,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_GATESQ_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     12.69,
+     -36.58,
+     66.95
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     32.0,
+     -10.83,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_GATE_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     -10.31,
+     -35.2,
+     56.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     9.0,
+     0.0,
+     4.2
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_GUARD_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     55.69,
+     -18.4,
+     -15.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     75.0,
+     72.0,
+     21.0
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_MAINST_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     42.69,
+     -36.58,
+     51.29
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     62.0,
+     4.83,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_MAINST_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     59.89,
+     -36.58,
+     60.95
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     79.2,
+     -4.83,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_MARKET_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     89.86,
+     -27.58,
+     25.62
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     109.17,
+     30.5,
+     11.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_MARKET_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     89.89,
+     -27.58,
+     60.95
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     109.2,
+     -4.83,
+     11.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_MARKET_3",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     109.902,
+     -27.58,
+     43.908
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     129.212,
+     12.212,
+     11.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_MARKET_4",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     135.07,
+     -27.58,
+     26.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     154.38,
+     30.0,
+     11.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_MARKET_5",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     134.29,
+     -27.58,
+     60.95
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     153.6,
+     -4.83,
+     11.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_NALLEY_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     12.69,
+     -36.58,
+     33.29
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     32.0,
+     22.83,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_ROOFS_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     115.69,
+     -18.9,
+     14.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     135.0,
+     42.0,
+     20.5
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_ROYAL_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     72.19,
+     -18.58,
+     -8.71
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     91.5,
+     64.83,
+     20.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_ROYAL_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     98.69,
+     -18.58,
+     0.95
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     118.0,
+     55.17,
+     20.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_ROYAL_3",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     119.69,
+     -18.58,
+     -8.71
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     139.0,
+     64.83,
+     20.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_SETTABLE_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     114.19,
+     -24.2,
+     14.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     133.5,
+     42.0,
+     15.2
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_STORE_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     106.69,
+     -27.2,
+     71.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     126.0,
+     -15.0,
+     12.2
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_SYARD_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     41.86,
+     -36.58,
+     76.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     61.17,
+     -20.0,
+     2.82
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_T1_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     80.69,
+     -28.2,
+     56.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     100.0,
+     0.0,
+     11.2
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_TAVERN_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     98.69,
+     -27.4,
+     14.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     118.0,
+     42.0,
+     12.0
+    ],
+    "properties": {
+     "color": "fire"
+    }
+   },
+   {
+    "name": "LIGHT_T_TOWERT3_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     49.69,
+     -29.9,
+     14.12
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     69.0,
+     42.0,
+     9.5
+    ],
+    "properties": {
+     "color": "warm"
+    }
+   },
+   {
+    "name": "LIGHT_T_TOWERYARD_1",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     47.86,
+     -18.58,
+     -0.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     67.17,
+     57.0,
+     20.82
+    ],
+    "properties": {
+     "color": "warm"
     }
    },
    {
