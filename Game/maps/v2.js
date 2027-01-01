@@ -17,7 +17,7 @@ const bundles = Object.freeze([
     Object.freeze({
         id: "castle_walls",
         group: "surface",
-        visual: "/models/map_v2/castle_walls_visual.glb?v=1798745620",
+        visual: "/models/map_v2/castle_walls_visual.glb?v=1798777073",
         collider: "/models/map_v2/castle_walls_collider.glb",
         lightmaps: "/models/map_v2/castle_walls_lightmaps.json", // AIGEN: sidecar Cycles baked lightmaps (UV2)
         far: null,
