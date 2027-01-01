@@ -33,6 +33,7 @@ export const ENEMY_CONFIGS = Object.freeze({
 export const AREA_SCALING = Object.freeze({
     forest: Object.freeze({ health: 1, damage: 1, memories: 1 }),
     town: Object.freeze({ health: 1.2, damage: 1.15, memories: 1.3 }),
+    castle: Object.freeze({ health: 1.3, damage: 1.2, memories: 1.5 }), // AIGEN: the new map's castle, between the town and the lower kingdom
     lower: Object.freeze({ health: 1.45, damage: 1.3, memories: 1.7 }),
 });
 

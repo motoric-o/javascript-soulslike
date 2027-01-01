@@ -4,10 +4,13 @@
  * prompt 3: merge both placement branches into one list for all three areas
  * prompt 4: one guard with a crossbow in each of Castle Town's three packs
  * prompt 5: two of the Forest's bandits have a crossbow. The first two on the trail keep their daggers, because they are the first enemies in the game
+ * prompt 6: on the new map, read every enemy from the markers, and keep the ones marked stays_dead dead for good
  */
 import { Vector3 } from "../../Engine/Util/Math.js";
 import Enemy from "../entities/Enemy.js";
 import { AREA_SCALING, ENEMY_CONFIGS, scaleEnemyConfig } from "../data/enemies/index.js";
+import { MAP } from "../maps/index.js"; // AIGEN
+import { isOpened, markOpened } from "../scripts/core/Mechanisms.js"; // AIGEN
 
 const SPAWN_Y_OFFSET = 0.35;
 
@@ -61,9 +64,22 @@ export const WORLD_ENEMY_PLACEMENTS = Object.freeze([
 ]);
 
 /** AIGEN
- * prompt: list the model of every placed enemy type once, so they load behind the loading screen
+ * prompt 1: list the model of every placed enemy type once, so they load behind the loading screen
+ * prompt 2: the new map writes its types down, because its markers aren't loaded yet at that time
  */
-export const WORLD_ENEMY_MODELS = [...new Set(WORLD_ENEMY_PLACEMENTS.map(({ type }) => ENEMY_CONFIGS[type].modelUrl))];
+export function getWorldEnemyModels(mapDef = MAP) {
+    const types = mapDef.enemyTypes ?? WORLD_ENEMY_PLACEMENTS.map(({ type }) => type);
+    return [...new Set(types.map((type) => ENEMY_CONFIGS[type].modelUrl))];
+}
+
+/** AIGEN
+ * prompt: build the new map's placements from its enemy markers: type and pack are in the properties, the marker file is the area
+ */
+function placementsFromMarkers(markersData) {
+    return Object.entries(markersData?.markers ?? {}).flatMap(([area, list]) => list
+        .filter((m) => m.category === "enemy_standard" || m.category === "enemy_elite")
+        .map((m) => ({ marker: m.name, type: m.properties?.type, area, pack: m.properties?.pack ?? null, staysDead: Boolean(m.properties?.stays_dead) })));
+}
 
 /**
  * Collects patrol waypoints from markers.json grouped by `properties.owner`.
@@ -110,12 +126,17 @@ function resolveScaledConfig(type, area, cache) {
     return config;
 }
 
-export async function spawnWorldEnemies(scene, enemyCoordinator) {
+/** AIMOD
+ * prompt: place the new map's enemies from its markers, and don't bring back those that stay dead
+ */
+export async function spawnWorldEnemies(scene, enemyCoordinator, mapDef = MAP) {
+    const placements = mapDef.enemyTypes ? placementsFromMarkers(scene.markers) : WORLD_ENEMY_PLACEMENTS;
     const patrolMap = buildPatrolMap(scene.markers);
     const configCache = new Map();
     const jobs = [];
 
-    for (const entry of WORLD_ENEMY_PLACEMENTS) {
+    for (const entry of placements) {
+        if (entry.staysDead && isOpened(entry.marker)) continue; // killed before
         const marker = scene.getMarker?.(entry.marker);
         if (!marker?.position) continue;
 
@@ -130,7 +151,19 @@ export async function spawnWorldEnemies(scene, enemyCoordinator) {
             ...(patrol.length > 0 ? { patrol } : {}),
         };
 
-        jobs.push(Enemy.spawn(scene, pos, config, options));
+        jobs.push(Enemy.spawn(scene, pos, config, options).then((enemy) => {
+            if (!entry.staysDead) return enemy;
+            enemy.staysDead = true;
+            enemy.onDeath = () => {
+                enemy.defeated = true; // resting and dying don't revive it
+                markOpened(entry.marker); // saved, and cleared by a New Game
+                // AIGEN: prompt: the fog wall that waits for him disappears
+                for (const gate of Object.values(scene.fogGates ?? {})) {
+                    if (gate.opensAfterEnemy === entry.marker && !gate.removed) gate.dissolve(2.5);
+                }
+            };
+            return enemy;
+        }));
     }
 
     const enemies = await Promise.all(jobs);
@@ -138,7 +171,7 @@ export async function spawnWorldEnemies(scene, enemyCoordinator) {
         enemyCoordinator?.register(enemy);
     }
 
-    if (enemies.length === 0) {
+    if (enemies.length === 0 && !mapDef.enemyTypes) { // AIMOD: the spot is on the MVP map
         const fallbackEnemy = await Enemy.spawn(scene, Vector3(39.25, -3.85, -2.125), ENEMY_CONFIGS.bandit);
         enemyCoordinator?.register(fallbackEnemy);
         return 1;

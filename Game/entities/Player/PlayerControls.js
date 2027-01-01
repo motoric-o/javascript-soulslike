@@ -5,7 +5,7 @@ import { STATES, ACT_STATES } from "../Character.js";
 import { PLAYER_STATES } from "./Player.js";
 import PlayerCombat from "./PlayerCombat.js";
 import InputBuffer from "./InputBuffer.js"; // AIGEN
-import { castDown, getGapToFloor, getLedgePush, MAX_SLOPE_CLIMB_ANGLE, MIN_SLOPE_SLIDE_ANGLE, moveAcrossGround } from "../groundChecks.js"; // AIMOD: slide off ledge corners, and the real height of a fall
+import { castDown, getGapToFloor, getLedgePush, WEDGED_CLIMB_ANGLE, WEDGED_SLIDE_ANGLE, moveAcrossGround } from "../groundChecks.js"; // AIMOD: slide off ledge corners, and the real height of a fall
 import { applyLocomotionRate, getCurrentRate, getStride, keepStride } from "../locomotionRate.js"; // AIGEN: feet match the ground
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import { fadeOutSfx, isOnGrass, playCutsceneStep, playHardLanding, playHardLandingKnee, playRoll, playSfx } from "../../audio/SoundFX.js"; // AIMOD: + hard landing beat cues, + fadeOutSfx for ladder slide loop
@@ -1782,10 +1782,10 @@ export default class PlayerControls {
      */
     _setClimbAngle(cc) {
         const free = this.slip.isFree(this.player.model.getPosition());
-        const climb = free ? MAX_SLOPE_CLIMB_ANGLE : MAP.slipAngle;
+        const climb = free ? WEDGED_CLIMB_ANGLE : MAP.slipAngle;
         if (cc.maxSlopeClimbAngle === climb) return;
         cc.setMaxSlopeClimbAngle(climb);
-        cc.setMinSlopeSlideAngle(free ? MIN_SLOPE_SLIDE_ANGLE : MAP.slipAngle);
+        cc.setMinSlopeSlideAngle(free ? WEDGED_SLIDE_ANGLE : MAP.slipAngle);
     }
 
     /** AIGEN

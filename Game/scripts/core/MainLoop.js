@@ -35,11 +35,11 @@ import WeaponReinforceUI from "../../ui/menu/WeaponReinforceUI.js";
 import LevelUpUI from "../../ui/menu/LevelUpUI.js"; // AIGEN
 import { BOSS_PLATFORMS, createGreyboxScene } from "../../scenes/GreyboxScene.js";
 import { createWorldScene } from "../../scenes/WorldScene.js";
-import { MAP, getMapPreloadUrls } from "../../maps/index.js"; // AIMOD: select active map (mvp or v2) and preload its bundles
+import { MAP, SHOW_NAVMESH, getMapPreloadUrls } from "../../maps/index.js"; // AIMOD: select active map (mvp or v2) and preload its bundles; ?navmesh=1
 import { createEpilogueScene, EPILOGUE_ASSETS } from "../../scenes/EpilogueScene.js"; // #AI GEN - Prompt: Verdant ending E01 epilogue diorama scene
 import { spawnWorldItems } from "../../scenes/WorldItems.js";
-import { spawnWorldEnemies, WORLD_ENEMY_MODELS } from "../../scenes/WorldEnemies.js"; // AIGEN
-import { loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
+import { getWorldEnemyModels, spawnWorldEnemies } from "../../scenes/WorldEnemies.js"; // AIGEN
+import { drawNavigation, loadWorldNavigation } from "../../scenes/WorldNavigation.js"; // AIGEN: navmesh loading for enemy pathfinding
 import { Vector3 } from "../../../Engine/Util/Math.js";
 import CameraController from "../camera/CameraController.js";
 import { game, INPUT_CONTEXTS, setInputContext, settings } from "../Game.js";
@@ -55,7 +55,7 @@ import { setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js"; // AI
 import { updateSeeThrough } from "../../vfx/SeeThrough.js"; // AIGEN
 import { setSeenCutscenes } from "./SeenCutscenes.js"; // AIGEN
 import { setOpened } from "./Mechanisms.js"; // AIGEN: opened shortcut gates and doors
-import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN: goTo()
+import { placeEntry } from "../../maps/placement.js"; // AIGEN: places from the map definition
 import { installDebugCommands, isNoAggro } from "./DebugCommands.js"; // AIGEN: kill(), damage(), god(), and noAggro() in the browser console
 import { installPerfProbe } from "./PerfProbe.js"; // AIGEN: perf() frame and render counter probe in the browser console
 import { watchFights } from "./FightReport.js"; // AIGEN: a report in the console after each boss fight
@@ -64,7 +64,7 @@ import { stepRuntimeEmitters } from "../../vfx/ParticlePresets.js"; // AIGEN: bl
 import ArenaMemories from "../../vfx/ArenaMemories.js"; // AIGEN: the Memories floating around the final arena
 import ArenaPool from "../../vfx/ArenaPool.js"; // AIGEN: the water in the final arena
 import CutsceneDirector from "../../cutscenes/CutsceneDirector.js"; // AIGEN
-import { BOSS_ARENAS, besideGate } from "./BossArenas.js"; // AIGEN: finalArena() and geronCourt()
+import { BOSS_ARENAS, besideGate, isArenaReady } from "./BossArenas.js"; // AIGEN: finalArena() and geronCourt()
 import RestFog, { keepClear } from "../../vfx/RestFog.js"; // AIGEN
 import { stopHums, updateHums } from "../../audio/HumLoops.js"; // AIGEN
 import { playSfx, preloadSounds, resetFootsteps, stopAllSfx, updateEnemySounds, updateFootsteps } from "../../audio/SoundFX.js"; // AIGEN: combat and footstep sounds
@@ -106,29 +106,8 @@ export const MEMORY_ECHO_DESTINATIONS = [
     // AIGEN: the greybox boss platforms, open from the start on the dev server
     { id: "greybox_geron", name: "Boss Test: Geron", sceneName: "greybox", activated: import.meta.env.DEV },
     { id: "greybox_final_boss", name: "Boss Test: The King", sceneName: "greybox", activated: import.meta.env.DEV },
-    { id: "rest_f05", name: "Forest Camp", sceneName: "world", markerName: "REST_MEMORY_ECHO_F05", activated: true },
-    // AIGEN: prompt: a checkpoint beside the ravine bridge of the new map; open from the start on the dev server
-    ...(MAP.id === "v2" ? [{ id: "rest_bridge", name: "Ravine Bridge", sceneName: "world", markerName: "REST_BRIDGE", activated: import.meta.env.DEV }] : []),
-    { id: "rest_s2", name: "Castle Postern", sceneName: "world", activated: false }, // AIGEN: outside the shortcut door from the forest to the town
-    { id: "rest_c05", name: "Geron's Court", sceneName: "world", markerName: "REST_MEMORY_ECHO_C05", activated: false },
-    { id: "rest_l05", name: "Guard Hall", sceneName: "world", markerName: "REST_MEMORY_ECHO_L05", activated: import.meta.env.DEV }, // AIMOD: already active on the dev server so the Lower Kingdom and final arena lighting can be checked; still dormant in builds
-    { id: "rest_t02", name: "Main Chamber", sceneName: "world", activated: false }, // AIGEN: in the final arena
+    ...MAP.echoes.map(({ id, name, activated = false }) => ({ id, name, sceneName: "world", activated })), // AIMOD: the world's echoes come from the map definition
 ];
-
-/** AIGEN
- * prompt: another Memory Echo outside the shortcut door between the forest and the town (GATE_S2)
- * The map has no marker for it. This is the flat ground west of the door, clear of its wings when they swing open.
- */
-const POSTERN_ECHO_POSITION = Vector3(148, -14, 60);
-
-/** AIGEN
- * prompt 1: the level-up Spirit stands close to the camp's echo
- * prompt 2: to the right of the echo and a bit farther, so they don't overlap
- */
-const CAMP_SPIRIT_POSITION = Vector3(5.9, 0.07, -7.9);
-
-// AIGEN: in view from the door, past its pillars and outside the pool where the First Remnant's echo waits. The map has no marker for it
-const ARENA_ECHO_POSITION = Vector3(215.5, -52, -121);
 
 // AIGEN: the echoes a new game starts with
 const FIRST_ECHOES = new Set(MEMORY_ECHO_DESTINATIONS.filter((e) => e.activated).map((e) => e.id));
@@ -272,12 +251,16 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const preloadUrls = [playerConfig.model.url];
     if (sceneName === "world") {
         preloadUrls.push(...getMapPreloadUrls(MAP)); // AIMOD: preload bundles for active map
-        if (!MAP.isV2) preloadUrls.push(...WORLD_ENEMY_MODELS); // AIMOD: v2 enemies arrive in Phase 2
+        preloadUrls.push(...getWorldEnemyModels(MAP)); // AIMOD: the enemy types of the active map
     }
     await loadAssets(preloadUrls);
 
     const scene = sceneName === "greybox" ? createGreyboxScene() : await createWorldScene(MAP);
-    if (sceneName === "world" && !MAP.isV2) scene.nav = await loadWorldNavigation(); // AIMOD: v2 navmeshes arrive in Phase 4
+    // AIMOD: the paths of the active map, drawn with ?navmesh=1
+    if (sceneName === "world") {
+        scene.nav = await loadWorldNavigation(MAP);
+        if (SHOW_NAVMESH && scene.nav) drawNavigation(scene, scene.nav.navigation);
+    }
     const previousScene = activeScene; // AIGEN: disposed after the new scene is entered (see SceneCleanup)
     activeScene = scene;
     game.Scene.addScene(scene);
@@ -303,62 +286,23 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
 
     scene.restFog = new RestFog(scene); // AIGEN
     if (sceneName === "world") {
-        await MemoryEcho.spawn(
-            scene,
-            markerPos("REST_MEMORY_ECHO_F05", Vector3(3.125, 0.0759, -8.75)),
-            screenBanner,
-            { id: "rest_f05", name: echoEntry("rest_f05").name, interactRadius: 1.9, activated: Boolean(echoEntry("rest_f05")?.activated), modelUrl: null } // AIMOD: smaller so it doesn't overlap the Spirit's prompt; nobody else stands here, because the level-up Spirit is this echo's person
-        );
-        // AIGEN: prompt: a checkpoint beside the ravine bridge of the new map
-        if (echoEntry("rest_bridge")) {
-            await MemoryEcho.spawn(
-                scene,
-                markerPos("REST_BRIDGE", Vector3(-146.31, -39.4, 46.12)),
-                screenBanner,
-                { id: "rest_bridge", name: echoEntry("rest_bridge").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_bridge").activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
-            );
+        /** AIMOD
+         * prompt: spawn the Memory Echoes, the Blacksmith and the level-up Spirit of the active map from its definition, in one loop
+         */
+        for (const entry of MAP.echoes) {
+            const place = placeEntry(scene, MAP, entry);
+            if (!place) continue;
+            const { id, name, options: echoOptions } = entry;
+            await MemoryEcho.spawn(scene, place.position, screenBanner, { id, name, interactRadius: 2.5, activated: Boolean(echoEntry(id)?.activated), ...echoOptions });
         }
-        // AIGEN: outside the shortcut door
-        await MemoryEcho.spawn(
-            scene,
-            POSTERN_ECHO_POSITION,
-            screenBanner,
-            { id: "rest_s2", name: echoEntry("rest_s2").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_s2")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
-        );
-        await MemoryEcho.spawn(
-            scene,
-            markerPos("REST_MEMORY_ECHO_C05", Vector3(240.39, -12.42, -9.48)),
-            screenBanner,
-            { id: "rest_c05", name: echoEntry("rest_c05").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_c05")?.activated), modelUrl: "./models/Geron/Geron.glb", modelHeight: 3, appearsAfter: "geron", leavesAfter: "reminiscence_geron" } // AIMOD: only there once Geron is beaten; Geron stands here, as tall as in his fight, until his echo is released
-        );
-        await MemoryEcho.spawn(
-            scene,
-            markerPos("REST_MEMORY_ECHO_L05", Vector3(235.69, -52.005, 8.17)),
-            screenBanner,
-            { id: "rest_l05", name: echoEntry("rest_l05").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_l05")?.activated), modelUrl: "./models/Ghost1/Ghost1.glb" }
-        );
-        // AIGEN: prompt: a Memory Echo without a person in the final arena, once the First Remnant is dead
-        await MemoryEcho.spawn(
-            scene,
-            ARENA_ECHO_POSITION,
-            screenBanner,
-            { id: "rest_t02", name: echoEntry("rest_t02").name, interactRadius: 2.5, activated: Boolean(echoEntry("rest_t02")?.activated), modelUrl: null, appearsAfter: "final_boss" }
-        );
-        blacksmithNpc = await BlacksmithNPC.spawn(
-            scene,
-            markerPos("INTERACT_UPGRADE_BOOTH", Vector3(8.375, 0, -16.5)),
-            screenBanner,
-            reinforceUI,
-            { interactRadius: 2.6, yaw: -Math.PI * 0.25, dialogueUI: npcDialogue } // AIMOD: + dialogueUI
-        );
-        // AIGEN: the level-up Spirit in the forest camp
-        spiritNpc = await SpiritNPC.spawn(
-            scene,
-            CAMP_SPIRIT_POSITION, // AIMOD: was the marker NPC_SPIRIT_LEVELUP
-            screenBanner,
-            levelUpUI,
-            { yaw: -0.4, dialogueUI: npcDialogue } // AIMOD: + dialogueUI; turned a little towards the echo
-        );
+        const smithPlace = placeEntry(scene, MAP, MAP.npcs.blacksmith);
+        if (smithPlace) {
+            blacksmithNpc = await BlacksmithNPC.spawn(scene, smithPlace.position, screenBanner, reinforceUI, { interactRadius: 2.6, yaw: smithPlace.yaw, dialogueUI: npcDialogue });
+        }
+        const spiritPlace = placeEntry(scene, MAP, MAP.npcs.spirit);
+        if (spiritPlace) {
+            spiritNpc = await SpiritNPC.spawn(scene, spiritPlace.position, screenBanner, levelUpUI, { yaw: spiritPlace.yaw, dialogueUI: npcDialogue });
+        }
     } else {
         await MemoryEcho.spawn(
             scene,
@@ -385,12 +329,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     const arena = sceneName === "world" ? BOSS_ARENAS[options.bossArena] : null; // AIGEN: finalArena() and geronCourt()
     const gate = arena ? markerPos(arena.gate, null) : null;
     const spot = sceneName === "world"
-        ? (typeof options.goTo === "object" ? options.goTo : DEBUG_SPOTS[options.goTo])
-        : null; // AIMOD: goTo() accepts either a spot name or { position, yaw }
+        ? placeEntry(scene, MAP, typeof options.goTo === "object" ? options.goTo : MAP.debugSpots[options.goTo])
+        : null; // AIMOD: goTo() accepts either a spot name or { position, yaw }, placed from the active map
     const spawnPos = gate
         ? besideGate(arena, gate)
         : spot // AIMOD: goTo() starts at its spot
-            ? Vector3(...spot.position).add(Vector3(0, 0.25, 0))
+            ? spot.position.clone().add(Vector3(0, 0.25, 0))
             : arrivalEcho
                 ? arrivalEcho.restPoint.clone().add(Vector3(0, 0.25, 0))
                 : defaultSpawn;
@@ -409,8 +353,12 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         player.health = player.stats.maxHealth; // AIGEN: fast travel still arrives at full HP
         if (prevSnapshot.isTwoHanding) player.setTwoHanding(true);
     } else if (sceneName === "greybox") player.grantTestKit(); // AIGEN: a new player only // AIMOD: New Game starts in the world, so only a game started in the greybox gets it
-    const primaryEcho = arrivalEcho ?? scene.memoryEchoes?.[0] ?? null;
-    player.respawnPoint = primaryEcho ? primaryEcho.restPoint.clone() : spawnPos.clone();
+    /** AIMOD
+     * prompt: on the new map, dying before the first Memory Echo leads back to where Orin wakes, not to an echo he hasn't found
+     */
+    const wakesAtStart = sceneName === "world" && MAP.respawnsAtStart;
+    const primaryEcho = arrivalEcho ?? (wakesAtStart ? null : scene.memoryEchoes?.[0]) ?? null;
+    player.respawnPoint = primaryEcho ? primaryEcho.restPoint.clone() : (wakesAtStart ? defaultSpawn : spawnPos).clone();
 
     // AIMOD: prompt: no training dummy in the forest camp, only in the greybox
     const targetDummy = sceneName !== "world" ? await createTargetDummy(scene, Vector3(-2.8, 0.2, -4.5)) : null;
@@ -490,22 +438,23 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
     enemyCoordinator = new EnemyGroupCoordinator({ maxActiveAttackers: 2 });
 
     if (sceneName === "world") {
-        if (!MAP.isV2) { // AIMOD: skip MVP enemies, items, and bosses on v2 until Phase 2-3
-            await spawnWorldEnemies(scene, enemyCoordinator);
-            spawnWorldItems(scene);
-            /** AIGEN
-             * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
-             * prompt 2: geronCourt() does the same for Geron
-             * prompt 3: place Geron and the King in the world for good, each with his fog gate; their intro cutscenes start the fights
-             */
-            for (const { def, marker, gate: fogGate, yaw } of Object.values(BOSS_ARENAS)) {
-                await BossEncounter.spawn(scene, { ...def, fogGate, autoStart: false }, {
-                    position: markerPos(marker, null),
-                    yaw, // toward the entrance
-                    coordinator: enemyCoordinator,
-                    screenBanner,
-                });
-            }
+        await spawnWorldEnemies(scene, enemyCoordinator, MAP); // AIMOD: both maps
+        spawnWorldItems(scene, MAP);
+        /** AIGEN
+         * prompt 1: finalArena() in the console opens the final arena with the King in it, to watch his cutscenes before he is placed in the world for good
+         * prompt 2: geronCourt() does the same for Geron
+         * prompt 3: place Geron and the King in the world for good, each with his fog gate; their intro cutscenes start the fights
+         * prompt 4: place them on both maps, with the arena radius of the map, and leave out a boss whose area isn't there yet
+         */
+        for (const arena of Object.values(BOSS_ARENAS)) {
+            if (!isArenaReady(arena)) continue;
+            const { def, marker, gate: fogGate, yaw, arenaRadius } = arena;
+            await BossEncounter.spawn(scene, { ...def, fogGate, arenaRadius, autoStart: false }, {
+                position: markerPos(marker, null),
+                yaw, // toward the entrance
+                coordinator: enemyCoordinator,
+                screenBanner,
+            });
         }
     } else {
         // AIMOD: greybox knights moved far from the Memory Echo so resting there never draws aggro
@@ -582,7 +531,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         : Vector3(kingX, 0, kingZ - 6));
     // AIGEN
     // prompt: put the water back into the final arena's pool, and let any part of the game play a cutscene in this scene
-    const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49))) : null;
+    const arenaPool = sceneName === "world" ? new ArenaPool(scene, markerPos("INTERACT_T03_FINAL_CHOICE", Vector3(222.06, -52.4, -127.49)), { radius: MAP.arenaPoolRadius }) : null; // AIMOD: + radius
     scene.isInPool = (pos) => Boolean(arenaPool?.isStandingIn(pos) || scene.waterSplashes?.isStandingIn(pos)); // AIGEN: for the footstep sounds // AIMOD: + the river and the ponds
     scene.arenaPool = arenaPool; // AIGEN: blades and leaps splash in it
     const cutscenes = new CutsceneDirector(scene, { player, arenaMemories, arenaPool });
@@ -723,7 +672,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
         player.controls.update(dt);
         scene.mechanisms?.updateLift(dt, player); // AIGEN: directly after the controls, so the lift carries him in the same tick
         updateFootsteps(player, dt); // AIGEN
-        safeSpots.update(dt, player, player.state === STATES.CLIMB || Boolean(scene.mechanisms?.lift.holds(player.model.getPosition()))); // AIMOD: the lift and ladders are no safe spot
+        safeSpots.update(dt, player, player.state === STATES.CLIMB || Boolean(scene.mechanisms?.lift?.holds(player.model.getPosition()))); // AIMOD: the lift and ladders are no safe spot
         if (scene.updateLevelCulling && player?.model) {
             scene.updateLevelCulling(player.model.getPosition()); // AIMOD: pass full position for MAP.depthY
         }
@@ -756,7 +705,7 @@ export async function startMainLoop(sceneName = "greybox", options = {}) {
             enemy.update(dt, player);
             if (!enemy.isDead && (enemy.model.getPosition().y < killPlaneY || deadlyWaterAt(enemy.model.getPosition()))) { // AIMOD: + deadly water
                 // no attacker: no reward; returns at next rest or player death
-                enemy.die(enemy.config.isBoss ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
+                enemy.die(enemy.config.isBoss || enemy.staysDead ? player : null); // AIMOD: a boss never returns, so a fall still pays its reward
             }
         }
         scene.mechanisms?.carryEnemies(dt); // AIGEN: after the enemies moved, so those on the lift ride along

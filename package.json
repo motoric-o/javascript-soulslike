@@ -17,7 +17,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build:character": "node tools/build-character.js",
-    "optimize:map": "node tools/optimize-map.js"
+    "optimize:map": "node tools/optimize-map.js",
+    "build:navmesh": "node tools/build-navmesh.js"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -32,6 +33,7 @@
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
     "meshoptimizer": "^1.3.0",
+    "recast-navigation": "^0.44.0",
     "vite": "^8.3.8"
   }
 }

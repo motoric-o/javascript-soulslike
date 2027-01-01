@@ -6,6 +6,7 @@
  * prompt 5: a cutscene can fade in slowly (fadeIn in its data)
  * prompt 6: let the last sounds finish on black, with a little pause, before the next scene (lingers in its data, seconds)
  * prompt 7: the player can skip a cutscene that was started with skippable
+ * prompt 8: read the cutscenes as they stand on the active map (moveToMap.js)
  * - One per scene (scene.cutscenes). Start a cutscene with playCutscene(), not with this class
  * - Order: fade to black, take over the characters, play, black, give everything back, onComplete, fade back
  * - A cutscene without shots, or whose files or characters are missing here, is a short fade with its lines as text
@@ -23,6 +24,7 @@ import CutsceneActor from "./CutsceneActor.js";
 import CutsceneEffects from "./CutsceneEffects.js";
 import CutsceneStage from "./CutsceneStage.js";
 import { LINE_GAP, readingTimes } from "./readingTimes.js"; // AIGEN: moved out, the bosses' last words use it too
+import { getCutscene } from "./moveToMap.js"; // AIGEN
 import Shots from "./Shots.js";
 
 const OPEN_TIME = 0.35; // seconds to fade to black
@@ -64,7 +66,7 @@ export default class CutsceneDirector {
     /** @param {{ onComplete?: Function, skippable?: boolean }} options skippable: the player may hold a key to skip it */
     play(id, { onComplete = null, skippable = false } = {}) { // AIMOD: + skippable
         if (this._run || this.player.state === STATES.DEAD) return false;
-        const def = CUTSCENES[id] ?? { lines: [] };
+        const def = getCutscene(id) ?? { lines: [] }; // AIMOD
         if (!CUTSCENES[id]) console.warn(`[Cutscene] "${id}" doesn't exist. Known: ${Object.keys(CUTSCENES).join(", ")}`);
 
         const run = {
@@ -96,13 +98,13 @@ export default class CutsceneDirector {
 
     /** Load a cutscene's files early, so it starts without a wait. */
     preload(id) {
-        const def = CUTSCENES[id];
+        const def = getCutscene(id); // AIMOD
         return def ? this._load(def).catch(() => null) : Promise.resolve(null);
     }
 
     /** True if this cutscene's shots belong to the current scene. */
     hasShots(id) {
-        const def = CUTSCENES[id];
+        const def = getCutscene(id); // AIMOD
         return Boolean(def?.folder) && def.scene === this.scene.name;
     }
 
@@ -111,7 +113,7 @@ export default class CutsceneDirector {
         if (!this.hasShots(id) || this._holds.has(enemy)) return;
         this._holds.set(enemy, null);
         const files = await this.preload(id);
-        const name = Object.entries(CUTSCENES[id].actors).find(([, who]) => this._findModel(who) === enemy.model)?.[0];
+        const name = Object.entries(getCutscene(id).actors).find(([, who]) => this._findModel(who) === enemy.model)?.[0];
         if (!files || !name || !this._holds.has(enemy)) {
             this._holds.delete(enemy);
             return;

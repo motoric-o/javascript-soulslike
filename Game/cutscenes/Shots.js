@@ -2,10 +2,12 @@
  * prompt 1: read the camera, cuts and character positions exported from Blender, and give their values for any moment
  * prompt 2: no twitch when the camera or a character jumps inside a shot, like the King's intro at frame 34
  * prompt 3: no twitch at the cuts: a clip keeps Blender's own times, so frame 1 is at 1/30 s and not at 0
+ * prompt 4: move the shots in the final arena to where it is on the active map (moveToMap.js)
  * The files come from tools/blender/export_cutscene.py: 7 numbers per frame, position x y z and rotation x y z w.
  */
 import * as THREE from "three";
 import { game } from "../scripts/Game.js";
+import { moveShots } from "./moveToMap.js";
 
 const JUMP_DISTANCE = 1; // metres in one frame: a cut or a teleport, never a movement (the fastest camera does 0.23)
 const JUMP_TURN = Math.cos(THREE.MathUtils.degToRad(40) / 2); // the same for a turn of 40 degrees
@@ -26,10 +28,13 @@ export default class Shots {
             const loading = Promise.all([
                 fetch(`${folder}/shots.json`).then((response) => response.json()),
                 Promise.all(actorNames.map((name) => game.Assets.getAnimations(`${folder}/${name}.glb`))),
-            ]).then(([data, clips]) => ({
-                shots: new Shots(data),
-                clips: Object.fromEntries(actorNames.map((name, i) => [name, clips[i][0]])),
-            }));
+            ]).then(([data, clips]) => {
+                moveShots(data); // the file is kept, so this happens once
+                return {
+                    shots: new Shots(data),
+                    clips: Object.fromEntries(actorNames.map((name, i) => [name, clips[i][0]])),
+                };
+            });
             loading.catch(() => cache.delete(folder)); // a failed load may be tried again
             cache.set(folder, loading);
         }

@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: the lift between L03 and L04: a pressure plate starts it, it carries Orin, railings close the open shaft, and a lever calls it down
  * prompt 2: enemies on the platform ride along and keep fighting instead of falling through it; bodies and loot go with it too
+ * prompt 3: choose the side it is entered from at the top (entry) and where its cables end (cableTop), for the new map
  * - update() must run right after the player's controls. The character controller doesn't follow moving ground, so the lift puts
  *   the player on its surface in the same tick, which keeps both exactly together.
  * - Every scene starts with the lift at the top. If the player gets back to the upper floor without it, it returns by itself,
@@ -28,7 +29,8 @@ const RIDE_LIMIT = 1.85; // from the centre while moving: there are no shaft wal
 const EASE_SPEED = 3; // m/s, for enemies that stood across the edge when it left
 const CLEAR_DISTANCE = 3.5; // an empty lift only leaves when the player is this far away, so no railing rises inside Orin
 const FOOT_GAP = 0.0205; // just over the character controller's offset of 0.02, see _keepFootGap()
-const CABLE_TOP = -11.5; // where the hoist chains of the map end
+const CABLE_TOP = -11.5; // where the hoist chains of the MVP map end
+const NORTH = [0, -1]; // AIGEN: x, z
 const BARRIER_DISTANCE = 2.42;
 const BARRIER_SINK = 1.15;
 const BARRIER_TIME = 0.6;
@@ -102,13 +104,14 @@ class Barrier {
 
 export default class Lift {
     /** Loads the models first. Call it while the scene is being built, because bodies register when it is entered. */
-    static async create(scene, { top, bottomY }) {
+    static async create(scene, options) { // AIMOD: takes all options
         const [platform, ...railings] = await Promise.all([PLATFORM_URL, ...Array(5).fill(BARRIER_URL)].map((url) => game.Assets.instantiate(url)));
-        return new Lift(scene, platform, railings, { top, bottomY });
+        return new Lift(scene, platform, railings, options);
     }
 
-    /** top is the centre of the platform's surface at the upper floor */
-    constructor(scene, model, railings, { top, bottomY }) {
+    /** top is the centre of the platform's surface at the upper floor, entry the open side there */
+    constructor(scene, model, railings, { top, bottomY, entry = NORTH, cableTop = CABLE_TOP }) { // AIMOD: + entry, cableTop
+        this.cableTop = cableTop; // AIGEN
         this.scene = scene;
         this.center = top.clone();
         this.topY = top.y;
@@ -144,8 +147,8 @@ export default class Lift {
 
         const side = (y, x, z) => ({ x: top.x + x * BARRIER_DISTANCE, y, z: top.z + z * BARRIER_DISTANCE, yaw: x ? Math.PI / 2 : 0 });
         const sides = [[0, -1], [0, 1], [1, 0], [-1, 0]];
-        this.topBarrier = new Barrier(scene, side(this.topY, 0, -1), railings[0]); // players enter from the north
-        this.curbs = sides.slice(1).map(([x, z]) => new Barrier(scene, side(this.topY, x, z))); // the curb has no collider
+        this.topBarrier = new Barrier(scene, side(this.topY, ...entry), railings[0]); // AIMOD: was always the north
+        this.curbs = sides.filter(([x, z]) => x !== entry[0] || z !== entry[1]).map(([x, z]) => new Barrier(scene, side(this.topY, x, z))); // the curb has no collider
         this.bottomBarriers = sides.map(([x, z], i) => new Barrier(scene, side(bottomY, x, z), railings[i + 1]));
         this._setBarriers();
         for (const barrier of [this.topBarrier, ...this.bottomBarriers]) barrier.snap(barrier.raised);
@@ -340,7 +343,7 @@ export default class Lift {
     }
 
     _stretchCable() {
-        this.cable.scale.y = CABLE_TOP - this.y; // the cable model is 1 m tall
+        this.cable.scale.y = this.cableTop - this.y; // the cable model is 1 m tall
     }
 
     _soundPos() {

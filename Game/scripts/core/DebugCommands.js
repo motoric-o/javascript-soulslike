@@ -28,6 +28,8 @@
  * - Part of the id is enough; give() lists all items
  * prompt 16: drop(9) lifts him straight up by that many metres and lets go, to test fall damage. It needs open sky above him
  * prompt 17: ladder() puts him at the foot of the tall test ladder in the greybox, ladder(true) at its top; from another scene it loads the greybox first
+ * prompt 18: goTo() uses the spots of the active map, and openAll() and closeAll() leave the enemies that stay dead alone
+ * prompt 19: finalArena(), geronCourt() and finalChoice() work on both maps, and say so while that part of the map isn't there yet
  */
 import * as THREE from "three";
 import { game } from "../Game.js";
@@ -41,7 +43,9 @@ import { CLIP_GROUND_SPEEDS } from "../../entities/locomotionRate.js";
 import { getDefeatedBosses, markBossDefeated, setAllEchoesAtWins, setDefeatedBosses } from "./BossProgress.js"; // AIGEN
 import { ECHO_RELEASE_COSTS } from "../../data/items/echoes/reminiscence_echoes.js"; // AIGEN
 import { ITEM_FACTORIES } from "../../data/items/index.js"; // AIGEN
-import { DEBUG_SPOTS } from "../../data/debugSpots.js"; // AIGEN
+import { BOSS_ARENAS, isArenaReady } from "./BossArenas.js"; // AIGEN
+import { MAP } from "../../maps/index.js"; // AIMOD: goTo() spots of the active map
+import { isAreaReady, placeEntry } from "../../maps/placement.js"; // AIGEN
 import { STATES } from "../../entities/Character.js"; // AIGEN
 import { isTitleOpen } from "./MainMenu.js"; // AIGEN
 import { SOUND_BANK, playSfx, toggleSoundLog } from "../../audio/SoundFX.js"; // AIGEN
@@ -108,12 +112,18 @@ export function installDebugCommands(getPlayer, travel) {
     };
     // AIGEN
     const bringBack = (boss) => setDefeatedBosses(getDefeatedBosses().filter((id) => id !== boss));
+    // AIGEN
+    const noArena = (command, boss) => (isArenaReady(BOSS_ARENAS[boss]) ? null : `${command}: the files of this part of the new map haven't arrived yet`);
     window.finalArena = () => {
+        const refused = noArena("finalArena", "final_boss"); // AIGEN
+        if (refused) return refused;
         bringBack("final_boss"); // AIGEN
         travel("world", { bossArena: "final_boss" });
         return 'finalArena: loading. The fight starts at once. Use damage("40%") for the change';
     };
     window.geronCourt = () => {
+        const refused = noArena("geronCourt", "geron"); // AIGEN
+        if (refused) return refused;
         bringBack("geron"); // AIGEN
         travel("world", { bossArena: "geron" });
         return 'geronCourt: loading. The fight starts at once';
@@ -142,7 +152,7 @@ export function installDebugCommands(getPlayer, travel) {
         const ids = Object.keys(ECHO_RELEASE_COSTS);
         if (!Number.isInteger(released) || released < 0 || released > ids.length) return `finalChoice: give a whole number from 0 to ${ids.length}`;
         if (!Number.isInteger(atGeron) || atGeron < 0 || atGeron > released) return "finalChoice: the second number is how many of them were released before Geron";
-        const refused = notNow("finalChoice");
+        const refused = notNow("finalChoice") ?? noArena("finalChoice", "final_boss"); // AIMOD: + noArena()
         if (refused) return refused;
         getPlayer().releasedEchoes = ids.slice(0, released);
         markBossDefeated("final_boss");
@@ -155,13 +165,15 @@ export function installDebugCommands(getPlayer, travel) {
         const isCoords = Array.isArray(target) && target.length === 3 && target.every((n) => typeof n === "number" && Number.isFinite(n));
         const spot = isCoords
             ? { position: target, yaw }
-            : (Object.hasOwn(DEBUG_SPOTS, target) ? DEBUG_SPOTS[target] : null);
-        if (!spot) return `goTo: pass [x, y, z] or one of ${Object.keys(DEBUG_SPOTS).join(", ")}`;
+            : (spotNames().includes(target) ? MAP.debugSpots[target] : null);
+        if (!spot) return `goTo: pass [x, y, z] or one of ${spotNames().join(", ")}`;
         const refused = notNow("goTo");
         if (refused) return refused;
         const label = isCoords ? `[${target.join(", ")}]` : target;
         if (game.Scene.currentScene.name === "world") {
-            placePlayer(getPlayer(), spot);
+            const place = placeEntry(game.Scene.currentScene, MAP, spot); // AIMOD: from its marker
+            if (!place) return `goTo: the map has no marker for ${label}`;
+            placePlayer(getPlayer(), place);
             return `goTo: ${label}`;
         }
         travel("world", { goTo: isCoords ? spot : target });
@@ -198,7 +210,7 @@ export function installDebugCommands(getPlayer, travel) {
         const refused = notNow(command);
         if (refused) return refused;
         const scene = game.Scene.currentScene;
-        setOpened(ids);
+        setOpened([...getOpened().filter((id) => !MECHANISM_IDS.includes(id)), ...ids]); // AIMOD: keep the ids of enemies that stay dead
         // AIMOD: reload greybox in place so openAll()/closeAll() also test the folded greybox ladder (LADDER_TEST)
         if (scene.name === "greybox") {
             travel("greybox");
@@ -424,15 +436,20 @@ function moveNow(model, x, y, z) {
     for (const pos of [model._prevPos, model._currPos]) pos?.copy(model.root.position);
 }
 
-// AIGEN: the spot closest to the player, or the lift from another scene
+// AIGEN: the spots whose area is on the map
+function spotNames() {
+    return Object.keys(MAP.debugSpots).filter((name) => isAreaReady(MAP, MAP.debugSpots[name].area));
+}
+
+// AIMOD: the spot closest to the player, or the first one from another scene (the lift on the MVP map)
 function nearestSpot(player, scene) {
-    if (scene.name !== "world") return "liftTop";
+    const names = spotNames();
+    if (scene.name !== "world") return names[0];
     const p = player.model.getPosition();
     const distance = (name) => {
-        const [x, y, z] = DEBUG_SPOTS[name].position;
-        return Math.hypot(p.x - x, p.y - y, p.z - z);
+        return placeEntry(scene, MAP, MAP.debugSpots[name])?.position.distanceTo(p) ?? Infinity;
     };
-    return Object.keys(DEBUG_SPOTS).reduce((best, name) => (distance(name) < distance(best) ? name : best));
+    return names.reduce((best, name) => (distance(name) < distance(best) ? name : best));
 }
 
 function findTarget(player, scene) {
