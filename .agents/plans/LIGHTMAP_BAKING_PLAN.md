@@ -1,6 +1,6 @@
 # Lightmap Baking Plan
 
-**Status:** PROTOTYPE COMPLETE ON `Forest.blend` (January 1, 2027)
+**Status:** IN PROGRESS: the forest and the castle walls are baked and final (January 1, 2027), Phase 4 waits for the other areas
 **Prototype Target:** `Forest.blend` (ready to batch-run on `Town`, `Castle`, and `Lower Kingdom` after the January 6 map hand-in)
 **Related Plans:** `PERFORMANCE_PLAN.md`, `MAP_LOADER_PLAN.md`
 
@@ -8,7 +8,7 @@
 | :--- | :--- | :--- | :--- |
 | 1 | Design & prototype automated Blender Cycles lightmap bake script (`UV2` + sidecar WebP atlases) on `Forest.blend` | No | DONE (`tools/blender/bake_lightmaps.py`, 24s OptiX bake) |
 | 2 | Integrate baked `lightMap` loading, static `castShadow` disable, tight dynamic shadow follower, and smaller point-light pool in `WorldScene.js` | No | DONE (`Game/scenes/WorldScene.js`, `Game/maps/v2.js`) |
-| 3 | Measure FPS / GPU shadow-pass savings and validate visual parity (day/dusk lighting, dynamic entity shadowing, seam margins) | No | IN PROGRESS (in-game user check) |
+| 3 | Measure FPS / GPU shadow-pass savings and validate visual parity (day/dusk lighting, dynamic entity shadowing, seam margins) | No | DONE (lead check: steady 240 FPS across the forest, meshes checked, final bake January 1, 2027) |
 | 4 | Batch-run the bake pipeline across `Town`, `Castle`, and `Lower Kingdom` after the January 6 final map hand-in | No | TODO |
 
 ---
