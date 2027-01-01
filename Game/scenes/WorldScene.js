@@ -264,6 +264,10 @@ async function loadLightmapBundle(manifestUrl) {
             atlases,
             objects: manifest.objects ?? {},
             groundProjection: manifest.groundProjection ?? null,
+            ambientFloor: manifest.ambientFloor ?? [0.032, 0.048, 0.110], // AIGEN: indoor areas can override Forest's blue shadow floor
+            keepLiveAmbient: Boolean(manifest.keepLiveAmbient), // AIGEN: preserve live AmbientLight + HemisphereLight on baked indoor meshes
+            receiveDynamicShadow: manifest.receiveDynamicShadow !== false, // AIGEN: avoid double-darkening indoor baked walls under their own roof shell
+            shellShadowCasters: new Set(manifest.shellShadowCasters ?? []), // AIGEN: room shell meshes kept in directional shadow map for volumetric moonbeams & actor shadowing
             dispose() {
                 for (const tex of atlases.values()) tex.dispose();
                 atlases.clear();
@@ -291,42 +295,48 @@ function resolveLightmapId(mesh, lightmapBundle) {
     return null;
 }
 
-function makeLightmappedMaterial(baseMaterial, lightMapTex, hdrScale) {
+function makeLightmappedMaterial(baseMaterial, lightMapTex, hdrScale, { ambientFloor = [0.032, 0.048, 0.110], receiveDynamicShadow = true, keepLiveAmbient = false } = {}) {
     const mat = baseMaterial.clone();
     const prevCompile = baseMaterial.onBeforeCompile;
     const prevKey = Object.hasOwn(baseMaterial, "customProgramCacheKey") ? baseMaterial.customProgramCacheKey() : "";
     mat.lightMap = lightMapTex;
     mat.lightMapIntensity = hdrScale * Math.PI;
     const useShadowEdge = Boolean(MAP.moon);
+    const floorVec = `vec3( ${ambientFloor[0].toFixed(4)}, ${ambientFloor[1].toFixed(4)}, ${ambientFloor[2].toFixed(4)} )`;
+    const floorKey = ambientFloor.map((v) => v.toFixed(3)).join("_");
     mat.onBeforeCompile = (shader, renderer) => {
         if (prevCompile) prevCompile.call(mat, shader, renderer);
         const edgeExpr = useShadowEdge
             ? "mix( 1.0, rawDynShadow, shadowEdge( vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w ) )"
             : "rawDynShadow";
-        shader.fragmentShader = shader.fragmentShader
-            .replace(
-                "#include <lights_fragment_begin>",
-                `#include <lights_fragment_begin>
-                float lmDynShadow = 1.0;
+        const dynShadowBlock = receiveDynamicShadow
+            ? `float lmDynShadow = 1.0;
                 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
                 if ( receiveShadow ) {
                     DirectionalLightShadow lmDls = directionalLightShadows[ 0 ];
                     float rawDynShadow = getShadow( directionalShadowMap[ 0 ], lmDls.shadowMapSize, lmDls.shadowIntensity, lmDls.shadowBias, lmDls.shadowRadius, vDirectionalShadowCoord[ 0 ] );
                     lmDynShadow = ${edgeExpr};
                 }
-                #endif
+                #endif`
+            : `float lmDynShadow = 1.0;`;
+        const clearIrradiance = keepLiveAmbient ? "" : "irradiance = vec3( 0.0 );";
+        shader.fragmentShader = shader.fragmentShader
+            .replace(
+                "#include <lights_fragment_begin>",
+                `#include <lights_fragment_begin>
+                ${dynShadowBlock}
                 reflectedLight.directDiffuse = vec3( 0.0 );
                 reflectedLight.directSpecular *= 0.35 * lmDynShadow;
-                irradiance = vec3( 0.0 );`
+                ${clearIrradiance}`
             )
             .replace(
                 "#include <lights_fragment_maps>",
                 `#include <lights_fragment_maps>
-                irradiance = max( irradiance, vec3( 0.032, 0.048, 0.110 ) * ${(hdrScale * Math.PI).toFixed(4)} );
+                irradiance = max( irradiance, ${floorVec} * ${(hdrScale * Math.PI).toFixed(4)} );
                 irradiance *= mix( 0.42, 1.0, lmDynShadow );`
             );
     };
-    mat.customProgramCacheKey = () => `${prevKey}|bakedLM_${useShadowEdge ? 1 : 0}`;
+    mat.customProgramCacheKey = () => `${prevKey}|bakedLM_${useShadowEdge ? 1 : 0}_${receiveDynamicShadow ? 1 : 0}_${keepLiveAmbient ? 1 : 0}_${floorKey}`;
     mat.needsUpdate = true;
     return mat;
 }
@@ -528,8 +538,17 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null, lightmap
 
         const cx = Math.floor(center.x / CHUNK_SIZE);
         const cz = Math.floor(center.z / CHUNK_SIZE);
-        // When a bundle has baked lightmaps, static world geometry + static shadow-baked props leave the real-time shadow pass!
-        const castShadow = lightmapBundle ? false : (size.y >= SHADOW_CAST_MIN_HEIGHT);
+        // When a bundle has baked lightmaps, static world geometry + static shadow-baked props leave the real-time shadow pass,
+        // except designated indoor shellShadowCasters (kept for volumetric moonbeam shafts & indoor actor/prop shadowing).
+        const isShellCaster = Boolean(
+            lightmapBundle?.shellShadowCasters?.size && (
+                lightmapBundle.shellShadowCasters.has(child.name) ||
+                lightmapBundle.shellShadowCasters.has(child.parent?.name) ||
+                lightmapBundle.shellShadowCasters.has(child.name?.replace(/_/g, " ")) ||
+                lightmapBundle.shellShadowCasters.has(child.parent?.name?.replace(/_/g, " "))
+            )
+        );
+        const castShadow = lightmapBundle ? isShellCaster : (size.y >= SHADOW_CAST_MIN_HEIGHT);
         const baked = prepareWorldGeometry(child.geometry, child.matrixWorld);
         if (MAP.moon && child.material.alphaTest > 0 && SWAYS.test(child.material.name)) addSway(baked); // AIGEN: prompt: wind in the grass and the leaves
         // AIGEN
@@ -548,7 +567,11 @@ function buildOptimizedVisualGroup(visualRoot, label, skipNames = null, lightmap
         if (lmId) {
             const lmKey = `${material.uuid}|${lmId}`;
             if (!lmCopies.has(lmKey)) {
-                lmCopies.set(lmKey, makeLightmappedMaterial(material, lightmapBundle.atlases.get(lmId), lightmapBundle.hdrScale));
+                lmCopies.set(lmKey, makeLightmappedMaterial(material, lightmapBundle.atlases.get(lmId), lightmapBundle.hdrScale, {
+                    ambientFloor: lightmapBundle.ambientFloor,
+                    receiveDynamicShadow: lightmapBundle.receiveDynamicShadow,
+                    keepLiveAmbient: lightmapBundle.keepLiveAmbient,
+                }));
             }
             material = lmCopies.get(lmKey);
             lightmappedCount += 1;
