@@ -294,6 +294,28 @@ Notes from 2026-12-24 that aren't in the sprint checklist.
 - **A collider exists only after its scene is entered.** Keep the wanted state and apply it in `update()`, as the lift's railings do.
 - **Open door panels aren't solid:** Orin walks through the opened wings of S2 and the L08 door.
 
+## Baked light on the new map
+
+**This section is only for the lead (git user `motoric-o`).** If you work for another team member, don't run the bake script, don't change its values and don't add `lightmaps` lines, even when your area is finished. Hand the lead the final `.blend` instead and tell them what moves or burns.
+
+`tools/blender/bake_lightmaps.py` bakes an area from its `.blend` (usage at the top of the file) and never saves over it. It writes `<area>_lightmap_*.webp`, `<area>_lightmaps.json` and a new `<area>_visual.glb`. `loadLightmapBundle()` in `WorldScene.js` loads them through the `lightmaps` line of the area in `maps/v2.js`; without that line the area has live light.
+
+**Order for an area:** finish its shape and `LIGHT_` markers, tune the live light without the `lightmaps` line, copy changed values into the script, bake, add the `lightmaps` line, look at it in the game, and correct the script's values and bake again if needed.
+
+- **The script has its own copy of the light values.** Changing the game doesn't change the bake, so change both:
+
+  | Light | Game | `bake_lightmaps.py` |
+  | :--- | :--- | :--- |
+  | Moon | `night.sunColor`, `night.sunIntensity` and `sunOffset` in `maps/v2.js` | `SUN_COLOR_LIN`, `SUN_ENERGY`, `SUN_OFFSET_THREE` |
+  | Sky and ambient | the `ambient` and `hemi` values of `night` in `maps/v2.js` | `AMBIENT_*` and `HEMI_*` |
+  | Lamps | `MAP_LIGHTS` in `vfx/MapFires.js` | `LAMP_PROFILES`, in watts: scale them by the same proportion |
+  | Lamp places | `LIGHT_` markers | the same markers, read by itself |
+
+- **Live light is only a guide to the baked look.** The bake adds bounced light and softer shadows. Live, only the nearest 8 lamps shine (3 where light is baked), so rooms with many lamps look darker than after the bake.
+- **The script only knows the forest's night.** Its moon and sky are the same for every area. The Lower Kingdom needs its own dark, bluish settings before it is baked.
+- **Bake again after any change** to the ground, rocks, buildings or lamps. A normal `map_area.py` export overwrites `<area>_visual.glb` without the baked light.
+- **Never bake what moves or burns:** gates, doors, levers, ladders, the lift, water and solid flames.
+
 ## Crossbows and hand slots
 
 - **Hand slots:** each hand has two. D-pad right and left (`cycleRightHand`, `cycleLeftHand`) switch them. All four items count toward the equip load; standby items aren't shown on the body. An item with `slots` fits either hand.
