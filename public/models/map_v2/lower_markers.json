@@ -9,16 +9,16 @@
     "area": "A3",
     "category": "marker",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -85.9,
+     -201.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     258.0,
+     -46.5
     ],
     "properties": {
      "note": "Middle of the pool. Cutscenes are measured from here"
@@ -29,16 +29,16 @@
     "area": "A3",
     "category": "boss",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -85.9,
+     -216.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     273.0,
+     -46.5
     ],
     "properties": {
      "type": "final_boss"
@@ -49,16 +49,16 @@
     "area": "A3",
     "category": "seam",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -72.4,
+     -3.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     60.0,
+     -33.0
     ],
     "properties": {
      "note": "Castle / Lower Kingdom"
@@ -69,44 +69,46 @@
     "area": "A3",
     "category": "gate",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     308.69,
+     -72.4,
+     -120.13
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     328.0,
+     176.25,
+     -33.0
     ],
     "properties": {
      "width": 2.8,
      "height": 3.5,
-     "opens_from": "inside (west)",
+     "opens_from": "inside (north)",
      "stays_open": true
     }
    },
    {
-    "name": "DOOR_L_DECORATION",
+    "name": "DOOR_L_HALL",
     "area": "A3",
     "category": "gate",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     369.19,
+     -67.9,
+     -104.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     388.5,
+     161.0,
+     -28.5
     ],
     "properties": {
      "width": 6,
      "height": 6,
-     "note": "Never opens"
+     "opens_from": "West Hall (east)",
+     "stays_open": true,
+     "note": "Shortcut to the gallery"
     }
    },
    {
@@ -114,22 +116,23 @@
     "area": "A3",
     "category": "gate",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     330.69,
+     -76.9,
+     -135.38
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     350.0,
+     191.5,
+     -37.5
     ],
     "properties": {
-     "width": 6,
-     "height": 6,
-     "opens_from": "threshold (east)",
-     "stays_open": true
+     "width": 5,
+     "height": 5,
+     "opens_from": "Echo Room (north)",
+     "stays_open": true,
+     "note": "Leads into the gallery beside the great door"
     }
    },
    {
@@ -137,20 +140,20 @@
     "area": "A3",
     "category": "item",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     313.09,
+     -72.4,
+     -125.08
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     332.4,
+     181.2,
+     -33.0
     ],
     "properties": {
      "gives": "Echo of the Unforgiven",
-     "note": "Sealed cell"
+     "note": "Solitary cell, under the broken grate"
     }
    },
    {
@@ -158,20 +161,20 @@
     "area": "A3",
     "category": "enemy_elite",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     290.19,
+     -58.9,
+     -129.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     309.5,
+     186.0,
+     -19.5
     ],
     "properties": {
      "type": "elite_shield",
-     "note": "In front of stairs L6"
+     "note": "Guards stairs L6 and the ladder"
     }
    },
    {
@@ -179,16 +182,16 @@
     "area": "A3",
     "category": "enemy_elite",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     340.99,
+     -85.9,
+     -168.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     360.3,
+     225.0,
+     -46.5
     ],
     "properties": {
      "type": "elite_shield",
@@ -202,16 +205,16 @@
     "area": "A3",
     "category": "enemy_elite",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     346.39,
+     -85.9,
+     -168.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     365.7,
+     225.0,
+     -46.5
     ],
     "properties": {
      "type": "elite_greatsword",
@@ -225,20 +228,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     331.69,
+     -76.9,
+     -101.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     351.0,
+     158.0,
+     -37.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "Gallery, between the shelves"
+     "note": "Gallery, beside the pit"
     }
    },
    {
@@ -246,20 +249,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     360.39,
+     -76.9,
+     -114.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     379.7,
+     171.0,
+     -37.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "Gallery, between the shelves"
+     "note": "Gallery, between the bookcases"
     }
    },
    {
@@ -267,20 +270,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     322.69,
+     -67.9,
+     -100.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     342.0,
+     157.0,
+     -28.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "West balcony"
+     "note": "West balcony, Floor 2"
     }
    },
    {
@@ -288,20 +291,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     364.89,
+     -67.9,
+     -91.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     384.2,
+     148.0,
+     -28.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "East balcony"
+     "note": "East balcony, Floor 2"
     }
    },
    {
@@ -309,20 +312,21 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     379.69,
+     -76.9,
+     -100.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     399.0,
+     157.0,
+     -37.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "In front of the bays"
+     "pack": "l_hall_1",
+     "note": "West Hall, Floor 1"
     }
    },
    {
@@ -330,20 +334,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     412.19,
+     -63.4,
+     -116.38
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     431.5,
+     172.5,
+     -24.0
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "Upper floor, before the lever"
+     "note": "Tower"
     }
    },
    {
@@ -351,21 +355,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     288.69,
+     -67.9,
+     -98.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     308.0,
+     155.0,
+     -28.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "pack": "l_sealed",
-     "note": "Sunken floor"
+     "note": "Prison, upper tier"
     }
    },
    {
@@ -373,21 +376,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     314.29,
+     -72.4,
+     -101.48
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     333.6,
+     157.6,
+     -33.0
     ],
     "properties": {
      "type": "remnant_knight",
-     "pack": "l_sealed",
-     "note": "Sunken floor"
+     "note": "Hides in the broken cell"
     }
    },
    {
@@ -395,20 +397,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     293.19,
+     -76.9,
+     -95.38
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     312.5,
+     151.5,
+     -37.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "Lies still and gets up when Orin comes close",
+     "note": "Cage 1. Lies still and gets up when Orin comes close",
      "lies_still": true
     }
    },
@@ -417,20 +419,20 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     312.99,
+     -58.9,
+     -119.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     332.3,
+     176.0,
+     -19.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "First lane of the archive"
+     "note": "Archive, beside the entrance"
     }
    },
    {
@@ -438,20 +440,107 @@
     "area": "A3",
     "category": "enemy_standard",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     304.69,
+     -60.4,
+     -117.88
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     324.0,
+     174.0,
+     -21.0
+    ],
+    "properties": {
+     "type": "remnant_knight",
+     "note": "In the sunken lane"
+    }
+   },
+   {
+    "name": "ENEMY_STD_L_12",
+    "area": "A3",
+    "category": "enemy_standard",
+    "position": [
+     384.19,
+     -76.9,
+     -108.88
+    ],
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
+    "blenderPosition": [
+     403.5,
+     165.0,
+     -37.5
+    ],
+    "properties": {
+     "type": "remnant_knight",
+     "pack": "l_hall_1",
+     "note": "West Hall, Floor 1"
+    }
+   },
+   {
+    "name": "ENEMY_STD_L_13",
+    "area": "A3",
+    "category": "enemy_standard",
+    "position": [
+     380.19,
+     -67.9,
+     -100.88
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     399.5,
+     157.0,
+     -28.5
+    ],
+    "properties": {
+     "type": "remnant_knight",
+     "pack": "l_hall_2",
+     "note": "West Hall, Floor 2"
+    }
+   },
+   {
+    "name": "ENEMY_STD_L_14",
+    "area": "A3",
+    "category": "enemy_standard",
+    "position": [
+     384.69,
+     -67.9,
+     -99.38
+    ],
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
+    "blenderPosition": [
+     404.0,
+     155.5,
+     -28.5
+    ],
+    "properties": {
+     "type": "remnant_knight",
+     "pack": "l_hall_2",
+     "note": "West Hall, Floor 2"
+    }
+   },
+   {
+    "name": "ENEMY_STD_L_15",
+    "area": "A3",
+    "category": "enemy_standard",
+    "position": [
+     302.69,
+     -76.9,
+     -110.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     322.0,
+     167.0,
+     -37.5
     ],
     "properties": {
      "type": "remnant_knight",
-     "note": "Second lane of the archive"
+     "note": "Prison pit"
     }
    },
    {
@@ -459,16 +548,16 @@
     "area": "A3",
     "category": "fog_gate",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -85.9,
+     -173.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     229.5,
+     -46.5
     ],
     "properties": {
      "width": 6,
@@ -480,16 +569,16 @@
     "area": "A3",
     "category": "gate",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     317.69,
+     -58.9,
+     -128.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     337.0,
+     185.0,
+     -19.5
     ],
     "properties": {
      "width": 6,
@@ -498,20 +587,43 @@
     }
    },
    {
-    "name": "GATE_L_GREAT",
+    "name": "GATE_L_BARS",
     "area": "A3",
     "category": "gate",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     308.69,
+     -67.9,
+     -119.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     328.0,
+     176.0,
+     -28.5
+    ],
+    "properties": {
+     "width": 4,
+     "height": 4,
+     "stays_open": true,
+     "note": "The Warden's bars. The way out after Lever 2"
+    }
+   },
+   {
+    "name": "GATE_L_GREAT",
+    "area": "A3",
+    "category": "gate",
+    "position": [
+     343.69,
+     -76.9,
+     -134.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     363.0,
+     190.5,
+     -37.5
     ],
     "properties": {
      "width": 9,
@@ -525,20 +637,20 @@
     "area": "A3",
     "category": "gate",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     317.69,
+     -67.9,
+     -106.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     337.0,
+     163.0,
+     -28.5
     ],
     "properties": {
      "width": 6,
-     "height": 6,
+     "height": 5,
      "stays_open": true
     }
    },
@@ -547,16 +659,16 @@
     "area": "A3",
     "category": "marker",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -85.9,
+     -201.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": 1.5708,
+    "yaw": 1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     258.0,
+     -46.5
     ],
     "properties": {
      "note": "Final choice, in the middle of the pool"
@@ -567,20 +679,20 @@
     "area": "A3",
     "category": "item",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     400.69,
+     -76.9,
+     -114.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     420.0,
+     171.0,
+     -37.5
     ],
     "properties": {
      "gives": "Smith Shard x3",
-     "note": "Last bay, under the upper floor"
+     "note": "Alcoves, north side"
     }
    },
    {
@@ -588,20 +700,20 @@
     "area": "A3",
     "category": "item",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     303.19,
+     -76.9,
+     -102.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     322.5,
+     158.5,
+     -37.5
     ],
     "properties": {
      "gives": "Smith Shard x3",
-     "note": "Southern cell"
+     "note": "Cage 2"
     }
    },
    {
@@ -609,20 +721,63 @@
     "area": "A3",
     "category": "item",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     277.69,
+     -54.4,
+     -129.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     297.0,
+     186.0,
+     -15.0
     ],
     "properties": {
      "gives": "Smith Shard x3",
-     "note": "Archive terrace"
+     "note": "Reading apse"
+    }
+   },
+   {
+    "name": "LADDER_HALL",
+    "area": "A3",
+    "category": "ladder",
+    "position": [
+     376.19,
+     -67.9,
+     -96.18
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     395.5,
+     152.3,
+     -28.5
+    ],
+    "properties": {
+     "rungs": 24,
+     "folded": true,
+     "note": "9 m ladder, kicked down from Floor 3. The marker is on the LOWER floor, 0.30 m in front of the pier"
+    }
+   },
+   {
+    "name": "LADDER_RAFTERS",
+    "area": "A3",
+    "category": "ladder",
+    "position": [
+     290.49,
+     -58.9,
+     -137.58
+    ],
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
+    "blenderPosition": [
+     309.8,
+     193.7,
+     -19.5
+    ],
+    "properties": {
+     "rungs": 20,
+     "note": "7.5 m ladder, always there. The marker is on the LOWER floor, 0.30 m in front of the wall. Orin gets off into the niche at -12 m"
     }
    },
    {
@@ -630,16 +785,16 @@
     "area": "A3",
     "category": "lever",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     349.29,
+     -72.4,
+     -3.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     368.6,
+     60.0,
+     -33.0
     ],
     "properties": {
      "target": "LIFT_L03_L04",
@@ -651,20 +806,21 @@
     "area": "A3",
     "category": "lever",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     377.19,
+     -58.9,
+     -109.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     396.5,
+     166.0,
+     -19.5
     ],
     "properties": {
      "target": "GATE_L_WEST",
-     "lamp": 1
+     "lamp": 1,
+     "note": "Behind the collapsed bookcase"
     }
    },
    {
@@ -672,20 +828,21 @@
     "area": "A3",
     "category": "lever",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     302.69,
+     -67.9,
+     -125.38
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     322.0,
+     181.5,
+     -28.5
     ],
     "properties": {
-     "target": "GATE_L_ARCHIVE",
-     "lamp": 2
+     "target": "GATE_L_ARCHIVE, GATE_L_BARS",
+     "lamp": 2,
+     "note": "Opens both at once"
     }
    },
    {
@@ -693,16 +850,16 @@
     "area": "A3",
     "category": "lever",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     276.99,
+     -54.4,
+     -122.48
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     296.3,
+     178.6,
+     -15.0
     ],
     "properties": {
      "target": "GATE_L_GREAT",
@@ -714,16 +871,16 @@
     "area": "A3",
     "category": "lift",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -72.4,
+     -3.88
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -3.1416,
+    "yaw": -3.1416,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     60.0,
+     -33.0
     ],
     "properties": {
      "note": "Exactly 60 m under LIFT_L03_L04"
@@ -734,16 +891,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     341.29,
+     -70.9,
+     -23.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     360.6,
+     79.5,
+     -31.5
     ],
     "properties": {
      "color": "blue"
@@ -754,16 +911,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     350.19,
+     -72.9,
+     -71.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     369.5,
+     128.0,
+     -33.5
     ],
     "properties": {
      "color": "blue"
@@ -774,16 +931,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     320.69,
+     -73.4,
+     -79.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     340.0,
+     136.0,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -794,16 +951,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     366.69,
+     -73.4,
+     -79.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     386.0,
+     136.0,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -814,16 +971,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     320.69,
+     -73.4,
+     -99.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     340.0,
+     156.0,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -834,16 +991,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     366.69,
+     -73.4,
+     -99.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     386.0,
+     156.0,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -854,16 +1011,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     333.69,
+     -73.4,
+     -120.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     353.0,
+     176.5,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -874,16 +1031,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     353.69,
+     -73.4,
+     -120.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     373.0,
+     176.5,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -894,16 +1051,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     336.69,
+     -73.4,
+     -132.08
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     356.0,
+     188.2,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -914,16 +1071,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     350.69,
+     -73.4,
+     -132.08
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     370.0,
+     188.2,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -934,16 +1091,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     320.69,
+     -64.4,
+     -77.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     340.0,
+     134.0,
+     -25.0
     ],
     "properties": {
      "color": "blue"
@@ -954,16 +1111,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     346.09,
+     -70.9,
+     -23.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     365.4,
+     79.5,
+     -31.5
     ],
     "properties": {
      "color": "blue"
@@ -974,16 +1131,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     366.69,
+     -64.4,
+     -77.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     386.0,
+     134.0,
+     -25.0
     ],
     "properties": {
      "color": "blue"
@@ -994,16 +1151,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     320.69,
+     -64.4,
+     -103.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     340.0,
+     160.0,
+     -25.0
     ],
     "properties": {
      "color": "blue"
@@ -1014,16 +1171,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     366.69,
+     -64.4,
+     -109.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     386.0,
+     166.0,
+     -25.0
     ],
     "properties": {
      "color": "blue"
@@ -1034,16 +1191,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     326.69,
+     -64.4,
+     -131.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     346.0,
+     188.0,
+     -25.0
     ],
     "properties": {
      "color": "blue"
@@ -1054,16 +1211,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     360.69,
+     -64.4,
+     -131.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     380.0,
+     188.0,
+     -25.0
     ],
     "properties": {
      "color": "blue"
@@ -1074,16 +1231,96 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     320.69,
+     -55.4,
+     -93.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     340.0,
+     150.0,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_26",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     366.69,
+     -55.4,
+     -93.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     386.0,
+     150.0,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_27",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     326.69,
+     -55.4,
+     -132.08
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     346.0,
+     188.2,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_28",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     360.69,
+     -55.4,
+     -132.08
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     380.0,
+     188.2,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_29",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     370.69,
+     -73.4,
+     -102.48
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     390.0,
+     158.6,
+     -34.0
     ],
     "properties": {
      "color": "blue"
@@ -1094,16 +1331,216 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     338.29,
+     -73.4,
+     -31.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     357.6,
+     88.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_30",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     374.69,
+     -73.4,
+     -114.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     394.0,
+     171.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_31",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     386.69,
+     -73.4,
+     -94.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     406.0,
+     151.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_32",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     374.69,
+     -64.4,
+     -103.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     394.0,
+     160.0,
+     -25.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_33",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     386.69,
+     -64.9,
+     -114.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     406.0,
+     171.0,
+     -25.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_34",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     386.69,
+     -55.4,
+     -94.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     406.0,
+     151.0,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_35",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     374.69,
+     -55.4,
+     -114.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     394.0,
+     171.0,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_36",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     390.69,
+     -73.4,
+     -109.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     410.0,
+     166.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_37",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     404.69,
+     -73.4,
+     -94.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     424.0,
+     150.5,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_38",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     390.69,
+     -64.4,
+     -99.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     410.0,
+     156.0,
+     -25.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_39",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     404.69,
+     -64.4,
+     -115.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     424.0,
+     171.5,
+     -25.0
     ],
     "properties": {
      "color": "blue"
@@ -1114,16 +1551,216 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     349.09,
+     -73.4,
+     -31.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     368.4,
+     88.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_40",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     411.49,
+     -69.4,
+     -103.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     430.8,
+     160.0,
+     -30.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_41",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     398.69,
+     -69.4,
+     -115.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     418.0,
+     172.0,
+     -30.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_42",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     390.69,
+     -55.4,
+     -109.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     410.0,
+     166.0,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_43",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     411.49,
+     -55.4,
+     -101.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     430.8,
+     158.0,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_44",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     397.69,
+     -55.4,
+     -94.08
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     417.0,
+     150.2,
+     -16.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_45",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     419.69,
+     -73.4,
+     -84.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     439.0,
+     141.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_46",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     419.89,
+     -69.4,
+     -97.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     439.2,
+     154.0,
+     -30.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_47",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     394.69,
+     -69.4,
+     -125.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     414.0,
+     182.0,
+     -30.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_48",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     407.69,
+     -64.9,
+     -125.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     427.0,
+     182.0,
+     -25.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_49",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     419.89,
+     -60.4,
+     -109.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     439.2,
+     166.0,
+     -21.0
     ],
     "properties": {
      "color": "blue"
@@ -1134,16 +1771,216 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     328.19,
+     -72.9,
+     -50.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     347.5,
+     107.0,
+     -33.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_50",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     410.69,
+     -55.9,
+     -120.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     430.0,
+     177.0,
+     -16.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_51",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     315.19,
+     -63.9,
+     -106.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     334.5,
+     163.0,
+     -24.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_52",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     295.69,
+     -64.9,
+     -127.18
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     315.0,
+     183.3,
+     -25.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_53",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     283.69,
+     -55.9,
+     -136.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     303.0,
+     193.0,
+     -16.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_54",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     314.69,
+     -55.9,
+     -128.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     334.0,
+     184.5,
+     -16.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_55",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     314.69,
+     -55.9,
+     -106.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     334.0,
+     163.0,
+     -16.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_56",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     284.19,
+     -55.9,
+     -106.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     303.5,
+     163.0,
+     -16.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_57",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     298.19,
+     -55.9,
+     -106.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     317.5,
+     163.0,
+     -16.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_58",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     276.19,
+     -51.4,
+     -131.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     295.5,
+     187.5,
+     -12.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_59",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     314.99,
+     -48.9,
+     -139.68
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     334.3,
+     195.8,
+     -9.5
     ],
     "properties": {
      "color": "blue"
@@ -1154,16 +1991,216 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     359.19,
+     -72.9,
+     -50.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     378.5,
+     107.0,
+     -33.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_60",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     315.99,
+     -48.4,
+     -148.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     335.3,
+     205.0,
+     -9.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_61",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     288.29,
+     -54.9,
+     -148.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     307.6,
+     205.0,
+     -15.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_62",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     315.99,
+     -61.2,
+     -148.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     335.3,
+     205.0,
+     -21.8
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_63",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     288.29,
+     -67.6,
+     -142.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     307.6,
+     199.0,
+     -28.2
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_64",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     315.99,
+     -74.0,
+     -143.18
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     335.3,
+     199.3,
+     -34.6
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_65",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     317.69,
+     -73.9,
+     -156.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     337.0,
+     213.0,
+     -34.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_66",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     338.49,
+     -73.4,
+     -137.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     357.8,
+     194.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_67",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     348.89,
+     -73.4,
+     -137.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     368.2,
+     194.0,
+     -34.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_68",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     338.49,
+     -77.4,
+     -156.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     357.8,
+     213.0,
+     -38.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_69",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     348.89,
+     -77.4,
+     -156.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     368.2,
+     213.0,
+     -38.0
     ],
     "properties": {
      "color": "blue"
@@ -1174,16 +2211,56 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     328.19,
+     -72.9,
+     -62.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     347.5,
+     119.0,
+     -33.5
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_70",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     338.49,
+     -82.4,
+     -169.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     357.8,
+     226.0,
+     -43.0
+    ],
+    "properties": {
+     "color": "blue"
+    }
+   },
+   {
+    "name": "LIGHT_L_BLUE_71",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     348.89,
+     -82.4,
+     -169.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     368.2,
+     226.0,
+     -43.0
     ],
     "properties": {
      "color": "blue"
@@ -1194,16 +2271,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     359.19,
+     -72.9,
+     -62.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     378.5,
+     119.0,
+     -33.5
     ],
     "properties": {
      "color": "blue"
@@ -1214,16 +2291,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     337.19,
+     -72.9,
+     -71.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     356.5,
+     128.0,
+     -33.5
     ],
     "properties": {
      "color": "blue"
@@ -1234,16 +2311,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     340.69,
+     -56.9,
+     -132.08
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     360.0,
+     188.2,
+     -17.5
     ],
     "properties": {
      "color": "blue",
@@ -1255,16 +2332,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -56.9,
+     -132.08
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     188.2,
+     -17.5
     ],
     "properties": {
      "color": "blue",
@@ -1276,16 +2353,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     346.69,
+     -56.9,
+     -132.08
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     366.0,
+     188.2,
+     -17.5
     ],
     "properties": {
      "color": "blue",
@@ -1293,104 +2370,60 @@
     }
    },
    {
-    "name": "LIGHT_L_MEMORY_1",
-    "area": "A3",
-    "category": "light",
-    "position": [
-     -19.31,
-     -39.4,
-     56.12
-    ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
-    "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
-    ],
-    "properties": {
-     "color": "blue",
-     "note": "Glowing Memory at the back of the bay"
-    }
-   },
-   {
-    "name": "LIGHT_L_MEMORY_2",
-    "area": "A3",
-    "category": "light",
-    "position": [
-     -19.31,
-     -39.4,
-     56.12
-    ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
-    "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
-    ],
-    "properties": {
-     "color": "blue",
-     "note": "Glowing Memory at the back of the bay"
-    }
-   },
-   {
-    "name": "LIGHT_L_MEMORY_3",
-    "area": "A3",
-    "category": "light",
-    "position": [
-     -19.31,
-     -39.4,
-     56.12
-    ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
-    "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
-    ],
-    "properties": {
-     "color": "blue",
-     "note": "Glowing Memory at the back of the bay"
-    }
-   },
-   {
-    "name": "LIGHT_L_MEMORY_4",
-    "area": "A3",
-    "category": "light",
-    "position": [
-     -19.31,
-     -39.4,
-     56.12
-    ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
-    "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
-    ],
-    "properties": {
-     "color": "blue",
-     "note": "Glowing Memory at the back of the bay"
-    }
-   },
-   {
     "name": "LIGHT_L_VIOLET_1",
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     287.69,
+     -64.6,
+     -87.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     307.0,
+     144.0,
+     -25.2
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_10",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     282.69,
+     -69.0,
+     -126.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     302.0,
+     183.0,
+     -29.6
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_11",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     314.69,
+     -69.4,
+     -122.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     334.0,
+     179.0,
+     -30.0
     ],
     "properties": {
      "color": "violet"
@@ -1401,16 +2434,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     307.69,
+     -64.6,
+     -113.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     327.0,
+     170.0,
+     -25.2
     ],
     "properties": {
      "color": "violet"
@@ -1421,16 +2454,136 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     288.69,
+     -69.2,
+     -118.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     308.0,
+     174.5,
+     -29.8
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_4",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     309.69,
+     -69.2,
+     -107.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     329.0,
+     164.0,
+     -29.8
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_5",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     314.69,
+     -69.4,
+     -99.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     334.0,
+     156.0,
+     -30.0
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_6",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     287.69,
+     -73.7,
+     -88.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     307.0,
+     145.0,
+     -34.3
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_7",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     309.69,
+     -73.7,
+     -115.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     329.0,
+     172.0,
+     -34.3
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_8",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     287.69,
+     -73.7,
+     -113.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     307.0,
+     170.0,
+     -34.3
+    ],
+    "properties": {
+     "color": "violet"
+    }
+   },
+   {
+    "name": "LIGHT_L_VIOLET_9",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     298.69,
+     -73.7,
+     -102.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     318.0,
+     159.0,
+     -34.3
     ],
     "properties": {
      "color": "violet"
@@ -1441,16 +2594,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     336.09,
+     -70.0,
+     3.72
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     355.4,
+     52.4,
+     -30.6
     ],
     "properties": {
      "color": "warm",
@@ -1458,20 +2611,62 @@
     }
    },
    {
-    "name": "LIGHT_L_WARM_2",
+    "name": "LIGHT_L_WARM_10",
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     294.19,
+     -57.4,
+     -139.18
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     313.5,
+     195.3,
+     -18.0
+    ],
+    "properties": {
+     "color": "warm",
+     "note": "Candles in a study booth"
+    }
+   },
+   {
+    "name": "LIGHT_L_WARM_11",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     303.19,
+     -57.4,
+     -103.58
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     322.5,
+     159.7,
+     -18.0
+    ],
+    "properties": {
+     "color": "warm",
+     "note": "Candles in a study booth"
+    }
+   },
+   {
+    "name": "LIGHT_L_WARM_2",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     351.29,
+     -70.0,
+     3.72
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     370.6,
+     52.4,
+     -30.6
     ],
     "properties": {
      "color": "warm",
@@ -1483,16 +2678,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     336.09,
+     -70.0,
+     -11.48
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     355.4,
+     67.6,
+     -30.6
     ],
     "properties": {
      "color": "warm",
@@ -1504,16 +2699,16 @@
     "area": "A3",
     "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     351.29,
+     -70.0,
+     -11.48
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     370.6,
+     67.6,
+     -30.6
     ],
     "properties": {
      "color": "warm",
@@ -1521,23 +2716,303 @@
     }
    },
    {
-    "name": "MEMORY_ECHO_L06",
+    "name": "LIGHT_L_WARM_5",
     "area": "A3",
-    "category": "memory",
+    "category": "light",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     334.49,
+     -75.2,
+     -67.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     353.8,
+     123.5,
+     -35.8
     ],
     "properties": {
-     "note": "Readable: A Mother's Memory"
+     "color": "warm",
+     "note": "Candles beside the first Memory Echo"
+    }
+   },
+   {
+    "name": "LIGHT_L_WARM_6",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     331.89,
+     -75.2,
+     -152.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     351.2,
+     209.0,
+     -35.8
+    ],
+    "properties": {
+     "color": "warm",
+     "note": "Candles beside the second Memory Echo"
+    }
+   },
+   {
+    "name": "LIGHT_L_WARM_7",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     378.19,
+     -75.6,
+     -97.68
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     397.5,
+     153.8,
+     -36.2
+    ],
+    "properties": {
+     "color": "warm",
+     "note": "Candles on a reading desk"
+    }
+   },
+   {
+    "name": "LIGHT_L_WARM_8",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     379.19,
+     -66.6,
+     -105.18
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     398.5,
+     161.3,
+     -27.2
+    ],
+    "properties": {
+     "color": "warm",
+     "note": "Candles on a reading desk"
+    }
+   },
+   {
+    "name": "LIGHT_L_WARM_9",
+    "area": "A3",
+    "category": "light",
+    "position": [
+     274.69,
+     -53.0,
+     -117.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     294.0,
+     174.0,
+     -13.6
+    ],
+    "properties": {
+     "color": "warm",
+     "note": "Candles beside Lever 3"
+    }
+   },
+   {
+    "name": "MEMORIES_L_ALCOVES",
+    "area": "A3",
+    "category": "marker",
+    "position": [
+     400.69,
+     -76.9,
+     -104.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     420.0,
+     161.0,
+     -37.5
+    ],
+    "properties": {
+     "memories": 50,
+     "inner": 0.8,
+     "outer": 4.2,
+     "low": 2,
+     "high": 23,
+     "note": "Floating Memories, the densest column of the area"
+    }
+   },
+   {
+    "name": "MEMORIES_L_ARCHIVE",
+    "area": "A3",
+    "category": "marker",
+    "position": [
+     299.19,
+     -58.9,
+     -121.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     318.5,
+     177.5,
+     -19.5
+    ],
+    "properties": {
+     "memories": 36,
+     "inner": 5,
+     "outer": 13,
+     "low": 3,
+     "high": 10.5,
+     "note": "Floating Memories, between the rafters too"
+    }
+   },
+   {
+    "name": "MEMORIES_L_ECHO_ROOM",
+    "area": "A3",
+    "category": "marker",
+    "position": [
+     325.69,
+     -76.9,
+     -148.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     345.0,
+     204.5,
+     -37.5
+    ],
+    "properties": {
+     "memories": 10,
+     "inner": 3,
+     "outer": 7,
+     "low": 2,
+     "high": 5.5,
+     "note": "Floating Memories, near the Memory Echo"
+    }
+   },
+   {
+    "name": "MEMORIES_L_GALLERY",
+    "area": "A3",
+    "category": "marker",
+    "position": [
+     343.69,
+     -76.9,
+     -104.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     363.0,
+     161.0,
+     -37.5
+    ],
+    "properties": {
+     "memories": 60,
+     "inner": 4,
+     "outer": 15,
+     "low": 4,
+     "high": 26,
+     "note": "Floating Memories, around the astrolabe on all three floors"
+    }
+   },
+   {
+    "name": "MEMORIES_L_LONG_STAIR",
+    "area": "A3",
+    "category": "marker",
+    "position": [
+     343.69,
+     -85.9,
+     -156.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     363.0,
+     213.0,
+     -46.5
+    ],
+    "properties": {
+     "memories": 16,
+     "inner": 1,
+     "outer": 5,
+     "low": 11,
+     "high": 20,
+     "note": "They drift toward the King"
+    }
+   },
+   {
+    "name": "MEMORIES_L_PRISON",
+    "area": "A3",
+    "category": "marker",
+    "position": [
+     298.69,
+     -76.9,
+     -102.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     318.0,
+     159.0,
+     -37.5
+    ],
+    "properties": {
+     "memories": 8,
+     "inner": 2,
+     "outer": 6,
+     "low": 3,
+     "high": 13,
+     "note": "Only a few, dim and far apart"
+    }
+   },
+   {
+    "name": "MEMORIES_L_ROTUNDA",
+    "area": "A3",
+    "category": "marker",
+    "position": [
+     343.69,
+     -76.9,
+     -56.88
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     363.0,
+     113.0,
+     -37.5
+    ],
+    "properties": {
+     "memories": 24,
+     "inner": 6,
+     "outer": 13,
+     "low": 4,
+     "high": 14,
+     "note": "Floating Memories, high under the dome"
+    }
+   },
+   {
+    "name": "MEMORY_ECHO_L06",
+    "area": "A3",
+    "category": "memory",
+    "position": [
+     346.19,
+     -77.65,
+     -108.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     365.5,
+     164.5,
+     -38.25
+    ],
+    "properties": {
+     "note": "Readable: A Mother's Memory. In the gallery's pit"
     }
    },
    {
@@ -1545,19 +3020,19 @@
     "area": "A3",
     "category": "memory",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     308.69,
+     -67.9,
+     -116.38
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     328.0,
+     172.5,
+     -28.5
     ],
     "properties": {
-     "note": "Readable: A Widower's Memory"
+     "note": "Readable: A Widower's Memory. In front of the bars"
     }
    },
    {
@@ -1565,16 +3040,16 @@
     "area": "A3",
     "category": "rest",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     330.19,
+     -76.9,
+     -150.38
     ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
+    "rotationY": -1.5708,
+    "yaw": -1.5708,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     349.5,
+     206.5,
+     -37.5
     ],
     "properties": {
      "note": "Second Memory Echo"
@@ -1585,19 +3060,19 @@
     "area": "A3",
     "category": "rest",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     336.69,
+     -76.9,
+     -64.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     356.0,
+     121.0,
+     -37.5
     ],
     "properties": {
-     "note": "First Memory Echo"
+     "note": "First Memory Echo, Rotunda"
     }
    },
    {
@@ -1605,16 +3080,16 @@
     "area": "A3",
     "category": "water",
     "position": [
-     -19.31,
-     -39.4,
-     56.12
+     343.69,
+     -85.8,
+     -201.88
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     0.0,
-     0.0,
-     0.0
+     363.0,
+     258.0,
+     -46.4
     ],
     "properties": {
      "radius": 9
