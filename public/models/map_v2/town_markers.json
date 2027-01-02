@@ -808,14 +808,14 @@
     "area": "A2",
     "category": "gate",
     "position": [
-     148.69,
+     150.19,
      -21.4,
      -3.88
     ],
     "rotationY": -1.5708,
     "yaw": -1.5708,
     "blenderPosition": [
-     168.0,
+     169.5,
      60.0,
      18.0
     ],
@@ -997,43 +997,171 @@
     }
    },
    {
-    "name": "LIGHT_T_APPROACH_1",
-    "area": "A2",
-    "category": "light",
-    "position": [
-     162.69,
-     -18.58,
-     -11.71
-    ],
-    "rotationY": 0.0,
-    "yaw": 0.0,
-    "blenderPosition": [
-     182.0,
-     67.83,
-     20.82
-    ],
-    "properties": {
-     "color": "fire"
-    }
-   },
-   {
     "name": "LIGHT_T_APPROACH_2",
     "area": "A2",
     "category": "light",
     "position": [
-     192.69,
-     -9.6,
-     -3.88
+     186.69,
+     -8.44,
+     -11.98
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     212.0,
-     60.0,
-     29.8
+     206.0,
+     68.1,
+     30.96
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.48
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_3",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     186.69,
+     -8.44,
+     4.22
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     206.0,
+     51.9,
+     30.96
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.48
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_4",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     198.69,
+     -8.44,
+     -11.98
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     218.0,
+     68.1,
+     30.96
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.48
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_5",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     198.69,
+     -8.44,
+     4.22
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     218.0,
+     51.9,
+     30.96
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.48
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_6",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     159.19,
+     -16.64,
+     -11.98
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     178.5,
+     68.1,
+     22.76
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.48
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_7",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     159.19,
+     -16.64,
+     4.22
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     178.5,
+     51.9,
+     22.76
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.48
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_8",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     165.19,
+     -18.74,
+     -11.13
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     184.5,
+     67.25,
+     20.66
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.65
+    }
+   },
+   {
+    "name": "LIGHT_T_APPROACH_9",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     165.19,
+     -18.74,
+     3.37
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     184.5,
+     52.75,
+     20.66
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.65
     }
    },
    {
@@ -1041,19 +1169,41 @@
     "area": "A2",
     "category": "light",
     "position": [
-     212.69,
-     -8.9,
-     -3.88
+     260.29,
+     -9.74,
+     -11.48
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     232.0,
-     60.0,
-     30.5
+     279.6,
+     67.6,
+     29.66
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.78
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_10",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     261.539,
+     -5.84,
+     6.872
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     280.849,
+     49.248,
+     33.56
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.5
     }
    },
    {
@@ -1061,19 +1211,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     222.69,
-     -8.4,
-     -19.88
+     260.29,
+     -9.74,
+     3.72
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     242.0,
-     76.0,
-     31.0
+     279.6,
+     52.4,
+     29.66
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.78
     }
    },
    {
@@ -1081,19 +1232,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     248.69,
-     -8.4,
-     -19.88
+     261.539,
+     -5.84,
+     -14.632
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     268.0,
-     76.0,
-     31.0
+     280.849,
+     70.752,
+     33.56
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.5
     }
    },
    {
@@ -1101,19 +1253,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     256.69,
-     -8.9,
-     -3.88
+     246.441,
+     -5.84,
+     -29.729
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     276.0,
-     60.0,
-     30.5
+     265.751,
+     85.849,
+     33.56
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.5
     }
    },
    {
@@ -1121,19 +1274,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     248.69,
-     -8.4,
-     12.12
+     224.938,
+     -5.84,
+     -29.729
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     268.0,
-     44.0,
-     31.0
+     244.248,
+     85.849,
+     33.56
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.5
     }
    },
    {
@@ -1141,19 +1295,83 @@
     "area": "A2",
     "category": "light",
     "position": [
-     222.69,
-     -8.4,
-     12.12
+     209.941,
+     -5.84,
+     -14.632
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     242.0,
-     44.0,
-     31.0
+     229.251,
+     70.752,
+     33.56
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.5
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_7",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     209.941,
+     -5.84,
+     6.872
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     229.251,
+     49.248,
+     33.56
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.5
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_8",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     224.938,
+     -5.84,
+     21.969
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     244.248,
+     34.151,
+     33.56
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.5
+    }
+   },
+   {
+    "name": "LIGHT_T_ARENA_9",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     246.441,
+     -5.84,
+     21.969
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     265.751,
+     34.151,
+     33.56
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.5
     }
    },
    {
@@ -1173,7 +1391,8 @@
      20.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1181,19 +1400,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     58.69,
-     -36.2,
+     54.55,
+     -36.39,
      44.12
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     78.0,
+     73.86,
      12.0,
-     3.2
+     3.01
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.24
     }
    },
    {
@@ -1213,7 +1433,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1233,7 +1454,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1253,7 +1475,8 @@
      20.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1273,7 +1496,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1293,7 +1517,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1301,19 +1526,83 @@
     "area": "A2",
     "category": "light",
     "position": [
-     -10.31,
-     -35.2,
-     56.12
+     -17.31,
+     -35.04,
+     52.52
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     9.0,
-     0.0,
-     4.2
+     2.0,
+     3.6,
+     4.36
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.46
+    }
+   },
+   {
+    "name": "LIGHT_T_GATE_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     -3.31,
+     -35.04,
+     52.52
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     16.0,
+     3.6,
+     4.36
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.46
+    }
+   },
+   {
+    "name": "LIGHT_T_GATE_3",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     -17.31,
+     -35.04,
+     59.72
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     2.0,
+     -3.6,
+     4.36
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.46
+    }
+   },
+   {
+    "name": "LIGHT_T_GATE_4",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     -3.31,
+     -35.04,
+     59.72
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     16.0,
+     -3.6,
+     4.36
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.46
     }
    },
    {
@@ -1321,19 +1610,41 @@
     "area": "A2",
     "category": "light",
     "position": [
-     55.69,
-     -18.4,
-     -15.88
+     55.19,
+     -18.49,
+     -20.02
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     75.0,
-     72.0,
-     21.0
+     74.5,
+     76.14,
+     20.91
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.34
+    }
+   },
+   {
+    "name": "LIGHT_T_GUARD_2",
+    "area": "A2",
+    "category": "light",
+    "position": [
+     62.83,
+     -18.49,
+     -14.38
+    ],
+    "rotationY": 0.0,
+    "yaw": 0.0,
+    "blenderPosition": [
+     82.14,
+     70.5,
+     20.91
+    ],
+    "properties": {
+     "color": "fire",
+     "size": 0.34
     }
    },
    {
@@ -1353,7 +1664,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1373,7 +1685,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1393,7 +1706,8 @@
      11.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1413,7 +1727,8 @@
      11.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1433,7 +1748,8 @@
      11.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1453,7 +1769,8 @@
      11.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1473,7 +1790,8 @@
      11.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1493,7 +1811,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1513,7 +1832,8 @@
      20.5
     ],
     "properties": {
-     "color": "warm"
+     "color": "warm",
+     "halo": false
     }
    },
    {
@@ -1533,7 +1853,8 @@
      20.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1553,7 +1874,8 @@
      20.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1573,7 +1895,8 @@
      20.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1581,19 +1904,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     114.19,
-     -24.2,
+     111.55,
+     -23.29,
      14.12
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     133.5,
+     130.86,
      42.0,
-     15.2
+     16.11
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.24
     }
    },
    {
@@ -1601,19 +1925,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     106.69,
-     -27.2,
+     102.55,
+     -27.29,
      71.12
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     126.0,
+     121.86,
      -15.0,
-     12.2
+     12.11
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.24
     }
    },
    {
@@ -1633,7 +1958,8 @@
      2.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {
@@ -1653,7 +1979,8 @@
      11.2
     ],
     "properties": {
-     "color": "warm"
+     "color": "warm",
+     "halo": false
     }
    },
    {
@@ -1661,19 +1988,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     98.69,
-     -27.4,
-     14.12
+     98.39,
+     -29.92,
+     10.14
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     118.0,
-     42.0,
-     12.0
+     117.7,
+     45.98,
+     9.48
     ],
     "properties": {
-     "color": "fire"
+     "color": "fire",
+     "size": 0.62
     }
    },
    {
@@ -1681,19 +2009,20 @@
     "area": "A2",
     "category": "light",
     "position": [
-     49.69,
-     -29.9,
+     48.55,
+     -27.89,
      14.12
     ],
     "rotationY": 0.0,
     "yaw": 0.0,
     "blenderPosition": [
-     69.0,
+     67.86,
      42.0,
-     9.5
+     11.51
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.24
     }
    },
    {
@@ -1713,7 +2042,8 @@
      20.82
     ],
     "properties": {
-     "color": "warm"
+     "color": "fire",
+     "size": 0.22
     }
    },
    {

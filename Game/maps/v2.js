@@ -169,7 +169,8 @@ const v2 = Object.freeze({
     // AIGEN: prompt: a slight colour tint for every area. dark and light multiply the dark and the light parts; 1 changes nothing
     looks: Object.freeze({
         forest: Object.freeze({ dark: [0.9, 1.0, 1.1], light: [0.97, 1.0, 1.03], saturation: 1.06 }),
-        town: Object.freeze({ dark: [0.98, 0.98, 1.06], light: [1.06, 1.0, 0.92], saturation: 1.04 }),
+        // AIMOD: prompt: match Kingdom Town color grading to the Forest's cool moonlit palette for a seamless transition across the bridge
+        town: Object.freeze({ dark: [0.9, 1.0, 1.1], light: [0.97, 1.0, 1.03], saturation: 1.06 }),
         castle: Object.freeze({ dark: [0.96, 0.97, 1.08], light: [1.03, 1.0, 0.97], saturation: 0.9 }),
         lower: Object.freeze({ dark: [0.86, 0.98, 1.16], light: [0.94, 1.0, 1.06], saturation: 0.92 }),
     }),

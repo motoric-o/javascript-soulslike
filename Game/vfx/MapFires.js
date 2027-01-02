@@ -1,6 +1,7 @@
 /** AIGEN
  * prompt 1: replace the solid flames of the campfires and lanterns with real fire particles: flames, embers, smoke and a glow
  * prompt 2: glowing coals and sparks in the blacksmith's forge, and steam over the cooking pots
+ * prompt 3: curl fire tongues into an organic S-curve with richer rising embers and sparks for torches and braziers
  * - Made from the map itself: every LIGHT_ marker with the colour "fire" burns, the other colours only glow
  * - Where the model has a solid flame (material "Grey fire"), WorldScene leaves it out and the fire takes its exact place and size
  * - One draw call for all fires. The particles move in the vertex shader, so they cost no time in the game loop
@@ -49,15 +50,16 @@ const vertexShader = /* glsl */`
         vAlpha = 0.0;
         vTint = vec3(1.0);
 
-        if (aKind < 0.5) { // flame
-            vAge = fract(uTime * mix(1.0, 1.7, aSeed.x) + aSeed.z);
-            at.xz += vec2(cos(turn), sin(turn)) * aWide * sqrt(aSeed.w) * (1.0 - vAge * 0.85);
-            at.xz += vec2(sin(uTime * 2.1 + vAge * 3.0 + aFire.x), cos(uTime * 1.7 + vAge * 2.6 + aFire.z)) * 0.09 * tall * vAge;
-            at.y += tall * (0.14 + vAge * 0.72 * mix(0.7, 1.1, aSeed.w));
-            float wide = tall * 0.24 * (1.0 - 0.6 * vAge) * smoothstep(0.0, 0.14, vAge) + 0.0007 * away;
-            size = vec2(wide, wide * 1.9);
-            vAlpha = smoothstep(0.0, 0.16, vAge) * (1.0 - smoothstep(0.5, 1.0, vAge));
-            vTint = mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.26, 0.04), smoothstep(0.05, 0.75, vAge));
+        if (aKind < 0.5) { // flame: organic rising S-curve sway
+            vAge = fract(uTime * mix(1.05, 1.75, aSeed.x) + aSeed.z);
+            float sPhase = vAge * 5.2 - uTime * 3.6 + aSeed.y * 6.2832;
+            at.xz += vec2(cos(turn), sin(turn)) * aWide * sqrt(aSeed.w) * (1.0 - vAge * 0.82);
+            at.xz += vec2(sin(sPhase), cos(sPhase * 0.85 + 1.1)) * 0.16 * tall * smoothstep(0.0, 0.35, vAge);
+            at.y += tall * (0.10 + vAge * 0.82 * mix(0.75, 1.15, aSeed.w));
+            float wide = tall * 0.25 * (1.0 - 0.58 * vAge) * smoothstep(0.0, 0.14, vAge) + 0.0007 * away;
+            size = vec2(wide, wide * 2.15);
+            vAlpha = smoothstep(0.0, 0.14, vAge) * (1.0 - smoothstep(0.55, 1.0, vAge));
+            vTint = mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.24, 0.03), smoothstep(0.08, 0.78, vAge));
         } else if (aKind < 1.5) { // ember
             vAge = fract(uTime * mix(0.3, 0.6, aSeed.x) + aSeed.z);
             at.xz += vec2(cos(turn), sin(turn)) * aWide * 0.8;
@@ -137,11 +139,14 @@ const fragmentShader = /* glsl */`
         float cover = 0.0;
         if (vKind < 0.5) {
             vec2 p = vSpot;
-            p.x /= mix(1.0, 0.3, pow(p.y * 0.5 + 0.5, 1.2)); // narrow at the top, like a tongue of fire
-            float torn = noise(vec2(p.x * 1.7 + vSeed * 90.0, vSpot.y * 1.8 - uTime * 2.6 + vSeed * 70.0));
-            float body = 1.0 - smoothstep(0.2, 1.0, length(p) + (torn - 0.45) * 0.9 + vAge * 0.3);
+            float h = clamp(p.y * 0.5 + 0.5, 0.0, 1.0);
+            // Graceful S-curve bend along the flame tongue from base to flickering tip
+            p.x -= sin(h * 5.0 - uTime * 4.4 + vSeed * 25.0) * 0.28 * smoothstep(0.05, 0.9, h);
+            p.x /= mix(1.0, 0.26, pow(h, 1.15)); // narrow curling tip
+            float torn = noise(vec2(p.x * 1.7 + vSeed * 90.0, vSpot.y * 1.8 - uTime * 2.8 + vSeed * 70.0));
+            float body = 1.0 - smoothstep(0.18, 1.0, length(p) + (torn - 0.45) * 0.85 + vAge * 0.28);
             body *= 1.0 - smoothstep(0.7, 1.0, max(abs(vSpot.x), abs(vSpot.y)));
-            light = (vTint + vec3(0.25, 0.3, 0.16) * body * (1.0 - vAge)) * body * vAlpha * 0.85;
+            light = (vTint + vec3(0.3, 0.34, 0.18) * body * (1.0 - vAge)) * body * vAlpha * 0.92;
         } else if (vKind < 1.5 || (vKind > 3.5 && vKind < 4.5)) {
             light = vTint * (1.0 - smoothstep(0.2, 1.0, d)) * vAlpha * 3.0;
         } else if (vKind < 2.5) {
@@ -288,9 +293,12 @@ export default class MapFires {
                 this.coals.push(this._addCoals(bed, parent));
             }
             if (!burns) continue;
-            if (big) add(SMOKE, 9, tall * 0.2);
-            add(FLAME, big ? 30 : 9, tall * (big ? 0.24 : 0.12));
-            add(EMBER, big ? 16 : 2, tall * 0.22);
+            if (big) {
+                add(SMOKE, 9, tall * 0.2);
+                add(SPARK, 10, tall * 0.18); // rising ember sparks from braziers, firepits and fireplaces
+            }
+            add(FLAME, big ? 32 : 12, tall * (big ? 0.24 : 0.14));
+            add(EMBER, big ? 18 : 4, tall * 0.22);
         }
         const plane = new THREE.PlaneGeometry(1, 1);
         const geometry = new THREE.InstancedBufferGeometry();

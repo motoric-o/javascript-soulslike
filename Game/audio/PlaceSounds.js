@@ -1,5 +1,6 @@
 /** AIGEN
- * prompt: sounds for the places of the new map: crackling campfires, the river, the waterfalls and the deep river in the ravine
+ * prompt 1: sounds for the places of the new map: crackling campfires, the river, the waterfalls and the deep river in the ravine
+ * prompt 2: add subtle positional wind for the Kingdom Town Silent Stretch using the existing ashen_wind_01.ogg recording
  * - A place has one or many spots. Each kind plays once, at its spot nearest to the player, so a long river follows him along its bank
  * - The river uses the recording of the fountain, slower. A campfire is the torch with crackles added, and the falls are made noise, so no new files are needed
  * - To add a kind: one entry in KINDS, and its spots in the call in WorldScene.js
@@ -19,6 +20,7 @@ const KINDS = Object.freeze({
     river: Object.freeze({ load: loadRiver, volume: 0.05, near: 5, far: 30, rate: 0.72 }),
     waterfall: Object.freeze({ load: loadFall, volume: 0.24, near: 9, far: 85 }),
     ravine: Object.freeze({ load: loadFall, volume: 0.13, near: 45, far: 110, rate: 0.62 }),
+    wind: Object.freeze({ load: loadWind, volume: 0.14, near: 6, far: 28, rate: 0.92 }),
 });
 const GLIDE = 3; // how fast a sound follows the player to the next spot
 
@@ -26,6 +28,10 @@ const contextOf = () => game.Audio.listener.context;
 
 async function loadRiver() {
     return makeSeamlessLoop(contextOf(), await game.Audio.loadBuffer(WORLD_AMBIENT_SOUNDS.fountain));
+}
+
+async function loadWind() {
+    return makeSeamlessLoop(contextOf(), await game.Audio.loadBuffer("/sounds/Ambience/Ashen Ending/ashen_wind_01.ogg"));
 }
 
 async function loadCampfire() {

@@ -40,6 +40,7 @@ import VolumetricLight from "../vfx/VolumetricLight.js"; // AIGEN
 import { fadeDistance, fadingCopy, markFade, updateDistanceFade } from "../vfx/DistanceFade.js"; // AIGEN
 import FallingLeaves from "../vfx/FallingLeaves.js"; // AIGEN
 import MapFires, { findCoals, findFires, findPots } from "../vfx/MapFires.js"; // AIGEN
+import { populateTownAtmosphere, TOWN_WIND_SPOTS } from "../vfx/TownAtmosphere.js"; // AIGEN: prompt: chimney smoke, market dust and Silent Stretch wind for Kingdom Town
 import { createPlaceSounds, spotsAlong } from "../audio/PlaceSounds.js"; // AIGEN
 import { fadeShadowEdge } from "../vfx/ShadowFade.js"; // AIGEN
 import ContactShadows from "../vfx/ContactShadows.js"; // AIGEN
@@ -1611,16 +1612,20 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         }
     }
 
-    // #AI GEN - Prompt: Spawn animated octagonal water surface and four spring streams at WATER_C05_FOUNTAIN
+    // AIMOD: prompt 1: Spawn animated octagonal water surface and four spring streams at WATER_C05_FOUNTAIN
+    // prompt 2: match Forest moonlit sky reflection, tighter basin radius (2.28m), and aligned stream splash radius (1.55m)
     scene.waterSurfaces = [];
     const fountainMarker = findMapMarker(markersData, "WATER_C05_FOUNTAIN");
     if (fountainMarker?.position) {
         const fountainPos = new THREE.Vector3(...fountainMarker.position);
-        scene.waterSurfaces.push(fountainWater(scene, fountainPos, { circumradius: 2.34 }));
+        scene.waterSurfaces.push(fountainWater(scene, fountainPos, {
+            circumradius: 2.28,
+            skyColor: env.fog?.color?.getHex?.() ?? 0x355078,
+        }));
         const springEmitters = fountainSprings(scene, fountainPos, {
-            spoutRadius: 1.02,
+            spoutRadius: 1.01,
             spoutHeight: 1.02,
-            splashRadius: 1.52,
+            splashRadius: 1.55,
         });
         for (const emitter of springEmitters) {
             scene.vfxEmitters.push(emitter);
@@ -1628,7 +1633,10 @@ async function populateWorldAtmosphereVFX(scene, env, camera, markersData, propT
         }
     }
 
-    if (MAP.isV2) lightMapFromMarkers(scene, markersData, rawLightSources); // AIGEN: prompt: fires and lamps of the new map come from its markers
+    if (MAP.isV2) {
+        lightMapFromMarkers(scene, markersData, rawLightSources); // AIGEN: prompt: fires and lamps of the new map come from its markers
+        if (mapDef.ready?.includes("town")) populateTownAtmosphere(scene, vfxEntries); // AIGEN: prompt: add chimney smoke and market dust when Kingdom Town is ready
+    }
 
     scene.fogGates = {};
     for (const gateCfg of mapDef.fogGates) {
@@ -1754,6 +1762,17 @@ export async function createWorldScene(mapDef = MAP) {
             scene.surfaceVisualRoot.traverse((child) => { if (child.isMesh && isWater(child)) waters.push(child); });
             for (const water of waters) makeWaterFlow(water, env.fog.color);
             const mist = scene.waterMist = new WaterMist(scene.surfaceVisualRoot, { parent: scene.surfaceVisualRoot, ...MAP.mist });
+            // AIGEN: prompt: add low cold water mist over Geron arena fountain matching Forest WaterMist without fireflies
+            const fountainMistMarker = findMapMarker(markersData, "WATER_C05_FOUNTAIN");
+            if (fountainMistMarker?.position && mist?.clouds) {
+                const fp = new THREE.Vector3(...fountainMistMarker.position);
+                mist.clouds.push({
+                    at: new THREE.Vector3(fp.x, fp.y + 0.32, fp.z),
+                    size: new THREE.Vector3(3.6, 0.9, 3.6),
+                    thick: 0.14,
+                    big: false,
+                });
+            }
             scene.waterSplashes = new WaterSplashes(waters, { parent: scene.surfaceVisualRoot }); // AIGEN: prompt: steps in the shallow river and the ponds splash
             scene.areaGrading = new AreaGrading({ looks: MAP.looks, areaAt: MAP.areaAt });
             rim.uRimToward.value.copy(SUN_OFFSET);
@@ -1822,6 +1841,7 @@ export async function createWorldScene(mapDef = MAP) {
             river: spotsAlong(ofKind("river")),
             waterfall: ofKind("fall").map((mesh) => new THREE.Box3().setFromObject(mesh)).map((box) => box.getCenter(new THREE.Vector3()).setY(box.min.y + 1)),
             ravine: spotsAlong(ofKind("ravine"), 14),
+            wind: mapDef.ready?.includes("town") ? TOWN_WIND_SPOTS : [], // AIGEN: prompt: subtle wind along Kingdom Town's Silent Stretch
         });
         scene.onExit.push(() => scene.placeSounds.dispose());
     }

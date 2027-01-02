@@ -322,9 +322,11 @@ export function fogGateWall(scene, position, { width = 5, height = 4, yaw = 0, m
     };
 }
 
-/** #AI GEN - Prompt: Build a subdivided octagonal water surface geometry in the XZ plane matching the C05 stone basin orientation (vertices at 0, 45, 90... deg) */
-function buildOctagonalWaterGeometry(circumradius = 2.34, radialRings = 14, segsPerSide = 4) {
-    const sides = 8;
+/** AIMOD
+ * prompt 1: Build a subdivided octagonal water surface geometry in the XZ plane matching the C05 stone basin orientation (vertices at 0, 45, 90... deg)
+ * prompt 2: generalize sides parameter so the same builder also creates the 16-sided upper fountain bowl surface
+ */
+function buildOctagonalWaterGeometry(circumradius = 2.28, radialRings = 14, segsPerSide = 4, sides = 8) {
     const ringVerts = sides * segsPerSide;
     const positions = [0, 0, 0];
     const normals = [0, 1, 0];
@@ -382,56 +384,188 @@ function buildOctagonalWaterGeometry(circumradius = 2.34, radialRings = 14, segs
     return geom;
 }
 
+/** AIGEN
+ * prompt: Build continuous tapered parabolic water arc tubes for the 4 upper column spouts and 4 lower bowl overflows of the Fountain of the Four Springs
+ */
+function buildFountainArcsGeometry(specs, lengthSegs = 18, radialSegs = 8) {
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+    const dirs = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+    ];
+    let vertOffset = 0;
+
+    for (const spec of specs) {
+        const { rStart, yStart, rEnd, yEnd, arcLift, radStart, radEnd } = spec;
+        for (const [dx, dz] of dirs) {
+            // Side vector perpendicular to the radial direction in XZ
+            const sx = -dz;
+            const sz = dx;
+            const pts = [];
+            for (let i = 0; i <= lengthSegs; i++) {
+                const t = i / lengthSegs;
+                const r = rStart + (rEnd - rStart) * t;
+                // Parabolic arch: lifts smoothly then accelerates downward under gravity
+                const y = yStart + (yEnd - yStart) * (t * t) + arcLift * 4.0 * t * (1.0 - t) * (1.0 - 0.35 * t);
+                pts.push(new THREE.Vector3(dx * r, y, dz * r));
+            }
+            for (let i = 0; i <= lengthSegs; i++) {
+                const t = i / lengthSegs;
+                const p = pts[i];
+                const prev = pts[Math.max(0, i - 1)];
+                const next = pts[Math.min(lengthSegs, i + 1)];
+                const tang = next.clone().sub(prev).normalize();
+                const side = new THREE.Vector3(sx, 0, sz);
+                const up = new THREE.Vector3().crossVectors(side, tang).normalize();
+                const rad = radStart + (radEnd - radStart) * t;
+                for (let j = 0; j <= radialSegs; j++) {
+                    const a = (j / radialSegs) * Math.PI * 2;
+                    const ca = Math.cos(a);
+                    const sa = Math.sin(a);
+                    const nx = side.x * ca + up.x * sa;
+                    const ny = side.y * ca + up.y * sa;
+                    const nz = side.z * ca + up.z * sa;
+                    positions.push(p.x + nx * rad, p.y + ny * rad, p.z + nz * rad);
+                    normals.push(nx, ny, nz);
+                    uvs.push(j / radialSegs, t);
+                }
+            }
+            const ringStride = radialSegs + 1;
+            for (let i = 0; i < lengthSegs; i++) {
+                for (let j = 0; j < radialSegs; j++) {
+                    const a = vertOffset + i * ringStride + j;
+                    const b = a + 1;
+                    const c = a + ringStride;
+                    const d = c + 1;
+                    indices.push(a, c, b, b, c, d);
+                }
+            }
+            vertOffset += (lengthSegs + 1) * ringStride;
+        }
+    }
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geom.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    geom.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geom.setIndex(indices);
+    geom.computeBoundingBox();
+    geom.computeBoundingSphere();
+    return geom;
+}
+
+const FOUNTAIN_STREAM_VERTEX = /* glsl */`
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vNormalW;
+    varying vec3 vWorldPos;
+
+    void main() {
+        vUv = uv;
+        vec3 p = position;
+        // Subtle organic wobble that grows as the stream falls
+        float flutter = sin(uv.y * 14.0 - uTime * 9.5) * 0.008 * uv.y;
+        p += normal * flutter;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+`;
+
+const FOUNTAIN_STREAM_FRAGMENT = /* glsl */`
+    uniform float uTime;
+    uniform vec3 uWaterColor;
+    uniform vec3 uFoamColor;
+    varying vec2 vUv;
+    varying vec3 vNormalW;
+    varying vec3 vWorldPos;
+    ${NOISE_GLSL}
+
+    void main() {
+        float t = uTime;
+        // Fast downward-flowing water streaks along V (matching Water.js waterfall style)
+        float n1 = vfxNoise3(vec3(vUv.x * 7.0, vUv.y * 4.5 - t * 3.4, t * 0.6));
+        float n2 = vfxNoise3(vec3(vUv.x * 13.0 + 3.1, vUv.y * 8.0 - t * 4.8, t * 0.9));
+        float streaks = smoothstep(0.32, 0.82, n1 * 0.6 + n2 * 0.4);
+
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - clamp(abs(dot(normalize(vNormalW), V)), 0.0, 1.0), 2.2);
+
+        // Soft fade at spout entry and landing splash
+        float ends = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+        float foam = clamp(streaks * 0.72 + fresnel * 0.35 + smoothstep(0.75, 1.0, vUv.y) * 0.3, 0.0, 1.0);
+        vec3 col = mix(uWaterColor, uFoamColor, foam * 0.75);
+        float alpha = (0.36 + streaks * 0.38 + fresnel * 0.18) * ends;
+
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+    }
+`;
+
+// AIMOD: prompt: align fountainWater ripples and normals with Forest moonlit water (Water.js) and configurable impact radius
 const FOUNTAIN_WATER_VERTEX = `
     uniform float uTime;
     uniform float uRadius;
+    uniform float uImpactRadius;
     uniform float uWaveHeight;
     uniform float uWaveSpeed;
     varying vec3 vWaterLocal;
+    varying vec3 vWaterWorld;
     varying float vRippleCrest;
 
     float fountainHeight(vec2 p, float t) {
         float r = length(p);
         float edgeDamp = 1.0 - smoothstep(uRadius * 0.72, uRadius * 0.98, r);
-        float radial = sin(r * 10.5 - t * 3.4) * 0.55;
-        float crossW = sin(p.x * 4.2 + t * 1.9) * cos(p.y * 4.2 - t * 1.6) * 0.35;
-        // Subtle impact ripples where the 4 cardinal springs hit the basin (~1.52m from center)
-        float d1 = length(p - vec2(1.52, 0.0));
-        float d2 = length(p - vec2(-1.52, 0.0));
-        float d3 = length(p - vec2(0.0, 1.52));
-        float d4 = length(p - vec2(0.0, -1.52));
+        float radial = sin(r * 10.5 - t * 3.1) * 0.48;
+        float crossW = sin(p.x * 4.4 + t * 1.7) * cos(p.y * 4.4 - t * 1.4) * 0.32;
+        float d1 = length(p - vec2(uImpactRadius, 0.0));
+        float d2 = length(p - vec2(-uImpactRadius, 0.0));
+        float d3 = length(p - vec2(0.0, uImpactRadius));
+        float d4 = length(p - vec2(0.0, -uImpactRadius));
         float impacts =
-            sin(d1 * 18.0 - t * 5.2) * exp(-d1 * 2.2) +
-            sin(d2 * 18.0 - t * 5.2) * exp(-d2 * 2.2) +
-            sin(d3 * 18.0 - t * 5.2) * exp(-d3 * 2.2) +
-            sin(d4 * 18.0 - t * 5.2) * exp(-d4 * 2.2);
-        return (radial + crossW + impacts * 0.5) * uWaveHeight * edgeDamp;
+            sin(d1 * 20.0 - t * 5.4) * exp(-d1 * 2.5) +
+            sin(d2 * 20.0 - t * 5.4) * exp(-d2 * 2.5) +
+            sin(d3 * 20.0 - t * 5.4) * exp(-d3 * 2.5) +
+            sin(d4 * 20.0 - t * 5.4) * exp(-d4 * 2.5);
+        return (radial + crossW + impacts * 0.55) * uWaveHeight * edgeDamp;
     }
 
     void main() {
         float t = uTime * uWaveSpeed;
         vec2 p = position.xz;
         float h = fountainHeight(p, t);
-        float eps = 0.06;
+        float eps = 0.05;
         float hx = fountainHeight(p + vec2(eps, 0.0), t);
         float hz = fountainHeight(p + vec2(0.0, eps), t);
 
         csm_Position.y += h;
         csm_Normal = normalize(vec3(-(hx - h) / eps, 1.0, -(hz - h) / eps));
         vWaterLocal = position;
+        vWaterWorld = (modelMatrix * vec4(csm_Position, 1.0)).xyz;
         vRippleCrest = clamp(h / max(uWaveHeight, 0.001) * 0.5 + 0.5, 0.0, 1.0);
     }
 `;
 
+// AIMOD: prompt: match Forest moonlit water palette (deep slate-blue, Fresnel night sky reflection, crisp impact foam, restrained emissive)
 const FOUNTAIN_WATER_FRAGMENT = `
     uniform float uTime;
     uniform float uRadius;
+    uniform float uImpactRadius;
     uniform float uWaveSpeed;
     uniform vec3 uDeepColor;
     uniform vec3 uShallowColor;
     uniform vec3 uFoamColor;
+    uniform vec3 uSkyColor;
     uniform float uOpacity;
     varying vec3 vWaterLocal;
+    varying vec3 vWaterWorld;
     varying float vRippleCrest;
     ${NOISE_GLSL}
 
@@ -440,79 +574,141 @@ const FOUNTAIN_WATER_FRAGMENT = `
         float r = length(p);
         float t = uTime * uWaveSpeed;
 
-        // Animated caustic shimmer & surface movement
-        float n1 = vfxNoise3(vec3(p * 2.4, t * 0.85));
-        float n2 = vfxNoise3(vec3(p * 5.2 + vec2(t * 0.45, -t * 0.35), t * 1.1));
-        float caustic = smoothstep(0.42, 0.86, n1 * 0.6 + n2 * 0.4);
+        // Animated moonlit caustic shimmer & fine surface ripples
+        float n1 = vfxNoise3(vec3(p * 2.6, t * 0.72));
+        float n2 = vfxNoise3(vec3(p * 5.6 + vec2(t * 0.38, -t * 0.31), t * 0.95));
+        float caustic = smoothstep(0.45, 0.88, n1 * 0.58 + n2 * 0.42);
 
         // Foam around central column, 4 spring impact spots, and stone basin edge
-        float centerFoam = (1.0 - smoothstep(0.45, 0.92, r)) * (0.45 + 0.55 * n2);
-        float edgeFoam = smoothstep(uRadius * 0.8, uRadius * 0.96, r) * (0.4 + 0.6 * n1);
+        float centerFoam = (1.0 - smoothstep(uRadius * 0.19, uRadius * 0.34, r)) * (0.4 + 0.6 * n2);
+        float edgeFoam = smoothstep(uRadius * 0.82, uRadius * 0.97, r) * (0.35 + 0.65 * n1);
         float impactDist = min(
-            min(length(p - vec2(1.52, 0.0)), length(p - vec2(-1.52, 0.0))),
-            min(length(p - vec2(0.0, 1.52)), length(p - vec2(0.0, -1.52)))
+            min(length(p - vec2(uImpactRadius, 0.0)), length(p - vec2(-uImpactRadius, 0.0))),
+            min(length(p - vec2(0.0, uImpactRadius)), length(p - vec2(0.0, -uImpactRadius)))
         );
-        float impactFoam = (1.0 - smoothstep(0.08, 0.46, impactDist)) * (0.55 + 0.45 * sin(impactDist * 22.0 - t * 6.0));
+        float impactRing = (1.0 - smoothstep(0.05, 0.42, impactDist)) * (0.55 + 0.45 * sin(impactDist * 26.0 - t * 6.5));
+        float impactCore = 1.0 - smoothstep(0.04, 0.18, impactDist);
 
-        float shallowMix = clamp(vRippleCrest * 0.65 + caustic * 0.45, 0.0, 1.0);
+        // Fresnel night-sky reflection matching Forest Water.js
+        vec3 V = normalize(cameraPosition - vWaterWorld);
+        float fresnel = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 3.2);
+
+        float shallowMix = clamp(vRippleCrest * 0.55 + caustic * 0.45, 0.0, 1.0);
         vec3 col = mix(uDeepColor, uShallowColor, shallowMix);
-        float foam = clamp(centerFoam * 0.55 + edgeFoam * 0.45 + impactFoam * 0.75 + smoothstep(0.76, 1.0, vRippleCrest) * 0.25, 0.0, 1.0);
-        col = mix(col, uFoamColor, foam * 0.72);
+        col = mix(col, uSkyColor, fresnel * 0.52);
 
-        csm_DiffuseColor = vec4(col, uOpacity);
-        csm_Emissive += mix(uShallowColor, uFoamColor, foam) * (0.14 + caustic * 0.16 + impactFoam * 0.22);
+        float foam = clamp(centerFoam * 0.42 + edgeFoam * 0.35 + impactRing * 0.72 + impactCore * 0.65 + smoothstep(0.78, 1.0, vRippleCrest) * 0.18, 0.0, 1.0);
+        col = mix(col, uFoamColor, foam * 0.78);
+
+        float alpha = clamp(uOpacity + foam * 0.16 + fresnel * 0.08, 0.0, 0.96);
+        csm_DiffuseColor = vec4(col, alpha);
+        csm_Emissive += mix(uShallowColor, uFoamColor, foam) * (0.04 + caustic * 0.06 + impactRing * 0.10 + impactCore * 0.08);
     }
 `;
 
-/** #AI GEN - Prompt: Animated octagonal water surface for C05 Fountain of the four springs driven by shared RenderManager uTime */
+/** AIMOD
+ * prompt 1: Animated octagonal water surface for C05 Fountain of the four springs driven by shared RenderManager uTime
+ * prompt 2: harmonize palette with Forest moonlit water, add upper bowl surface and 8 continuous parabolic stream arcs
+ */
 export function fountainWater(
     scene,
     position,
     {
-        circumradius = 2.34,
-        waveHeight = 0.028,
+        circumradius = 2.28,
+        waveHeight = 0.024,
         waveSpeed = 1.0,
-        deepColor = 0x0b354d,
-        shallowColor = 0x2583a8,
-        foamColor = 0xdbf4ff,
-        opacity = 0.86,
+        deepColor = 0x071320,
+        shallowColor = 0x1c3a54,
+        foamColor = 0xd2e2f2,
+        skyColor = 0x355078,
+        opacity = 0.78,
+        upperBowl = true,
+        streamArcs = true,
     } = {}
 ) {
     const pos = Array.isArray(position) ? new THREE.Vector3(...position) : position.clone();
-    const geometry = buildOctagonalWaterGeometry(circumradius);
-    const material = ShaderLibrary.create(game?.Render, {
-        baseMaterial: THREE.MeshStandardMaterial,
-        roughness: 0.14,
-        metalness: 0.12,
-        transparent: true,
-        depthWrite: false,
-        uniforms: {
-            uRadius: { value: circumradius },
-            uWaveHeight: { value: waveHeight },
-            uWaveSpeed: { value: waveSpeed },
-            uDeepColor: { value: new THREE.Color(deepColor) },
-            uShallowColor: { value: new THREE.Color(shallowColor) },
-            uFoamColor: { value: new THREE.Color(foamColor) },
-            uOpacity: { value: opacity },
-        },
-        vertexShader: FOUNTAIN_WATER_VERTEX,
-        fragmentShader: FOUNTAIN_WATER_FRAGMENT,
-    });
+    const disposables = [];
+    const meshes = [];
 
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.copy(pos);
-    mesh.receiveShadow = true;
-    mesh.renderOrder = 4;
-    mesh.updateMatrix();
-    mesh.matrixAutoUpdate = false;
-    scene.root.add(mesh);
+    const makeSurface = (radius, impactRadius, yOffset, sides, hWave) => {
+        const geometry = buildOctagonalWaterGeometry(radius, sides > 8 ? 10 : 14, sides > 8 ? 2 : 4, sides);
+        const material = ShaderLibrary.create(game?.Render, {
+            baseMaterial: THREE.MeshStandardMaterial,
+            roughness: 0.12,
+            metalness: 0.15,
+            transparent: true,
+            depthWrite: false,
+            uniforms: {
+                uRadius: { value: radius },
+                uImpactRadius: { value: impactRadius },
+                uWaveHeight: { value: hWave },
+                uWaveSpeed: { value: waveSpeed },
+                uDeepColor: { value: new THREE.Color(deepColor) },
+                uShallowColor: { value: new THREE.Color(shallowColor) },
+                uFoamColor: { value: new THREE.Color(foamColor) },
+                uSkyColor: { value: new THREE.Color(skyColor) },
+                uOpacity: { value: opacity },
+            },
+            vertexShader: FOUNTAIN_WATER_VERTEX,
+            fragmentShader: FOUNTAIN_WATER_FRAGMENT,
+        });
+        const m = new THREE.Mesh(geometry, material);
+        m.position.copy(pos);
+        m.position.y += yOffset;
+        m.receiveShadow = true;
+        m.renderOrder = 4;
+        m.updateMatrix();
+        m.matrixAutoUpdate = false;
+        scene.root.add(m);
+        meshes.push(m);
+        disposables.push(geometry, material);
+        return m;
+    };
+
+    // Lower octagonal basin (WATER_C05_FOUNTAIN at Z = 0.67m above floor)
+    const mesh = makeSurface(circumradius, 1.55, 0, 8, waveHeight);
+
+    // Upper 16-sided stone bowl (Z = 1.66m -> +0.99m above lower water surface)
+    if (upperBowl) {
+        makeSurface(0.94, 0.78, 0.99, 16, waveHeight * 0.55);
+    }
+
+    // Continuous parabolic water arcs: 4 upper spouts -> upper bowl, and 4 upper bowl overflows -> lower basin
+    if (streamArcs) {
+        const arcGeom = buildFountainArcsGeometry([
+            // 4 upper column spouts (r=0.54, dy=1.27) pouring into upper bowl (r=0.78, dy=0.98)
+            { rStart: 0.54, yStart: 1.27, rEnd: 0.78, yEnd: 0.98, arcLift: 0.06, radStart: 0.026, radEnd: 0.042 },
+            // 4 main cardinal overflows from upper bowl rim (r=1.01, dy=1.02) into lower basin (r=1.55, dy=-0.02)
+            { rStart: 1.01, yStart: 1.02, rEnd: 1.55, yEnd: -0.02, arcLift: 0.14, radStart: 0.038, radEnd: 0.064 },
+        ]);
+        const arcMat = new THREE.ShaderMaterial({
+            uniforms: {
+                uTime: game?.Render?.uniforms?.uTime ?? { value: 0 },
+                uWaterColor: { value: new THREE.Color(0x4b7496) },
+                uFoamColor: { value: new THREE.Color(foamColor) },
+            },
+            vertexShader: FOUNTAIN_STREAM_VERTEX,
+            fragmentShader: FOUNTAIN_STREAM_FRAGMENT,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            blending: THREE.NormalBlending,
+        });
+        const arcMesh = new THREE.Mesh(arcGeom, arcMat);
+        arcMesh.position.copy(pos);
+        arcMesh.renderOrder = 5;
+        arcMesh.updateMatrix();
+        arcMesh.matrixAutoUpdate = false;
+        scene.root.add(arcMesh);
+        meshes.push(arcMesh);
+        disposables.push(arcGeom, arcMat);
+    }
 
     return {
         mesh,
         destroy() {
-            mesh.removeFromParent();
-            geometry.dispose();
-            material.dispose();
+            for (const m of meshes) m.removeFromParent();
+            for (const d of disposables) d.dispose();
         },
     };
 }

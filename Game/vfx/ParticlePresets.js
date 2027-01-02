@@ -102,38 +102,76 @@ export const PARTICLE_PRESETS = Object.freeze({
         size: 0.2,
         opacity: 1.0,
     },
-    // #AI GEN - Prompt: C05 Fountain of the four springs water jet droplets and basin splash mist
+    // AIMOD: prompt 1: C05 Fountain of the four springs water jet droplets and basin splash mist
+    // prompt 2: refine droplets & splash mist with NormalBlending and moonlit silver-blue tones to complement the continuous stream arcs
     fountainStream: {
-        maxParticles: 48,
-        rate: 32,
+        maxParticles: 64,
+        rate: 48,
         lifetimeMin: 0.42,
         lifetimeMax: 0.62,
-        speedMin: 1.15,
-        speedMax: 1.55,
-        spread: 0.14,
-        direction: new THREE.Vector3(1, 0.35, 0),
+        speedMin: 1.05,
+        speedMax: 1.45,
+        spread: 0.11,
+        direction: new THREE.Vector3(1, 0.3, 0),
         gravity: new THREE.Vector3(0, -6.8, 0),
-        startColor: 0xe8f7ff,
-        endColor: 0x38bdf8,
+        startColor: 0xd8e8f8,
+        endColor: 0x5c7fa3,
         spawnRadius: 0.04,
-        size: 0.13,
-        opacity: 0.78,
+        size: 0.075,
+        opacity: 0.52,
+        blending: THREE.NormalBlending,
     },
     fountainSplash: {
-        maxParticles: 36,
-        rate: 16,
-        lifetimeMin: 0.65,
-        lifetimeMax: 1.15,
-        speedMin: 0.18,
-        speedMax: 0.45,
+        maxParticles: 48,
+        rate: 28,
+        lifetimeMin: 0.55,
+        lifetimeMax: 1.05,
+        speedMin: 0.22,
+        speedMax: 0.55,
         spread: 0.85,
         direction: new THREE.Vector3(0, 1, 0),
-        gravity: new THREE.Vector3(0, -0.55, 0),
+        gravity: new THREE.Vector3(0, -0.75, 0),
         startColor: 0xdbeafe,
-        endColor: 0x0c4a6e,
-        spawnRadius: 0.24,
-        size: 0.26,
-        opacity: 0.36,
+        endColor: 0x3b5878,
+        spawnRadius: 0.18,
+        size: 0.30,
+        opacity: 0.34,
+        blending: THREE.NormalBlending,
+    },
+    // AIGEN: prompt 1: add chimney smoke and market square ambient dust presets for Kingdom Town map scripting
+    // prompt 2: switch chimneySmoke to NormalBlending with higher opacity/size so dark smoke reads clearly against the night sky
+    chimneySmoke: {
+        maxParticles: 32,
+        rate: 5.5,
+        lifetimeMin: 4.5,
+        lifetimeMax: 7.0,
+        speedMin: 0.55,
+        speedMax: 1.05,
+        spread: 0.35,
+        direction: new THREE.Vector3(0.28, 1.0, 0.12),
+        gravity: new THREE.Vector3(0.06, 0.08, 0.02),
+        startColor: 0x6b7280,
+        endColor: 0x242a36,
+        spawnRadius: 0.35,
+        size: 2.2,
+        opacity: 0.42,
+        blending: THREE.NormalBlending,
+    },
+    marketDust: {
+        maxParticles: 45,
+        rate: 8.5,
+        lifetimeMin: 3.8,
+        lifetimeMax: 6.2,
+        speedMin: 0.12,
+        speedMax: 0.32,
+        spread: 1.2,
+        direction: new THREE.Vector3(0.35, 0.18, -0.15),
+        gravity: new THREE.Vector3(0.02, -0.01, 0),
+        startColor: 0xd9c7a6,
+        endColor: 0x4b443b,
+        spawnRadius: 11.0,
+        size: 0.14,
+        opacity: 0.28,
     },
 });
 
@@ -551,8 +589,11 @@ export function groundImpact(scene, position, { size = 1, chips = 0 } = {}) {
     fadeAndRemove(stones, 0.55);
 }
 
-/** #AI GEN - Prompt: Four cardinal water jet streams and surface splash mist emitters for C05 Fountain of the four springs */
-export function fountainSprings(scene, position, { spoutRadius = 1.02, spoutHeight = 1.02, splashRadius = 1.52 } = {}) {
+/** AIMOD
+ * prompt 1: Four cardinal water jet streams and surface splash mist emitters for C05 Fountain of the four springs
+ * prompt 2: match splash landing radius (1.55 m) to the curved water stream arcs
+ */
+export function fountainSprings(scene, position, { spoutRadius = 1.01, spoutHeight = 1.02, splashRadius = 1.55 } = {}) {
     const base = toVec3(position);
     const emitters = [];
     const dirs = [

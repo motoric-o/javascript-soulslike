@@ -31,12 +31,28 @@ export const lamps = Object.freeze({
 });
 
 /** AIGEN
- * prompt: the moods of the MVP map, with a cold and blue Lower Kingdom and boss moods that fill the larger arenas
+ * prompt 1: the moods of the MVP map, with a cold and blue Lower Kingdom and boss moods that fill the larger arenas
+ * prompt 2: harmonize bossGeron's lighting, fog, and vignette with the v2 night palette so entering Geron's arena stays moonlit and readable without a sudden 50% brightness drop
  */
 export const atmosphereZones = Object.freeze({
     ...WORLD_ATMOSPHERE_ZONES,
     underground: { ...WORLD_ATMOSPHERE_ZONES.underground, fogColor: 0x0b1424, hemiSkyColor: 0x5f86c4, hemiGroundColor: 0x1a2233 },
-    bossGeron: { ...WORLD_ATMOSPHERE_ZONES.bossGeron, innerRadius: 28, outerRadius: 42 },
+    bossGeron: {
+        ...WORLD_ATMOSPHERE_ZONES.bossGeron,
+        innerRadius: 28,
+        outerRadius: 42,
+        fogColor: 0x283e61,
+        fogDensity: 0.0018,
+        ambientIntensity: 0.44,
+        hemiSkyColor: 0x7a9fe8,
+        hemiGroundColor: 0x26334a,
+        hemiIntensity: 0.84,
+        sunColor: 0xcadbf7,
+        sunIntensity: 1.7,
+        bloomIntensity: 0.76,
+        vignetteOffset: 0.31,
+        vignetteDarkness: 0.61,
+    },
     bossKing: { ...WORLD_ATMOSPHERE_ZONES.bossKing, marker: "ARENA_CENTRE", innerRadius: 28, outerRadius: 44 },
 });
 
